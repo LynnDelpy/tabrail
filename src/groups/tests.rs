@@ -1,5 +1,5 @@
-//! groups.rs: depths by the parent rule, subtrees, parents, siblings and where a group may nest.
-use super::{nests, parent, read, sibling, subtree};
+//! groups.rs: depths by the parent rule, subtrees, parents and the ancestor at a depth.
+use super::{ancestor, find, parent, read, subtree};
 
 /// (name, depth) per group read from `conf`, Default included.
 fn tree(conf: &str) -> Vec<(String, usize)> {
@@ -65,23 +65,12 @@ fn a_parent_is_the_nearest_shallower_group_above() {
 }
 
 #[test]
-fn the_sibling_is_the_group_or_its_ancestor_with_the_same_parent() {
-    let g = read(TREE);
-    for (src, of, want) in [("4tw", "egov", Some("egov")), ("4tw", "Archiv", Some("egov")), ("egov", "Bern", Some("4tw")),
-                            ("4tw", "Default", Some("Default")), ("Köniz", "Archiv", Some("St.Gallen")),
-                            ("Köniz", "4tw", None), ("Köniz", "Bern", None), ("Köniz", "Default", None),
-                            ("Köniz", "egov", None), ("egov", "Archiv", None), ("egov", "egov", None), ("x", "egov", None)] {
-        assert_eq!(sibling(&g, src, of), want, "{src} over {of}");
-    }
-}
-
-#[test]
-fn a_group_nests_anywhere_but_in_its_own_tree_and_default() {
-    let g = read(TREE);
-    for (src, into, want) in [("4tw", "St.Gallen", true), ("Köniz", "egov", true), ("egov", "Bern", true),
-                              ("Archiv", "4tw", true), ("egov", "St.Gallen", false), ("egov", "Archiv", false),
-                              ("egov", "egov", false), ("4tw", "Default", false), ("Default", "egov", false),
-                              ("4tw", "nope", false)] {
-        assert_eq!(nests(&g, src, into), want, "{src} into {into}");
+fn an_ancestor_at_a_depth_is_the_group_itself_or_the_one_above_it_there() {
+    let g = read(TREE); // egov > St.Gallen > Archiv, egov > Köniz, 4tw > Bern, Default
+    for (name, depth, want) in [("Archiv", 2, Some("Archiv")), ("Archiv", 1, Some("St.Gallen")), ("Archiv", 0, Some("egov")),
+                                ("Köniz", 0, Some("egov")), ("Bern", 0, Some("4tw")), ("egov", 0, Some("egov")),
+                                ("egov", 1, None), ("Default", 0, Some("Default")), ("Default", 1, None)] {
+        let i = find(&g, name).unwrap();
+        assert_eq!(ancestor(&g, i, depth).map(|a| g[a].name.as_str()), want, "{name} at {depth}");
     }
 }

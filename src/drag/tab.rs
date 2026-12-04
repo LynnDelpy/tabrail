@@ -18,6 +18,7 @@ pub fn drop(src: &str, spot: Option<&Spot>, tabs: &[Tab]) -> Vec<String> {
         },
         Spot::First(g) => (g.clone(), own(g).first().map(|id| ("-b", id.clone()))),
         Spot::Last(g) => (g.clone(), own(g).last().map(|id| ("-a", id.clone()))),
+        Spot::Tree(..) => return vec![], // a group's spot, never a tab's
     };
     if !tabs.iter().any(|t| t.id == src) {
         return vec![];

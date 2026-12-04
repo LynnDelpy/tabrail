@@ -300,3 +300,18 @@ status: open
 - source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
   summary: tabrail-slot-test's "only sidebar and slot left: the tab closes (kill-window), no sleep of its slot left" check is flaky, about one run in three.
   evidence: low. Failed once then passed two clean re-runs; the implementer saw it too. The check covers tabrail-tmux's slot cleanup, which story 2 does not touch, but this was not proven against a pre-story-2 baseline.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/3-drag-a-group-with-a-ghost.md`
+  summary: A hand-written `Default` line in the groups file lets `tabrail-groups place SRC '' ''` write the tree after Default, and makes a group written below that line a legal `BEFORE`, against the story's "never into or after Default".
+  evidence: low. `nest SRC ''` picks its insertion line the same way (`tabrail-groups-move:40`), so the hole predates this story; the awk would have to keep each line's group name to skip it. The ghost never offers a level on or after a Default row, so only a direct writer call or a second Default line reaches it, and the user's file has none.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/3-drag-a-group-with-a-ghost.md`
+  summary: Grabbing a subgroup by its name and letting go on its own row again nests it into the group above, because the name's columns are that group's child level; the only way to abort a group drag is to move left to the arrow column (or out of the sidebar) first.
+  evidence: low. This is what the story's matrix specifies (rows "Into folded" and "After" are the same screen row at different columns) and the ghost shows which of the two will happen, so it is not a defect. Recorded because the natural grab point is the name, there is no drag cancel (non-goal), and a shallower default for the press column would contradict the frozen column rule.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/3-drag-a-group-with-a-ghost.md`
+  summary: A ghost nested right after a group's own tabs draws its `│` in a column where those tab rows carry none, because the parent's tab rows are not redrawn while the ghost shows.
+  evidence: low. tree-layout.md's Ghost blocks never place a ghost after a group's own tabs, so CAP-2's character-for-character check is unaffected; the fix means rebuilding the receiving group's tab rows (`draw/tree.rs` leads) inside the ghost path.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/3-drag-a-group-with-a-ghost.md`
+  summary: A top-level group's ghost gets no blank row of its own, so while the button is held the rows below it sit one row higher than the drop will leave them (the blank after the dragged tree travels with the tree).
+  evidence: low. Cosmetic, and the drawn screen is the right length again now that the ghost pads back to the clock; the matrix and the Ghost blocks say nothing about a top-level ghost's separator.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/3-drag-a-group-with-a-ghost.md`
+  summary: The "50 motion events send nothing" check counts only lines that are neither `display -p` nor `list-panes`, so a per-motion `list-panes -s`, `list-clients` or a spawned process would pass it; the story's wording is "no process or tmux command".
+  evidence: low. Every command `drag::left` can emit and every `Source::ask` is counted (an ask always begins `display -p -t %N`), and story 2's tab suite counts total lines to tmux. Proving the process half needs the sidebar's child count per motion.

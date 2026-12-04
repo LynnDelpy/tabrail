@@ -33,7 +33,7 @@ fn on_tab(id: &str) -> Row {
 fn drop(src: &str, row: Row, col: usize) -> Vec<String> {
     let (groups, folded) = (read(TREE), HashSet::from(["egov".to_string()]));
     let tabs = [tab("@1", "egov"), tab("@2", "4tw"), tab("@3", "Default")];
-    let (mut drag, click) = (None, |release, col, row| Click { right: false, release, col, row });
+    let (mut drag, click) = (None, |release, col, row| Click { right: false, release, motion: false, col, row });
     assert!(left(&click(false, 5, 2), Some(&header(src)), &tabs, &groups, &folded, &P, &mut drag).is_empty());
     left(&click(true, col, 9), Some(&row), &tabs, &groups, &folded, &P, &mut drag)
 }

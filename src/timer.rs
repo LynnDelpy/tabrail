@@ -18,7 +18,7 @@ impl Timers {
     }
 
     /// As tabrail-timer reads it: three fields, both numbers digits only; the first line of a name.
-    fn parse(text: &str) -> Timers {
+    pub(crate) fn parse(text: &str) -> Timers {
         let num = |s: &str| if s.len() < 16 && s.bytes().all(|b| b.is_ascii_digit()) { s.parse().ok() } else { None };
         let mut timers = HashMap::new();
         for line in text.lines() {

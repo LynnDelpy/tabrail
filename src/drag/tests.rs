@@ -1,6 +1,6 @@
-//! drag.rs: a left press and release on a group's row, on its time or ▷ (head.rs's columns) or beside it;
-//! on its + in plus.rs, a group let go over another row in tree.rs.
-use super::left;
+//! drag.rs: a left press and release on a group's row, on its time or ▷ (head.rs's columns) or beside
+//! it; its + in plus.rs, a group let go over another row in tree.rs, a move between both in moves.rs.
+use super::{left, Drag};
 use crate::draw::Row;
 use crate::{draw::tree::Lead, groups::{read, Group}, head};
 use crate::input::Click;
@@ -20,10 +20,10 @@ fn group(name: &str, fold: bool, time: Option<&str>) -> Row {
 
 /// What a left press or release at column `col` of row `y` (holding `row`) sends to tmux; the groups
 /// Website and Infra, then Default.
-fn send(drag: &mut Option<(usize, usize, Row)>, (col, y): (usize, usize), row: &Row, release: bool,
+fn send(drag: &mut Option<Drag>, (col, y): (usize, usize), row: &Row, release: bool,
         folded: &HashSet<String>) -> Vec<String> {
     let groups = read("Website #283147 ◆\nInfra #3b2f2a ▲\n");
-    left(&Click { right: false, release, col, row: y }, Some(row), &[], &groups, folded, &P, drag)
+    left(&Click { right: false, release, motion: false, col, row: y }, Some(row), &[], &groups, folded, &P, drag)
 }
 
 /// A press at column `down` and a release at `up` on row 4: the press sends nothing.
@@ -94,5 +94,6 @@ fn a_drag_from_the_time_moves_the_group() {
     assert_eq!(cmds, ["run-shell -b '/t/tabrail-groups move-group \"Website\" \"Infra\"'"]);
 }
 
+mod moves;
 mod plus;
 mod tree;

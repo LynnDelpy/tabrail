@@ -57,7 +57,8 @@ impl Shown {
         self.is()
     }
 
-    fn is(&self) -> bool { self.current && self.seen == Some(true) }
+    /// Shown, as far as the notes tell: `wait` also returns for clicks while it seems hidden.
+    pub fn is(&self) -> bool { self.current && self.seen == Some(true) }
 
     /// What `list-clients` replied; with no terminal, the current window is the last one a note named.
     fn clients(&mut self, lines: &[String]) {

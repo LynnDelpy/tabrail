@@ -4,8 +4,8 @@
 # file a symlink to a temp file: up onto a tab row, down onto a header left of its name and inside a
 # group, via a subgroup's header, nested at or right of a header's name (link and mode kept, both
 # sessions' sidebars), no sibling there, into its own tree or parent, onto Default's tab row and
-# header, into a folded group; a click still folds; the writer alone: refusals, a comment and a blank
-# line in a tree, files indented by hand. One line per check, exits 1 if one failed.
+# header, into a folded group, out of the sidebar (the drag mark ends group drags too); a click still
+# folds; tabrail-groups alone: tabrail-tree-drag-test-writer. One line per check, exits 1 if one failed.
 L=treedrag
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 mkdir "$T/real"; F=$T/real/groups.conf
@@ -36,7 +36,10 @@ sgr() { o send-keys -t o:0 -l $'\e[<'"$1;$2;$3$4"; }                      # BUTT
 # press on the header with TEXT, a motion, release at COL of the row with TEXT2
 drg() { local r to; r=$(y "$1") to=$(y "$2"); sgr 0 5 "$r" M; sgr 32 "$3" "$to" M; sgr 0 "$3" "$to" m; settle; }
 name() { x "$1" "${1##* }"; }                                               # where the header's name starts
-reset() { printf '%s\n' "${b[@]}" > "$F"; t set -g @sidebar_fold "${1:-}"; t set-buffer -b sidebar-refresh x; settle; }
+declare -A SEEN   # the screen each fold's reset draws: the press must land on it, as the release does
+drawn() { local i; for i in {1..40}; do [[ $(bar) == "$1" ]] && return; sleep 0.2; done; }
+reset() { printf '%s\n' "${b[@]}" > "$F"; t set -g @sidebar_fold "${1:-}"; t set-buffer -b sidebar-refresh x
+  local k=${1:-none}; [[ -n ${SEEN[$k]} ]] && drawn "${SEEN[$k]}" || { settle; SEEN[$k]=$(bar); }; }
 want() { local i; for i; do if [[ $i == [0-9] ]]; then echo "${b[i]}"; else echo "$i"; fi; done > "$T/want"; }
 is() { want "$@"; cmp -s "$T/want" "$F"; }                                # the file holds these lines
 safe() { [[ -L $T/groups.conf && $(stat -c %a "$F") == 640 && -z $(ls "$T/real" | grep new) ]]; }
@@ -79,21 +82,11 @@ reset egov; f=$(bar)
 drg "[▾▸] 4tw" "▸ egov" "$(name "▸ egov")"
 check "Folded: 4tw right on folded egov's header: nested into egov after its tree ($(got); $f)" \
   '[[ $f == "|▸ egov  5 tabs|"* ]] && is 0 1 2 3 4 5 "  4tw       #2a383b  ●" "    Sub  #403d4a  ♦" 6 9'
+reset; r=$(y "[▾▸] 4tw"); sgr 0 5 "$r" M; sgr 32 27 "$r" M; sgr 0 40 "$r" m; settle   # out over the border
+check "Out: 4tw's header dragged into the next pane and let go there: identical, no resize" \
+  'is 0 1 2 3 4 5 6 7 8 9 && safe && [[ $(t list-panes -t main:1 -F "#{pane_width}" | xargs) == "26 133" ]]'
 reset; r=$(y "[▾▸] 4tw"); sgr 0 "$(name "[▾▸] 4tw")" "$r" M; sgr 0 "$(name "[▾▸] 4tw")" "$r" m; settle
 check "a press and release on 4tw's header folds it, file identical" \
   '[[ $(t show -gv @sidebar_fold) == 4tw ]] && is 0 1 2 3 4 5 6 7 8 9'
-tg() { t has-session 2>/dev/null || return 1; TMUX="$(sock),0,0" "$R/tabrail-groups" "$@"; }   # as the sidebar calls it
-tree() { tg tree | cut -f1,2 | tr '\t\n' ' |'; }
-reset; for a in "move-group Köniz 4tw" "move-group Default egov" "move-group egov egov" "move-group 4tw Nope" \
-                "nest egov Archiv" "nest egov egov" "nest 4tw Default" "nest Default egov" "nest Nope egov"; do tg $a; done
-check "the writer alone: a non-sibling, Default, its own tree, a missing group: identical" 'is 0 1 2 3 4 5 6 7 8 9 && safe'
-c=("egov #1 ★" "  St.Gallen #2 ✚" "  # customers" "" "  Köniz #3 ▲" "4tw #4 ●")   # a comment, a blank line inside
-printf '%s\n' "${c[@]}" > "$F"; tg move-group egov 4tw; printf '%s\n' "${c[5]}" "${c[@]:0:5}" > "$T/m"; cmp -s "$T/m" "$F"; m=$?
-printf '%s\n' "${c[@]}" > "$F"; tg nest egov 4tw
-check "a comment and a blank line in egov's tree move with it: below 4tw (move-group), under it (nest)" \
-  '(( m == 0 )) && cmp -s "$F" <(printf "%s\n" "${c[5]}" "  egov #1 ★" "    St.Gallen #2 ✚" "${c[2]}" "" "    Köniz #3 ▲")'
-printf '%s\n' "a #1 x" "    b #2 x" "    c #3 x" "        d #4 x" > "$F"; tg move-group c b; t1=$(tree); l1=$(sed -n 2p "$F")
-printf '%s\n' "a #1 x" $'\tx #2 x' $'\tb #2 x' $'\tc #3 x' $'\t\td #4 x' > "$F"; tg move-group c b; t2=$(tree); l2=$(sed -n 3p "$F")
-check "indented by hand, c above b: 4 spaces kept below a's 4-space child, 1 below a tab one, all a's ($t1 $t2)" \
-  '[[ $t1 == "0 a|1 c|2 d|1 b|" && $l1 == "    c #3 x" && $t2 == "0 a|1 x|1 c|2 d|1 b|" && $l2 == " c #3 x" ]]'
+source "$R/tabrail-tree-drag-test-writer"
 exit $((fails > 0))

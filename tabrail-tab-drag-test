@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Tests for dragging a tab with its ghost (ghost.rs, drag/tab.rs, turn.rs; tabrail-mouse.tmux's drag
+# mark) on throwaway tmux servers (tabrail-test-lib) with real SGR presses, moves and releases, a copy
+# of ~/Dev/vmConfig's mouse config sourced if there is one (its copies into a file, never the X
+# selection), every command the sidebars send logged by a tmux first in PATH: into another group after
+# a tab (the ghost with its guides, the header lit, a title change, 50 moves without a command, every
+# sidebar after), first under a header, last in a folded group, a group without tabs of its own, no
+# spot, back home, out into the next pane, a click, Default, let go on another row than the last
+# move's; the mark: tabrail-tab-drag-test-mark, then tabrail's own bindings: -plain. One line per check, exits 1 if one failed.
+L=tabdrag
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+mkdir "$T/bin"; real=$(command -v tmux)
+printf '#!/usr/bin/env bash\n[[ $1 == -C ]] && { tee -a %q | %q "$@"; exit; }\nexec %q "$@"\n' "$T/ctl" "$real" "$real" \
+  > "$T/bin/tmux"; chmod +x "$T/bin/tmux"; PATH=$T/bin:$PATH   # the sidebars' control connections: logged
+printf '%s\n' "Kunden #4f4821 ✚" "  EDK #5e3f53 ✚" "  Winterthur #415960 ✚" "  Biel #604b49 ✚" "  Köniz #402f42 ✚" \
+  "    New #2f364f ✚" "    Bern #3e4b6b ✚" "  Zug #3a344e ✚" "4tw #2a383b ●" > "$T/groups.conf"
+sed -i '/@tabrail_reader/d' "$T/conf"; echo "set -g @tabrail_groups '$T/groups.conf'" >> "$T/conf"
+[[ -f ~/Dev/vmConfig/tmux-mouse.conf ]] && cp ~/Dev/vmConfig/tmux-mouse.conf "$T/mouse.conf" && echo "source-file $T/mouse.conf" >> "$T/conf"
+printf '%s\n' "set -s copy-command 'cat > $T/copied'" 'set -s set-clipboard off' 'setw -g mode-keys vi' >> "$T/conf"
+names=(home e1 e2 w b kz n r z tw) groups=(Default EDK EDK Winterthur Biel Köniz New Bern Zug 4tw)
+inner; t rename-window -t main:1 home; for n in "${names[@]:1}"; do t new-window -d -n "$n" -c "$T/work"; done
+o -f /dev/null new -d -s o -x 160 -y 46 "TMUX= tmux -L tabrail-$L attach -t main; sleep 600"; o set -g status off; settle 3
+for _ in {1..50}; do t list-windows -a -F '#{?#{@group},,x}' | grep -q x || break; sleep 0.2; done   # ensure's group
+[[ -n $(side main) ]] || { echo "FAIL no sidebar on the test server"; exit 1; }
+reset() {   # the windows in names' order, each in its group, home shown, the FOLD given folded
+  local i; for i in "${!names[@]}"; do t move-window -d -s "main:${names[i]}" -t "main:$((50 + i))"; done
+  for i in "${!names[@]}"; do t set -w -t "main:${names[i]}" @group "${groups[i]}"; done
+  t move-window -r -t main; t set -g @sidebar_fold "${1:-}"; t select-window -t main:home; t set-buffer -b sidebar-refresh x; settle
+}
+raw() { t capture-pane -p ${2:+-e} -t "$(side "${1:-main}")" | head -n -1; }   # the shown sidebar's rows, no clock
+line() { raw main "$2" | sed -n "$1p"; }
+y() { raw | grep -n -m1 -E -- "$1" | cut -d: -f1; }                        # the row matching ERE
+sgr() { o send-keys -t o:0 -l $'\e[<'"$1;$2;$3$4"; sleep 0.05; }          # BUTTON COL ROW M|m
+grab() { pre=$(raw) was=$(ran); sgr 0 5 "$(y "$1")" M; settle 0.5; }      # on the row matching ERE
+to() { local r; for r; do sgr 32 5 "$r" M; done; settle 0.5; }             # moves over ROWs
+up() { sgr 0 5 "$1" m; settle; }                                           # let go on ROW
+ran() { grep -c -E '^(set -w|move-window|select-window) ' "$T/ctl"; }    # the drops and clicks sent so far
+order() { t list-windows -t main -F '#{window_name}' | xargs; }
+grp() { t show -wv -t "main:$1" @group; }
+mark() { t show -gv @sidebar_drag 2>/dev/null; }
+panes() { t list-panes -t main -F "#{pane_width}:#{pane_in_mode}" | xargs; }   # the sidebar's width first
+reset; at=$(($(y '[ │]kz$') + 1)) rv=$'\e[7m'
+grab '[ │]z$'; to 16 "$at"; g=$(line "$at" -e)
+check "Into after: the ghost under Köniz's ~ with Köniz's guides ($(line "$at"))" '[[ $(line "$at") == "│ │  z" ]]'
+check "Into after: the ghost in reverse video after the guides" '[[ $g == *"│"*"$rv"*z* && ${g%%"$rv"*} != *z* ]]'
+check "Into after: Köniz's header lit, its band in its guides' colour" '[[ $(line 10 -e) == *"48;2;193;142;200m"* ]]'
+t rename-window -t main:tw tw2; settle
+check "a title change redraws: the ghost stays at the pointer's row" '[[ $(line "$at") == "│ │  z" && -n $(y " tw2$") ]]'
+before=$(wc -l < "$T/ctl"); for _ in {1..25}; do sgr 32 5 $((at + 1)) M; sgr 32 5 "$at" M; done; settle
+check "50 moves in one drag: no command to tmux ($before → $(wc -l < "$T/ctl"))" '[[ $(wc -l < "$T/ctl") == "$before" ]]'
+up "$at"; t rename-window -t main:tw2 tw
+check "Into after: Zug's tab in Köniz, its window right after Köniz's tab ($(order))" \
+  '[[ $(grp z) == Köniz && $(order) == "home e1 e2 w b kz z n r tw" ]]'
+for w in e1 tw; do
+  t select-window -t "main:$w"; settle 1.2
+  check "Into after: $w's sidebar shows it under Köniz's ~, Zug gone" '[[ $(raw | grep -A1 -E "[ │]kz$" | tail -1) == "  │  z" ]]'
+done
+reset; grab '[ │]z$'; to $(($(y 'EDK') + 1)); up $(($(y 'EDK') + 1))
+check "First: under EDK's header, EDK's first tab ($(order))" '[[ $(grp z) == EDK && $(order) == "home z e1 e2 w b kz n r tw" ]]'
+reset Biel; b=$(y 'Biel'); grab '[ │]z$'; to $((b + 1))
+check "Folded: the ghost under folded Biel, its count as it was ($(line "$b"))" \
+  '[[ $(line $((b + 1))) == "│    z" && $(line "$b") == "├ ▸ Biel  1 tab"* ]]'
+up $((b + 1))
+check "Folded: last in Biel, still folded, 2 tabs ($(line "$b"))" \
+  '[[ $(grp z) == Biel && $(order) == "home e1 e2 w b z kz n r tw" && $(t show -gv @sidebar_fold) == Biel && $(line "$b") == "├ ▸ Biel  2 tabs"* ]]'
+reset; grab '[ │]z$'; to 3; ghost=$(line 3); n=$(grep -c move-window "$T/ctl"); up 3
+check "Empty group: under Kunden's header ($ghost), Kunden's, no move-window" \
+  '[[ $ghost == "│  z" && $(grp z) == Kunden && $(grep -c move-window "$T/ctl") == "$n" && $(raw | sed -n 3p) == "│  z" ]]'
+reset; h=$(($(y '4tw') - 1)); grab '[ │]z$'; to $((h + 1)) "$h"    # 4tw's header, Zug's row gone: a blank above
+check "No spot: on 4tw's header the ghost stays under it ($(line $((h + 1))))" '[[ $(line $((h + 1))) == "   z" ]]'
+up "$h"
+check "No spot: let go there, in 4tw ($(order))" '[[ $(grp z) == 4tw && $(raw | grep -A2 "▾ 4tw" | tail -2 | tr -d "❯" | xargs) == "z tw" ]]'
+reset; r=$(y '[ │]e1$'); grab '[ │]e1$'; to $((r + 2)) "$r"; up "$r"
+check "Back home: two rows down and back, let go: nothing ran, the screen as before" \
+  '[[ $(ran) == "$was" && $(raw) == "$pre" && $(order) == "home e1 e2 w b kz n r z tw" ]]'
+reset; r=$(y '[ │]z$'); grab '[ │]z$'; to $((r - 2)); sgr 32 27 $((r - 2)) M; sgr 32 40 $((r - 2)) M; settle
+gone=$(raw) out=$(mark); sgr 0 40 $((r - 2)) m; settle
+check "Out: into the next pane ($out), let go there: nothing ran, no ghost, no resize, no copy mode, still out" \
+  '[[ $(ran) == "$was" && $gone == "$pre" && $(raw) == "$pre" && $(grp z) == Zug && $out == out && $(mark) == out &&
+     $(t list-panes -t main -F "#{pane_width}:#{pane_in_mode}" | xargs) == "26:0 133:0" ]]'
+reset; r=$(y '[ │]e2$'); sgr 0 5 "$r" M; sgr 0 5 "$r" m; settle
+check "Click: press and release on e2's row go there" '[[ $(t display -p -t main "#{window_name}") == e2 && $(order) == "home e1 e2 w b kz n r z tw" ]]'
+reset; d=$(y 'Default'); grab '[ │]z$'; to "$d"; up "$d"   # Zug's row gone: the row under Default's header
+check "Default: under Default's header, its first tab ($(order))" '[[ $(grp z) == Default && $(order) == "z home e1 e2 w b kz n r tw" ]]'
+reset; e=$(($(y 'EDK') + 1)); grab '[ │]z$'; to "$at"; up "$e"   # no move to the row let go on
+check "Let go on another row than the last move's: where it was let go, EDK's first ($(order))" \
+  '[[ $(grp z) == EDK && $(order) == "home z e1 e2 w b kz n r tw" ]]'
+source "$R/tabrail-tab-drag-test-mark"
+source "$R/tabrail-tab-drag-test-plain"
+exit $((fails > 0))

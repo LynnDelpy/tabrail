@@ -1,0 +1,31 @@
+- id: "1"
+  title: The list file and the add command
+  description: >-
+    A command on PATH that reads and writes the list (todo-file.md): agents
+    add low, tagged, deduplicated items, at most 3 per session, and every
+    Claude Code session is told to use it unasked (SPEC.md CAP-4, CAP-6's
+    file side).
+  invoke_dev_with: >-
+    Test against a temp list file (@tabrail_todo or an env override), never
+    ~/.local/state/tabrail/todo. The CLAUDE.md change goes into
+    ~/.claude/CLAUDE.md, a plain file outside every repo: show Lynn the
+    added lines in the story's notes.
+- id: "2"
+  title: The small corner in every tab
+  description: >-
+    Every tab shows the open list small in its top-right corner as a
+    borderless floating pane, refreshed within a second of any change, hidden
+    and shown in all tabs by prefix t (SPEC.md CAP-1, CAP-7, CAP-8).
+  invoke_dev_with: >-
+    Every own-pane filter must skip the corner (brownfield.md); run
+    tabrail-perf-test before and after. Throwaway tmux servers only; never
+    two tabrail tests at once.
+- id: "3"
+  title: Grow the corner to work the list
+  description: >-
+    A click grows the corner to the whole list with the keyboard and a
+    right-click menu: add, edit, level, done, delete, detail; a click back
+    into work or Esc shrinks it (SPEC.md CAP-2, CAP-3, CAP-5, CAP-6).
+  invoke_dev_with: >-
+    Menus only take clicks when opened from a mouse binding (AGENTS.md menu
+    pitfall); the sidebar's menu files are the pattern.

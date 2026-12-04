@@ -85,7 +85,17 @@ grouped by project, with what each one is doing.
   while `claude` is the tab's foreground program (`… ✎ ⚙ ◎ ⌕ ⧉` working, `● waits`, `✓ 3m` done, `◇`
   idle), `⏱` for a command running 3 s or more, `✗` for a failed one, `✓` when something finished out
   of sight.
-- Mouse: click a tab to go there, drag it onto another tab or a group; click a group's row to fold it,
+- Mouse: click a tab to go there; drag it off its row and its ghost (its row in reverse video, after the
+  guides of the group it would join, that group's header lit) sits at the pointer's row, the list
+  opened around it: right under a tab it lands right after that tab in its group, under a group's
+  header first in that group, under a folded one last in it (it stays folded); under a blank row the
+  ghost stays where it was. Let go and the tab joins that group there (its window moves next to its
+  new neighbour); let go at its own place and nothing changes. While a ghost shows, the clock and the
+  group timers hold still: the sidebar runs no command until the button is let go. A drag that leaves
+  the sidebar, however fast, or whose tab is switched away by key ends with nothing: the ghost goes
+  once tmux reports the drag outside (over the sidebar's border or the status line; tmux reports no
+  move over another pane, else when it is let go), and letting go changes and copies nothing. Click a
+  group's row to fold it,
   its time (`▶ 12m` or `⏸ 12m`, the marker included; press and release both on it) to stop or resume
   its timer, its `+` (press and release both on it) for a new subgroup; drag the row (from its time or
   `+` too) to move the group with its whole tree in the groups file: let go on another group's header
@@ -94,7 +104,8 @@ grouped by project, with what each one is doing.
   header's name or on a tab's row, it stays at its own level, next to that row's group or the ancestor
   of it that is the dragged group's sibling (top-level groups and Default are siblings): above it
   dragged up, below its tree dragged down; nothing where there is no sibling, so a drag never takes a
-  group out of its parent (its menu's Move into group… does). Default never moves. Right-click for
+  group out of its parent (its menu's Move into group… does); a drag that leaves the sidebar, nothing
+  either. Default never moves. Right-click for
   menus (new tab, new group, rename, duplicate, move to group, close, fold; a group's New subgroup…,
   Move into group…, Colour…, Start timer or Stop timer, and Reset timer once it has a time).
 - Alt+0: of this session's tabs, go to the Claude that has waited longest for you: every tab marked
@@ -176,8 +187,25 @@ set -goq @sidebar_width 26                 # optional: the starting width (-o: a
 source-file ~/src/tabrail/tabrail.tmux
 ```
 
-After a rebuild, `tabrail-tmux restart` restarts every sidebar. A rebuilt `tabrail-chat` goes live when
-the reader pane restarts: kill it (`tmux kill-pane -t <the reader>`) and tabrail starts it again.
+After a rebuild, `tabrail-tmux restart` restarts every sidebar; after an update, re-source tmux.conf
+as well (`tmux source-file ~/.tmux.conf`, prefix R where bound so), as the mouse bindings change with
+the sidebar.
+
+tabrail-mouse.tmux binds the left button's press, second and third click, drag and release
+(`MouseDown1…`, `SecondClick1…`, `TripleClick1…`, `MouseDrag1…`, `MouseUp1…`, `MouseDragEnd1…`, their
+`S-`, `M-` and `C-` forms in tabrail-mouse-mod.tmux and copy mode's) at every location, reproducing tmux 3.8's own bindings
+around the drag mark `@sidebar_drag`. Such a key bound before tabrail.tmux is replaced; one bound
+after keeps the mark as tabrail-mouse.tmux does: a press, second or third click over a sidebar sets
+it to 1 first (the second and third press replace `MouseDown1…`), every other press clears it with
+`run -C "#{@tabrail_no}"`; a release over a sidebar is passed on, then cleared the same way; while
+the mark is set, a drag or release anywhere else runs `run -C "#{@tabrail_out}"` (out, the sidebar
+drops the drag) and nothing else, no copy, no resize. Else a sidebar drag copies or resizes, or a
+mark outlives its drag and a later drag neither copies nor resizes. The sidebar drops a held drag on
+any mark but 1, and clearing a mark that was set redraws the sidebars, so a binding that leaves the
+mark anything but 1 ends the drag there rather than holding it.
+
+A rebuilt `tabrail-chat` goes live when the reader pane restarts: kill it
+(`tmux kill-pane -t <the reader>`) and tabrail starts it again.
 
 Optional inputs, shown when present:
 
@@ -209,9 +237,10 @@ Optional inputs, shown when present:
 
 | File | Job |
 |---|---|
-| `src/*.rs` | The sidebar: `main.rs` loop, `control.rs` tmux connection, `model.rs` tabs and status, `groups.rs` the group tree from the groups file (`groups/tests.rs` its tests), `name.rs` tab names, `ssh.rs` ssh tab names, `program.rs` the program after a name, `draw.rs` screen, `draw/tree.rs` the groups that show and their guides (`draw/tree/tests.rs`, `draw/tree/tests/look.rs` its tests), `head.rs` a group's header row (`head/tests.rs` its tests), `row.rs` a tab's row (`row/tests.rs` its tests), `input.rs` mouse, `drag.rs` left button, `drag/group.rs` a dragged group's drop (`drag/tests.rs`, `drag/tests/plus.rs`, `drag/tests/tree.rs` their tests), `menu.rs` right-click menus, `menu/group.rs` a group's menu, `timer.rs` group timers (`timer/tests.rs` its tests), `width.rs` one width for all, `shown.rs` whether its tab is shown (`shown/tests.rs` its tests) |
+| `src/*.rs` | The sidebar: `main.rs` loop, `control.rs` tmux connection, `model.rs` tabs and status, `groups.rs` the group tree from the groups file (`groups/tests.rs` its tests), `name.rs` tab names, `ssh.rs` ssh tab names, `program.rs` the program after a name, `draw.rs` screen, `draw/tree.rs` the groups that show and their guides (`draw/tree/tests.rs`, `draw/tree/tests/look.rs` its tests), `head.rs` a group's header row (`head/tests.rs` its tests), `row.rs` a tab's row (`row/tests.rs` its tests), `input.rs` mouse, `turn.rs` a turn of the loop (a drag's moves without tmux) and `frame.rs` what a turn asks tmux (both covered by `tabrail-tab-drag-test`), `drag.rs` left button and `drag/group.rs` a dragged group's drop (`drag/tests.rs`, `drag/tests/moves.rs`, `drag/tests/plus.rs`, `drag/tests/tree.rs` their tests), `ghost.rs` a dragged tab's ghost and where it lands with `drag/tab.rs` its drop (`ghost/tests.rs`, `ghost/tests/home.rs`, `ghost/tests/order.rs` their tests), `menu.rs` right-click menus, `menu/group.rs` a group's menu, `timer.rs` group timers (`timer/tests.rs` its tests), `width.rs` one width for all, `shown.rs` whether its tab is shown (`shown/tests.rs` its tests) |
 | `src/chat/` | `tabrail-chat`: `main.rs` loop and drawing, `chat.rs` keys and claude's events, `session.rs` claude across restarts (`--resume`), `claude.rs` the claude process, `stream.rs` its stream-json lines, `json.rs` JSON, `view.rs` the conversation, `input.rs` the input, `keys.rs` keys, `mouse.rs` wheel and clicks, `term.rs` the terminal, `bar.rs` the reader bar's height and buttons, `tmux.rs` its pane and `tabrail-reader size` |
-| `tabrail.tmux` | What tmux.conf loads: mouse bindings, hooks, prefix M and &, Alt+0 |
+| `tabrail.tmux` | What tmux.conf loads: the mouse (`tabrail-mouse.tmux`), hooks, prefix M and &, Alt+0 |
+| `tabrail-mouse.tmux`, `tabrail-mouse-mod.tmux` | The mouse bindings: clicks and drags passed to the sidebars without moving the keyboard there, their right-click menus, the drag mark `@sidebar_drag` (1 from a press, second or third click in a sidebar; out once that drag is seen outside it or let go outside it, kept until the next press; unset by every other press and by a release over a sidebar; while set, a drag or release outside a sidebar neither resizes, copies nor reaches a pane), `@tabrail_out` the command that marks it out and `@tabrail_no` the one that clears it and redraws, for configs that rebind these keys; `-mod`: the same keys with shift, meta or ctrl held, which tmux leaves unbound or hands to its move-pane and new-pane overlays |
 | `tabrail-tmux` | Housekeeping from the hooks: a sidebar (and a reader slot) for every tab, a new tab's group (the longest folder holding it), restart, close tabs with only a sidebar (and the reader pane or its slot), the menus' Close |
 | `tabrail-jump` | Alt+0: this session's Claude tabs (`claude` running in the content pane `model.rs` picks), waiting before done, each oldest first by `@claude_waits` (none or not a number last, ties by index); goes to the one after the tab shown, wrapping, else the first; one tmux call to look, at most one `select-window` |
 | `tabrail-reader`, `tabrail-reader-size`, `tabrail-reader-move` | The reader pane, a bar across the bottom: a slot in every tab, swap places with the shown tab's slot, start in it, move away before its tab closes; its height as tabrail-chat asks (`size`); back across the bottom when tmux moved it or a slot; `-move`: what a tab switch decides on in one tmux call, the move in one more |
@@ -226,7 +255,8 @@ Optional inputs, shown when present:
 | `tabrail-tree-test` | Nested groups on throwaway tmux servers, the groups file a symlink to a temp file: a flat file drawn as before (a drag still moves its line), the tree's guides two columns per level, a click on a nested tab row, a folded parent counting its tree, a subgroup's fold kept, an empty leaf, an indented first line, `tabrail-groups tree`, Move to group…'s tree and a tab moved into a subgroup in every sidebar, a parent without tabs, rename keeping the indent (link and mode kept) |
 | `tabrail-subgroup-test` | Creating a subgroup on throwaway tmux servers with real SGR clicks, the groups file a symlink to a temp file: the `+` on every header but Default's, New subgroup… and its field, the line after the parent's subtree with an unused tint and icon (link and mode kept), a new tab in it, a second session's sidebar showing it, the `+` opening the field in the terminal clicked, one level deeper, Esc and a blank name, a name that exists, no item on Default, a tab or empty space, a click on the name, off the `+` and a drag from it, a file indented by hand |
 | `tabrail-nest-test` | Move into group… on throwaway tmux servers with real SGR clicks and keys, the groups file a symlink to a temp file: the item after Rename group and none on Default, the picker's rows (Top level, the tree without the group's own, indented) and its current mark at depth 0, 1 and 2, a nest (the file, link and mode kept, and main's sidebar), a move to the top level (the file and every sidebar of both sessions), the current parent, a top-level group to the top level, `nest` without PARENT, Esc, the group renamed while the picker is open, a last top-level tree of two lines, a nested last tree to the top level, a hand-written Default line left out, a group without a line, a 50x10 client |
-| `tabrail-tree-drag-test` | Dragging a group with its tree on throwaway tmux servers with real SGR drags, the groups file a symlink to a temp file: up onto a tab row, down onto a header left of its name and inside a group, via a subgroup's header, nested at or right of a header's name (link and mode kept, every sidebar of both sessions), no sibling there, into its own tree, into its own parent, onto Default's tab row and header, Default dragged, into a folded group, a click still folding; the writer alone refusing what a drag never sends, a comment and a blank line moving with a tree, a file indented by hand |
+| `tabrail-tree-drag-test`, `tabrail-tree-drag-test-writer` | Dragging a group with its tree on throwaway tmux servers with real SGR drags, the groups file a symlink to a temp file: up onto a tab row, down onto a header left of its name and inside a group, via a subgroup's header, nested at or right of a header's name (link and mode kept, every sidebar of both sessions), no sibling there, into its own tree, into its own parent, onto Default's tab row and header, Default dragged, into a folded group, a click still folding; the writer alone refusing what a drag never sends, out of the sidebar (nothing moves, no resize); `-writer`, sourced by it: the writer alone refusing what a drag never sends, a comment and a blank line moving with a tree, a file indented by hand |
+| `tabrail-tab-drag-test`, `tabrail-tab-drag-test-mark`, `tabrail-tab-drag-test-plain` | Dragging a tab with its ghost on throwaway tmux servers with real SGR presses, moves and releases (~/Dev/vmConfig's mouse config sourced if there, copies into a file, never the X selection), every command the sidebars send logged by a tmux first in PATH: into another group after a tab (the ghost's guides and reverse video, the header lit, a title change meanwhile, 50 moves without a command, two other sidebars after), first under a header, last in a folded group, a group without tabs of its own, no spot, back home, out into the next pane (no resize, no copy mode, the mark left out), a click, Default, let go on another row than the last move's; `-mark`, sourced by it: after a sidebar click and after a sidebar drag a drag in a pane (in copy mode or not) copies and a border drag resizes, the mark unset (after a double click too); a sidebar drag let go in the sidebar or in a pane in copy mode keeping a selection copies nothing; out over the border into a pane in copy mode, over the status line, skipping the border, let go right after leaving, started by a second click (no resize) and a tab switched by key mid-drag: no ghost, nothing run, out until the next press after a release outside; a double click and a press held still: the clock still ticks; the dragged tab's window killed mid-drag: the ghost goes, the clock ticks, nothing runs; `-plain`, sourced last with tabrail's own bindings re-sourced over vmConfig's copy: a drag let go in a pane copies nothing, a drag started by a third click resizes nothing over the border, a release carrying a modifier bit ends the drag, and a mark unset under a held drag ends it by the next frame |
 | `tabrail-folder-test` | The folder a new tab joins a group by and opens in, on a throwaway tmux server, the groups file a temp file: the longest folder winning at any level whatever the line order, a name prefix, a tie after `~` expansion, a hand-written Default line never matched, a `new-window` in a subgroup's folder joining it, New tab in a group's own folder, in the first of its nearest ancestor with folders (one and two levels up) and at home, each in the group asked for |
 | `tabrail-timer-state-test` | `tabrail-timer` and its state file alone, no tmux server: toggle, start twice, reset, rename, no file, usage, garbage dropped, racing writes |
 | `tabrail-shown-test` | Only the sidebar shown works: which sidebars write per tab switch, hook burst, detach, attach, width set while hidden, new tab, second session and `switch-client`, on throwaway tmux servers |

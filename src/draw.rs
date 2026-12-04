@@ -16,10 +16,12 @@ pub enum Row {
     Group(String, Option<(usize, usize)>, Option<usize>),
 }
 
+pub(crate) const DIM: &str = "6c7086";
+
 pub(crate) fn fg(key: &str) -> String {
     let hex = match key {
         "text" => "cdd6f4", "current" => "b4befe", "tab" => "a6adc8", "busy" => "f9e2af",
-        "wait" | "fail" => "f38ba8", "done" => "a6e3a1", _ => "6c7086",
+        "wait" | "fail" => "f38ba8", "done" => "a6e3a1", _ => DIM,
     };
     rgb(38, hex)
 }
@@ -38,6 +40,7 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
 pub struct Screen {
     pub lines: Vec<String>,
     pub rows: Vec<Row>,
+    pub tree: Vec<tree::Shown>, // the groups shown and their guides, for a dragged tab's ghost (ghost.rs)
 }
 
 /// What to write to turn `shown` into `lines`: only the lines that differ, so a menu tmux shows
@@ -64,19 +67,20 @@ pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: 
     let n: Vec<usize> = groups.iter().map(|g| tabs.iter().filter(|t| t.group == g.name).count()).collect();
     // a group shows while it or one below it holds a tab or has a timer: its time and menu stay in reach
     let keep: Vec<bool> = groups.iter().zip(&n).map(|(g, &n)| n > 0 || timers.running(&g.name).is_some()).collect();
-    for tree::Shown { group: i, head, tabs: lead } in tree::walk(groups, &keep, folded) {
-        let group = &groups[i];
+    let tree = tree::walk(groups, &keep, folded);
+    for tree::Shown { group: i, head, tabs: lead } in &tree {
+        let group = &groups[*i];
         if group.depth == 0 && lines.len() > 1 { // one blank line after each top-level tree
             lines.push(String::new());
             rows.push(Row::Nothing);
         }
         // a folded one hides the groups below it and counts their tabs with its own
-        let (fold, n) = (folded.contains(&group.name), n[i..groups::subtree(groups, i).end].iter().sum());
-        let (line, time, plus) = head::row(group, &head, fold, n, timers.label(&group.name, now), width);
+        let (fold, n) = (folded.contains(&group.name), n[*i..groups::subtree(groups, *i).end].iter().sum());
+        let (line, time, plus) = head::row(group, head, fold, n, timers.label(&group.name, now), width);
         lines.push(line);
         rows.push(Row::Group(group.name.clone(), time, plus));
         for tab in tabs.iter().filter(|t| !fold && t.group == group.name) {
-            lines.push(row::tab(tab, &lead, width, now));
+            lines.push(row::tab(tab, lead, width, now));
             rows.push(Row::Tab(tab.id.clone()));
         }
     }
@@ -86,7 +90,7 @@ pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: 
     }
     lines.resize(height.saturating_sub(1), String::new());
     lines.push(format!("{}{}\x1b[0m", fg("dim"), fit(&format!("{clock:^width$}"), width)));
-    Screen { lines, rows }
+    Screen { lines, rows, tree }
 }
 
 pub mod tree;

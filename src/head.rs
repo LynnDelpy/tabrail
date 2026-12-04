@@ -5,7 +5,7 @@
 //! clean() changes (it cannot travel through tmux's command strings: drag.rs folds there). The count
 //! goes first (shown whole or not at all), then the name is cut; never the guides, the time, the ▷ or
 //! the +.
-use crate::draw::tree::Lead;
+use crate::draw::tree::{colour, Lead};
 use crate::draw::{fg, fit, rgb};
 use crate::groups::Group;
 use crate::menu::clean;
@@ -38,7 +38,7 @@ pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, 
     let count = if fold && n > 0 { format!("  {n} tab{}", if n == 1 { "" } else { "s" }) } else { String::new() };
     let room = width.saturating_sub(ind + len(&head) + right);
     let count = fit(if len(&count) <= room { &count } else { "" }, room);
-    let tint = tint.strip_prefix('#').map(|h| rgb(48, h)).unwrap_or_default();
+    let tint = band(tint);
     let at = ind + len(&head) + len(&time) + len(&count); // the end's first column, less one
     let span = (!time.is_empty()).then(|| (ind + len(&head) + 1, ind + len(&head) + len(&time)));
     let span = span.or((!start.is_empty()).then_some((at + 2, at + 2)));
@@ -46,6 +46,24 @@ pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, 
     let (text, dim) = (fg("text"), fg("dim"));
     let lead = format!("{}{}", lead.text, " ".repeat(lead.pad));
     (format!("{lead}{tint}{text}\x1b[1m{head}{}{time}{text}{count}{dim}{end}\x1b[0m", fg(kind)), span, plus)
+}
+
+/// A header `row` drew for a group of `tint`, lit: a dragged tab would land in that group (ghost.rs).
+/// Its band in its guides' colour (tree.rs), brighter than the tint, dim for a group without one; all
+/// on it in dark #1e1e2e: the name, the time, the count, the ▷ and the +.
+pub fn lit(line: &str, tint: &str) -> String {
+    let (fore, dark) = ("\x1b[38;2;", rgb(38, "1e1e2e"));
+    let start = format!("{}{}\x1b[1m", band(tint), fg("text")); // at the fold arrow, after the guides
+    let Some(at) = line.find(&start) else { return line.into() };
+    let mut parts = line[at + start.len()..].split(fore); // each further colour, up to its m
+    let rest = parts.next().unwrap_or_default().to_string();
+    let rest = parts.fold(rest, |r, p| r + &dark + p.split_once('m').map_or("", |(_, after)| after));
+    format!("{}{}{dark}\x1b[1m{rest}", &line[..at], colour(tint, 48))
+}
+
+/// The tint band behind a header from its fold arrow: none without a tint.
+fn band(tint: &str) -> String {
+    tint.strip_prefix('#').map(|h| rgb(48, h)).unwrap_or_default()
 }
 
 #[cfg(test)]

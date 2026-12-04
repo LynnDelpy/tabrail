@@ -1,0 +1,77 @@
+//! A frame of the sidebar: what tmux reports (the tabs, the fold state, the size, whether a drag from
+//! a sidebar is still going) and the screen drawn from it (draw.rs), its menus written (menu.rs). It
+//! is kept until the next one: a drag's ghost (ghost.rs) is drawn from it alone.
+use crate::control::Tmux;
+use crate::draw::{self, Screen};
+use crate::groups::{self, Group};
+use crate::menu::{self, Place};
+use crate::model::{self, Tab};
+use crate::shown::Wake;
+use crate::{timer, width};
+use std::collections::HashSet;
+use std::time::{SystemTime, UNIX_EPOCH};
+use std::{fs, path::PathBuf};
+
+pub struct Frame {
+    pub tabs: Vec<Tab>,
+    pub groups: Vec<Group>,
+    pub folded: HashSet<String>,
+    pub screen: Screen,
+    pub size: (usize, usize),
+    pub now: i64,
+    // @sidebar_drag reads 1: a drag from a sidebar is going and has not been seen outside it. Any
+    // other value (out, or unset once a release or another press was handled) ends it (turn.rs)
+    pub held: bool,
+}
+
+/// Where the frames come from: the sidebar's pane and what it asks tmux.
+pub struct Source<'a> {
+    pub pane: &'a str,
+    pub list: String,  // the list-panes command for the tabs
+    pub conf: PathBuf, // the groups file when @tabrail_groups names none
+    pub place: Place<'a>,
+    pub menus: menu::Files,
+    pub keep: width::Width, // one width for every tab's sidebar
+}
+
+/// What one `display -p` reports, before width::FORMAT's fields: the clock, the folds, the width, the
+/// height, the groups file and the drag mark.
+const HEAD: &str = "%H:%M  %a %d.%m.\t#{@sidebar_fold}\t#{pane_width}\t#{pane_height}\t\
+                    #{@tabrail_groups}\t#{@sidebar_drag}";
+const MARK: usize = 5; // h[MARK] is the drag mark, h[MARK + 1..] width.rs's fields
+// A field added to either string without moving MARK would hand width.rs the mark and switch every
+// drag off, with every unit test still green: these two counts must hold.
+const _: () = assert!(fields(HEAD) == MARK + 1 && fields(width::FORMAT) == width::FIELDS);
+
+/// How many tab-separated fields `f` names.
+const fn fields(f: &str) -> usize {
+    let (b, mut i, mut n) = (f.as_bytes(), 0, 1);
+    while i < b.len() {
+        n += (b[i] == b'\t') as usize;
+        i += 1;
+    }
+    n
+}
+
+impl Source<'_> {
+    /// A new frame from tmux; none to draw if the sidebar was resized, or is hidden and only its tab's
+    /// layout changed.
+    pub fn ask(&mut self, t: &mut Tmux, wake: Wake) -> Option<Frame> {
+        let head = t.ask(&format!("display -p -t {} '{HEAD}\t{}'", self.pane, width::FORMAT));
+        let h: Vec<&str> = head.first().map(|l| l.split('\t').collect()).unwrap_or_default();
+        let folded: HashSet<String> = h.get(1).unwrap_or(&"").split('|').map(str::to_string).collect();
+        let size: (usize, usize) = (h.get(2).and_then(|v| v.parse().ok()).unwrap_or(26),
+                                    h.get(3).and_then(|v| v.parse().ok()).unwrap_or(40));
+        if self.keep.keep(t, self.pane, size.0, h.get(MARK + 1..).unwrap_or_default()) || wake == Wake::Layout {
+            return None;
+        }
+        let tabs = model::tabs(&t.ask(&self.list));
+        let conf = h.get(4).filter(|p| !p.is_empty()).map(PathBuf::from).unwrap_or(self.conf.clone());
+        let groups = groups::read(&fs::read_to_string(conf).unwrap_or_default());
+        let timers = timer::Timers::read(); // every redraw: tabrail-timer changes it from any sidebar
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+        let screen = draw::screen(&tabs, &groups, &folded, &timers, h.first().unwrap_or(&""), size, now);
+        self.menus.write(size.1, &screen.rows, &tabs, &folded, &timers, &self.place);
+        Some(Frame { tabs, groups, folded, screen, size, now, held: h.get(MARK) == Some(&"1") })
+    }
+}

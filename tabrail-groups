@@ -58,14 +58,15 @@ rename_group() {
   refresh
 }
 
-[[ $1 == nest && $# -lt 3 ]] && set --   # nest without its PARENT (or ''): usage
+[[ $1 == nest && $# -lt 3 ]] && set --        # nest without its PARENT (or ''): usage
+[[ $1 == place && $# -lt 4 ]] && set --       # place without its PARENT and BEFORE (or ''): usage
 case $1 in
   tree) tree ;;
   folder) folder "$2" ;;
   rename-group) shift; rename_group "$@" ;;
   new-group) shift; new_group "$@" ;;
-  move-group|nest) move_group "$@" ;;
+  move-group|nest|place) move_group "$@" ;;
   *) echo "usage: tabrail-groups tree | folder GROUP | rename-group OLD NEW | new-group NAME TARGET [PARENT] |" \
-          "move-group SRC ONTO | nest SRC PARENT|''" >&2
+          "move-group SRC ONTO | nest SRC PARENT|'' | place SRC PARENT|'' BEFORE|''" >&2
      exit 2 ;;
 esac

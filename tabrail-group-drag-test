@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Tests for dragging a group with its ghost (ghost/group.rs, ghost/level.rs, drag/group.rs;
+# tabrail-groups place) on throwaway tmux servers (tabrail-test-lib) with real SGR presses, moves and
+# releases, the groups file a symlink to a temp file, every command the sidebars send logged by a tmux
+# first in PATH: into the folded group above or after it by the pointer's column, out to top level,
+# one level out, each with the file diff the drop leaves and the link and mode kept, and 50 moves
+# without a command to tmux; a whole tree, the top blank row, before Default, a row with no level,
+# let go at its start and let go in the next pane: tabrail-group-drag-test-tree, sourced by it. One
+# line per check, exits 1 if one failed.
+L=groupdrag
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+mkdir "$T/bin"; real=$(command -v tmux)
+printf '#!/usr/bin/env bash\n[[ $1 == -C ]] && { tee -a %q | %q "$@"; exit; }\nexec %q "$@"\n' "$T/ctl" "$real" "$real" \
+  > "$T/bin/tmux"; chmod +x "$T/bin/tmux"; PATH=$T/bin:$PATH   # the sidebars' control connections: logged
+mkdir "$T/real"; F=$T/real/groups.conf
+b=("Kunden #4f4821 ✚" "  EDK #5e3f53 ✚" "  Winterthur #415960 ✚" "  Biel #604b49 ✚" "  Köniz #402f42 ✚"
+   "    New #2f364f ✚" "    Bern #3e4b6b ✚" "  St.Gallen #5e5862 ✚" "4tw #2a383b ●")
+printf '%s\n' "${b[@]}" > "$F"; chmod 640 "$F"; ln -s "$F" "$T/groups.conf"
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+echo "set -g @tabrail_groups '$T/groups.conf'" >> "$T/conf"
+names=(home edk w b kz n r sg tw) groups=(Default EDK Winterthur Biel Köniz New Bern St.Gallen 4tw)
+inner; t rename-window -t main:1 home; for n in "${names[@]:1}"; do t new-window -d -n "$n" -c "$T/work"; done
+t new -d -s two -n x -c "$T/work"
+o -f /dev/null new -d -s o -x 160 -y 46 "TMUX= tmux -L tabrail-$L attach -t main; sleep 600"
+o set -g status off; o new-window -d "TMUX= tmux -L tabrail-$L attach -t two; sleep 600"; settle 3
+for _ in {1..50}; do t list-windows -a -F '#{?#{@group},,x}' | grep -q x || break; sleep 0.2; done   # ensure's group
+for i in "${!names[@]}"; do t set -w -t "main:${names[i]}" @group "${groups[i]}"; done
+t set -w -t two:x @group Köniz
+[[ -n $(side main:1) && -n $(side two) ]] || { echo "FAIL no sidebar on the test server"; exit 1; }
+nf=$''   # head.rs START
+raw() { t capture-pane -p ${2:+-e} -t "$(side "${1:-main:1}")" | head -n -1; }   # the sidebar's rows, no clock
+line() { raw main:1 "$2" | sed -n "$1p"; }
+bar() { raw "$1" | sed "s/ *$nf\( +\)\{0,1\}$//" | tr '\n' '|' | sed 's/|*$//'; }   # a sidebar's rows, no ▷ +
+y() { raw | grep -n -m1 -E -- "$1" | cut -d: -f1; }                        # the row matching ERE
+sgr() { o send-keys -t o:0 -l $'\e[<'"$1;$2;$3$4"; sleep 0.05; }           # BUTTON COL ROW M|m
+ran() { grep -c -E "^(run-shell|set -g @sidebar_fold)" "$T/ctl"; }         # the drops and fold clicks so far
+asked() { grep -c -F -- "-t $(side main:1) '" "$T/ctl"; }                  # this sidebar's own frame queries
+quiet() { grep -c -vE '^(display -p|list-panes)' "$T/ctl"; }   # every line but a frame query: the other
+# sidebars of both sessions keep asking for theirs once a second, so only these two counts hold still
+grab() { pre=$(raw) was=$(ran); sgr 0 5 "$(y "$1")" M; settle 0.5; }       # press on the header matching ERE
+mv() { sgr 32 "$2" "$1" M; settle 0.5; }                                   # the pointer to ROW COL
+up() { sgr 0 "$2" "$1" m; settle; }                                        # let go on ROW COL
+park() { mv 1 3; }   # the ghost on the top blank row: every row below it is one off the list without it,
+# so the pointer row that puts the ghost right under a row is that row as it shows now
+want() { local i; for i; do if [[ $i == [0-9] ]]; then echo "${b[i]}"; else echo "$i"; fi; done > "$T/want"; }
+is() { want "$@"; cmp -s "$T/want" "$F"; }                                 # the file holds these lines
+same() { is 0 1 2 3 4 5 6 7 8; }                                          # as it started
+safe() { [[ -L $T/groups.conf && $(stat -c %a "$F") == 640 && -z $(ls "$T/real" | grep new) ]]; }
+got() { grep -v '^#' "$F" | awk '{ print $1 }' | tr '\n' ' '; }            # the names in file order
+declare -A SEEN   # the screen each reset draws: the press must land on it, as the release does
+drawn() { local i; for i in {1..40}; do [[ $(bar) == "$1" ]] && return; sleep 0.2; done; }
+reset() { printf '%s\n' "${b[@]}" > "$F"; t set -g @sidebar_fold "${1:-}"; t set-buffer -b sidebar-refresh x
+  local k=${1:-none}; [[ -n ${SEEN[$k]} ]] && drawn "${SEEN[$k]}" || { settle; SEEN[$k]=$(bar); }; }
+
+reset Winterthur; w=$(y '▸ Winterthur')   # Biel's own row is the row right under folded Winterthur
+grab '[▾▸] Biel'; park; mv $((w + 1)) 6
+check "Into folded: the ghost under Winterthur, folded to its header with its guides ($(line $((w+1))))" \
+  '[[ $(line $((w + 1))) == "│ └ ▸ Biel  1 tab" ]]'
+check "Into folded: Winterthur's header lit, its band in its guides' colour" \
+  '[[ $(line "$w" -e) == *"48;2;135;185;200m"* && $(line 2 -e) != *"48;2;200;182;83m"* ]]'
+n="$(asked):$(quiet)"; for _ in {1..25}; do sgr 32 6 $((w + 2)) M; sgr 32 6 $((w + 1)) M; done; settle
+check "50 moves in one group drag: this sidebar asks tmux nothing, and no command runs ($n → $(asked):$(quiet))" \
+  '[[ "$(asked):$(quiet)" == "$n" ]]'
+up $((w + 1)) 6
+check "Into folded: '    Biel' right after Winterthur's line, nothing else ($(got))" \
+  'is 0 1 2 "    Biel #604b49 ✚" 4 5 6 7 8 && safe'
+reset Winterthur; grab '[▾▸] Biel'; park; mv $((w + 1)) 3
+check "After: left of that arrow the ghost is Kunden's child, Winterthur not lit ($(line $((w+1))))" \
+  '[[ $(line $((w + 1))) == "├ ▸ Biel  1 tab" && $(line "$w" -e) != *"48;2;135;185;200m"* ]]'
+up $((w + 1)) 3
+check "After: right after Winterthur is where Biel is: file identical, the writer not run" 'same && [[ $(ran) == "$was" ]]'
+reset; grab '[▾▸] Biel'; park; r=$(y '[ │]sg$'); mv "$r" 1; up "$r" 1
+check "Out to top: Biel let go under St.Gallen's tab at column 0: top level after Kunden's tree ($(got))" \
+  'is 0 1 2 4 5 6 7 "Biel #604b49 ✚" 8 && safe'
+reset; grab '[▾▸] New'; park; r=$(y '[ │]r$'); mv "$r" 3; up "$r" 3
+check "Out one level: New let go under Bern's tab at column 2: Kunden's subgroup after Köniz ($(got))" \
+  'is 0 1 2 3 4 6 "  New #2f364f ✚" 7 8 && safe'
+source "$R/tabrail-group-drag-test-tree"
+exit $((fails > 0))

@@ -2,11 +2,10 @@
 //! same group's row folds or unfolds it, both on its time or the ▷ a row without one has (the columns
 //! draw reports) stops or starts its timer (tabrail-timer toggle), both on its + opens the name field
 //! for a new subgroup of it (tabrail-name sub: this sidebar's control client has no screen for the
-//! popup, so tabrail-name finds the terminal showing its tab by its pane). A tab moved off its row
-//! shows its ghost where it would land (ghost.rs) and goes there when let go (tab.rs); let go at its
-//! own place, nothing. A group's row let go over another row moves the group with its tree in the
-//! groups file, nested into a group or among its siblings (group.rs). Nothing switches before the
-//! release: the release must reach this same sidebar, which only the current tab shows.
+//! popup, so tabrail-name finds the terminal showing its tab by its pane). A tab or a group moved off
+//! its row shows its ghost where it would land (ghost.rs) and goes there when let go (tab.rs, a
+//! group's tree in the groups file: group.rs); let go at its own place, nothing. Nothing switches
+//! before the release: the release must reach this same sidebar, which only the current tab shows.
 use crate::draw::Row;
 use crate::ghost::Spot;
 use crate::groups::Group;
@@ -25,12 +24,15 @@ pub struct Drag {
     pub col: usize,
     pub what: Row,
     pub at: Option<usize>,
+    pub x: usize, // the pointer's column, the press's until it moves: a dragged group's level
     pub spot: Option<Spot>,
 }
 
 impl Drag {
-    /// The pointer is on `row`: from its first move off the pressed row, the ghost follows it.
-    pub fn to(&mut self, row: usize) {
+    /// The pointer is on `row`, column `col`: from its first move off the pressed row the ghost
+    /// follows it, and the column picks a dragged group's level (ghost/level.rs).
+    pub fn to(&mut self, row: usize, col: usize) {
+        self.x = col;
         if self.at.is_some() || row != self.row {
             self.at = Some(row);
         }
@@ -47,17 +49,20 @@ pub fn left(click: &Click, row: Option<&Row>, tabs: &[Tab], groups: &[Group], fo
     if !click.release {
         *drag = match row {
             Some(r @ (Row::Tab(_) | Row::Group(..))) =>
-                Some(Drag { row: click.row, col: click.col, what: r.clone(), at: None, spot: None }),
+                Some(Drag { row: click.row, col: click.col, what: r.clone(), at: None, x: click.col, spot: None }),
             _ => None,
         };
         return vec![];
     }
     let on = |col: usize, time: Option<(usize, usize)>| time.is_some_and(|(a, b)| (a..=b).contains(&col));
     let same = |name: &str| matches!(row, Some(Row::Group(g, ..)) if g == name); // the pressed group's row
-    let Some(Drag { row: from, col, what, at, spot }) = drag.take() else { return vec![] };
+    // every field named, so that one added later is not swallowed here: x is the ghost's, not a click's
+    let Some(Drag { row: from, col, what, at, x: _, spot }) = drag.take() else { return vec![] };
     match what {
         Row::Tab(src) if at.is_some() => tab::drop(&src, spot.as_ref(), tabs),
         Row::Tab(src) => vec![format!("select-window -t {src}")],
+        // moved off its row: where the ghost stood, its own place and Default sending nothing
+        Row::Group(src, ..) if at.is_some() => group::drop(&src, spot.as_ref(), groups, p.grouper),
         // both on the time or ▷ as it was at the press; a name clean() changes folds, as its menu has no
         // timer items (the cleaned name would key another group's timer); tabrail-timer redraws all
         Row::Group(src, time, _) if from == click.row && on(col, time) && on(click.col, time) && clean(&src) == src =>
@@ -66,8 +71,7 @@ pub fn left(click: &Click, row: Option<&Row>, tabs: &[Tab], groups: &[Group], fo
         // changes); no CLIENT: tabrail-name finds the terminal by the pane, %12 written p12
         Row::Group(src, _, Some(plus)) if from == click.row && col == plus && click.col == plus && same(&src) =>
             vec![format!("run-shell -b \"{} sub '{src}' '' '' {}\"", p.namer, p.pane.replace('%', "p"))],
-        Row::Group(src, ..) if from == click.row => fold(&src, folded),
-        Row::Group(src, ..) => group::drop_on(&src, (row, click.col), tabs, groups, p.grouper),
+        Row::Group(src, ..) => fold(&src, folded), // no ghost: the press never left its row
         Row::Nothing => vec![],
     }
 }
@@ -81,7 +85,7 @@ fn fold(name: &str, folded: &HashSet<String>) -> Vec<String> {
     vec![format!("set -g @sidebar_fold '{}'", f.join("|")), REFRESH.into()]
 }
 
-mod group;
+pub mod group;
 pub mod tab;
 #[cfg(test)]
 mod tests;

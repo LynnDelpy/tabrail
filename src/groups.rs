@@ -3,7 +3,7 @@
 //! columns or more (name, tint, icon, folders; the icon is not read). A group's parent is the nearest
 //! group line above it with less leading whitespace (a space or a tab counts one each), so an indented
 //! line with none above is top-level. The one reader of the tree on this side: draw.rs walks it,
-//! drag.rs finds by it where a dragged group goes.
+//! ghost.rs finds by it the levels a dragged group may land at.
 use std::ops::Range;
 
 pub struct Group {
@@ -49,20 +49,13 @@ pub fn parent(groups: &[Group], i: usize) -> Option<usize> {
     (0..i).rev().find(|&j| groups[j].depth < groups[i].depth)
 }
 
-/// `of` or its ancestor that is a sibling of `src` (has its parent: top-level groups and Default are
-/// siblings); none if there is none or that is `src` itself, `of` being in `src`'s tree.
-pub fn sibling<'a>(groups: &'a [Group], src: &str, of: &str) -> Option<&'a str> {
-    let (s, mut i) = (find(groups, src)?, find(groups, of)?);
-    while parent(groups, i) != parent(groups, s) {
+/// Group `i` itself, if it is as deep as `depth`, else its ancestor at that depth; none for an `i`
+/// shallower than `depth` (a dragged group's level comes from one of these: ghost/level.rs).
+pub fn ancestor(groups: &[Group], mut i: usize, depth: usize) -> Option<usize> {
+    while groups[i].depth > depth {
         i = parent(groups, i)?;
     }
-    (i != s).then(|| groups[i].name.as_str())
-}
-
-/// Whether `src` may become a subgroup of `into`: neither is Default, `into` is not in `src`'s tree.
-pub fn nests(groups: &[Group], src: &str, into: &str) -> bool {
-    let (Some(s), Some(i)) = (find(groups, src), find(groups, into)) else { return false };
-    src != "Default" && into != "Default" && !(s..subtree(groups, s).end).contains(&i)
+    (groups[i].depth == depth).then_some(i)
 }
 
 #[cfg(test)]

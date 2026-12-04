@@ -67,7 +67,7 @@ impl Loop<'_> {
                 (self.menu_open, sent) = (Some(Instant::now()), true);
             } else if !click.right {
                 if let Some(d) = self.drag.as_mut().filter(|_| click.motion || click.release) {
-                    d.to(click.row);
+                    d.to(click.row, click.col);
                     if click.release {
                         ghost::place(f, d); // where it lands: the spot at the release's row
                     }

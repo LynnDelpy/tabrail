@@ -1,5 +1,6 @@
 //! drag.rs: a left press and release on a group's row, on its time or ▷ (head.rs's columns) or beside
-//! it; its + in plus.rs, a group let go over another row in tree.rs, a move between both in moves.rs.
+//! it; its + in plus.rs, a group let go where its ghost stood in tree.rs, a move between both in
+//! moves.rs.
 use super::{left, Drag};
 use crate::draw::Row;
 use crate::{draw::tree::Lead, groups::{read, Group}, head};
@@ -84,14 +85,6 @@ fn the_columns_count_as_at_the_press() {
     let mut drag = None;
     assert!(send(&mut drag, (11, 4), &group("Website", false, None), false, &none).is_empty());
     assert_eq!(send(&mut drag, (11, 4), &group("Infra", false, Some("▶ 12m")), true, &none), folds(false));
-}
-
-#[test]
-fn a_drag_from_the_time_moves_the_group() {
-    let (mut drag, none) = (None, HashSet::new());
-    assert!(send(&mut drag, (12, 4), &group("Website", false, Some("▶ 12m")), false, &none).is_empty());
-    let cmds = send(&mut drag, (2, 9), &group("Infra", false, Some("▶ 3m")), true, &none); // left of its name
-    assert_eq!(cmds, ["run-shell -b '/t/tabrail-groups move-group \"Website\" \"Infra\"'"]);
 }
 
 mod moves;

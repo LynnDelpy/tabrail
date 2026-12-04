@@ -1,8 +1,10 @@
 //! drag.rs: a left press and release on a group's + (head.rs's column, 25 at width 26) opens the name
 //! field for a subgroup of it; beside it, off it or with another group's row by the release, as before;
 //! let go on another group's row, a group drag.
+use super::tree::off;
 use super::{click, folds, group, send};
 use crate::draw::Row;
+use crate::ghost::Spot;
 use std::collections::HashSet;
 
 const SUB: &str = "run-shell -b \"/t/tabrail-name sub 'Website' '' '' p1\"";
@@ -29,13 +31,14 @@ fn beside_or_off_the_plus_folds() {
 }
 
 #[test]
-fn a_drag_from_the_plus_nests_or_moves_the_group() {
+fn a_drag_from_the_plus_moves_the_group_to_where_its_ghost_stood() {
     let none = HashSet::new();
-    for (up, verb) in [(25, "nest"), (5, "nest"), (2, "move-group")] { // on Infra's + or name, left of the name
+    for up in [25, 5, 2] { // the release anywhere on Infra's row: the ghost's spot, not the column here
         let mut drag = None;
         assert!(send(&mut drag, (25, 4), &group("Website", false, None), false, &none).is_empty());
+        off(&mut drag, Spot::Tree(Some("Infra".into()), None));
         let cmds = send(&mut drag, (up, 9), &group("Infra", false, None), true, &none);
-        assert_eq!(cmds, [format!("run-shell -b '/t/tabrail-groups {verb} \"Website\" \"Infra\"'")], "{up}");
+        assert_eq!(cmds, ["run-shell -b '/t/tabrail-groups place \"Website\" \"Infra\" \"\"'"], "{up}");
     }
 }
 

@@ -2,7 +2,8 @@
 title: 'Drag a group with a ghost, level by column'
 type: 'feature'
 created: '2026-12-03'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: 'bc930d441a115e4b1762e1133da9227670fcc438'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -56,13 +57,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/ghost.rs` -- groups: folded-header ghost with the receiving guides, valid levels from A and B, column pick, lit header -- CAP-2, CAP-3
-- [ ] `src/drag.rs`, `src/drag/group.rs` -- release runs the writer with the spot; same spot as the start: nothing -- CAP-4, CAP-5
-- [ ] `tabrail-groups-move`, `tabrail-groups` -- the place verb: SRC's tree into PARENT (or top level) before BEFORE (or last, never after Default) -- CAP-4
-- [ ] `src/groups.rs` -- drop helpers left unused
-- [ ] `src/ghost/tests.rs` -- the matrix's levels and spots on built screens
-- [ ] `tabrail-group-drag-test` (new) -- the matrix through SGR press, motion and release, file `diff` per move, link and mode kept; `tabrail-tree-drag-test` keeps its writer checks
-- [ ] `README.md` -- group drag text
+- [x] `src/ghost.rs` -- groups: folded-header ghost with the receiving guides, valid levels from A and B, column pick, lit header (in `ghost/group.rs` and `ghost/level.rs`, with the tab half moved to `ghost/tab.rs`: the 100-line budget) -- CAP-2, CAP-3
+- [x] `src/drag.rs`, `src/drag/group.rs` -- release runs the writer with the spot; same spot as the start: nothing -- CAP-4, CAP-5
+- [x] `tabrail-groups-move`, `tabrail-groups` -- the place verb: SRC's tree into PARENT (or top level) before BEFORE (or last, never after Default) -- CAP-4
+- [x] `src/groups.rs` -- drop helpers left unused
+- [x] `src/ghost/tests/tree.rs` -- the matrix's levels and spots on built screens
+- [x] `tabrail-group-drag-test` (new, with `-tree` sourced by it) -- the matrix through SGR press, motion and release, file `diff` per move, link and mode kept; `tabrail-tree-drag-test` keeps its writer checks
+- [x] `README.md` -- group drag text
 
 **Acceptance Criteria:**
 - Given a groups file that is a symlink with mode 640, when any drop lands, then it is still a link and the target keeps mode 640.

@@ -28,7 +28,7 @@ fn frame_of(tree: &str, folded: &[&str]) -> Frame {
     }).collect();
     let (groups, folded) = (read(tree), folded.iter().map(|s| s.to_string()).collect());
     let screen = draw::screen(&tabs, &groups, &folded, &Timers::parse(""), "", (32, 30), 0);
-    Frame { tabs, groups, folded, screen, size: (32, 30), now: 0, held: true }
+    Frame { tabs, groups, folded, screen, size: (32, 30), now: 0, timers: Timers::parse(""), held: true }
 }
 
 /// `line` as it shows, a header's ▷ and + and the blanks at the right end left out.
@@ -42,10 +42,10 @@ fn text(line: &str) -> String {
 /// the lines last drawn, as turn.rs draws and lets go, and the commands the release sends.
 fn drag(f: &Frame, src: &str, path: &[usize]) -> (Vec<String>, Vec<String>) {
     let from = f.screen.rows.iter().position(|r| matches!(r, Row::Tab(id) if id == src)).unwrap();
-    let mut d = Some(Drag { row: from, col: 5, what: Row::Tab(src.into()), at: None, spot: None });
+    let mut d = Some(Drag { row: from, col: 5, what: Row::Tab(src.into()), at: None, x: 5, spot: None });
     let mut lines = f.screen.lines.clone();
     for &y in path {
-        d.as_mut().unwrap().to(y);
+        d.as_mut().unwrap().to(y, 5);
         lines = screen(f, d.as_mut().unwrap()).map_or(f.screen.lines.clone(), |s| s.0);
     }
     let up = *path.last().unwrap_or(&from);
@@ -96,3 +96,4 @@ fn under_a_header_first_in_it_folded_last_without_tabs_its_name_only() {
 
 mod home;
 mod order;
+mod tree;

@@ -61,14 +61,14 @@ fn drawn_twice_the_row_grabbed_goes_the_ghost_under_the_header_above_it() {
     let rows = |pick: fn(&Row) -> bool| f.screen.rows.iter().enumerate().filter(|(_, r)| pick(r)).map(|(i, _)| i).collect::<Vec<_>>();
     let (tab, heads) = (rows(|r| matches!(r, Row::Tab(id) if id == "@10")), rows(|r| matches!(r, Row::Group(g, ..) if g == "Default")));
     // its second row grabbed, under Kunden's header: the first stays
-    let mut d = Drag { row: tab[1], col: 5, what: Row::Tab("@10".into()), at: Some(3), spot: None };
+    let mut d = Drag { row: tab[1], col: 5, what: Row::Tab("@10".into()), at: Some(3), x: 5, spot: None };
     let lines: Vec<String> = screen(&f, &mut d).unwrap().0.iter().map(|l| text(l)).collect();
     let mut want: Vec<String> = f.screen.lines.iter().map(|l| text(l)).collect();
     want.remove(tab[1] - 1);
     want.insert(2, "│  h".into());
     assert_eq!(lines, want);
     // Zug's tab (row 17, above both) under the second header: there, that header lit, not the first
-    let mut d = Drag { row: 17, col: 5, what: Row::Tab("@8".into()), at: Some(heads[1]), spot: None };
+    let mut d = Drag { row: 17, col: 5, what: Row::Tab("@8".into()), at: Some(heads[1]), x: 5, spot: None };
     let lines = screen(&f, &mut d).unwrap().0;
     assert_eq!((text(&lines[heads[1] - 1]), d.spot), ("   z".into(), Some(Spot::First("Default".into()))));
     assert!(lines[heads[1] - 2].contains(DARK) && !lines[heads[0] - 2].contains(DARK));

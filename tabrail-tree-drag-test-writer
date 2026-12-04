@@ -1,17 +1,24 @@
 # shellcheck shell=bash
 # Sourced by tabrail-tree-drag-test on its server: tabrail-groups alone, called as the sidebar calls
-# it, with no drag involved -- what it refuses (a non-sibling, Default, its own tree, a missing group),
-# a comment and a blank line moving with a tree, and files indented by hand.
+# it, with no drag involved -- what move-group, nest and place refuse (a non-sibling, Default, its own
+# tree, a missing group, a BEFORE of another parent), a comment and a blank line moving with a tree,
+# and files indented by hand.
 tg() { t has-session 2>/dev/null || return 1; TMUX="$(sock),0,0" "$R/tabrail-groups" "$@"; }   # as the sidebar calls it
 tree() { tg tree | cut -f1,2 | tr '\t\n' ' |'; }
 reset; for a in "move-group Köniz 4tw" "move-group Default egov" "move-group egov egov" "move-group 4tw Nope" \
                 "nest egov Archiv" "nest egov egov" "nest 4tw Default" "nest Default egov" "nest Nope egov"; do tg $a; done
 check "the writer alone: a non-sibling, Default, its own tree, a missing group: identical" 'is 0 1 2 3 4 5 6 7 8 9 && safe'
+reset; tg place Köniz Default ''; tg place Default '' ''; tg place egov Archiv ''; tg place egov '' Archiv
+tg place Nope '' ''; tg place 4tw Nope ''; tg place 4tw '' Nope; tg place Köniz egov Archiv
+check "place alone: into Default, Default itself, its own tree, a missing or another parent's BEFORE: identical" \
+  'is 0 1 2 3 4 5 6 7 8 9 && safe'
 c=("egov #1 ★" "  St.Gallen #2 ✚" "  # customers" "" "  Köniz #3 ▲" "4tw #4 ●")   # a comment, a blank line inside
+printf "%s\n" "${c[5]}" "  egov #1 ★" "    St.Gallen #2 ✚" "${c[2]}" "" "    Köniz #3 ▲" > "$T/n"
 printf '%s\n' "${c[@]}" > "$F"; tg move-group egov 4tw; printf '%s\n' "${c[5]}" "${c[@]:0:5}" > "$T/m"; cmp -s "$T/m" "$F"; m=$?
-printf '%s\n' "${c[@]}" > "$F"; tg nest egov 4tw
-check "a comment and a blank line in egov's tree move with it: below 4tw (move-group), under it (nest)" \
-  '(( m == 0 )) && cmp -s "$F" <(printf "%s\n" "${c[5]}" "  egov #1 ★" "    St.Gallen #2 ✚" "${c[2]}" "" "    Köniz #3 ▲")'
+printf '%s\n' "${c[@]}" > "$F"; tg nest egov 4tw; cmp -s "$F" "$T/n"; n=$?
+printf '%s\n' "${c[@]}" > "$F"; tg place egov 4tw ''
+check "a comment and a blank line in egov's tree move with it: below 4tw (move-group), under it (nest, place)" \
+  '(( m == 0 && n == 0 )) && cmp -s "$F" "$T/n"'
 printf '%s\n' "a #1 x" "    b #2 x" "    c #3 x" "        d #4 x" > "$F"; tg move-group c b; t1=$(tree); l1=$(sed -n 2p "$F")
 printf '%s\n' "a #1 x" $'\tx #2 x' $'\tb #2 x' $'\tc #3 x' $'\t\td #4 x' > "$F"; tg move-group c b; t2=$(tree); l2=$(sed -n 3p "$F")
 check "indented by hand, c above b: 4 spaces kept below a's 4-space child, 1 below a tab one, all a's ($t1 $t2)" \

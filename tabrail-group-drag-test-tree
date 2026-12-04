@@ -1,0 +1,45 @@
+# shellcheck shell=bash
+# Sourced by tabrail-group-drag-test on its servers (its helpers, its tree): a group's whole tree
+# moving with it, the top blank row, last before Default, a row offering no level, let go at its
+# start and let go outside the sidebar, every sidebar of both sessions after a drop, a click folding.
+reset; grab '[▾▸] Köniz'; mv 1 1
+check "First: the ghost at the top blank row, Köniz folded to its header with its 3 tabs ($(line 1))" \
+  '[[ $(line 1) == "▸ Köniz  3 tabs" ]]'
+up 1 1
+check "First: Köniz's tree is the first lines of the file, re-indented ($(got))" \
+  'is "Köniz #402f42 ✚" "  New #2f364f ✚" "  Bern #3e4b6b ✚" 0 1 2 3 7 8 && safe'
+for i in 1 edk tw; do
+  t select-window -t "main:$i"; settle 1.2
+  check "First: main:$i's sidebar shows Köniz first at top level" \
+    '[[ $(bar "main:$i") == "|▾ Köniz|"*"|├ ▾ New|"*"|└ ▾ Bern|"*"|▾ Kunden|"* ]]'
+done
+t select-window -t main:1; settle
+check "First: session two's sidebar shows it too ($(bar two))" '[[ $(bar two) == "|▾ Köniz| ❯ x" ]]'
+reset; grab '[▾▸] Kunden'; park; r=$(y '[▾▸] Default'); mv $((r - 1)) 1
+check "Before Default: the ghost on the blank row above Default's header ($(line $((r - 1))))" \
+  '[[ $(line $((r - 1))) == "▸ Kunden  7 tabs" ]]'
+up $((r - 1)) 1
+check "Before Default: Kunden's tree after the last top-level tree, before Default ($(got))" \
+  'is 8 0 1 2 3 4 5 6 7 && safe'
+reset; grab '[▾▸] Köniz'; park; r=$(y '[ │]sg$'); mv "$r" 3
+check "Tree: the ghost after St.Gallen at Kunden's level, its tree gone from the list" \
+  '[[ $(line "$r") == "└ ▸ Köniz  3 tabs" && -z $(y "[▾▸] New") ]]'
+up "$r" 3
+check "Tree: Köniz, New and Bern move together, last in Kunden ($(got))" 'is 0 1 2 3 7 4 5 6 8 && safe'
+reset; grab '[▾▸] Biel'; park; r=$(y '[ │]sg$'); mv "$r" 3; d=$(y '❯ home'); mv "$d" 3
+check "No level: on Default's tab row the ghost stays where it stood ($(line "$r"))" \
+  '[[ $(line "$r") == "└ ▸ Biel  1 tab" ]]'
+up "$d" 3
+check "No level: let go there, Biel lands where the ghost stood ($(got))" 'is 0 1 2 4 5 6 7 3 8 && safe'
+reset; grab '[▾▸] Biel'; park; h=$(y '[ │]w$') k=$(y '[▾▸] St.Gallen')   # its own place: under Winterthur's tab
+mv "$k" 3; mv "$h" 3; up "$h" 3
+check "Home: moved away and back to its start, let go: file byte for byte, nothing run, screen as before" \
+  'same && [[ $(ran) == "$was" && $(raw) == "$pre" ]]'
+reset; grab '[▾▸] Biel'; r=$(y '[▾▸] Köniz'); mv "$r" 20; sgr 32 27 "$r" M; sgr 32 40 "$r" M; settle
+gone=$(raw); sgr 0 40 "$r" m; settle
+check "Out: dragged into the next pane and let go there: nothing run, no ghost, no resize ($(t show -gv @sidebar_drag))" \
+  'same && [[ $(ran) == "$was" && $gone == "$pre" && $(raw) == "$pre" ]] && safe &&
+   [[ $(t list-panes -t main:1 -F "#{pane_width}" | xargs) == "26 133" ]]'
+reset; r=$(y '[▾▸] Köniz'); sgr 0 5 "$r" M; sgr 0 5 "$r" m; settle
+check "a press and release on Köniz's header without a move folds it, the file identical" \
+  '[[ $(t show -gv @sidebar_fold) == Köniz ]] && same'

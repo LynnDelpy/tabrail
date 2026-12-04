@@ -12,6 +12,9 @@ reset; tg place Köniz Default ''; tg place Default '' ''; tg place egov Archiv 
 tg place Nope '' ''; tg place 4tw Nope ''; tg place 4tw '' Nope; tg place Köniz egov Archiv
 check "place alone: into Default, Default itself, its own tree, a missing or another parent's BEFORE: identical" \
   'is 0 1 2 3 4 5 6 7 8 9 && safe'
+reset; tg place Notes egov ''   # the parent's subgroups, and the comment after them, stay where they are
+check "place last in a parent that has subgroups: Notes after FMH, one level deeper ($(tree))" \
+  'is 0 1 2 3 4 5 "  Notes     #2a3b2f  ◆" 6 7 8 && safe'
 c=("egov #1 ★" "  St.Gallen #2 ✚" "  # customers" "" "  Köniz #3 ▲" "4tw #4 ●")   # a comment, a blank line inside
 printf "%s\n" "${c[5]}" "  egov #1 ★" "    St.Gallen #2 ✚" "${c[2]}" "" "    Köniz #3 ▲" > "$T/n"
 printf '%s\n' "${c[@]}" > "$F"; tg move-group egov 4tw; printf '%s\n' "${c[5]}" "${c[@]:0:5}" > "$T/m"; cmp -s "$T/m" "$F"; m=$?

@@ -14,10 +14,18 @@ pub fn drop(src: &str, spot: Option<&Spot>, groups: &[Group], grouper: &str) -> 
     let (p, b) = (parent.clone().unwrap_or_default(), before.clone().unwrap_or_default());
     // only names that pass into the quotes unchanged: a cleaned name could match another group
     let plain = |n: &str| clean(n) == n && !n.contains('`');
-    match src != "Default" && groups::find(groups, src).is_some() && [src, &p, &b].iter().all(|n| plain(n)) {
+    let own = [p.as_str(), b.as_str()].iter().any(|n| inside(groups, src, n)); // never into its own tree
+    match src != "Default" && !own && groups::find(groups, src).is_some() && [src, &p, &b].iter().all(|n| plain(n)) {
         true => vec![format!("run-shell -b '{grouper} place \"{src}\" \"{p}\" \"{b}\"'")],
         false => vec![],
     }
+}
+
+/// Whether `n` is `src` itself or one of its subgroups: a tree never moves into itself (the writer
+/// refuses it too, and no ghost shows there, its own rows being no part of the list it stands in).
+fn inside(groups: &[Group], src: &str, n: &str) -> bool {
+    let (Some(s), Some(i)) = (groups::find(groups, src), groups::find(groups, n)) else { return false };
+    (s..groups::subtree(groups, s).end).contains(&i)
 }
 
 /// Where group `src` is: in its parent (None top-level), before its next sibling in the file (None

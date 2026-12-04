@@ -16,7 +16,11 @@
 #   move-group SRC ONTO      SRC's tree goes above ONTO's line if that is higher up, else below ONTO's
 #                            tree; ONTO Default: below the last group line; siblings only
 #   nest SRC PARENT|''       SRC's tree goes below PARENT's tree, one level deeper; '': top-level,
-#                            below the last group line (both: tabrail-groups-move)
+#                            below the last group line
+#   place SRC PARENT|'' BEFORE|''
+#                            SRC's tree goes into PARENT ('': top-level) right before BEFORE's line, a
+#                            group line of that parent, else last in it with '': where a drag's ghost
+#                            stood (all three: tabrail-groups-move)
 # Group lines as src/groups.rs reads them: not a comment (first non-blank character #), 3 fields or
 # more, the first of a name.
 D=$(dirname "$(readlink -f "$0")")

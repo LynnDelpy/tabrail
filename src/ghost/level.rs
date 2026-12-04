@@ -1,9 +1,8 @@
 //! Which levels a row offers a dragged group, and which of them the pointer's column picks
-//! (ghost/group.rs). The ghost row sits between the row above it and the row below it, both in the
-//! list without the dragged tree: deepest one deeper than the group whose header or last own tab is
-//! above (a group there shows after that group's own tabs), shallowest the level of the row below (a
-//! shallower ghost would take that row from its parent), top level where no row follows. Never into
-//! Default, which stays last and holds no subgroups.
+//! (ghost/group.rs). The ghost row sits between the row above it and the row below it, both in the list
+//! without the dragged tree: deepest one deeper than the group whose header or last own tab is above (a
+//! group there shows after that group's own tabs), shallowest the level of the row below (a shallower
+//! ghost would take that row from its parent), top level where no row follows. Never into Default.
 use super::group::{names, within};
 use crate::draw::Row;
 use crate::frame::Frame;
@@ -28,10 +27,10 @@ pub fn levels(f: &Frame, rows: &[Row], at: usize) -> Option<(usize, usize)> {
         _ => 0,
     };
     let deep = match above {
-        Some(Row::Nothing) => return Some((0, 0)), // the top or a blank row: top level only
+        Some(Row::Nothing) if below.is_some() => return Some((0, 0)), // the top or a blank row: top level
         Some(Row::Group(n, ..)) if n != "Default" => depth(n)? + 1,
         Some(Row::Tab(id)) => depth(group_of(f, id).filter(|g| *g != "Default")?)? + 1,
-        _ => return None, // Default's header, or no row above at all
+        _ => return None, // Default's header, no row above at all, or past the list's last row
     };
     (shallow <= deep).then_some((shallow, deep))
 }
@@ -54,12 +53,11 @@ pub fn spot(f: &Frame, rows: &[Row], (at, x): (usize, usize)) -> Option<Spot> {
         None => None,
         Some(d) => {
             let host = match above {
-                Some(Row::Group(n, ..)) => n.clone(),
-                Some(Row::Tab(id)) => group_of(f, id)?.clone(),
+                Some(Row::Group(n, ..)) => n,
+                Some(Row::Tab(id)) => group_of(f, id)?,
                 _ => return None,
             };
-            let i = groups::ancestor(&f.groups, groups::find(&f.groups, &host)?, d)?;
-            Some(f.groups[i].name.clone())
+            Some(f.groups[groups::ancestor(&f.groups, groups::find(&f.groups, host)?, d)?].name.clone())
         }
     };
     Some(Spot::Tree(parent, before))
@@ -71,12 +69,10 @@ pub fn spot(f: &Frame, rows: &[Row], (at, x): (usize, usize)) -> Option<Spot> {
 pub fn row_of(f: &Frame, rows: &[Row], spot: &Spot) -> Option<usize> {
     let Spot::Tree(parent, before) = spot else { return None };
     let head = |name: &str| rows.iter().position(|r| matches!(r, Row::Group(n, ..) if n == name));
-    let Some(p) = parent else {
-        return Some(before.as_deref().and_then(head).or_else(|| head("Default")).unwrap_or(rows.len()));
-    };
-    if let Some(y) = before.as_deref().and_then(head) {
-        return Some(y);
+    if let Some(b) = before {   // the group it goes before: once that is not drawn the spot is stale
+        return head(b);
     }
+    let Some(p) = parent else { return Some(head("Default").unwrap_or(rows.len())) };
     let (i, names) = (head(p)?, names(f, p)?); // last in its parent: right after that parent's tree
     Some(i + 1 + rows[i + 1..].iter().take_while(|r| within(f, &names, r)).count())
 }

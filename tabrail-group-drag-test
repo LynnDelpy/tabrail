@@ -30,6 +30,7 @@ t set -w -t two:x @group Köniz
 nf=$''   # head.rs START
 raw() { t capture-pane -p ${2:+-e} -t "$(side "${1:-main:1}")" | head -n -1; }   # the sidebar's rows, no clock
 line() { raw main:1 "$2" | sed -n "$1p"; }
+full() { t capture-pane -p -t "$(side main:1)"; }                          # the clock's row included
 bar() { raw "$1" | sed "s/ *$nf\( +\)\{0,1\}$//" | tr '\n' '|' | sed 's/|*$//'; }   # a sidebar's rows, no ▷ +
 y() { raw | grep -n -m1 -E -- "$1" | cut -d: -f1; }                        # the row matching ERE
 sgr() { o send-keys -t o:0 -l $'\e[<'"$1;$2;$3$4"; sleep 0.05; }           # BUTTON COL ROW M|m
@@ -40,8 +41,9 @@ quiet() { grep -c -vE '^(display -p|list-panes)' "$T/ctl"; }   # every line but 
 grab() { pre=$(raw) was=$(ran); sgr 0 5 "$(y "$1")" M; settle 0.5; }       # press on the header matching ERE
 mv() { sgr 32 "$2" "$1" M; settle 0.5; }                                   # the pointer to ROW COL
 up() { sgr 0 "$2" "$1" m; settle; }                                        # let go on ROW COL
-park() { mv 1 3; }   # the ghost on the top blank row: every row below it is one off the list without it,
+# the ghost on the top blank row, waited for: every row below it is then one off the list without it,
 # so the pointer row that puts the ghost right under a row is that row as it shows now
+park() { local i; mv 1 3; for i in {1..40}; do [[ $(raw) != "$pre" ]] && return; sleep 0.2; done; }
 want() { local i; for i; do if [[ $i == [0-9] ]]; then echo "${b[i]}"; else echo "$i"; fi; done > "$T/want"; }
 is() { want "$@"; cmp -s "$T/want" "$F"; }                                 # the file holds these lines
 same() { is 0 1 2 3 4 5 6 7 8; }                                          # as it started
@@ -75,5 +77,9 @@ check "Out to top: Biel let go under St.Gallen's tab at column 0: top level afte
 reset; grab '[▾▸] New'; park; r=$(y '[ │]r$'); mv "$r" 3; up "$r" 3
 check "Out one level: New let go under Bern's tab at column 2: Kunden's subgroup after Köniz ($(got))" \
   'is 0 1 2 3 4 6 "  New #2f364f ✚" 7 8 && safe'
+reset; cl=$(full | wc -l); grab '[▾▸] Kunden'; park   # its tree is 17 rows of the 23 the list has
+check "Ghost of a whole tree: the clock keeps the pane's last row, no blank rows under it ($cl → $(full | wc -l))" \
+  '[[ $(full | wc -l) == "$cl" && $(full | tail -1) == *:* ]]'
+up 1 3
 source "$R/tabrail-group-drag-test-tree"
 exit $((fails > 0))

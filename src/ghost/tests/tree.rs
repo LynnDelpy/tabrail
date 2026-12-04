@@ -95,3 +95,5 @@ fn no_level_keeps_the_ghost_and_default_never_moves() {
     assert!(screen(&f, &mut Drag { row: 22, col: 5, what: f.screen.rows[22].clone(), at: Some(3), x: 3, spot: None })
             .is_none(), "and shows no ghost");
 }
+
+mod level;

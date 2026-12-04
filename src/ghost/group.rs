@@ -8,13 +8,14 @@ use crate::drag::group::home;
 use crate::drag::Drag;
 use crate::draw::{tree::{colour, Lead}, Row};
 use crate::frame::Frame;
-use crate::{groups, head};
+use crate::{groups, head, menu::clean};
 
 /// The list without the dragged group's tree (lines and rows as draw.rs makes them, the clock left
 /// out), `d.spot` set from the pointer's row and column in it.
 pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let (Row::Group(src, ..), Some(at)) = (&d.what, d.at) else { return None };
-    let i = groups::find(&f.groups, src).filter(|_| src != "Default")?;
+    // Default never moves, and a name tmux's command strings cannot carry has no drop to promise
+    let i = groups::find(&f.groups, src).filter(|_| src != "Default" && clean(src) == *src && !src.contains('`'))?;
     let end = f.screen.lines.len().checked_sub(1)?; // the clock's line
     let (mut lines, mut rows) = (f.screen.lines[..end].to_vec(), drawn(f).to_vec());
     let names = names(f, src)?;
@@ -26,6 +27,10 @@ pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     lines.drain(from.checked_sub(1)?..from - 1 + n);
     rows.drain(from..from + n);
     let spot = level::spot(f, &rows, (at, d.x));
+    // its own place as the list draws it: let go there, the release writes nothing, also where a
+    // sibling the file holds but no sidebar draws puts the file's own place (home) elsewhere
+    let own = level::spot(f, &rows, (from, 2 * f.groups[i].depth + 1));
+    let spot = if spot.is_some() && spot == own { home(&f.groups, src) } else { spot };
     // one kept from an earlier frame only while its groups are still drawn
     let kept = d.spot.take().filter(|s| level::row_of(f, &rows, s).is_some());
     d.spot = spot.or(kept).or_else(|| home(&f.groups, src));
@@ -55,6 +60,7 @@ pub fn screen(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     }
     lines.insert(anchor, reverse(&head::ghost(&line, src, timed), &lead));
     rows.insert(anchor + 1, Row::Group(src.clone(), None, None));
+    lines.resize(f.size.1.saturating_sub(1), String::new()); // its tree's rows gone: pad back for the clock
     lines.push(f.screen.lines.last()?.clone()); // the clock
     Some((lines, rows))
 }

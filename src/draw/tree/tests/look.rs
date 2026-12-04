@@ -43,9 +43,9 @@ fn each_guide_has_its_parent_s_hue_brighter_than_its_band() {
 
 #[test]
 fn a_bright_tint_goes_halfway_to_white_none_or_black_dim() {
-    assert_eq!(colour("#4f4821"), "\x1b[38;2;200;182;83m");
-    assert_eq!(colour("#ffcc00"), "\x1b[38;2;255;229;127m");
-    assert!(["", "-", "#000000", "#12"].iter().all(|t| colour(t) == fg("dim")));
+    assert_eq!(colour("#4f4821", 38), "\x1b[38;2;200;182;83m");
+    assert_eq!(colour("#ffcc00", 38), "\x1b[38;2;255;229;127m");
+    assert!(["", "-", "#000000", "#12"].iter().all(|t| colour(t, 38) == fg("dim")));
 }
 
 #[test]

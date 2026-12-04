@@ -5,7 +5,7 @@
 //! further down, and a group's own tab rows │ under its arrow while shown subgroups follow them; else
 //! blank. Each guide in the tint, brightened, of the group whose subgroups it connects, on the
 //! sidebar's background: a top-level group without subgroups and its tabs have none.
-use crate::draw::{fg, rgb};
+use crate::draw::{rgb, DIM};
 use crate::groups::{parent, subtree, Group};
 use std::collections::HashSet;
 
@@ -64,7 +64,7 @@ fn lead(groups: &[Group], guides: &[Option<(char, usize)>], cols: usize) -> Lead
     let mut lead = Lead::default();
     for (k, guide) in guides.iter().enumerate() {
         if let Some((c, g)) = guide {
-            lead.text += &format!("{}{}{c}", " ".repeat(2 * k - lead.cols), colour(&groups[*g].tint));
+            lead.text += &format!("{}{}{c}", " ".repeat(2 * k - lead.cols), colour(&groups[*g].tint, 38));
             lead.cols = 2 * k + 1;
         }
     }
@@ -72,14 +72,15 @@ fn lead(groups: &[Group], guides: &[Option<(char, usize)>], cols: usize) -> Lead
     lead
 }
 
-/// A guide's colour: `tint` (#rrggbb) brightened with its hue kept, scaled until its brightest channel
-/// is 200 (one at 200 or brighter halfway to white); dim for a group without a tint, or a black one.
-fn colour(tint: &str) -> String {
+/// A guide's colour as layer `layer` of an SGR escape (38 the guides, 48 a lit header's band, head.rs):
+/// `tint` (#rrggbb) brightened with its hue kept, scaled until its brightest channel is 200 (one at 200
+/// or brighter halfway to white); dim for a group without a tint, or a black one.
+pub(crate) fn colour(tint: &str, layer: u8) -> String {
     let c = |i: usize| tint.strip_prefix('#')?.get(i..i + 2).and_then(|h| u32::from_str_radix(h, 16).ok());
-    let (Some(r), Some(g), Some(b)) = (c(0), c(2), c(4)) else { return fg("dim") };
+    let (Some(r), Some(g), Some(b)) = (c(0), c(2), c(4)) else { return rgb(layer, DIM) };
     let max = r.max(g).max(b);
     let up = |v: u32| if max < 200 { v * 200 / max } else { v + (255 - v) / 2 };
-    if max == 0 { fg("dim") } else { rgb(38, &format!("{:02x}{:02x}{:02x}", up(r), up(g), up(b))) }
+    rgb(layer, &if max == 0 { DIM.into() } else { format!("{:02x}{:02x}{:02x}", up(r), up(g), up(b)) })
 }
 
 #[cfg(test)]

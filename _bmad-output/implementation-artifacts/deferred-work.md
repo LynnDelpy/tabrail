@@ -261,3 +261,42 @@ status: open
 - source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/1-tree-guides-in-the-parents-colour.md`
   summary: README's example block draws no blank line between top-level trees (Website's tree and Infra), while the sidebar does.
   evidence: low. Pre-existing: the block lacked it before the tree-guides story; README.md lines 7-16.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: A tab dropped into a group whose name clean() changes gets @group set to the cleaned name, a group that does not exist.
+  evidence: low. Pre-existing: the old drop_on wrote `clean(&group)` the same way; drag/tab.rs keeps it.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: AGENTS.md lacks the tmux 3.8 drag pitfalls (a drag's moves over another pane reach no binding, only over a border, the status line and the release's pane, MouseDrag1Border resizes a drag started inside a pane, no MouseDrag1Status default, `set` of a user option sends no notification, an unbound mouse key still reaches the pane under it, no modified mouse key is bound so an S-/M-/C- press or release runs nothing, the second and third press fire SecondClick1/TripleClick1 in place of MouseDown1 and every release still fires MouseUp1) and `@sidebar_drag`'s values.
+  evidence: low. Learned and probed while building story 2; fix edits agent context.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: turn.rs's ordering (release on the frame last drawn, the motion fast path, ending on out or hidden) has no unit test; a pure step function would make it testable.
+  evidence: low. Only tabrail-tab-drag-test covers it, and a note batched with a release cannot be staged from the shell.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: A group header dragged off its row and back still folds, toggles its timer or opens the + field on release.
+  evidence: low. Pre-existing `from == click.row` in drag.rs; story 3 (group ghost, CAP-5 for groups) should end it with `at.is_none()`.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: draw::screen resizes `lines` to the pane height but leaves `rows` longer, so a click on a row cut off the bottom can fold a group or drop onto a row that is not on screen.
+  evidence: low. Pre-existing in draw.rs; ghost::place guards its own path with `rows[..min(end + 1)]`, turn.rs passes `rows.get(click.row)` ungated.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: No test presses a status-line cell, a scrollbar or Empty, the tmux 3.8 default bindings tabrail-mouse.tmux newly took over.
+  evidence: low. Each copy was checked against the tmux 3.8 binary; the user's config has `status off` and no pane scrollbars, so nothing in their setup reaches them.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: A tab drag let go outside the sidebar with two or more modifiers down (Ctrl+Shift, Alt+Shift, Ctrl+Alt) keeps its ghost until the next mouse event: tabrail-mouse.tmux binds the single-modifier release keys but not their combinations.
+  evidence: low. Probed on a throwaway server: tmux names them S-, M- and C- (combinations C-S- and so on), binds none itself, and leaves @sidebar_drag as it was; the single-modifier keys are bound now, input.rs reads any modified release the sidebar receives as the button let go, and the next press anywhere clears the mark. No drop can run meanwhile.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: ~/Dev/vmConfig's tmux-mouse.conf rebinds root TripleClick1Pane after tabrail.tmux without marking a sidebar third click, so a drag started on it is unmarked: it ends at the next frame rather than being held, but over the sidebar's border it resizes the shared width instead of moving the tab.
+  evidence: low. Marking it there was tried and dropped: that line is a context line of spec-reader-bar's 5- and 6-vmconfig.patch, which tabrail-slot-test applies to a copy of the live config, and a multi-line binding there breaks both hunks. tabrail-mouse.tmux marks it for a config that does not override the key.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: In the user's live config a third-click drag in the sidebar is unmarked, so dragging it over the sidebar border resizes every sidebar's shared width; tabrail's own binding marks it only for configs that do not override TripleClick1Pane.
+  evidence: low. ~/Dev/vmConfig/tmux-mouse.conf sources after tabrail.tmux and its TripleClick1Pane sets no mark. Fixing it there breaks tabrail-slot-test, whose guard applies spec-reader-bar's 5-/6-vmconfig.patch to copies of the live config and that line is patch context; the fix needs those fixtures updated too.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: AGENTS.md's "Building and testing" still says a build needs only `tabrail-tmux restart` (the mouse bindings now need tmux.conf re-sourced) and its opening names only tabrail.tmux as what tmux.conf loads, not tabrail-mouse.tmux.
+  evidence: low. README:190 was updated for both; AGENTS.md is agent context, so it is deferred rather than patched here.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: A drag let go outside the sidebar with two or more modifiers held (Ctrl+Shift, Alt+Shift, Ctrl+Alt) leaves the ghost until the next mouse event; only the single-modifier release keys are bound.
+  evidence: low. tmux names those `C-S-MouseUp1Pane` etc. and binds none of them; no drop can run meanwhile and any ordinary press clears the mark.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: A release over a sidebar clears the mark without a redraw on purpose; if an unrelated tmux note is processed before the release click arrives, the frame reads the cleared mark, the drag ends and that drop is lost.
+  evidence: low. The binding sends the key before clearing, so the SGR is on the pane's pty first; signalling a redraw there instead broke five drops outright (the refresh wins the race). Would need the release and the frame read on one channel to fix properly.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/2-drag-a-tab-with-a-ghost.md`
+  summary: tabrail-slot-test's "only sidebar and slot left: the tab closes (kill-window), no sleep of its slot left" check is flaky, about one run in three.
+  evidence: low. Failed once then passed two clean re-runs; the implementer saw it too. The check covers tabrail-tmux's slot cleanup, which story 2 does not touch, but this was not proven against a pre-story-2 baseline.

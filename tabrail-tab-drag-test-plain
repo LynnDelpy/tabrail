@@ -1,0 +1,46 @@
+# shellcheck shell=bash
+# Sourced last by tabrail-tab-drag-test, on its servers with its helpers. tabrail-mouse.tmux is
+# re-sourced first, so tabrail's own press and release bindings are the ones under test rather than
+# ~/Dev/vmConfig's copy that shadows them (the configuration of a user without it). A sidebar drag let
+# go in a content pane copies nothing and leaves no ghost; a drag started by a third click
+# (TripleClick1Pane, which replaces MouseDown1Pane) is marked, so over the border it resizes nothing
+# and its ghost ends; a move with a modifier down (\e[<36;C;RM) still moves the ghost and a release
+# carrying one (\e[<4;C;Rm) still ends the drag, both through src/input.rs, which masks the bits off;
+# a ctrl-drag out over the border runs OUT rather than tmux's own new-pane overlay.
+t source-file "$R/tabrail-mouse.tmux"; settle 0.5
+reset; p=$(t split-window -d -v -P -F '#{pane_id}' -t "$(own main:home)" "seq 1000 1060; exec sleep 600"); settle
+left=$(($(t display -p -t "$p" '#{pane_left}') + 1)) y=$(($(t display -p -t "$p" '#{pane_top}') + 1))
+rm -f "$T/copied"; r=$(y '[ │]z$'); grab '[ │]z$'; to $((r - 2)); ghost=$(raw)
+sgr 0 $((left + 5)) "$y" m; settle   # let go in the pane, the drag never seen outside before that
+check "tabrail's own bindings: a sidebar drag let go in a pane copies nothing, no ghost, nothing ran" \
+  '[[ $ghost != "$pre" && $(raw) == "$pre" && $(ran) == "$was" && ! -e $T/copied && $(mark) == out &&
+     $(grp z) == Zug && $(t display -p -t "$p" "#{pane_in_mode}") == 0 ]]'
+t kill-pane -t "$p"; settle
+# three clicks on the shown tab's own row: it stays current, so only the ghost changes the screen
+reset; r=$(y '[ │]home$'); at=$(($(y '[ │]kz$') + 1)); pre=$(raw) was=$(ran)
+sgr 0 5 "$r" M; sgr 0 5 "$r" m; sgr 0 5 "$r" M; sgr 0 5 "$r" m; sgr 0 5 "$r" M; settle 0.5   # the third press
+m3=$(mark); to "$at"; ghost=$(raw); sgr 32 27 "$at" M; settle 0.5; out=$(mark) gone=$(raw)
+sgr 0 27 "$at" m; settle
+check "A drag started by a third click (marked $m3, then $out): no resize, no ghost after, nothing moved" \
+  '[[ $m3 == 1 && $ghost != "$pre" && $out == out && $gone == "$pre" && $(raw) == "$pre" && $(panes) == "26:0 133:0" &&
+     $(grp home) == Default && $(ran) == $((was + 2)) ]]'
+reset; at=$(($(y '[ │]kz$') + 1)); grab '[ │]z$'; to "$at"; ghost=$(raw) held=$(mark)
+sgr 4 5 "$at" m; settle   # shift still down as the button is let go
+check "A release carrying a modifier bit (mark $held, no binding of ours runs): the drag ends there" \
+  '[[ $ghost != "$pre" && $held == 1 && $(grp z) == Köniz && $(raw) != "$ghost" && $(order) == "home e1 e2 w b kz z n r tw" ]]'
+n=$(wc -l < "$T/ctl"); sleep 2.5
+check "and no drag is left held: the clock ticks on ($n → $(wc -l < "$T/ctl") lines to tmux)" '(($(wc -l < "$T/ctl") > n + 2))'
+reset; at=$(($(y '[ │]kz$') + 1)); grab '[ │]z$'; sgr 36 5 "$at" M; settle 0.5; ghost=$(line "$at")
+sgr 0 5 "$at" m; settle   # shift held through the move and the release
+check "A move with a modifier down: the ghost follows it ($ghost), the release lands the tab there" \
+  '[[ $ghost == "│ │  z" && $(grp z) == Köniz && $(order) == "home e1 e2 w b kz z n r tw" ]]'
+reset; r=$(y '[ │]z$'); grab '[ │]z$'; to $((r - 2)); n=$(t list-panes -t main | wc -l)
+sgr 48 27 $((r - 2)) M; settle 0.5; out=$(mark) gone=$(raw); sgr 0 40 $((r - 2)) m; settle
+check "A ctrl-drag out over the border (tmux's own C-MouseDrag1Border moves a pane): no move, no ghost, out" \
+  '[[ $out == out && $gone == "$pre" && $(t list-panes -t main | wc -l) == "$n" && $(ran) == "$was" && $(grp z) == Zug ]]'
+# any value but 1 ends it, not just out: this is what a release or a press tmux handled alone leaves
+reset; at=$(($(y '[ │]kz$') + 1)); grab '[ │]z$'; to "$at"; ghost=$(raw)
+t set -gu @sidebar_drag; t set-buffer -b sidebar-refresh x; settle; gone=$(raw)
+sgr 0 5 "$at" m; settle
+check "The mark unset under a held drag: the ghost goes by the next frame, letting go moves nothing" \
+  '[[ $ghost != "$pre" && $gone == "$pre" && $(raw) == "$pre" && $(ran) == "$was" && $(grp z) == Zug ]]'

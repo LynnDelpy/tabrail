@@ -1,0 +1,95 @@
+# shellcheck shell=bash
+# Sourced by tabrail-tab-drag-test, on its servers with its helpers: the drag mark (@sidebar_drag,
+# tabrail-mouse.tmux, and ~/Dev/vmConfig's mouse config when there) never outlives its drag. After a
+# click, a drag and a double click in the sidebar, a drag in a content pane, in copy mode or not,
+# copies (into $T/copied) and leaves the mark unset, and a border drag resizes; a sidebar drag let go
+# in the sidebar or in a pane that keeps a copy-mode selection copies nothing; a drag out over the
+# border into a pane in copy mode, over the status line, skipping the border, let go right after
+# leaving, started by a second click, whose tab was killed, whose row was folded away and whose tab
+# was switched by key end with no ghost and nothing
+# run, the mark out until the next press after a release outside; a double click and a press held still
+# leave the clock ticking. Tabrail's own bindings, unshadowed: tabrail-tab-drag-test-plain.
+reset; p=$(t split-window -d -v -P -F '#{pane_id}' -t "$(own main:home)" "seq 1000 1060; exec sleep 600"); settle
+top() { echo $(($(t display -p -t "$p" '#{pane_top}') + 1)); }        # p's first row, 1-based
+left=$(($(t display -p -t "$p" '#{pane_left}') + 1))
+side_click() { sgr 0 5 1 M; sgr 0 5 1 m; settle 0.5; }                # on the sidebar's blank top row
+side_drag() {                                                         # e1 two rows down and back: nothing
+  local r; r=$(y '[ │]e1$'); sgr 0 5 "$r" M; sgr 32 5 $((r + 2)) M; sgr 32 5 "$r" M; sgr 0 5 "$r" m; settle 0.5
+}
+side_dblclick() { sgr 0 5 1 M; sgr 0 5 1 m; sgr 0 5 1 M; sgr 0 5 1 m; settle 0.5; }   # SecondClick1Pane too
+copy() {   # a drag over the first four columns of p's first row: what it copied
+  local y; y=$(top); rm -f "$T/copied"
+  sgr 0 "$left" "$y" M; sgr 32 $((left + 2)) "$y" M; sgr 32 $((left + 3)) "$y" M; sgr 0 $((left + 3)) "$y" m; settle 0.5
+  cat "$T/copied" 2>/dev/null
+}
+for before in side_click side_drag side_dblclick; do
+  for mode in '' ' in copy mode'; do
+    t send-keys -X -t "$p" cancel 2>/dev/null; [[ -n $mode ]] && t copy-mode -t "$p"
+    $before; m=$(mark) in=$(t display -p -t "$p" '#{pane_in_mode}'); got=$(copy)
+    check "after a sidebar ${before#side_}, a drag in a pane$mode copies ($got), the mark unset" \
+      '[[ -z $m && $in == $([[ -n $mode ]] && echo 1 || echo 0) && $got =~ ^[0-9]+$ && -z $(mark) ]]'
+  done
+  $before; h=$(t display -p -t "$p" '#{pane_height}') y=$(($(top) - 1))   # the border above p
+  sgr 0 $((left + 5)) "$y" M; sgr 32 $((left + 5)) $((y + 1)) M; sgr 32 $((left + 5)) $((y + 3)) M
+  sgr 0 $((left + 5)) $((y + 3)) m; settle 0.5
+  check "after a sidebar ${before#side_}, a border drag resizes ($h → $(t display -p -t "$p" '#{pane_height}') rows)" \
+    '[[ $(t display -p -t "$p" "#{pane_height}") == $((h - 3)) && -z $(mark) ]]'
+done
+t send-keys -X -t "$p" cancel 2>/dev/null; t select-pane -t "$p"; t copy-mode -t "$p"   # a selection kept in p
+t send-keys -X -t "$p" begin-selection; t send-keys -X -t "$p" cursor-up; rm -f "$T/copied"
+side_drag; kept=$(t display -p -t "$p" '#{pane_in_mode}#{selection_present}') m=$(mark)
+r=$(y '[ │]z$'); grab '[ │]z$'; to $((r - 2)); y=$(top); sgr 32 $((left + 5)) "$y" M; sgr 0 $((left + 5)) "$y" m; settle
+check "a sidebar drag let go in the sidebar ($kept) or in p keeping a selection: nothing copied, nothing ran, out" \
+  '[[ $kept == 11 && -z $m && ! -e $T/copied && $(raw) == "$pre" && $(ran) == "$was" && $(mark) == out &&
+     $(t display -p -t "$p" "#{pane_in_mode}#{selection_present}") == 11 ]]'
+t send-keys -X -t "$p" cancel 2>/dev/null
+t copy-mode -t "$p"; r=$(y '[ │]z$'); grab '[ │]z$'; to $((r - 2)); ghost=$(raw) y=$(top)
+sgr 32 $((left - 1)) "$y" M; sgr 32 $((left + 5)) "$y" M; settle 0.5; out=$(mark) gone=$(raw); sgr 0 $((left + 5)) "$y" m; settle
+check "Out over the border into a pane in copy mode ($out): no ghost, let go there: nothing ran, still out, still in copy mode" \
+  '[[ $ghost != "$pre" && $out == out && $gone == "$pre" && $(raw) == "$pre" && $(ran) == "$was" && $(mark) == out &&
+     $(t display -p -t "$p" "#{pane_in_mode}#{selection_present}") == 10 ]]'
+t send-keys -X -t "$p" cancel 2>/dev/null; t kill-pane -t "$p"
+reset; t set -g status on; settle; r=$(y '[ │]z$'); h=$(t display -p -t main '#{window_height}')
+grab '[ │]z$'; to $((r - 2)); ghost=$(raw); sgr 32 5 $((h + 1)) M; settle 0.5; out=$(mark) gone=$(raw)
+sgr 0 5 $((h + 1)) m; settle
+check "Out over the status line ($out): no ghost, let go there: nothing ran, still out" \
+  '[[ $ghost != "$pre" && $out == out && $gone == "$pre" && $(raw) == "$pre" && $(ran) == "$was" && $(mark) == out && $(grp z) == Zug ]]'
+t set -g status off; settle
+reset; r=$(y '[ │]z$'); grab '[ │]z$'; to $((r - 2)); ghost=$(raw)
+t select-window -t main:e1; settle; zrow=$(raw | sed -n "${r}p"); t select-window -t main:home; settle; back=$(raw)
+sgr 0 5 $((r - 2)) m; settle
+check "A tab switched by key mid-drag: no ghost there nor back, let go: nothing ran, no mark" \
+  '[[ $ghost != "$pre" && ${zrow// /} == z && $back == "$pre" && $(raw) == "$pre" && $(ran) == "$was" && -z $(mark) ]]'
+reset; r=$(y '[ │]z$'); grab '[ │]z$'; to $((r - 2)); ghost=$(raw)
+sgr 32 20 $((r - 2)) M; sgr 32 40 $((r - 2)) M; sgr 0 40 $((r - 2)) m; settle; gone=$(raw) out=$(mark); settle
+check "Out skipping the border (20 → 40), let go there: no ghost, nothing ran, no resize, out until the next press" \
+  '[[ $ghost != "$pre" && $gone == "$pre" && $(ran) == "$was" && $(panes) == "26:0 133:0" && $out == out && $(mark) == out ]]'
+sgr 0 40 5 M; sgr 0 40 5 m; settle 0.5
+check "the next press, in the pane: the mark unset" '[[ -z $(mark) ]]'
+reset; r=$(y '[ │]z$'); grab '[ │]z$'; to $((r - 2)); ghost=$(raw); sgr 32 27 $((r - 2)) M; sgr 0 40 $((r - 2)) m; settle
+check "Let go right after leaving over the border: no ghost, nothing ran, no resize, out" \
+  '[[ $ghost != "$pre" && $(raw) == "$pre" && $(ran) == "$was" && $(panes) == "26:0 133:0" && $(mark) == out ]]'
+reset; r=$(y '[ │]home$'); pre=$(raw) was=$(ran); sgr 0 5 "$r" M; sgr 0 5 "$r" m; sgr 0 5 "$r" M   # a second click
+settle 0.5; to $((r - 2)); ghost=$(raw); sgr 32 27 $((r - 2)) M; settle 0.5; out=$(mark) gone=$(raw)   # after its double click
+sgr 0 27 $((r - 2)) m; settle
+check "A drag started by a second click, out over the border ($out): no resize, no ghost after, nothing ran but the click" \
+  '[[ $ghost != "$pre" && $out == out && $gone == "$pre" && $(raw) == "$pre" && $(panes) == "26:0 133:0" && $(ran) == $((was + 1)) ]]'
+reset; at=$(($(y '[ │]kz$') + 1)); grab '[ │]z$'; to "$at"; ghost=$(raw)   # the dragged tab's row gone
+t kill-window -t main:z; settle; gone=$(raw) n=$(wc -l < "$T/ctl"); sleep 2.5; m=$(wc -l < "$T/ctl")
+sgr 0 5 "$at" m; settle
+check "The dragged tab's window killed mid-drag: its ghost goes, the clock ticks, letting go runs nothing" \
+  '[[ $ghost != "$pre" && $gone != "$ghost" && -z $(y "[ │]z$") && $((m - n)) -gt 2 && $(ran) == "$was" &&
+     $(order) == "home e1 e2 w b kz n r tw" ]]'
+t new-window -d -n z -c "$T/work"; settle   # back, for reset's windows
+# the row gone while the tab lives: the spot it kept points at a list the sidebar no longer draws
+reset; at=$(($(y '[ │]kz$') + 1)); grab '[ │]z$'; to "$at"
+t set -g @sidebar_fold Kunden; t set-buffer -b sidebar-refresh x; settle
+sgr 0 5 "$at" m; settle
+check "The dragged tab's row folded away mid-drag: no ghost of it, letting go moves nothing" \
+  '[[ -z $(y "[ │]z$") && $(ran) == "$was" && $(grp z) == Zug && $(order) == "home e1 e2 w b kz n r z tw" ]]'
+reset; r=$(y '[ │]home$'); sgr 0 5 "$r" M; sgr 0 5 "$r" m; sgr 0 5 "$r" M; sgr 0 5 "$r" m; settle   # a double click
+n=$(wc -l < "$T/ctl"); sleep 2.5
+check "A double click on a sidebar row: the clock still ticks ($n → $(wc -l < "$T/ctl") lines to tmux)" '(($(wc -l < "$T/ctl") > n + 2))'
+sgr 0 5 "$r" M; settle 0.5; n=$(wc -l < "$T/ctl"); sleep 2.5; m=$(wc -l < "$T/ctl"); sgr 0 5 "$r" m; settle 0.5
+check "A press held still on a sidebar row, no ghost: the clock still ticks ($n → $m lines to tmux)" '((m > n + 2))'
+t select-pane -t "$(own main:home)"

@@ -13,7 +13,6 @@ pub const FIELDS: [&str; 23] = [
 
 pub struct Tab {
     pub id: String,
-    pub index: u32,
     pub name: String,
     pub program: String, // after the name: `· vim`, `✳` for claude, or nothing
     pub current: bool,
@@ -40,7 +39,7 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
             title: &f[16], command: &f[17], running: f[11] == "1", path: &f[18], host: &f[20],
         });
         let program = program::mark(&name, &f[17]);
-        let tab = Tab { id: f[0].clone(), index, name, program, current: f[3] == "1", group, f };
+        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, f };
         by_window.insert(index, tab);
     }
     by_window.into_values().collect()

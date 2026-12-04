@@ -2,7 +2,7 @@
 
 A sidebar in the left pane of every tmux tab: all tabs grouped by project, Claude Code's state, timers,
 mouse menus and dragging. Rust binary (`src/`) plus bash helpers and `tabrail.tmux`, which the user's
-tmux.conf loads. `README.md` is the reference for behaviour and setup. BMAD planning output goes to
+tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tmux`). `README.md` is the reference for behaviour and setup. BMAD planning output goes to
 `_bmad-output/`.
 
 ## Building and testing
@@ -25,8 +25,8 @@ tmux.conf loads. `README.md` is the reference for behaviour and setup. BMAD plan
 - Files under 100 lines; split by job (see README's Files table).
 - tmux options the sidebar uses: pane `@sidebar` (this pane is a sidebar), `@reader` and `@reader_big`
   (the reader pane and whether it is grown; never `@sidebar`), window
-  `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, global `@sidebar_fold`, `@sidebar_width`,
-  `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
+  `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
+  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
   `@tabrail_reader_started`. The buffer `sidebar-refresh` is the "redraw now" signal. Keep these
   names: running sidebars find each other by them.
 

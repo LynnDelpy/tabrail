@@ -16,6 +16,8 @@ pub const DEFAULT: usize = 26;
 pub const FORMAT: &str = "#{window_width}\t#{@sidebar_width}\t#{window_zoomed_flag}#{pane_at_left}\
                           #{pane_at_top}#{pane_at_bottom}#{pane_at_right}\t#{@sidebar_relayout}\t\
                           #{P:#{?@reader,1,}#{?@reader_slot,1,}}";
+/// How many fields FORMAT holds, so the query they come last in keeps its own count (frame.rs).
+pub const FIELDS: usize = 5;
 
 #[derive(Default)]
 pub struct Width {

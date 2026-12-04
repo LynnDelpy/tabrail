@@ -5,9 +5,10 @@ grouped by project, with what each one is doing.
 
 ```
 ▾ Website             ▷ +          the group has no timer: a click on ▷ starts one; + adds a subgroup
- ❯ Fix login redire ✳ ⚙ 2m         Claude's topic, cut; Claude running a command for 2 min
-   website·release-2 ✳   ◇         folder and git branch; Claude idle
-   deploy · vim                    named by hand; vim runs in it
+│❯ Fix login redire ✳ ⚙ 2m         Claude's topic, cut; Claude running a command for 2 min
+│  website·release-2 ✳   ◇         folder and git branch; Claude idle
+└ ▾ Shop              ▷ +          a subgroup, its guide in Website's colour
+     deploy · vim                  named by hand; vim runs in it
 ▾ Infra               ▷ +
    lde@app01 in · ssh ⏱ 4m         ssh: remote user, host, folder, cut; 4 min
    infra               ✗ 2         the last command failed
@@ -27,14 +28,18 @@ grouped by project, with what each one is doing.
   without a group gets one.
 - Groups in groups: a line indented under a group's line makes it a subgroup, any depth deep (its
   parent is the nearest group line above it with less leading whitespace, a space or a tab one each;
-  an indented line with none above is top-level). Every sidebar shows the tree: each level's header
-  and tabs one column further right, a parent's own tabs above its subgroups, one blank line after
-  each top-level tree and none inside one. A group shows while it or a subgroup holds a tab or has a
-  timer (a parent without tabs of its own shows its header, then its subgroups). Folding a parent
-  hides its whole tree, its `N tabs` counting every tab in it; a subgroup keeps its own fold. Move to
-  group… lists the tree in order, indented one column per level; Rename group changes only the name,
-  the line's indent and spacing stay. New tab in a group without folders opens in the first folder
-  of its nearest ancestor that has folders, else home.
+  an indented line with none above is top-level). Every sidebar shows the tree, two columns per level:
+  a subgroup's fold arrow two columns right of its parent's, guides connecting it to the parent (`├`,
+  `└` on the parent's last shown subgroup, `│` in a parent's column while a shown subgroup of it
+  follows, under its arrow beside its own tabs too), each in the parent's tint brightened on the
+  sidebar's background, the subgroup's own tint from its arrow; a tab's `❯` one column right of its
+  group's arrow, a parent's own tabs above its subgroups, one blank line after each top-level tree and
+  none inside one; a flat groups file draws no guides. A group shows while it or a subgroup holds a
+  tab or has a timer (a parent without tabs of its own shows its header, then its subgroups). Folding
+  a parent hides its whole tree, its `N tabs` counting every tab in it; a subgroup keeps its own fold.
+  Move to group… lists the tree in order, indented one column per level; Rename group changes only the
+  name, the line's indent and spacing stay. New tab in a group without folders opens in the first
+  folder of its nearest ancestor that has folders, else home.
 - New subgroups: a group's menu has New subgroup… (not Default's), and every header but Default's a
   dim `+` one column in from its right edge whose left click (press and release both on it) does the
   same. Both open a name field titled `New subgroup of GROUP` (one word: spaces become `-`; never
@@ -204,7 +209,7 @@ Optional inputs, shown when present:
 
 | File | Job |
 |---|---|
-| `src/*.rs` | The sidebar: `main.rs` loop, `control.rs` tmux connection, `model.rs` tabs and status, `groups.rs` the group tree from the groups file (`groups/tests.rs` its tests), `name.rs` tab names, `ssh.rs` ssh tab names, `program.rs` the program after a name, `draw.rs` screen, `head.rs` a group's header row (`head/tests.rs` its tests), `row.rs` a tab's row (`row/tests.rs` its tests), `input.rs` mouse, `drag.rs` left button, `drag/group.rs` a dragged group's drop (`drag/tests.rs`, `drag/tests/plus.rs`, `drag/tests/tree.rs` their tests), `menu.rs` right-click menus, `menu/group.rs` a group's menu, `timer.rs` group timers (`timer/tests.rs` its tests), `width.rs` one width for all, `shown.rs` whether its tab is shown (`shown/tests.rs` its tests) |
+| `src/*.rs` | The sidebar: `main.rs` loop, `control.rs` tmux connection, `model.rs` tabs and status, `groups.rs` the group tree from the groups file (`groups/tests.rs` its tests), `name.rs` tab names, `ssh.rs` ssh tab names, `program.rs` the program after a name, `draw.rs` screen, `draw/tree.rs` the groups that show and their guides (`draw/tree/tests.rs`, `draw/tree/tests/look.rs` its tests), `head.rs` a group's header row (`head/tests.rs` its tests), `row.rs` a tab's row (`row/tests.rs` its tests), `input.rs` mouse, `drag.rs` left button, `drag/group.rs` a dragged group's drop (`drag/tests.rs`, `drag/tests/plus.rs`, `drag/tests/tree.rs` their tests), `menu.rs` right-click menus, `menu/group.rs` a group's menu, `timer.rs` group timers (`timer/tests.rs` its tests), `width.rs` one width for all, `shown.rs` whether its tab is shown (`shown/tests.rs` its tests) |
 | `src/chat/` | `tabrail-chat`: `main.rs` loop and drawing, `chat.rs` keys and claude's events, `session.rs` claude across restarts (`--resume`), `claude.rs` the claude process, `stream.rs` its stream-json lines, `json.rs` JSON, `view.rs` the conversation, `input.rs` the input, `keys.rs` keys, `mouse.rs` wheel and clicks, `term.rs` the terminal, `bar.rs` the reader bar's height and buttons, `tmux.rs` its pane and `tabrail-reader size` |
 | `tabrail.tmux` | What tmux.conf loads: mouse bindings, hooks, prefix M and &, Alt+0 |
 | `tabrail-tmux` | Housekeeping from the hooks: a sidebar (and a reader slot) for every tab, a new tab's group (the longest folder holding it), restart, close tabs with only a sidebar (and the reader pane or its slot), the menus' Close |
@@ -217,8 +222,8 @@ Optional inputs, shown when present:
 | `tabrail-bar-test` | The reader bar sized by `tabrail-chat` in it (its height, buttons, away, tab switch, zoom), against the fake claude on throwaway tmux servers |
 | `tabrail-timer-test` | The group timers in the sidebar on throwaway tmux servers, state in a temp `XDG_STATE_HOME`: the menu's items (Default's, none for a name with quotes), start, stop, resume and reset by right-click, the time's colour, two groups, a second session, rename, folded, kill-server, a narrow sidebar, a garbled file, a group's last tab closed |
 | `tabrail-colour-test` | A group's colour on throwaway tmux servers, the groups file a symlink to a temp copy: Colour… in the menus (none for Default or a name `clean()` changes), New group…'s palette tint (the first unused, in any case; Mustard once the old 25 are), the picker's swatches, current mark and search on colour names only, the pick in column 2 alone (link and mode kept), every sidebar, Esc, a hand-written tint, the group renamed meanwhile, the same tint again, a 50x20 client |
-| `tabrail-timer-click-test` | A click on a group's time on throwaway tmux servers, real SGR presses: stop and resume (both sessions, fold state kept, folded too); beside it, the name, off the time, no time, a drag from it and a tab row as before |
-| `tabrail-tree-test` | Nested groups on throwaway tmux servers, the groups file a symlink to a temp file: a flat file drawn as before (a drag still moves its line), the tree one column in per level, a click on a nested tab row, a folded parent counting its tree, a subgroup's fold kept, an empty leaf, an indented first line, `tabrail-groups tree`, Move to group…'s tree and a tab moved into a subgroup in every sidebar, a parent without tabs, rename keeping the indent (link and mode kept) |
+| `tabrail-timer-click-test` | A click on a group's time on throwaway tmux servers, real SGR presses: stop and resume (both sessions, fold state kept, folded too); beside it, the name, off the time, no time, a drag from it and a tab row as before; a nested header's time after its guide |
+| `tabrail-tree-test` | Nested groups on throwaway tmux servers, the groups file a symlink to a temp file: a flat file drawn as before (a drag still moves its line), the tree's guides two columns per level, a click on a nested tab row, a folded parent counting its tree, a subgroup's fold kept, an empty leaf, an indented first line, `tabrail-groups tree`, Move to group…'s tree and a tab moved into a subgroup in every sidebar, a parent without tabs, rename keeping the indent (link and mode kept) |
 | `tabrail-subgroup-test` | Creating a subgroup on throwaway tmux servers with real SGR clicks, the groups file a symlink to a temp file: the `+` on every header but Default's, New subgroup… and its field, the line after the parent's subtree with an unused tint and icon (link and mode kept), a new tab in it, a second session's sidebar showing it, the `+` opening the field in the terminal clicked, one level deeper, Esc and a blank name, a name that exists, no item on Default, a tab or empty space, a click on the name, off the `+` and a drag from it, a file indented by hand |
 | `tabrail-nest-test` | Move into group… on throwaway tmux servers with real SGR clicks and keys, the groups file a symlink to a temp file: the item after Rename group and none on Default, the picker's rows (Top level, the tree without the group's own, indented) and its current mark at depth 0, 1 and 2, a nest (the file, link and mode kept, and main's sidebar), a move to the top level (the file and every sidebar of both sessions), the current parent, a top-level group to the top level, `nest` without PARENT, Esc, the group renamed while the picker is open, a last top-level tree of two lines, a nested last tree to the top level, a hand-written Default line left out, a group without a line, a 50x10 client |
 | `tabrail-tree-drag-test` | Dragging a group with its tree on throwaway tmux servers with real SGR drags, the groups file a symlink to a temp file: up onto a tab row, down onto a header left of its name and inside a group, via a subgroup's header, nested at or right of a header's name (link and mode kept, every sidebar of both sessions), no sibling there, into its own tree, into its own parent, onto Default's tab row and header, Default dragged, into a folded group, a click still folding; the writer alone refusing what a drag never sends, a comment and a blank line moving with a tree, a file indented by hand |

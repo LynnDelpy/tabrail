@@ -2,7 +2,7 @@
 //! on its + in plus.rs, a group let go over another row in tree.rs.
 use super::left;
 use crate::draw::Row;
-use crate::{groups::{read, Group}, head};
+use crate::{draw::tree::Lead, groups::{read, Group}, head};
 use crate::input::Click;
 use crate::menu::Place;
 use std::collections::HashSet;
@@ -14,7 +14,7 @@ const TOGGLE: &str = "run-shell -b \"/t/tabrail-timer toggle 'Website'\"";
 /// `name`'s header row at width 26 with three tabs, `fold`ed or not, as draw makes it.
 fn group(name: &str, fold: bool, time: Option<&str>) -> Row {
     let g = Group { name: name.into(), tint: "#283147".into(), depth: 0 };
-    let (_, time, plus) = head::row(&g, fold, 3, time.map(|t| (t.to_string(), "busy")), 26);
+    let (_, time, plus) = head::row(&g, &Lead::default(), fold, 3, time.map(|t| (t.to_string(), "busy")), 26);
     Row::Group(name.into(), time, plus)
 }
 

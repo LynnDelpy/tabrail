@@ -258,3 +258,6 @@ status: open
 - source_spec: `_bmad-output/specs/spec-nested-groups/stories/4-drag-groups-with-their-tree.md`
   summary: Nesting a group into a folded group (matrix row Folded) makes it vanish into the fold; nothing unfolds the new parent.
   evidence: low. Same cause as the story-3 entry for New subgroup… on a folded group: nothing removes the target and its ancestors from `@sidebar_fold`.
+- source_spec: `_bmad-output/specs/spec-drag-drop-tree/stories/1-tree-guides-in-the-parents-colour.md`
+  summary: README's example block draws no blank line between top-level trees (Website's tree and Infra), while the sidebar does.
+  evidence: low. Pre-existing: the block lacked it before the tree-guides story; README.md lines 7-16.

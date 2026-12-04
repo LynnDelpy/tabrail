@@ -1,0 +1,35 @@
+- id: "1"
+  title: Tree guides in the parent's colour
+  description: >-
+    Draw subgroups with box-drawing guides, two columns per level, each guide
+    in its parent's tint brightened, as tree-layout.md's Guides block (SPEC.md
+    CAP-1). Flat files draw as today.
+  invoke_dev_with: >-
+    draw.rs is at 95 lines: guide prefixes per row go to a file of their own.
+    Every column computed from drawn text (time span, + column, the nest
+    column in drag/group.rs) moves with the guides; tests that click by column
+    follow. Test on a copy of the groups file on a tmux -L server, never the
+    user's file.
+- id: "2"
+  title: Drag a tab with a ghost
+  description: >-
+    While a tab is dragged its ghost sits at the pointer's row where the tab
+    would land, the receiving group's header lit; the release puts it there,
+    a release at its start or outside the sidebar changes nothing (SPEC.md
+    CAP-2, CAP-4, CAP-5 for tabs).
+  invoke_dev_with: >-
+    main.rs is at 99 lines and asks tmux twice per wake: motion events take a
+    path without tmux calls. Find out on a throwaway server how tmux 3.8
+    reports a drag that leaves the sidebar before choosing how to cancel it.
+    Group drags keep today's rules until story 3.
+- id: "3"
+  title: Drag a group with a ghost, level by column
+  description: >-
+    A dragged group shows as its folded header ghost at the pointer's row,
+    the column picking among the valid levels (into the group above, after
+    it, out to any ancestor's level); the release moves its tree exactly there
+    (SPEC.md CAP-2 to CAP-5 for groups).
+  invoke_dev_with: >-
+    Replaces drag/group.rs's rules and the README text for them; Move into
+    group… keeps tabrail-groups nest. tabrail-tree-drag-test is at 99 lines:
+    superseded drag cases move to a new test, writer checks stay.

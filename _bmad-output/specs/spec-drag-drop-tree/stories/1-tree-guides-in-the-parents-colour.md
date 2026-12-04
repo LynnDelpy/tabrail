@@ -2,7 +2,8 @@
 title: 'Tree guides in the parent''s colour'
 type: 'feature'
 created: '2026-12-03'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '76f52bc007dcc47e24d6afe6a1fb3f67a8435870'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -52,12 +53,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/tree.rs` (new) -- per drawn row the guide prefix (text and colours) from the group list, tabs, timers and folds -- keeps draw.rs under 100
-- [ ] `src/draw.rs`, `src/head.rs`, `src/row.rs` -- take the prefix instead of a space indent; tint band starts after it -- CAP-1
-- [ ] `src/drag/group.rs` -- nest column `2 * depth + 3` -- nesting still on the name until story 3
-- [ ] `src/head/tests.rs`, `src/row/tests.rs`, new `src/tree/tests.rs` -- the matrix rows as unit tests (text without colour codes, plus the colour row)
-- [ ] `tabrail-tree-test` and the other tests above -- expected screens and click columns for 2 columns per level
-- [ ] `README.md`, `groups.conf.example` -- guides, two columns per level
+- [x] `src/tree.rs` (new) -- per drawn row the guide prefix (text and colours) from the group list, tabs, timers and folds -- keeps draw.rs under 100
+- [x] `src/draw.rs`, `src/head.rs`, `src/row.rs` -- take the prefix instead of a space indent; tint band starts after it -- CAP-1
+- [x] `src/drag/group.rs` -- nest column `2 * depth + 3` -- nesting still on the name until story 3
+- [x] `src/head/tests.rs`, `src/row/tests.rs`, new `src/tree/tests.rs` -- the matrix rows as unit tests (text without colour codes, plus the colour row)
+- [x] `tabrail-tree-test` and the other tests above -- expected screens and click columns for 2 columns per level
+- [x] `README.md`, `groups.conf.example` -- guides, two columns per level
 
 **Acceptance Criteria:**
 - Given two sessions on one test server, when the groups file gains an indented line, then both sessions' sidebars draw the guides on their next redraw.
@@ -72,3 +73,24 @@ context:
 
 **Manual checks (if no CLI):**
 - On a `tmux -L` copy of `~/Dev/vmConfig/tabrail-groups.conf`, `capture-pane -e` shows the guides in each parent's hue, the subgroup bands starting at their arrows.
+
+## Review Triage Log
+
+| # | Source | Finding | Verdict | Route | Evidence |
+|---|--------|---------|---------|-------|----------|
+| 1 | verification-gap | Guide colour beyond column 0 (New's `├`, Bern's `└`, an ancestor `│` at column 2) never asserted | low | patch | Pre-verified: look.rs checks column 0 and Köniz's own tab-row `│` only; `path[depth - 1]` / `w[0]` swapped for `path[0]` would pass. |
+| 2 | edge-case, blind, verification-gap (other) | Lead never cut: deep header or tab rows wider than a narrow pane wrap, arrow and name can vanish | low | reject | Real (head.rs `room` subtracts `ind` without cutting it), but at the default width 26 a header overflows only from depth 9; the fix needs guards and the frozen intent says guides are never cut. |
+| 3 | edge-case | `colour()` sends a tint at exactly 200 halfway to white, its doc says scale | low | patch | `max < 200` in tree.rs; code is the better behaviour (scaling leaves guide = band), doc corrected. |
+| 4 | edge-case | Task paths `src/tree.rs`, `src/tree/tests.rs` do not exist | low | reject | Fix edits this build's spec; the module is `src/draw/tree.rs` to keep main.rs at 99, README Files table names it. |
+| 5 | blind | Guides block compared by stem only; CAP-1 "character for character" untested | low | reject | tree-layout.md's right edge is self-inconsistent (Winterthur `+` at 31, others 32, tab rows 29) and says `▷ +` as today; fix edits the spec. |
+| 6 | blind | Colours never checked on a live `capture-pane -e` | false | reject | draw.rs pushes `head::row` / `row::tab` strings unchanged; look.rs asserts those escapes; manual `-e` check done at implement. |
+| 7 | blind | Flat byte-for-byte not pinned with escapes | low | patch | head tests pin start, end and reset count for a flat header; no escaped pin for a flat tab row. |
+| 8 | blind | `colour()` barely brightens tints just under 200, `#ffffff` not at all | low | reject | Palette tints top out at 0x73; only bright hand-written bands (unreadable under the text colour) hit it; fix changes the colour rule. |
+| 9 | blind | Test helpers (escape stripper, Tab builder, `TOP`) duplicated | low | reject | Refactor, no defect; the stripper already existed in head tests before this story. |
+| 10 | blind | README example has no blank line between top-level trees | low | defer | Pre-existing: the example lacked it before this story. |
+| 11 | blind | README "Groups in groups" bullet is one long sentence | low | reject | Style only, no named harm; matches the README's dense bullets. |
+| 12 | blind | Column arithmetic in four places (`2 * depth + 3` in drag/group.rs) | false | reject | Story prescribes the nest column; `a_header_s_name_starts_at_column_2_depth_plus_3` reads the real layout and keeps them in step; story 3 replaces the rule. |
+| 13 | blind | `walk` and `screen` repeat subtree/parent scans; `n` shadowed | false | reject | ~25 groups per redraw, negligible; shadowing is local to the loop body. |
+| 14 | blind | `walk` panics if `keep` is shorter than `groups` | false | reject | draw.rs builds `keep` from `groups`; only a hand-written test slice can mismatch, and it fails loudly. |
+| 15 | blind | `▷` on a nested header has no live test | false | reject | `▷` uses the same `span` tuple as the time, whose nested click is live-tested; its column is unit-tested in look.rs. |
+| 16 | blind | tree/tests.rs module doc names tests that are in look.rs | low | patch | Lines 1-2 list colour and narrow; those are in tests/look.rs. |

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests for nested groups (src/groups.rs, draw.rs, row.rs, head.rs; tabrail-groups, tabrail-move) on
 # throwaway tmux servers (tabrail-test-lib), the groups file a symlink to a temp file that
-# @tabrail_groups names: a flat file drawn as main draws it and a drag still moving its line, the tree
-# one column in per level, a click on a nested row, a folded parent counting its tree, a subgroup's
+# @tabrail_groups names: a flat file drawn as main draws it and a drag still moving its line, the tree's
+# guides two columns per level, a click on a nested row, a folded parent counting its tree, a subgroup's
 # fold kept, an empty leaf, an indented first line, tabrail-groups tree, a timer on a tab-less
 # subgroup, Move to group… listing the tree and a tab moved into a subgroup in every sidebar, a parent
 # without tabs, Rename group from the menu keeping the indent. One line per check, exits 1 if one failed.
@@ -38,8 +38,8 @@ check "flat: Infra's row dragged onto Website's tab moves its line above (tabrai
   '[[ $(grep -v "^#" "$F" | head -1) == Infra* && -L $T/groups.conf && $(stat -c %a "$F") == 640 ]]'
 
 t set -g @sidebar_fold ''; nested
-want="|▾ egov|   core| ▾ St.Gallen|    sg|  ▾ Archiv|     arch||▾ Default| ❯ home"
-check "nested: headers at columns 1, 2, 3, tabs in by their group's depth, one blank line after Archiv's tab" \
+want="|▾ egov|│  core|└ ▾ St.Gallen|  │  sg|  └ ▾ Archiv|       arch||▾ Default| ❯ home"
+check "nested: guides, arrows at columns 1, 3, 5, each ❯ one right of its arrow, one blank line after Archiv's tab" \
   '[[ $(bar) == "$want" ]]'
 click 20 7; at=$(t display -p -t main '#{window_name}'); t select-window -t main:1; settle
 check "a click on Archiv's tab row (row 7) goes to it ($at)" '[[ $at == arch ]]'
@@ -48,19 +48,19 @@ check "egov's header clicked: folded, its tree's 3 tabs counted, then the blank 
   '[[ $f == egov && $(bar) == "|▸ egov  3 tabs||▾ Default| ❯ home" ]]'
 click 5 2; click 5 4; click 5 2; click 5 2
 check "St.Gallen folded, egov folded and unfolded: St.Gallen still folded, 2 tabs ($(bar))" \
-  '[[ $(bar) == "|▾ egov|   core| ▸ St.Gallen  2 tabs||▾ Default| ❯ home" ]]'
+  '[[ $(bar) == "|▾ egov|│  core|└ ▸ St.Gallen  2 tabs||▾ Default| ❯ home" ]]'
 t set -g @sidebar_fold ''; grp arch Default; redraw
-check "empty leaf: no Archiv header ($(bar))" '[[ $(bar) == "|▾ egov|   core| ▾ St.Gallen|    sg||▾ Default| ❯ home|   arch" ]]'
+check "empty leaf: no Archiv header, no guide to it ($(bar))" '[[ $(bar) == "|▾ egov|│  core|└ ▾ St.Gallen|     sg||▾ Default| ❯ home|   arch" ]]'
 printf '%s\n' "   egov #283147 ★" "  St.Gallen #2a3b2f ✚" "    Archiv #3b2a3a ◆" > "$F"; grp arch Archiv; redraw
 check "first group line indented: top-level, St.Gallen too, Archiv under St.Gallen ($(bar))" \
-  '[[ $(bar) == "|▾ egov|   core||▾ St.Gallen|   sg| ▾ Archiv|    arch||▾ Default| ❯ home" ]]'
+  '[[ $(bar) == "|▾ egov|   core||▾ St.Gallen|│  sg|└ ▾ Archiv|     arch||▾ Default| ❯ home" ]]'
 printf '%s\n' "egov #1 ★" "  # customers of egov" "	St.Gallen #2 ✚" "	 Archiv #3 ◆" " Köniz #4 ✚" > "$F"
 got=$(TMUX="$(sock),0,0" "$R/tabrail-groups" tree | tr '\t\n' ' |')
 check "tabrail-groups tree: a tab or a space one column each, an indented # a comment ($got)" '[[ $got == "0 egov ★|1 St.Gallen ✚|2 Archiv ◆|1 Köniz ✚|" ]]'
 printf '%s\n' "${tree[@]}" > "$F"; for w in core sg arch; do grp "$w" Default; done
 t run-shell "$R/tabrail-timer start St.Gallen"; redraw
 check "a timer on tab-less St.Gallen under tab-less egov: both headers, its time ($(bar))" \
-  '[[ $(bar) == "|▾ egov| ▾ St.Gallen ▶ "* ]]'
+  '[[ $(bar) == "|▾ egov|└ ▾ St.Gallen ▶ "* ]]'
 t run-shell "$R/tabrail-timer reset St.Gallen"
 
 nested; c=$(t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_name}')
@@ -70,17 +70,17 @@ check "Move to group…: the tree in order, St.Gallen under egov, indented" \
 o send-keys -t o 3; settle
 for w in home core sg arch; do
   t select-window -t "main:$w"; settle 1.2; got=$(bar "main:$w" | sed 's/❯/ /')
-  check "core moved into Archiv: $w's sidebar shows it under Archiv's header, 2 in" \
-    '[[ $got == "|▾ egov| ▾ St.Gallen|    sg|  ▾ Archiv|     core|     arch||▾ Default|   home" ]]'
+  check "core moved into Archiv: $w's sidebar shows it under Archiv's header, egov's │ gone" \
+    '[[ $got == "|▾ egov|└ ▾ St.Gallen|  │  sg|  └ ▾ Archiv|       core|       arch||▾ Default|   home" ]]'
 done
 t select-window -t main:1; settle
-check "parent without tabs: egov's header, then St.Gallen's" '[[ $(bar) == "|▾ egov| ▾ St.Gallen|    sg|"* ]]'
+check "parent without tabs: egov's header, then St.Gallen's" '[[ $(bar) == "|▾ egov|└ ▾ St.Gallen|  │  sg|"* ]]'
 
 cp "$F" "$T/before"; menu "[▾▸] St.Gallen"; keys r 1.5; key C-u 0.3; keys SG; key Enter 2
 d=$(diff "$T/before" "$F" | grep '^[<>]' | tr '\n' '|')
 check "Rename group from the menu, St.Gallen to SG: only the name changed, indent and spacing kept ($d)" \
   '[[ $d == "<   St.Gallen  #2a3b2f  ✚|>   SG  #2a3b2f  ✚|" ]]'
-check "rename: still a link, 640, no temp file; sg's tab in SG, shown one in" \
+check "rename: still a link, 640, no temp file; sg's tab in SG, after egov's └" \
   '[[ -L $T/groups.conf && $(stat -c %a "$F") == 640 && -z $(ls "$T/real" | grep new) &&
-     $(t show -wv -t main:sg @group) == SG && $(bar) == "|▾ egov| ▾ SG|    sg|"* ]]'
+     $(t show -wv -t main:sg @group) == SG && $(bar) == "|▾ egov|└ ▾ SG|  │  sg|"* ]]'
 exit $((fails > 0))

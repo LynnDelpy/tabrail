@@ -51,8 +51,8 @@ check "Cancel: Esc, file identical (cmp)" 'is 0 1 2 3 4 5 6 7 8 9 && [[ -z $(row
 pick "[▾▸] Köniz"; key 3 2
 check "Nest: Köniz picks St.Gallen: its tree St.Gallen's last subgroup, the rest unchanged ($(got))" \
   'is 0 1 2 "    Köniz  #3b2f2a  ▲" "      Bern  #3b392a  ■" 5 6 7 8 9 && safe'
-check "Nest: main's sidebar shows Köniz under St.Gallen, 2 in ($(bar))" \
-  '[[ $(bar) == "|▾ egov|   core| ▾ St.Gallen|    sg|  ▾ Archiv|     arch|  ▾ Köniz|     kz||▾ 4tw|"* ]]'
+check "Nest: main's sidebar shows Köniz under St.Gallen, depth 2 ($(bar))" \
+  '[[ $(bar) == "|▾ egov|│  core|└ ▾ St.Gallen|  │  sg|  ├ ▾ Archiv|  │    arch|  └ ▾ Köniz|       kz||▾ 4tw|"* ]]'
 reset; pick "[▾▸] Archiv"; key Escape
 check "Current at depth 2: Archiv's picker marks St.Gallen, not egov ($p)" \
   '[[ $p == "1. Top level|2. egov|3.  St.Gallen  · current|4.  Köniz|5.   Bern|6.  FMH|7. 4tw|8.  Sub|9. Notes|" ]]'
@@ -65,10 +65,10 @@ check "Out: St.Gallen picks Top level: its tree at depth 0 after the last top-le
 for w in home core sg arch; do
   t select-window -t "main:$w"; settle 1.2; got=$(bar "main:$w" | sed 's/❯/ /')
   check "Out: $w's sidebar: St.Gallen's header at column 1 after Notes' tree, egov's tree without it" \
-    '[[ $got == "|▾ egov|   core| ▾ Köniz|    kz||▾ 4tw|   tw||▾ Notes|   notes||▾ St.Gallen|   sg| ▾ Archiv|    arch||"* ]]'
+    '[[ $got == "|▾ egov|│  core|└ ▾ Köniz|     kz||▾ 4tw|   tw||▾ Notes|   notes||▾ St.Gallen|│  sg|└ ▾ Archiv|     arch||"* ]]'
 done
 t select-window -t main:1; settle
-check "Out: session two's sidebar too ($(bar two))" '[[ $(bar two) == "|▾ St.Gallen| ▾ Archiv|    y||▾ Default| ❯ x" ]]'
+check "Out: session two's sidebar too ($(bar two))" '[[ $(bar two) == "|▾ St.Gallen|└ ▾ Archiv|     y||▾ Default| ❯ x" ]]'
 reset; pick "[▾▸] St.Gallen"; key 2 2
 check "Current parent: St.Gallen picks egov: egov's last subgroup ($(got))" 'is 0 3 4 5 1 2 6 7 8 9 && safe'
 reset; tg nest egov 2>/dev/null; u=$?; tg nest Notes ''; is 0 1 2 3 4 5 6 7 8 9; n=$?; pick "[▾▸] egov"; key 1 2

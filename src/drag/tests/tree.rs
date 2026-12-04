@@ -6,7 +6,7 @@ use crate::draw::Row;
 use crate::groups::read;
 use crate::input::Click;
 use crate::model::{tabs, Tab, FIELDS};
-use crate::{drag::left, head};
+use crate::{draw::tree::walk, drag::left, head};
 use std::collections::HashSet;
 
 const TREE: &str = "egov #1 ★\n  St.Gallen #2 ✚\n    Archiv #3 ◆\n  Köniz #4 ✚\n4tw #5 ■\nQ'a #6 ●\n";
@@ -43,11 +43,14 @@ fn cmd(verb: &str, src: &str, onto: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_header_s_name_starts_at_column_depth_plus_3() {
-    for g in read(TREE) { // head.rs's layout, as group.rs reads it
-        let line = head::row(&g, false, 1, None, 40).0;
-        let shown: String = line.split("\x1b[1m").nth(1).unwrap_or("").chars().skip(g.depth + 2).collect();
-        assert!(shown.starts_with(&g.name), "{} at depth {}: {shown}", g.name, g.depth);
+fn a_header_s_name_starts_at_column_2_depth_plus_3() {
+    let groups = read(TREE);
+    for s in walk(&groups, &[true; 7], &HashSet::new()) { // tree.rs's and head.rs's layout, as group.rs reads it
+        let (g, line) = (&groups[s.group], head::row(&groups[s.group], &s.head, false, 1, None, 40).0);
+        let mut esc = false; // from \x1b to its m
+        let text: String = line.chars().filter(|&c| (!esc && c != '\x1b', esc = (esc || c == '\x1b') && c != 'm').0).collect();
+        let shown: String = text.chars().skip(2 * g.depth + 2).collect();
+        assert!(shown.starts_with(&g.name), "{} at depth {}: {text}", g.name, g.depth);
     }
 }
 
@@ -55,29 +58,29 @@ fn a_header_s_name_starts_at_column_depth_plus_3() {
 fn left_of_a_name_or_on_a_tab_row_it_moves_next_to_the_sibling_there() {
     assert_eq!(drop("4tw", on_tab("@1"), 20), cmd("move-group", "4tw", "egov")); // up: on egov's tab
     assert_eq!(drop("egov", header("4tw"), 2), cmd("move-group", "egov", "4tw")); // down: left of 4tw's name
-    assert_eq!(drop("4tw", header("St.Gallen"), 3), cmd("move-group", "4tw", "egov")); // its name from 4
+    assert_eq!(drop("4tw", header("St.Gallen"), 4), cmd("move-group", "4tw", "egov")); // its name from 5
     assert_eq!(drop("4tw", header("Archiv"), 1), cmd("move-group", "4tw", "egov"));
-    assert_eq!(drop("Köniz", header("Archiv"), 4), cmd("move-group", "Köniz", "St.Gallen")); // name from 5
+    assert_eq!(drop("Köniz", header("Archiv"), 6), cmd("move-group", "Köniz", "St.Gallen")); // name from 7
     assert_eq!(drop("4tw", on_tab("@3"), 20), cmd("move-group", "4tw", "Default"));
     assert_eq!(drop("4tw", header("Default"), 2), cmd("move-group", "4tw", "Default"));
 }
 
 #[test]
 fn at_or_right_of_a_header_s_name_it_nests() {
-    for col in [4, 5, 25] {
+    for col in [5, 6, 25] {
         assert_eq!(drop("4tw", header("St.Gallen"), col), cmd("nest", "4tw", "St.Gallen"), "{col}");
     }
     assert_eq!(drop("Köniz", header("egov"), 3), cmd("nest", "Köniz", "egov")); // its own parent's
     assert_eq!(drop("4tw", header("egov"), 3), cmd("nest", "4tw", "egov"));
     assert_eq!(drop("Köniz", header("4tw"), 3), cmd("nest", "Köniz", "4tw"));
     assert_eq!(drop("Archiv", header("egov"), 20), cmd("nest", "Archiv", "egov"));
-    assert_eq!(drop("4tw", header("Archiv"), 5), cmd("nest", "4tw", "Archiv")); // depth 2: name from 5
+    assert_eq!(drop("4tw", header("Archiv"), 7), cmd("nest", "4tw", "Archiv")); // depth 2: name from 7
 }
 
 #[test]
 fn no_sibling_default_its_own_tree_or_a_dirty_name_send_nothing() {
     for (src, row, col) in [("Köniz", on_tab("@2"), 20), ("Köniz", header("4tw"), 2), ("Köniz", on_tab("@3"), 20),
-                            ("Köniz", on_tab("@1"), 20), ("egov", header("St.Gallen"), 4), ("egov", header("Archiv"), 2),
+                            ("Köniz", on_tab("@1"), 20), ("egov", header("St.Gallen"), 5), ("egov", header("Archiv"), 2),
                             ("egov", on_tab("@1"), 20), ("St.Gallen", header("Archiv"), 9), ("4tw", header("Default"), 3),
                             ("Default", header("egov"), 3), ("Default", header("egov"), 2), ("Default", on_tab("@2"), 3),
                             ("Q'a", on_tab("@1"), 20), ("4tw", header("Q'a"), 2), ("4tw", header("Q'a"), 9),

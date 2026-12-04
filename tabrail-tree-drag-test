@@ -41,10 +41,10 @@ want() { local i; for i; do if [[ $i == [0-9] ]]; then echo "${b[i]}"; else echo
 is() { want "$@"; cmp -s "$T/want" "$F"; }                                # the file holds these lines
 safe() { [[ -L $T/groups.conf && $(stat -c %a "$F") == 640 && -z $(ls "$T/real" | grep new) ]]; }
 got() { grep -v '^#' "$F" | awk '{ print $1 }' | tr '\n' ' '; }           # the names in file order
-reset; drg "[▾▸] 4tw" "   core" 20
+reset; drg "[▾▸] 4tw" "│  core" 20
 check "Up: 4tw's header released on egov's tab row: 4tw's tree above egov's line ($(got))" 'is 7 8 0 1 2 3 4 5 6 9'
 check "Up: session two's sidebar shows it too ($(bar two))" \
-  '[[ $(bar two) == "|▾ 4tw| ▾ Sub|    y||▾ egov| ▾ Köniz|    z||▾ Default| ❯ x" ]]'
+  '[[ $(bar two) == "|▾ 4tw|└ ▾ Sub|     y||▾ egov|└ ▾ Köniz|     z||▾ Default| ❯ x" ]]'
 reset; drg "[▾▸] egov" "[▾▸] 4tw" $(($(name "[▾▸] 4tw") - 1))
 check "Down: egov released on 4tw's header left of its name: egov's tree below 4tw's ($(got))" 'is 6 7 8 0 1 2 3 4 5 9'
 reset; drg "[▾▸] 4tw" "[▾▸] St.Gallen" $(($(name "[▾▸] St.Gallen") - 1))
@@ -56,13 +56,13 @@ check "Nest: 4tw on St.Gallen's name: '    4tw' after Archiv, Sub 2 levels deepe
   'is 0 1 2 "    4tw       #2a383b  ●" "      Sub  #403d4a  ♦" 3 4 5 6 9 && safe'
 for w in home core tw; do
   t select-window -t "main:$w"; settle 1.2; got=$(bar "main:$w" | sed 's/❯/ /')
-  check "Nest: $w's sidebar shows 4tw and Sub under St.Gallen, 2 and 3 in" \
-    '[[ $got == "|▾ egov|   core| ▾ St.Gallen|    sg|  ▾ Archiv|     arch|  ▾ 4tw|     tw|   ▾ Sub|      sub|"* ]]'
+  check "Nest: $w's sidebar shows 4tw and Sub under St.Gallen, depth 2 and 3" \
+    '[[ $got == "|▾ egov|│  core|├ ▾ St.Gallen|│ │  sg|│ ├ ▾ Archiv|│ │    arch|│ └ ▾ 4tw|│   │  tw|│   └ ▾ Sub|│        sub|"* ]]'
 done
 t select-window -t main:1; settle
 check "Nest: session two's sidebar shows the new tree ($(bar two))" \
-  '[[ $(bar two) == "|▾ egov| ▾ St.Gallen|  ▾ 4tw|   ▾ Sub|      y| ▾ Köniz|    z||▾ Default| ❯ x" ]]'
-reset; drg "[▾▸] Köniz" "   tw" 20; drg "[▾▸] Köniz" "[▾▸] 4tw" $(($(name "[▾▸] 4tw") - 1)); drg "[▾▸] Köniz" "   notes" 20
+  '[[ $(bar two) == "|▾ egov|├ ▾ St.Gallen|│ └ ▾ 4tw|│   └ ▾ Sub|│        y|└ ▾ Köniz|     z||▾ Default| ❯ x" ]]'
+reset; drg "[▾▸] Köniz" "│  tw" 20; drg "[▾▸] Köniz" "[▾▸] 4tw" $(($(name "[▾▸] 4tw") - 1)); drg "[▾▸] Köniz" "   notes" 20
 check "No sibling: Köniz released on 4tw's tab row, 4tw's header left of its name, Notes' tab: identical" \
   'is 0 1 2 3 4 5 6 7 8 9 && safe'
 reset; drg "[▾▸] egov" "[▾▸] St.Gallen" "$(name "[▾▸] St.Gallen")"; drg "[▾▸] egov" "[▾▸] Archiv" 20

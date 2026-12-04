@@ -50,9 +50,9 @@ check "egov's menu: New subgroup… right after New group…, its field titled N
 check "one line, '  Bern' with an unused tint and icon, after egov's subtree, above the comment ($(added))" \
   '[[ $(added) == ">   Bern    #3b392a  ■|" && $(sed -n 5p "$F") == "  Bern  "* ]] && safe'
 check "a new tab in Bern ($n -> $(tabs) in main), shown under egov after Köniz's ($(bar))" \
-  '[[ $(tabs) == $((n + 1)) && $(in_ Bern) == 2 && $(bar) == *"| ▾ Köniz|    kz| ▾ Bern|    "*"||▾ 4tw|"* ]]'
-check "session two's sidebar shows Bern under egov, no restart ($(bar two))" \
-  '[[ $(bar two) == "|▾ egov| ▾ Bern|    bern||▾ Default| ❯ home" ]]'
+  '[[ $(tabs) == $((n + 1)) && $(in_ Bern) == 2 && $(bar) == *"|├ ▾ Köniz|│    kz|└ ▾ Bern|     "*"||▾ 4tw|"* ]]'
+check "session two's sidebar shows Bern under egov, its guide, no restart ($(bar two))" \
+  '[[ $(bar two) == "|▾ egov|└ ▾ Bern|     bern||▾ Default| ❯ home" ]]'
 
 cp "$F" "$T/before"; n=$(tabs); plus "[▾▸] egov"; p=$(shown); keys Zug; key Enter 2; back
 check "a click on egov's +: the same field in the terminal clicked, '  Zug' after Bern, a tab in it ($(added))" \
@@ -61,7 +61,7 @@ check "a click on egov's +: the same field in the terminal clicked, '  Zug' afte
 cp "$F" "$T/before"; plus "[▾▸] St.Gallen"; p=$(shown); keys Alt; key Enter 2; back
 check "St.Gallen's + (depth 1): '    Alt' after Archiv, 4 spaces in ($(added))" \
   '[[ $p == *"New subgroup of St.Gallen"* && $(added) == ">     Alt   #403d4a  ♦|" && $(sed -n 4p "$F") == "    Alt "* ]]'
-check "Alt shown under St.Gallen, 2 in ($(bar))" '[[ $(bar) == *"| ▾ St.Gallen|    sg|  ▾ Archiv|     arch|  ▾ Alt|     "* ]]'
+check "Alt shown under St.Gallen after Archiv, depth 2 ($(bar))" '[[ $(bar) == *"|├ ▾ St.Gallen|│ │  sg|│ ├ ▾ Archiv|│ │    arch|│ └ ▾ Alt|│      "* ]]'
 
 cp "$F" "$T/before"; n=$(tabs); plus "[▾▸] egov"; keys Nope; a=$(shown); key Escape 2
 menu "[▾▸] egov"; keys s 1.5; keys '   '; b=$(shown); key Enter 2
@@ -71,7 +71,7 @@ k=$(in_ Köniz); plus "[▾▸] St.Gallen"; keys Köniz; key Enter 2; back
 check "Köniz, a group already (egov's): no line, a new tab in Köniz ($k -> $(in_ Köniz))" \
   '[[ $(tabs) == $((n + 1)) && $(in_ Köniz) == $((k + 1)) ]] && cmp -s "$T/before" "$F"'
 
-menu "[▾▸] Default"; m=$(shown); keys q 0.5; menu "   core"; tm=$(shown); keys q 0.5
+menu "[▾▸] Default"; m=$(shown); keys q 0.5; menu "│  core"; tm=$(shown); keys q 0.5
 r=$(sgr 2 5 40 M; sgr 2 5 40 m; settle 0.7; shown); keys q 0.5
 check "no New subgroup… for Default, a tab or empty space; no + on Default's row" \
   '[[ $m == *Fold* && $tm == *"Move to group…"* && $r == *"New group…"* && "$m$tm$r" != *subgroup* && $d != *+* ]]'
@@ -80,7 +80,7 @@ check "a click on egov's name folds it as before ($(bar))" '[[ $f == egov && $(b
 clk 5 "$e"; clk "$(x "[▾▸] egov" +)" "$e" 5 "$e"; f=$(t show -gv @sidebar_fold)
 check "press on egov's +, release on its name: folds, no field" '[[ $f == egov && $(shown) != *"New subgroup of"* ]]'
 clk 5 "$e"; r=$(y "[▾▸] 4tw"); c=$(x "[▾▸] 4tw" +)
-sgr 0 "$c" "$r" M; sgr 32 20 "$(y "   core")" M; sgr 0 20 "$(y "   core")" m; settle
+sgr 0 "$c" "$r" M; sgr 32 20 "$(y "│  core")" M; sgr 0 20 "$(y "│  core")" m; settle
 check "press on 4tw's +, release on egov's tab row: a group drag, 4tw's line above egov's" '[[ $(head -1 "$F") == 4tw* ]]'
 tg() { t has-session 2>/dev/null || return 1; TMUX="$(sock),0,0" "$R/tabrail-groups" "$@"; }   # as tabrail-name calls it
 cp "$F" "$T/before"; n=$(tabs); s=$(side main:1); tg new-group X "p${s#%}" Nope; tg new-group Y "p${s#%}" Default; settle

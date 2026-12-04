@@ -1,7 +1,7 @@
-//! One screen of the sidebar: the group tree (groups.rs) on the terminal's own background, each level
-//! one column further right, a faint tint behind each group's row and its timer after its name
-//! (head.rs), a parent's own tabs (row.rs) above its subgroups, the clock at the bottom.
-//! Colours: Catppuccin Mocha.
+//! One screen of the sidebar: the group tree (groups.rs) on the terminal's own background, guides
+//! connecting each subgroup to its parent two columns per level (tree.rs), a faint tint behind each
+//! group's row from its fold arrow and its timer after its name (head.rs), a parent's own tabs
+//! (row.rs) above its subgroups, the clock at the bottom. Colours: Catppuccin Mocha.
 use crate::groups::{self, Group};
 use crate::model::Tab;
 use crate::timer::Timers;
@@ -62,28 +62,23 @@ pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: 
     let mut lines = vec![String::new()];
     let mut rows = vec![Row::Nothing, Row::Nothing];
     let n: Vec<usize> = groups.iter().map(|g| tabs.iter().filter(|t| t.group == g.name).count()).collect();
-    let mut i = 0;
-    while i < groups.len() {
-        let (group, end) = (&groups[i], groups::subtree(groups, i).end);
-        // a group shows while it or one below it holds a tab or has a timer: its time and menu stay in
-        // reach; a folded one hides the groups below it and counts their tabs with its own
-        if (i..end).all(|j| n[j] == 0 && timers.running(&groups[j].name).is_none()) {
-            i = end;
-            continue;
-        }
+    // a group shows while it or one below it holds a tab or has a timer: its time and menu stay in reach
+    let keep: Vec<bool> = groups.iter().zip(&n).map(|(g, &n)| n > 0 || timers.running(&g.name).is_some()).collect();
+    for tree::Shown { group: i, head, tabs: lead } in tree::walk(groups, &keep, folded) {
+        let group = &groups[i];
         if group.depth == 0 && lines.len() > 1 { // one blank line after each top-level tree
             lines.push(String::new());
             rows.push(Row::Nothing);
         }
-        let fold = folded.contains(&group.name);
-        let (line, time, plus) = head::row(group, fold, n[i..end].iter().sum(), timers.label(&group.name, now), width);
+        // a folded one hides the groups below it and counts their tabs with its own
+        let (fold, n) = (folded.contains(&group.name), n[i..groups::subtree(groups, i).end].iter().sum());
+        let (line, time, plus) = head::row(group, &head, fold, n, timers.label(&group.name, now), width);
         lines.push(line);
         rows.push(Row::Group(group.name.clone(), time, plus));
         for tab in tabs.iter().filter(|t| !fold && t.group == group.name) {
-            lines.push(row::tab(tab, group.depth, width, now));
+            lines.push(row::tab(tab, &lead, width, now));
             rows.push(Row::Tab(tab.id.clone()));
         }
-        i = if fold { end } else { i + 1 };
     }
     if lines.len() > 1 {
         lines.push(String::new());
@@ -93,3 +88,5 @@ pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: 
     lines.push(format!("{}{}\x1b[0m", fg("dim"), fit(&format!("{clock:^width$}"), width)));
     Screen { lines, rows }
 }
+
+pub mod tree;

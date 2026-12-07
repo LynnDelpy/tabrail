@@ -55,7 +55,6 @@ check "a hand edit of the file: every corner follows it" \
 td delete "$(td list | awk '/fix the nightly build/ { print $1 }')"; settle
 check "that item gone again: every corner back to the 4 rows it had, the active pane never moved" \
   '[[ $(blk main:1) == "$small" && $(all "#{pane_height}") == "4 " && $(act main:1) == "$a1" ]]'
-
 t new-window -d -t main: -c "$T/work"; settle 2
 check "a new tab: it gets a corner too" '[[ $(cnr main:4 "#{pane_width} #{pane_left}") == "35 125" ]]'
 o send-keys -t o C-b t; settle 1.5

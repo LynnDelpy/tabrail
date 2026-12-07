@@ -3,16 +3,20 @@
 # tabrail-tmux) on throwaway tmux servers (tabrail-test-lib), the list in a temp file (@tabrail_todo)
 # and a tmux first in PATH that logs every call tabrail-corner and tabrail-todo make: no corner while
 # the list is empty and one in every tab of both sessions within a second of the first add, the Small
-# block, an add and a hand edit of the file seen in every corner, a new tab, prefix t, a restart, a
-# zoomed pane, a resize, a narrow tab, the tab's own panes, a corner restored tiled, an idle corner's
-# tmux calls. One line per check, exits 1 if one failed.
+# block, an add and a hand edit of the file seen in every corner, a new tab, prefix t, a restart, the
+# tab's own panes (Duplicate, a click, Alt+0 is tabrail-jump-test's), an idle corner's tmux calls, a
+# tab switch's, a link planted at the /tmp folder its locks fall back to, and the watcher letting go
+# of its lock with its server; then tabrail-corner-test-fit: the size and place, and a multibyte tag's
+# columns. One line per check, exits 1 if one failed.
 L=co
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+export LC_ALL=C.UTF-8   # as tabrail-corner pins it: a column is a character here too
+RUN=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/tabrail}; RUN=${RUN:-/tmp/tabrail-$UID}   # its lock's folder
 F=$T/todo; mkdir "$T/bin"; : > "$T/calls"
 cat > "$T/bin/tmux" <<EOF
 #!/usr/bin/env bash
-c=\$(tr '\0' ' ' < /proc/\$PPID/cmdline 2>/dev/null)   # the caller: only these two are logged
-[[ \$c == *tabrail-corner* || \$c == *tabrail-todo* ]] && echo "\$*" >> "$T/calls"
+c=\$(tr '\0' ' ' < /proc/\$PPID/cmdline 2>/dev/null)   # the caller: only these two are logged, and
+[[ \$c == */tabrail-corner\ * || \$c == */tabrail-todo\ * ]] && echo "\$*" >> "$T/calls"   # not us
 exec "$(command -v tmux)" "\$@"
 EOF
 chmod +x "$T/bin/tmux"; PATH=$T/bin:$PATH   # the servers' run-shell jobs inherit it
@@ -42,7 +46,7 @@ check "the Small block: the high, the two oldest normal, then the count of the r
 check "the tab's own panes: not the corner, no sidebar row naming it, no pane of the tab resized" \
   '[[ $(own main:1 | wc -l) == 1 && $(widths main:1) == "26 133 " &&
      $(t capture-pane -p -t "$(side main:1)" | grep -c " work") == 3 ]]'
-settle 2; : > "$T/calls"; settle 4   # no hook of the adds above still in flight
+settle 1; : > "$T/calls"; settle 4   # no hook of the adds above still in flight
 check "an idle corner (and the watcher): no tmux call in 4 s ($(calls))" '[[ $(calls) == 0 ]]'
 td add --me "fix the build" --tag ci; high "fix the build"; settle
 check "an add from a shell: the new high item in every corner within a second, the count one up" \
@@ -63,37 +67,29 @@ check "prefix t: no corner in any tab of either session, the keyboard where it w
 td add --me "added while hidden" --tag infra; t run-shell "$R/tabrail-tmux restart"; settle 1.5
 check "an item added while they are hidden, and a restart: still no corner, still hidden" \
   '[[ $(cnt) == 0 && $(t show -gv @corner_hide 2>/dev/null) == 1 ]]'
-o send-keys -t o C-b t; settle 2
+o send-keys -t o C-b t; settle 3
 check "prefix t again: a corner in every tab, current, the keyboard still where it was" \
   '[[ $(cnt) == 5 && -z $(t show -gv @corner_hide 2>/dev/null) && $(act main:1) == "$a1" &&
      $(blk main:1) == "$(sed s/+4/+5/ <<<"$small")" ]]'
 td delete "$(td list | awk '/added while hidden/ { print $1 }')"; settle 1.5
 
-t run-shell "$R/tabrail-tmux restart"; settle 2
-z=$(own main:1); t resize-pane -Z -t "$z"; settle 1
-check "tabrail-tmux restart, then a zoomed pane: a corner in every tab, still above it on the screen" \
-  '[[ $(cnt) == 5 && $(t display -p -t main:1 "#{window_zoomed_flag}") == 1 &&
-     $(o capture-pane -p -t o) == *"+4 more"* ]]'
-t resize-pane -Z -t "$z"; settle 0.5
-t new-session -d -s res -x 160 -y 46 -c "$T/work"; settle 2.5
-w=$(t display -p -t res:1 '#{window_id}')
-check "a third session: its tab has a corner of its own" '[[ $(cnr res:1 "#{pane_width}") == 35 ]]'
-t resize-window -t "$w" -x 100 -y 46; settle 1.5
-check "that tab resized 160 -> 100 columns: the corner a third of it, at the new top-right" \
-  '[[ $(cnr res:1 "#{pane_width} #{pane_left},#{pane_top}") == "33 67,0" ]]'
-t resize-window -t "$w" -x 60 -y 46; settle 1.5
-check "60 columns: it shrinks to a third, never over the sidebar" \
-  '[[ $(cnr res:1 "#{pane_width} #{pane_left}") == "20 40" ]]'
-t resize-window -t "$w" -x 41 -y 46; settle 1.5
-check "41 columns: no room for one, so none over the sidebar" '[[ -z $(cnr res:1) ]]'
-t resize-window -t "$w" -x 160 -y 46; settle 2
-check "160 columns again: a corner there again" '[[ $(cnr res:1 "#{pane_width}") == 35 ]]'
-
-p=$(t list-panes -t res:1 | wc -l)
-t split-window -d -t "$(own res:1)" -c "$T/work" "$R/tabrail-corner run"; settle
-check "a corner's program in a tiled pane (resurrect restored it so): it closes that pane" \
-  '[[ $(t list-panes -t res:1 | wc -l) == "$p" && -n $(cnr res:1) ]]'
-n=$(tabs); t kill-pane -t "$(own main:4)"; settle 2
-check "a tab left with its sidebar, its slot and its corner: it closes as before" '[[ $(tabs) == $((n - 1)) ]]'
+source "$R/tabrail-corner-test-fit"   # the size and place: zoom, a third session resized, a tiled pane
+source "$R/tabrail-corner-test-big"   # grown: a click, the keys, the field, a row menu, the detail
+: > "$T/calls"; t select-window -t main:2; settle; c=$(< "$T/calls"); t select-window -t main:1; settle
+check "a tab switch: not one tmux call of the corner's or the list's (${c:-none})" '[[ -z $c ]]'
+t send-keys -t "$(own main:1)" "cd /tmp" Enter; settle
+t select-pane -t "$(cnr main:1)"; settle 0.5   # the corner the active pane: dup must skip it anyway
+t run-shell "$R/tabrail-act dup $(win main:1)"; settle 2
+check "Duplicate with the corner active: the new tab in the tab's own folder, not the corner's" \
+  '[[ $(t display -p -t main:2 "#{pane_current_path}") == /tmp ]]'
+t select-pane -t "$(own main:1)"
+mkdir "$T/plant"; ln -sfn "$T/plant" "/tmp/tabrail-$UID"   # where an unset XDG_RUNTIME_DIR would write
+timeout 5 env XDG_RUNTIME_DIR= "$R/tabrail-corner" watch; e=$?; rm -f "/tmp/tabrail-$UID"
+check "a link planted at its /tmp folder: the watcher gives up on it at once ($e), writing nothing" \
+  '(( e == 0 )) && [[ -z $(ls -A "$T/plant") ]]'
 check "no failure shown in any pane" '[[ -z $(t list-panes -a -F "#{pane_in_mode}" | grep 1) ]]'
+l=$RUN/$(t display -p '#{pid}')-watch.lock   # its holder is the watcher: never a pgrep pattern
+flock -n "$l" true; held=$?; t kill-server; settle 2; flock -n "$l" true; free=$?
+check "the watcher held its server's lock ($held) and let go with the server ($free)" \
+  '(( held == 1 && free == 0 ))'
 exit $((fails > 0))

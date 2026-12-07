@@ -32,11 +32,14 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - Files under 100 lines; split by job (see README's Files table).
 - tmux options the sidebar uses: pane `@sidebar` (this pane is a sidebar), `@reader` and `@reader_big`
   (the reader pane and whether it is grown; never `@sidebar`), `@corner` (a todo corner's floating
-  pane, `tabrail-corner`; never `@sidebar`), window
-  `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
+  pane, `tabrail-corner`; never `@sidebar`) and `@corner_big` (`big` or `detail`: that corner is
+  grown, and whether its detail rows are open), window
+  `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
+  its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
   `@tabrail_reader_started`, `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
-  (prefix t hid the corners). The buffer
+  (prefix t hid the corners) and `@corner_on` (a corner belongs in every tab: what the resize and
+  layout hooks check, with `@corner_at`, before they spawn anything). The buffer
   `sidebar-refresh` is the "redraw now" signal. Keep these names: running sidebars find each other
   by them.
 
@@ -68,6 +71,18 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   corner is put back on `window-resized`.
 - A socket file under `/tmp/tmux-$UID` outlives its server: `[[ -S ]]` is no liveness check, and a
   loop keyed on it leaks a process per dead test server. `[[ -d /proc/#{pid} ]]` is the live one.
+- tmux's own `MouseDown3Pane` opens its pane menu over a pane that asks for no mouse reporting, and
+  that menu then swallows the release a `MouseUp3Pane` binding of ours needs: a pane whose rows have
+  menus of their own must ask for mouse reporting (`\e[?1000h\e[?1006h`), as the sidebar and the
+  grown corner do, or tmux's menu takes the right click instead.
+- A pane program is only sent focus in and out (`\e[?1004h`, `\e[I`/`\e[O`) while the global
+  `focus-events` is on, which is not ours to set: a pane that must know when it has the keyboard is
+  told by a hook (`window-pane-changed`, `session-window-changed`) with `send-keys`.
+- `LINES` is bash's own name for the terminal's rows: bash overwrites a variable of ours by that name
+  on every SIGWINCH, which a `resize-pane` of our own brings. An array of drawn rows is `BLOCK`.
+- tmux gives a pane its new size on a timer of its own, so a block drawn right after `resize-pane`
+  can be wider than the pane: draw with wrapping off (`\e[?7l`) and erase nothing to the end of a row
+  (without wrapping the cursor stays in the last column a full row fills, and `\e[K` would take it).
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

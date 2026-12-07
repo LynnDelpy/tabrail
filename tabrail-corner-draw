@@ -1,25 +1,39 @@
 # shellcheck shell=bash
-# The corner's block and the pane it lives in, sourced by tabrail-corner (D, MIN, MAX, ITEMS):
+# The corner's block and the pane it lives in, sourced by tabrail-corner (MIN, MAX, MAXBIG, ITEMS):
 # corner-layout.md's Small block — the three most important open items and a count of the rest, the
 # text cut before the tag, dim but for the level marker (`!` high, blank normal, `↓` low) and the tag
-# — the columns it needs, and the pane resized and moved to the top-right around it. Colours:
-# Catppuccin Mocha, as the sidebar's (src/draw.rs).
+# — the columns it needs, and the pane resized and moved to the top-right around it. Its Grown block
+# (BIG set, after a click into it) is tabrail-corner-big. Colours:
+# Catppuccin Mocha, as the sidebar's (src/draw.rs). A column is a character, not a byte: tabrail-corner
+# pins a UTF-8 locale, so a tag like Köniz and the `…` measure as what they take on the screen.
 DIM=$'\e[38;2;108;112;134m' TAGC=$'\e[38;2;180;190;254m' HIGH=$'\e[38;2;243;139;168m' OFF=$'\e[m'
+source "${BASH_SOURCE[0]%-draw}-big"   # bigblock, menus, tidy: the Grown block and its row menus
+# what fit asks tmux when its caller has not got the numbers already: the sidebar's own width, which a
+# border drag changes before @sidebar_width follows (src/width.rs), the window option @corner_at, what
+# the corner was last fitted to — tabrail.tmux's hooks spawn nothing while it still holds — and
+# whether it is grown. A field that can be empty reads as `-`, or read would shift the ones after it
+FITF='#{pane_width} #{pane_height} #{pane_left} #{pane_top} #{window_width}'
+FITF+=' #{?#{P:#{@sidebar}},#{P:#{?@sidebar,#{pane_width},}},-} #{?@corner_at,#{@corner_at},-}'
+FITF+=' #{?@corner_big,#{@corner_big},-} #{window_height}'
 
-cap() {   # the most columns a corner may take in a window $1 wide beside a sidebar $2 (@sidebar_width,
-          # 26 if it is not a number): a third of the window, never more than MAX, never over the sidebar
-  local c room w=$2
+cap() {   # the most columns a corner may take in a window $1 wide beside a sidebar of $2 columns
+          # (26 if that is not a number): a third of the window, never more than MAX (MAXBIG while it
+          # is grown), never over it
+  local c room w=$2 max=$MAX
   [[ $w =~ ^[0-9]+$ ]] || w=26
+  [[ -z $BIG ]] || max=$MAXBIG
   c=$(( $1 / 3 )) room=$(( $1 - w - 2 ))
-  (( c > MAX )) && c=$MAX
+  (( c > max )) && c=$max
   (( c > room )) && c=$room
   echo "$c"
 }
 
 block() {   # ITEMS (tabrail-todo list: id, level, tag, text in fixed columns) as rows of at most $1
-            # columns into LINES, the columns they use into WIDE; 1 while nothing is open
+            # columns into BLOCK, the columns they use into WIDE; 1 while nothing is open. Grown
+            # (BIG) it is the whole list, at most half of the $2 rows its window has
   local out
   [[ -n $ITEMS ]] || return 1
+  [[ -z $BIG ]] || { bigblock "$1" "$2"; return; }
   out=$(awk -v w="$1" -v dim="$DIM" -v tagc="$TAGC" -v high="$HIGH" -v off="$OFF" '
     function trim(s) { sub(/ +$/, "", s); return s }
     function pad(n) { return sprintf("%" (n < 1 ? 0 : n) "s", "") }
@@ -38,27 +52,39 @@ block() {   # ITEMS (tabrail-todo list: id, level, tag, text in fixed columns) a
         else if (length(txt) > room) txt = substr(txt, 1, room - 1) "…"
         print mark " " dim txt pad(want - 2 - length(txt) - length(tag)) tagc tag off }
       if (more) print dim "  " tail off }' <<<"$ITEMS") || return 1
-  mapfile -t LINES <<<"$out"
-  WIDE=${LINES[0]}; LINES=("${LINES[@]:1}")
-  [[ $WIDE =~ ^[0-9]+$ ]] && (( ${#LINES[@]} ))
+  mapfile -t BLOCK <<<"$out"
+  WIDE=${BLOCK[0]}; BLOCK=("${BLOCK[@]:1}")
+  [[ $WIDE =~ ^[0-9]+$ ]] && (( ${#BLOCK[@]} ))
 }
 
-fit() {   # the corner pane $1 to the size its block needs, in its window's top-right; where nothing
-          # is open any more or the window has no room it is killed, so its program ends with it
-  local pw ph pl pt win side c
-  read -r pw ph pl pt win side < <(tmux display -p -t "$1" \
-    '#{pane_width} #{pane_height} #{pane_left} #{pane_top} #{window_width} #{@sidebar_width}')
+fit() {   # the corner pane $1 to the size its block needs, in its window's top-right; $2… are FITF's
+          # numbers where the caller has them. Where nothing is open any more or the window has no
+          # room it is killed, so its program ends with it
+  local pw=$2 ph=$3 pl=$4 pt=$5 win=$6 side=$7 at=$8 big=$9 wh=${10} c
+  [[ -n $win ]] || read -r pw ph pl pt win side at big wh < <(tmux display -p -t "$1" "$FITF")
   [[ -n $win ]] || return 1
+  [[ $side == - ]] && side=                        # a tab without a sidebar yet (PICK's placeholder)
+  [[ $at == - ]] && at=
+  [[ $big == - ]] && big=; BIG=$big                # grown: the whole list, its own program's state
   c=$(cap "$win" "$side")
-  if (( c < MIN )) || ! block "$c"; then tmux kill-pane -t "$1" 2>/dev/null; return 1; fi
-  if (( pw != WIDE || ph != ${#LINES[@]} )); then   # a resize moves it: its place is checked after
-    tmux resize-pane -t "$1" -x "$WIDE" -y "${#LINES[@]}"; pl=
-  fi
-  [[ $pl == $((win - WIDE)) && $pt == 0 ]] || tmux move-pane -t "$1" -P top-right
+  if (( c < MIN )) || ! block "$c" "$wh"; then tmux kill-pane -t "$1" 2>/dev/null; return 1; fi
+  if (( pw != WIDE || ph != ${#BLOCK[@]} )); then   # a resize moves it: its place is checked after
+    tmux resize-pane -t "$1" -x "$WIDE" -y "${#BLOCK[@]}" 2>/dev/null; pl=
+    read -t 0.05 -u 8 _ 2>/dev/null   # tmux gives the pane its new size in a loop of its own: a wait
+  fi                                  # on the program's own tick (fd 8, open in no other caller), so
+                                      # that the block is drawn into the pane it was cut to
+  [[ $pl == $((win - WIDE)) && $pt == 0 ]] || tmux move-pane -t "$1" -P top-right 2>/dev/null
+  # what it is fitted to now, so a tab switch, a swap of the reader bar or any other layout change
+  # that leaves both widths alone costs the hooks a format and nothing else
+  [[ $at == "$win-$side" ]] || tmux set -w -t "$1" @corner_at "$win-$side" 2>/dev/null
 }
 
-draw() {   # LINES into the pane the program runs in, no cursor and nothing under them
+draw() {   # BLOCK into the pane the program runs in, no cursor and nothing under them. Never an array
+           # named LINES: bash takes that name over on every SIGWINCH, which a resize of ours brings
   local i out=''
-  for i in "${!LINES[@]}"; do out+=$'\e['$((i + 1))$';1H'${LINES[i]}$'\e[K'; done
-  printf '\e[?25l\e[2J%s' "$out"
+  for i in "${!BLOCK[@]}"; do out+=$'\e['$((i + 1))$';1H'${BLOCK[i]}; done
+  # no wrapping: a row drawn before tmux has resized the pane is cut, not wrapped onto the next one.
+  # Nothing is erased to the end of a row either: 2J has cleared them all, and without wrapping the
+  # cursor stays in the last column a row fills, where an erase would take that column with it
+  printf '\e[?25l\e[?7l\e[2J%s' "$out"
 }

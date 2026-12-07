@@ -45,6 +45,9 @@ set-hook -g session-window-changed[50] {
   if -F "#{&&:#{@tabrail_reader},#{!:#{P:#{@reader}}}}" {
     run-shell -b "#{@tabrail_dir}/tabrail-reader follow '#{session_id}'"
   }
+  # the tab left behind: its grown corner shrinks, so a tab is never come back to with one grown and
+  # the keyboard in it. A format over this session's panes, no tmux command while none is grown
+  run -C "#{W:#{P:#{?#{&&:#{@corner_big},#{!:#{window_active}}},send-keys -t #{pane_id} Escape ; ,}}}"
 }
 set-hook -g client-session-changed[50] {
   if -F "#{&&:#{@tabrail_reader},#{!:#{P:#{@reader}}}}" {
@@ -55,25 +58,41 @@ set-hook -g window-pane-changed[50] {
   if -F "#{&&:#{@tabrail_reader},#{P:#{@reader}}}" {
     run-shell -b "#{@tabrail_dir}/tabrail-reader fit '#{window_id}'"
   }
+  # A click into a corner selects its pane (tabrail-mouse.tmux), which is how it is told to grow: the
+  # pane that has the keyboard now is this hook's own. C-g grows the corner, Esc shrinks the grown one
+  # whose keyboard another pane took; both go to its program (tabrail-corner-keys), neither spawns
+  # anything, and a tab without a grown corner pays these two formats and nothing else
+  if -F "#{&&:#{@corner},#{!:#{@corner_big}}}" { run -C "send-keys -t #{pane_id} C-g" }
+  if -F "#{&&:#{P:#{@corner_big}},#{!:#{@corner_big}}}" {
+    run -C "#{P:#{?@corner_big,send-keys -t #{pane_id} Escape,}}"
+  }
 }
-# Its height and a slot's is tabrail-reader's (@reader_big, else 4 rows, tabrail-reader-size): any
-# other (its border dragged, rows spread by tmux) is put back before tmux draws it; a hook's own
+# When a corner belongs in this tab (@corner_on) and it has none, or the one it has was fitted to
+# another window or sidebar width (@corner_at, tabrail-corner-draw's fit): a terminal resize or a
+# sidebar border dragged wider. A tab switch, the reader bar swapping places and every other layout
+# change leave both widths alone and cost this format and nothing else.
+%hidden CORNER="#{&&:#{@corner_on},#{||:#{!:#{P:#{@corner}}},#{!=:#{@corner_at},#{window_width}-#{P:#{?@sidebar,#{pane_width},}}}}}"
+# The bar's height and a slot's is tabrail-reader's (@reader_big, else 4 rows, tabrail-reader-size):
+# any other (its border dragged, rows spread by tmux) is put back before tmux draws it; a hook's own
 # resize fires no hook
 set-hook -g window-layout-changed[50] {
   if -F "#{&&:#{!:#{window_zoomed_flag}},#{P:#{?#{&&:#{||:#{@reader},#{@reader_slot}},#{!=:#{pane_height},#{?@reader_big,#{@reader_big},4}}},1,}}}" {
     run -C "#{P:#{?#{||:#{@reader},#{@reader_slot}},resize-pane -t #{pane_id} -y #{?@reader_big,#{@reader_big},4},}}"
   }
+  if -F "$CORNER" { run-shell -b "#{@tabrail_dir}/tabrail-corner ensure '#{window_id}'" }
 }
 set-hook -g window-resized[50] {
   if -F "#{&&:#{@tabrail_reader},#{P:#{@reader}#{@reader_slot}}}" {
     run-shell -b "#{@tabrail_dir}/tabrail-reader fit '#{window_id}'"
   }
-  run-shell -b "#{@tabrail_dir}/tabrail-corner ensure '#{window_id}'"
+  if -F "$CORNER" { run-shell -b "#{@tabrail_dir}/tabrail-corner ensure '#{window_id}'" }
 }
 
 # The todo list (tabrail-todo) small in the top-right corner of every tab, over the work pane and
 # above a zoomed one, while the list holds something open: a floating pane (@corner) that follows a
-# resize back into the corner at the width that window allows (tabrail-corner ensure, the hook above).
+# resize back into the corner at the width that window allows (tabrail-corner ensure, the hooks
+# above under $CORNER, which spawn nothing while the corner is fitted to the widths it sees). A click
+# into it grows it to the whole list with the keyboard (@corner_big, the hooks above).
 # prefix t (tmux's clock mode, which tabrail replaces) hides it in every tab and shows it again.
 bind t run-shell -b "#{@tabrail_dir}/tabrail-corner toggle"
 

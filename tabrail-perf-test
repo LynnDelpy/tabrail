@@ -77,7 +77,7 @@ med() {   # median of column $1 of file $2, µs in, ms out
 }
 
 for N; do
-  setup || { echo "tabs=$N: setup timed out, a tab without its sidebar, reader or slot" >&2; exit 1; }
+  setup || { echo "tabs=$N: setup timed out, a tab without its sidebar, reader or slot, or corner" >&2; exit 1; }
   sleep "${SETTLE:-$((60 + 2 * N))}"
   idle=$(idle) miss=0
   pass > "$T/pass"

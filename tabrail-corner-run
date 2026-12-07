@@ -1,0 +1,58 @@
+# shellcheck shell=bash
+# What keeps a corner current, sourced by tabrail-corner (D, RUN, FILE, ITEMS, items, tick's fd 8):
+# the program a corner pane runs, and the one watcher a tmux server has while no corner pane is left
+# to see a change. Neither makes a tmux call or forks while nothing changes: the watcher waits a
+# second on a fifo nobody writes to, a corner pane that second on its own terminal (its keys while it
+# is grown: tabrail-corner-keys), and both compare the list with a stamp file (bash -nt, no fork
+# either). The stamp says whether the list was there, so a list removed under a corner reads as the
+# empty list it is.
+source "${BASH_SOURCE[0]%-run}-keys"   # keyed, waitkey, grow, shrink, press: the grown corner's keys
+source "${BASH_SOURCE[0]%-run}-item"   # rows, pick, detail, todo: what its keys do to one item
+
+file() {   # FILE: the list, as tabrail-todo resolves it
+  FILE=$(tmux show -gv @tabrail_todo 2>/dev/null); FILE=${FILE/#\~/$HOME}
+  FILE=${FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/tabrail/todo}
+}
+# the change to wait for: the list written since the stamp, or gone while the stamp says it was there
+changed() { [[ $FILE -nt $seen ]] || [[ ! -e $FILE && -s $seen ]]; }
+stamp() { runok && { [[ -e $FILE ]] && echo 1 || :; } > "$seen" 2>/dev/null; }
+# fd 8 on a fifo nobody writes to: read -t 1 waits a second there without a fork
+tick() { local f=$RUN/$$.tick
+  runok && rm -f "$f" && mkfifo -m 600 "$f" && exec 8<>"$f" && rm -f "$f"; }
+
+run() {   # the corner pane's program. Restored tiled by resurrect, it closes its pane instead
+  local float act seen
+  P=$TMUX_PANE
+  [[ -n $P ]] || return                    # no pane of our own: never touch the one in front of us
+  read -r PID float act < <(tmux display -p -t "$P" '#{pid} #{pane_floating_flag} #{pane_active}')
+  [[ $float == 0 ]] && { tmux kill-pane -t "$P" 2>/dev/null; return; }   # restored into the layout
+  [[ $float == 1 ]] || return              # no answer at all: leave every pane alone
+  tmux set -p -t "$P" @corner 1 \; set -pu -t "$P" @corner_big 2>/dev/null   # small, whatever it was
+  tick || return
+  keyed && TTY=1
+  file; seen=$RUN/$PID-$P.seen; AGAIN=1
+  [[ $act == 1 ]] && grow                  # respawned (restart) in the pane that has the keyboard
+  trap 'AGAIN=1' WINCH                     # its pane resized: the block is cut to the new width
+  while :; do
+    if [[ -n $AGAIN ]] || changed; then
+      AGAIN=; stamp || return              # stamped first: a write during the draw is seen next tick
+      items && { rows; pick; detail        # unreadable: the block it has stays until it is back
+                 fit "$P" && { draw; menus; } || return; }
+    fi
+    waitkey
+  done
+}
+
+watch() {   # one per tmux server: it brings the corners back once the list stops being empty
+  local pid seen
+  pid=$(tmux display -p '#{pid}')          # the server it belongs to: a socket file outlives it
+  [[ -n $pid ]] && runok && exec 7>>"$RUN/$pid-watch.lock" || return
+  flock -n 7 || return                     # one per server, gone within a second of the server
+  file; tick || return
+  seen=$RUN/$pid-watch.seen; stamp || return
+  while [[ -d /proc/$pid ]]; do
+    read -t 1 -u 8 _
+    [[ -d /proc/$pid ]] && changed && { stamp || return; ensure; }   # gone meanwhile: no stamp left
+  done
+}
+watcher() { "$0" watch </dev/null >/dev/null 2>&1 6>&- 7>&- 8>&- 9>&- & }   # no lock of our caller's

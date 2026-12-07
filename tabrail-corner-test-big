@@ -1,0 +1,81 @@
+# shellcheck shell=bash
+# The grown corner, sourced by tabrail-corner-test (its servers, helpers, $F and the 7 items it left
+# open): a real click into tab 1's corner, then the keys, the field, the row menus and the detail in
+# it, an agent adding underneath, 40 items scrolling, and the three ways back to the Small block — a
+# click into the work pane, a tab switch and Esc — each with the keyboard where it belongs. Every
+# write goes through tabrail-todo, so a line typed by hand is in the list throughout: nothing here
+# may rewrite it, and level refuses it as it does anywhere else.
+W=53                                       # the columns it grows to: a third of its 160, under MAXBIG
+cx() { echo $(( $(cnr main:1 '#{pane_left}') + 3 )); }          # a column inside tab 1's corner: it
+grab() { click "$(cx)" 2; }                                     # is only as wide as its rows need
+tp() { o send-keys -t o -l "$1"; settle "${2:-1}"; }            # keys typed into the pane shown
+hit() { o send-keys -t o "$1"; settle "${2:-1}"; }              # Enter, Escape
+rc() { local x; x=$(cx)                                         # a right click on its row $1
+  o send-keys -t o -l $'\e[<2;'"$x;$1M"; o send-keys -t o -l $'\e[<2;'"$x;$1m"; settle 0.8; }
+gr() { blk main:1; }                                            # the grown block's rows
+sel() { gr | grep '❯'; }                                        # and the selected one
+keyrow='  + a add  e edit  x done  d delete  1 2 3 level  esc'
+printf 'a line Lynn typed\n' >> "$F"; settle
+grab
+check "a click into the corner: the whole open list grown in it with the keyboard, in that tab alone" \
+  '[[ $(cnr main:1 "#{pane_width}x#{pane_height} #{pane_left},#{pane_top} #{@corner_big}") == "${W}x9 107,0 big" &&
+     $(act main:1) == "$(cnr main:1)" && $(cnr main:2 "#{pane_width}x#{pane_height}") == 35x4 &&
+     $(gr | head -1) == "$(row "❯ ! token expires" infra $W)" && $(gr | tail -1) == "$keyrow" ]]'
+tp jjj; tp 1                               # three rows down: the line typed by hand, last of the normal
+check "1 on the line typed by hand: refused as that, on the keys row (cut to fit), the line kept" \
+  '[[ $(gr | tail -1) == *"a line Lynn typed: a line typed"* && $(grep -c "^a line Lynn typed$" "$F") == 1 ]]'
+tp j; tp 1
+check "j and 1: that low item high, straight after the other one, the selection moved with it" \
+  '[[ $(sel) == "$(row "❯ ! low 1" tabrail $W)" && $(td list | sed -n 2p) == *"high    tabrail     low 1" ]]'
+hit Enter; d1=$(gr | sed -n 3p); hit Enter
+check "Enter on an agent's item: where it came from and when under it, Enter again away ($d1)" \
+  '[[ $d1 == "      work session s1 · 20"* && $(gr | wc -l) == 9 &&
+     $(gr | sed -n 3p) == "$(row "    groups.conf uncommitted" vmConfig $W)" ]]'
+tp a; tp "renew harbor token" 0.5; hit Enter 1.5
+check "a, a text and Enter: a normal item of Lynn's own, tagged with this tab's group, in both corners" \
+  '[[ $(td list | awk "/renew harbor/ { print \$2, \$3 }") == "normal Default" &&
+     $(gr | grep -c "renew harbor token") == 1 && $(blk side:1 | tail -1) == "  +6 more" ]]'
+tp a; tp "LOW  2 " 0.5; hit Enter 1.5
+check "a with the text of an open item, case and spaces folded: the refusal on the keys row, no add" \
+  '[[ $(gr | tail -1) == *"already on the list: low low 2"* && $(td list | wc -l) == 9 ]]'
+hit Escape
+check "Esc with the field open: the keys row back, still grown, the keyboard still in it" \
+  '[[ $(gr | tail -1) == "$keyrow" && $(cnr main:1 "#{@corner_big}") == big &&
+     $(act main:1) == "$(cnr main:1)" ]]'
+rc 3; tp l 1.5                             # the third row, then Low in the menu it opens
+check "a right click on a row and Low: that item low, the selection moved to it" \
+  '[[ $(td list | grep "groups.conf") == *"low     vmConfig"* &&
+     $(sel) == "$(row "❯ ↓ groups.conf uncommitted" vmConfig $W)" ]]'
+rc 10; tp a; tp "from the menus plus" 0.5; hit Enter 1.5
+check "+ on the keys row: the menu there adds too" \
+  '[[ $(td list | awk "/from the menus plus/ { print \$2 }") == normal && $(td list | wc -l) == 10 ]]'
+ag s2 add "found while grown" --tag live --detail "a finding of its own"; settle
+check "an agent adding underneath: in the grown list within a second, the selection where it was" \
+  '[[ $(gr | grep -c "found while grown") == 1 &&
+     $(sel) == "$(row "❯ ↓ groups.conf uncommitted" vmConfig $W)" ]]'
+tp x; tp d 1.5                             # x on the selected item, d on the one that takes its row
+check "x then d: the one done in todo.done and off the list, the one deleted in neither file" \
+  '[[ $(grep -c "groups.conf uncommitted" "$F.done") == 1 && $(grep -c "groups.conf" "$F") == 0 &&
+     -z $(grep -h "low 2" "$F" "$F.done") && $(td list | wc -l) == 9 ]]'
+for i in $(seq 1 31); do td add --me "item $i" --tag bulk; done; settle 2
+check "40 items in a window of 46 rows: half of them grown, the keys row last, scrolled to the selection" \
+  '[[ $(cnr main:1 "#{pane_width}x#{pane_height}") == "${W}x23" && $(gr | wc -l) == 23 &&
+     $(gr | tail -1) == "$keyrow" && $(gr | grep -c "❯") == 1 && $(gr | head -1) != *"token expires"* ]]'
+tp kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk 5   # k 40 times: the selection up to the first item
+check "the selection up out of sight: the block scrolled back to the top of the list" \
+  '[[ $(gr | head -1) == "$(row "❯ ! token expires" infra $W)" && $(gr | wc -l) == 23 ]]'
+click 60 20
+check "a click into the work pane: the Small block again, the keyboard in that pane" \
+  '[[ $(cnr main:1 "#{pane_height} #{@corner_big}") == "4 " && $(act main:1) == "$(own main:1)" &&
+     $(blk main:1 | tail -1) == "  +37 more" ]]'
+grab; t select-window -t main:2; settle; two=$(cnr main:2 "#{@corner_big}")
+t select-window -t main:1; settle
+check "grown in tab 1, then tab 2 and back: tab 2's corner small, tab 1's small again on return" \
+  '[[ -z $two && -z $(cnr main:1 "#{@corner_big}") && $(act main:1) == "$(own main:1)" ]]'
+grab; hit Escape
+check "Esc in the grown list: small again, the keyboard back in the pane that had it, no menu left" \
+  '[[ -z $(cnr main:1 "#{@corner_big}") && $(act main:1) == "$(own main:1)" &&
+     -z $(ls "$RUN" | grep -- "^$(t display -p "#{pid}")-$(cnr main:1)-") ]]'
+check "every write went through tabrail-todo: the list parses, the hand-typed line byte for byte" \
+  '[[ $(td list | wc -l) == 40 && $(grep -c "^a line Lynn typed$" "$F") == 1 ]]'
+settle 2   # the corner's own redraw of that resize, before the suite measures a tab switch's calls

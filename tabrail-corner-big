@@ -1,0 +1,81 @@
+# shellcheck shell=bash
+# corner-layout.md's Grown block and the row menus that go with it, sourced by tabrail-corner-draw
+# (MIN, DIM…, RUN, runok, ITEMS, and the grown corner's own state: BIG, IDX, TOP, DET1, DET2, FLD,
+# TXT, MSG, TEXTS): the whole open list, the selected item marked ❯, its origin and detail under it
+# while the detail is open (BIG detail), and the keys — or the one-line field — on the last row.
+# Taller than half its window it scrolls with the selection. The grown width is all it may take
+# (cap), not what its rows need, so moving the selection never resizes the pane.
+KEYROW='  + a add  e edit  x done  d delete  1 2 3 level  esc'
+
+bigblock() {   # the Grown block of at most $1 columns and half of $2 rows into BLOCK (the columns
+               # into WIDE, the item each row holds into MENU, the offset it scrolled to into TOP)
+  local out raw l dt='' rows=$(( ${2:-16} / 2 )) foot=$KEYROW fld=''
+  (( rows < 3 )) && rows=3
+  [[ $BIG == detail ]] && dt=1
+  [[ -z $FLD ]] || { foot=$TXT; fld=1; }            # the field: its end shows, so that what is typed
+  [[ -z $MSG ]] || { foot=$MSG; fld=; }             # does; a refusal over it until the next key
+  out=$(D1=$DET1 D2=$DET2 FOOT=$foot awk -v w="$1" -v rows="$rows" -v sel="${IDX:-0}" \
+      -v top="${TOP:-1}" -v dt="$dt" -v fld="$fld" \
+      -v dim="$DIM" -v tagc="$TAGC" -v high="$HIGH" -v off="$OFF" '
+    function trim(s) { sub(/ +$/, "", s); return s }
+    function pad(n) { return sprintf("%" (n < 1 ? 0 : n) "s", "") }
+    function cut(s, n) { return length(s) > n ? substr(s, 1, n - 1) "…" : s }
+    { L[NR] = trim(substr($0, 9, 6)); G[NR] = trim(substr($0, 17, 10)); T[NR] = trim(substr($0, 29)) }
+    END {
+      for (i = 1; i <= NR; i++) {
+        mark = L[i] == "high" ? high "!" off : L[i] == "low" ? dim "↓" off : " "
+        tag = substr(G[i], 1, w - 4); room = w - 5 - length(tag)
+        txt = room < 1 ? "" : cut(T[i], room)
+        m[++k] = i; row[k] = (i == sel ? "❯ " : "  ") mark " " dim txt \
+          pad(w - 4 - length(txt) - length(tag)) tagc tag off
+        if (i != sel) continue
+        at = k                                     # the selected row, and its detail under it
+        if (dt) { m[++k] = "-"; row[k] = dim "      " cut(ENVIRON["D1"], w - 6) off
+                  m[++k] = "-"; row[k] = dim "      " cut(ENVIRON["D2"], w - 6) off } }
+      avail = rows - 1                             # the rows left over by the keys row
+      if (k <= avail) top = 1
+      else {                                       # scrolled as little as the selection allows
+        if (top < 1 || top > k) top = 1
+        if (at < top) top = at
+        if (at + dt * 2 > top + avail - 1) top = at + dt * 2 - avail + 1
+        if (top > k - avail + 1) top = k - avail + 1
+        if (top < 1) top = 1 }
+      print top
+      for (i = top; i < top + avail && i <= k; i++) print m[i] "\t" row[i]
+      f = ENVIRON["FOOT"]
+      if (fld == "") print "+\t" dim cut(f, w) off
+      else print "+\t  " (length(f) > w - 3 ? substr(f, length(f) - w + 4) : f) "▌" }' <<<"$ITEMS") ||
+    return 1
+  mapfile -t raw <<<"$out"
+  TOP=${raw[0]}; BLOCK=(); MENU=(); WIDE=$1
+  for l in "${raw[@]:1}"; do MENU+=("${l%%$'\t'*}"); BLOCK+=("${l#*$'\t'}"); done
+  [[ $TOP =~ ^[0-9]+$ ]] && (( ${#BLOCK[@]} ))
+}
+
+tidy() {   # a name as a quoted tmux string takes it (src/menu.rs clean), 40 columns of it at most
+  local s=${1//[\'\"\{\}\;\\\$\#]/}
+  printf '%s' "${s:0:40}"
+}
+
+menus() {   # the menu the right button opens over a row of the grown corner: one file per row, as
+            # the sidebar's (src/menu.rs), that tabrail-mouse.tmux sources for the row under the
+            # mouse. Each sends C-x ROW . KEY back to us, so no item's text is quoted into a command
+  local y i f s m sig="${MENU[*]}|${TEXTS[*]}"
+  [[ -n $BIG ]] && runok || return 0
+  [[ $sig != "$WROTE" ]] || return 0               # the selection moved and nothing else: they stand
+  WROTE=$sig
+  rm -f "$RUN/$PID-$P-"*.conf 2>/dev/null
+  for y in "${!MENU[@]}"; do
+    i=${MENU[y]}; f=$RUN/$PID-$P-$y.conf; s="send-keys -t $P C-x $i ."
+    if [[ $i == + ]]; then
+      printf "display-menu -x M -y M -T '#[align=centre] todo ' '+ Add…' a { %s a }\n" \
+        "send-keys -t $P" > "$f"
+    elif [[ $i != - ]]; then
+      m="display-menu -x M -y M -T '#[align=centre] %s ' 'Edit…' e { %s e } '' High h { %s 1 }"
+      m+=" Normal n { %s 2 } Low l { %s 3 } '' Done x { %s x } Delete d { %s d }"
+      m+=" '' 'Show detail' s { %s i }\n"
+      # shellcheck disable=SC2059   # the format is ours, the item's name the only value in it
+      printf "$m" "$(tidy "${TEXTS[i - 1]}")" "$s" "$s" "$s" "$s" "$s" "$s" "$s" > "$f"
+    fi
+  done
+}

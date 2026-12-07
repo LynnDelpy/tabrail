@@ -169,7 +169,7 @@ grouped by project, with what each one is doing.
   `tabrail-todo add TEXT [--detail D] [--me] [--tag T]` adds an item, `list` prints the open ones
   (high first, then oldest first: id, level, tag, text), and `level ID high|normal|low`,
   `edit ID TEXT`, `done ID` (off the list, into the `.done` file with the time it was done) and
-  `delete ID` (no trace) are Lynn's side. An item is addressed by the id `list` prints, so an add or
+  `delete ID` (no trace) are for use by hand. An item is addressed by the id `list` prints, so an add or
   a hand edit beside it never moves the change to another item; a line typed by hand goes by its
   whole text, and `level` and `edit` refuse it rather than rewrite it. An add from a Claude Code
   session (`CLAUDE_CODE_SESSION_ID` set, no `--me`) is low, carries the session and the folder as its

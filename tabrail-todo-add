@@ -22,7 +22,7 @@ add() {
   esac; done
   [[ -n $text ]] || usage
   sid=${CLAUDE_CODE_SESSION_ID//[[:space:]]/}; [[ -n $me ]] && sid=   # no whitespace: fields are tabs
-  dir=${PWD//$'\t'/ }
+  dir=$(clean "$PWD")
   if [[ -n $sid ]]; then level=low origin="session $sid $dir"; else level=normal origin=me; fi
   tag=$(clean "${tag:-$(project)}")
   printf -v now '%(%F %R)T' -1
@@ -32,6 +32,7 @@ add() {
     n=$(SID=$sid awk "$P"'
         function mine() { split($5, o, " "); return o[1] == "session" && o[2] == ENVIRON["SID"] }
         item() && mine() { n++ } END { print n + 0 }' "$SRC" "$DSRC")
+    [[ $n =~ ^[0-9]+$ ]] || die "cannot count this session's items in $REAL"   # never a voided cap
     ((n < CAP)) || die "this session has $n items, $CAP per session is the limit"
   fi
   new=$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s' "$level" "$text" "$tag" "$now" "$origin" "$detail" "$ID")

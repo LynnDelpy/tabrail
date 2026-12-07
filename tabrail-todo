@@ -14,18 +14,21 @@
 # ID as list prints it, else the whole text of a line typed by hand (done and delete take those too).
 # A refusal says why in one line on stderr and exits non-zero.
 # The file: the global tmux option @tabrail_todo, else $XDG_STATE_HOME/tabrail/todo, else
-# ~/.local/state/tabrail/todo; done items go to that name with .done appended. One item per line,
-# fields separated by tabs (the done file's lines one more, the time it was done):
+# ~/.local/state/tabrail/todo; done items go to the file it resolves to with .done appended (beside
+# the target, not the link). One item per line, fields separated by tabs, no other control byte (the
+# done file's lines one more, the time it was done):
 #   level <TAB> text <TAB> tag <TAB> added <TAB> origin <TAB> detail <TAB> id
 # Every other line (one typed by hand) is an open normal item with its whole text, kept byte for
 # byte. Every write is made under flock beside the file, with its mode, and renamed into place
-# through a symlink, so a hand edit and two sessions adding at once lose nothing.
+# through a symlink, so two of these commands at once lose nothing; an editor saving over the file
+# between a command's read and its rename does lose its change.
 FILE=$(tmux show -gv @tabrail_todo 2>/dev/null)
 FILE=${FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/tabrail/todo}
 FILE=${FILE/#\~/$HOME}
 CAP=3                                      # adds per Claude session
 D=$(dirname "$(readlink -f "$0")")
-mkdir -p "${FILE%/*}" 2>/dev/null
+CTL='\000-\010\013-\037\177'               # tr's set of control bytes (tab and newline folded first):
+                                           # an item never carries one, and none is ever printed
 REAL=$(readlink -f "$FILE" 2>/dev/null) || REAL=$FILE   # the file a symlink points at: written there
 DONE=$REAL.done
 source "$D/tabrail-todo-add"    # add, project
@@ -40,16 +43,26 @@ P='BEGIN { FS = OFS = "\t" }
    function name() { return item() ? $1 " " $2 " (" $3 ")" : $0 }'
 
 die() { echo "tabrail-todo: $1" >&2; exit 1; }
-clean() { printf '%s' "$1" | tr '\t\n' '  ' | sed 's/^ *//; s/ *$//'; }   # one line, no tab, trimmed
+clean() {   # one line, no tab and no control byte, trimmed
+  printf '%s' "$1" | tr '\t\n' '  ' | tr -d "$CTL" | sed 's/^ *//; s/ *$//'
+}
 files() {   # the list and the done file as awk may read them: /dev/null while they are not there
+  [[ ! -e $REAL || -r $REAL ]] || die "cannot read $REAL"   # a write would drop every other item
   [[ -f $REAL ]] && SRC=$REAL || SRC=/dev/null
   [[ -f $DONE ]] && DSRC=$DONE || DSRC=/dev/null
 }
-lock() { exec 9>>"$REAL.lock" && flock 9 || die "cannot lock $REAL"; files; }   # one writer at a time
-put() {   # stdin into the file $1: written beside it, its mode kept, renamed into place
-  local real new
+lock() {   # the folder on the write path only, then one writer at a time
+  mkdir -p "${REAL%/*}" || die "cannot make ${REAL%/*}"
+  exec 9>>"$REAL.lock" || die "cannot open $REAL.lock"
+  flock -w 5 9 || die "$REAL is locked by another writer, gave up after 5 s"
+  files
+}
+hold() { [[ -f $REAL ]] || die "no such item: $1"; lock; }   # an action on an item: no list, no lock
+put() {   # stdin into the file $1: written beside it, its mode (a new one the list's), renamed in
+  local real new ref
   real=$(readlink -f "$1") && new=$real.new.$$ || return 1
-  if cat > "$new" && { [[ ! -e $real ]] || chmod --reference="$real" "$new"; } && mv -f "$new" "$real"
+  [[ -e $real ]] && ref=$real || ref=$REAL
+  if cat > "$new" && { [[ ! -e $ref ]] || chmod --reference="$ref" "$new"; } && mv -f "$new" "$real"
   then return 0; fi
   rm -f "$new"; return 1
 }
@@ -72,9 +85,9 @@ usage() { echo "usage: tabrail-todo add TEXT [--detail D] [--me] [--tag T] | lis
 case $1 in
   add) (($# >= 2)) || usage; shift; add "$@" ;;
   list) (($# == 1)) || usage; files; list ;;
-  level) (($# == 3)) && [[ -n $2 && $3 == @(high|normal|low) ]] || usage; lock; change 1 "$2" "$3" ;;
-  edit) (($# == 3)) && [[ -n $2 && -n $(clean "$3") ]] || usage; lock; change 2 "$2" "$(clean "$3")" ;;
-  done) (($# == 2)) && [[ -n $2 ]] || usage; lock; finish "$2" ;;
-  delete) (($# == 2)) && [[ -n $2 ]] || usage; lock; remove "$2" ;;
+  level) (($# == 3)) && [[ -n $2 && $3 == @(high|normal|low) ]] || usage; hold "$2"; change 1 "$2" "$3" ;;
+  edit) (($# == 3)) && [[ -n $2 && -n $(clean "$3") ]] || usage; hold "$2"; change 2 "$2" "$(clean "$3")" ;;
+  done) (($# == 2)) && [[ -n $2 ]] || usage; hold "$2"; finish "$2" ;;
+  delete) (($# == 2)) && [[ -n $2 ]] || usage; hold "$2"; remove "$2" ;;
   *) usage ;;
 esac

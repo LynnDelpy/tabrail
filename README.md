@@ -161,10 +161,13 @@ grouped by project, with what each one is doing.
   rows. A double-click does nothing to it.
 - Todo list (`tabrail-todo`): one ongoing list in a plain-text file outside git,
   `~/.local/state/tabrail/todo` (`$XDG_STATE_HOME/tabrail/todo`, or the file the global option
-  `@tabrail_todo` names), done items appended to that name with `.done` after it. One item per line,
-  its fields separated by tabs — level, text, tag, added, origin, detail, id — so it reads in `cat`
-  and edits in any editor while writers run: every write is made under a lock, beside the file, with
-  its mode, and renamed into place through a symlink, and a line that is not of that form (one typed
+  `@tabrail_todo` names), done items appended to the file the path resolves to with `.done` after it
+  (beside the target, so a symlinked list keeps its done log next to the real file). One item per
+  line, its fields separated by tabs and no other control byte — level, text, tag, added, origin,
+  detail, id — so it reads in `cat` and edits in any editor: every write is made under a lock,
+  beside the file, with its mode, and renamed into place through a symlink, so two `tabrail-todo`
+  writers at once lose nothing (an editor that saves over the file between a command's read and its
+  rename does lose that save, as any rename would), and a line that is not of that form (one typed
   by hand) is an open normal item with its whole text, kept byte for byte.
   `tabrail-todo add TEXT [--detail D] [--me] [--tag T]` adds an item, `list` prints the open ones
   (high first, then oldest first: id, level, tag, text), and `level ID high|normal|low`,
@@ -236,6 +239,17 @@ mark anything but 1 ends the drag there rather than holding it.
 A rebuilt `tabrail-chat` goes live when the reader pane restarts: kill it
 (`tmux kill-pane -t <the reader>`) and tabrail starts it again.
 
+For agent items on the todo list, with `tabrail-todo` on PATH, in `~/.claude/CLAUDE.md`:
+
+```markdown
+## Todo list (tabrail-todo)
+Notice something outside your task worth doing later (a stale config, a flaky test, an expiring
+token)? Read `tabrail-todo list`; if nothing there says the same, add it unasked, never ask first:
+`tabrail-todo add "<one line>" --detail "<file, command, why>"`.
+Your items are low, tagged by project, at most 3 per session; a duplicate is refused.
+Never level, edit, finish or delete an item: the list is its owner's.
+```
+
 Optional inputs, shown when present:
 
 - Claude Code's state: a hook that sets the window options `@claude` (idle, thinking, writing, running,
@@ -289,7 +303,7 @@ Optional inputs, shown when present:
 | `tabrail-tab-drag-test`, `tabrail-tab-drag-test-mark`, `tabrail-tab-drag-test-plain` | Dragging a tab with its ghost on throwaway tmux servers with real SGR presses, moves and releases (~/Dev/vmConfig's mouse config sourced if there, copies into a file, never the X selection), every command the sidebars send logged by a tmux first in PATH: into another group after a tab (the ghost's guides and reverse video, the header lit, a title change meanwhile, 50 moves without a command, two other sidebars after), first under a header, last in a folded group, a group without tabs of its own, no spot, back home, out into the next pane (no resize, no copy mode, the mark left out), a click, Default, let go on another row than the last move's; `-mark`, sourced by it: after a sidebar click and after a sidebar drag a drag in a pane (in copy mode or not) copies and a border drag resizes, the mark unset (after a double click too); a sidebar drag let go in the sidebar or in a pane in copy mode keeping a selection copies nothing; out over the border into a pane in copy mode, over the status line, skipping the border, let go right after leaving, started by a second click (no resize) and a tab switched by key mid-drag: no ghost, nothing run, out until the next press after a release outside; a double click and a press held still: the clock still ticks; the dragged tab's window killed mid-drag: the ghost goes, the clock ticks, nothing runs; `-plain`, sourced last with tabrail's own bindings re-sourced over vmConfig's copy: a drag let go in a pane copies nothing, a drag started by a third click resizes nothing over the border, a release carrying a modifier bit ends the drag, and a mark unset under a held drag ends it by the next frame |
 | `tabrail-folder-test` | The folder a new tab joins a group by and opens in, on a throwaway tmux server, the groups file a temp file: the longest folder winning at any level whatever the line order, a name prefix, a tie after `~` expansion, a hand-written Default line never matched, a `new-window` in a subgroup's folder joining it, New tab in a group's own folder, in the first of its nearest ancestor with folders (one and two levels up) and at home, each in the group asked for |
 | `tabrail-timer-state-test` | `tabrail-timer` and its state file alone, no tmux server: toggle, start twice, reset, rename, no file, usage, garbage dropped, racing writes |
-| `tabrail-todo-test` | The todo list on a temp list file (`XDG_STATE_HOME`), the groups file and `@tabrail_todo` on a throwaway tmux server of its own: the first add making folder and file, an agent's fields, `list`'s columns and order, a duplicate and a 4th add from one session refused, the same text once the item is done, `--me` without a cap, level, edit, done, delete, an unknown item, a line typed by hand, the tag from the group, the git top-level and the folder, 10 sessions adding at once, a symlink of mode 600, no tmux, usage |
+| `tabrail-todo-test`, `tabrail-todo-test-item` | The todo list on a temp list file (`XDG_STATE_HOME`), the groups file and `@tabrail_todo` on a throwaway tmux server without sidebars: no folder before the first add, that add making folder and file, an agent's fields, a duplicate, a 4th add from one session and a 4th once its three are done, `--me` without a cap, `--tag`, a text and detail with a newline, a tab and an escape, 5 adds and 5 of one text at once from one session, 10 sessions at once, an add with no tmux server, the `sidebar-refresh` buffer, a symlink of mode 600 (its `.done` beside the target), `@tabrail_todo` plain and with `~`, the tag from the group and the git top-level, usage; `-item` (sourced last): `list`'s order and columns (a long tag cut), level, edit, done, the same text once done, delete, an unknown item, a line typed by hand (listed, kept, refused by level and edit, taken by done) and the last item leaving an empty list |
 | `tabrail-shown-test` | Only the sidebar shown works: which sidebars write per tab switch, hook burst, detach, attach, width set while hidden, new tab, second session and `switch-client`, on throwaway tmux servers |
 | `tabrail-jump-test` | Alt+0 on throwaway tmux servers with real M-0 keys and stand-in Claudes (`exec -a claude sleep 1d`), `@claude` and `@claude_waits` set by hand: waiting before done, oldest first, wrapping, from an idle tab and from one in the order; a waiting tab running a shell never; two presses at once; the sidebar the same but for `❯`; no or a non-numeric `@claude_waits` last, ties by index (9 before 10); claude in a pane not active, in a reader or a slot pane not counted, behind an active sidebar counted; another session's older Claude at the same index never; only the current tab (the others busy) or none left: no `select-window`; no pane in a mode, no `returned`; `run-shell` of the helper silent, exit 0 |
 | `tabrail-perf-test [N…]` | Speed at N tabs (default 5 and 50) on throwaway tmux servers, the reader bar on: per N one line with the tab switch median and max (until the new tab's sidebar marks it), the same under Claude hook calls (one every 100 ms unless 4 run) and the rate they reached, the reader's median (until it is in the new tab), idle tmux CPU and ms per hook call. `SETTLE=` seconds to wait before measuring (60 + 2 per tab), `IDLE=` seconds of idle measured (60), `HOOK=` the hook (`~/Dev/vmConfig/tmux-claude-state`; missing: n/a); `5 50` takes ~12 min. On stderr: waits timed out after 10 s (their values near 10000 ms) and idle halves too far apart to be steady; exit 1 when setup times out |

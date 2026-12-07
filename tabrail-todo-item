@@ -5,13 +5,16 @@
 # action to another item; an unknown one is refused.
 
 list() {   # high first, then oldest first; a line typed by hand last among the normal ones
-  awk "$P"'
+  local out
+  out=$(awk "$P"'
       /^[[:space:]]*$/ { next }
       { if (item()) { l = $1; txt = $2; t = $3; a = $4; i = $7 }
         else { l = "normal"; txt = $0; t = "-"; a = "~"; i = "-"; gsub(/\t/, " ", txt) }
-        printf "%d\t%s\t%d\t%-6s  %-6s  %-10s  %s\n",
-          (l == "high" ? 1 : l == "low" ? 3 : 2), a, NR, i, l, t, txt }' "$SRC" |
-    LC_ALL=C sort -t$'\t' -k1,1 -k2,2 -k3,3n | cut -f4-
+        printf "%d\t%s\t%d\t%-6.6s  %-6.6s  %-10.10s  %s\n",
+          (l == "high" ? 1 : l == "low" ? 3 : 2), a, NR, i, l, t, txt }' "$SRC") ||
+    die "cannot read $REAL"
+  [[ -n $out ]] || return 0
+  LC_ALL=C sort -t$'\t' -k1,1 -k2,2 -k3,3n <<<"$out" | cut -f4- | tr -d "$CTL"
 }
 
 change() {   # field $1 (1 level, 2 text) of the item $2 becomes $3

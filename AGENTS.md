@@ -31,8 +31,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   (the reader pane and whether it is grown; never `@sidebar`), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
-  `@tabrail_reader_started`, `@tabrail_todo` (the todo list's file, `tabrail-todo`). The buffer `sidebar-refresh` is the "redraw now" signal. Keep these
-  names: running sidebars find each other by them.
+  `@tabrail_reader_started`, `@tabrail_todo` (the todo list's file, `tabrail-todo`). The buffer
+  `sidebar-refresh` is the "redraw now" signal. Keep these names: running sidebars find each other
+  by them.
 
 ## tmux pitfalls (each cost a debugging round)
 

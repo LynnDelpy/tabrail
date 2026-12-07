@@ -2,9 +2,10 @@
 title: 'The small corner in every tab'
 type: 'feature'
 created: '2026-12-04'
-status: 'ready-for-dev'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
+baseline_commit: '4103bd9400770de57cb9b67a146dbecc6445815c'
 context:
   - '{project-root}/_bmad-output/specs/spec-todo-list/SPEC.md'
   - '{project-root}/_bmad-output/specs/spec-todo-list/corner-layout.md'
@@ -54,11 +55,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] corner program (Rust bin or script, std only) -- renders the Small block from `tabrail-todo list` data, checks the file's mtime once a second -- CAP-1, CAP-8
-- [ ] `tabrail-tmux`, `tabrail.tmux` -- ensure/reap/restart/resize place corners per tab; `prefix t` toggles a global option and corners follow -- CAP-7
-- [ ] own-pane filters -- skip the corner's option -- constraint
-- [ ] `tabrail-corner-test` -- the matrix on a throwaway server with a temp list
-- [ ] `README.md`, `AGENTS.md` -- corner, option names, `prefix t`, resurrect line
+- [x] corner program (Rust bin or script, std only) -- renders the Small block from `tabrail-todo list` data, checks the file's mtime once a second -- CAP-1, CAP-8
+      (`tabrail-corner run` + `tabrail-corner-draw`; `bash -nt` against a stamp and a fifo tick, so an idle corner neither forks nor calls tmux. `tabrail-corner watch`, one per tmux server, makes the corners again once the list stops being empty: with no corner pane left nothing else polls the file)
+- [x] `tabrail-tmux`, `tabrail.tmux` -- ensure/reap/restart/resize place corners per tab; `prefix t` toggles a global option and corners follow -- CAP-7
+- [x] own-pane filters -- skip the corner's option -- constraint
+      (`@corner` in `src/main.rs`, `src/model.rs`, `tabrail-act`, `tabrail-jump`, `tabrail-tmux` reap, `tabrail-test-lib`; `tabrail-mouse.tmux` also keeps a press into a corner from moving the keyboard there)
+- [x] `tabrail-corner-test` -- the matrix on a throwaway server with a temp list
+- [x] `README.md`, `AGENTS.md` -- corner, option names, `prefix t`, resurrect line
 
 **Acceptance Criteria:**
 - Given `tabrail-perf-test` before and after, then the tab switch time does not grow.

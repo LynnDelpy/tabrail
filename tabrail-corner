@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# The todo list (tabrail-todo) small in the top-right corner of every tab: a borderless tmux 3.8
+# floating pane on the terminal's background (new-pane -B none -A -s bg=default), gone while the list
+# holds nothing open. What it draws is tabrail-corner-draw. From tabrail.tmux hooks and bindings, from
+# tabrail-tmux and by hand:
+#   ensure [WINDOW]  a corner in every tab (or WINDOW) that should have one, each at the size its
+#                    block needs in the top-right; none while the list is empty, prefix t hid them or
+#                    the tab has no room for one. Without WINDOW it also starts the watcher
+#   toggle           prefix t: the corners gone in every tab, or back (the global @corner_hide)
+#   restart          every corner's program again, after an update of this script
+#   run              a corner pane's own program: its block, and again within a second of a change
+#   watch            one per tmux server: the list's file once a second, corners back when it fills
+# The corner pane carries the pane option @corner, so every place that counts a tab's own panes skips
+# it, and nothing here changes the active pane (new-pane -d, resize-pane, move-pane). An idle corner
+# makes no tmux call and forks nothing: it waits on a fifo nobody writes to and compares the list
+# with a stamp (bash -nt), both under $RUN, keyed by the server's pid (pane ids repeat across them).
+D=$(dirname "$(readlink -f "$0")")
+MIN=14 MAX=40                            # the columns a corner needs at least, and takes at most
+RUN=${XDG_RUNTIME_DIR:-/tmp}/tabrail     # the menus' folder (src/menu.rs): the stamps go beside them
+source "$D/tabrail-corner-draw"          # cap, block, fit, draw; they use MIN, MAX, ITEMS
+
+file() {   # FILE: the list, as tabrail-todo resolves it
+  FILE=$(tmux show -gv @tabrail_todo 2>/dev/null); FILE=${FILE/#\~/$HOME}
+  FILE=${FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/tabrail/todo}
+}
+items() { ITEMS=$("$D/tabrail-todo" list 2>/dev/null); }   # the open list, most important first
+panes() { tmux list-panes ${1:+-t} "${1:--a}" -f '#{@corner}' -F '#{pane_id}' 2>/dev/null; }
+# fd 8 on a fifo nobody writes to: read -t 1 waits a second there without a fork ($RUN must be there)
+tick() { local f=$RUN/$$.tick; rm -f "$f"; mkfifo -m 600 "$f" && exec 8<>"$f" && rm -f "$f"; }
+
+make() {   # a corner in the top-right of window $1, as wide as its block needs
+  local pid win side c id
+  read -r pid win side < <(tmux display -p -t "$1" '#{pid} #{window_width} #{@sidebar_width}')
+  [[ -n $win ]] || return
+  c=$(cap "$win" "$side"); (( c >= MIN )) && block "$c" || return
+  mkdir -p "$RUN" && exec 6>>"$RUN/$pid-corner.lock" && flock -w 5 6 || return   # one maker at a time
+  [[ -z $(panes "$1") ]] || return       # one that started between the look and the lock
+  id=$(tmux new-pane -d -B none -A -s bg=default -t "$1" -P -F '#{pane_id}' \
+    -X "$((win - WIDE))" -Y 0 -x "$WIDE" -y "${#LINES[@]}" "$D/tabrail-corner run" 2>/dev/null)
+  [[ -n $id ]] && tmux set -p -t "$id" @corner 1   # the program marks it too, whichever is first
+}
+
+ensure() {
+  local win p
+  items
+  if [[ -n $(tmux show -gv @corner_hide 2>/dev/null) || -z $ITEMS ]]; then
+    panes "$1" | xargs -rn1 tmux kill-pane -t; return
+  fi
+  for win in ${1:-$(tmux list-windows -a -F '#{window_id}')}; do
+    p=$(panes "$win" | head -1)
+    if [[ -n $p ]]; then fit "$p"; else make "$win"; fi
+  done
+  exec 6>&-   # make's lock: the watcher calls ensure again and must not hold on to it
+}
+
+toggle() {
+  if [[ -n $(tmux show -gv @corner_hide 2>/dev/null) ]]; then tmux set -gu @corner_hide
+  else tmux set -g @corner_hide 1; fi
+  ensure
+}
+
+restart() { local p; for p in $(panes); do tmux respawn-pane -k -t "$p" "$D/tabrail-corner run"; done; }
+
+run() {   # the corner pane's program. Restored tiled by resurrect, it closes its pane instead
+  local p=$TMUX_PANE pid float seen again=1
+  read -r pid float < <(tmux display -p -t "$p" '#{pid} #{pane_floating_flag}')
+  [[ $float == 1 ]] || { tmux kill-pane -t "$p" 2>/dev/null; return; }
+  tmux set -p -t "$p" @corner 1
+  mkdir -p "$RUN" && tick || return
+  file; seen=$RUN/$pid-$p.seen
+  trap 'again=1' WINCH                   # its pane resized: the block is cut to the new width
+  while :; do
+    if [[ -n $again || $FILE -nt $seen ]]; then
+      again=; : > "$seen"                # stamped before the read: a write during it is seen next
+      items; fit "$p" && draw || return
+    fi
+    read -t 1 -u 8 _
+  done
+}
+
+watch() {   # the only watcher of the list while no corner pane is left to see a change
+  local pid seen
+  pid=$(tmux display -p '#{pid}')        # the tmux server it belongs to: a socket file outlives it
+  [[ -n $pid ]] && mkdir -p "$RUN" && exec 7>>"$RUN/$pid-watch.lock" || return
+  flock -n 7 || return                   # one per tmux server, gone within a second of the server
+  file; tick || return
+  seen=$RUN/$pid-watch.seen; : > "$seen"
+  while [[ -d /proc/$pid ]]; do
+    read -t 1 -u 8 _
+    [[ -d /proc/$pid && $FILE -nt $seen ]] && { : > "$seen"; ensure; }   # gone meanwhile: no stamp left
+  done
+}
+watcher() { "$0" watch </dev/null >/dev/null 2>&1 6>&- 7>&- 8>&- 9>&- & }   # no lock of our caller's
+case $1 in
+  ensure) [[ -n $2 ]] || watcher; ensure "$2" ;;   # the watcher first: it must not inherit a lock
+  toggle | restart | run | watch) "$1" ;;
+  *) echo "usage: tabrail-corner ensure [WINDOW] | toggle | restart | run | watch" >&2; exit 2 ;;
+esac
+exit 0   # run-shell -b shows a failure in the pane

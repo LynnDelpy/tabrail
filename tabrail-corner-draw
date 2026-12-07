@@ -1,0 +1,64 @@
+# shellcheck shell=bash
+# The corner's block and the pane it lives in, sourced by tabrail-corner (D, MIN, MAX, ITEMS):
+# corner-layout.md's Small block — the three most important open items and a count of the rest, the
+# text cut before the tag, dim but for the level marker (`!` high, blank normal, `↓` low) and the tag
+# — the columns it needs, and the pane resized and moved to the top-right around it. Colours:
+# Catppuccin Mocha, as the sidebar's (src/draw.rs).
+DIM=$'\e[38;2;108;112;134m' TAGC=$'\e[38;2;180;190;254m' HIGH=$'\e[38;2;243;139;168m' OFF=$'\e[m'
+
+cap() {   # the most columns a corner may take in a window $1 wide beside a sidebar $2 (@sidebar_width,
+          # 26 if it is not a number): a third of the window, never more than MAX, never over the sidebar
+  local c room w=$2
+  [[ $w =~ ^[0-9]+$ ]] || w=26
+  c=$(( $1 / 3 )) room=$(( $1 - w - 2 ))
+  (( c > MAX )) && c=$MAX
+  (( c > room )) && c=$room
+  echo "$c"
+}
+
+block() {   # ITEMS (tabrail-todo list: id, level, tag, text in fixed columns) as rows of at most $1
+            # columns into LINES, the columns they use into WIDE; 1 while nothing is open
+  local out
+  [[ -n $ITEMS ]] || return 1
+  out=$(awk -v w="$1" -v dim="$DIM" -v tagc="$TAGC" -v high="$HIGH" -v off="$OFF" '
+    function trim(s) { sub(/ +$/, "", s); return s }
+    function pad(n) { return sprintf("%" (n < 1 ? 0 : n) "s", "") }
+    NR > 3 { more++; next }                        # the rest are only counted
+    { n = NR; L[n] = trim(substr($0, 9, 6)); G[n] = trim(substr($0, 17, 10))
+      T[n] = trim(substr($0, 29))
+      need = 4 + length(T[n]) + length(G[n]); if (need > want) want = need }
+    END {
+      if (more) { tail = "+" more " more"; if (2 + length(tail) > want) want = 2 + length(tail) }
+      if (want > w) want = w
+      print want                                   # the first line: the columns the rows take
+      for (i = 1; i <= n; i++) {
+        mark = L[i] == "high" ? high "!" : L[i] == "low" ? dim "↓" : " "
+        tag = substr(G[i], 1, want - 2); txt = T[i]; room = want - 4 - length(tag)
+        if (room < 1) txt = ""                     # no room beside the tag, which is never cut
+        else if (length(txt) > room) txt = substr(txt, 1, room - 1) "…"
+        print mark " " dim txt pad(want - 2 - length(txt) - length(tag)) tagc tag off }
+      if (more) print dim "  " tail off }' <<<"$ITEMS") || return 1
+  mapfile -t LINES <<<"$out"
+  WIDE=${LINES[0]}; LINES=("${LINES[@]:1}")
+  [[ $WIDE =~ ^[0-9]+$ ]] && (( ${#LINES[@]} ))
+}
+
+fit() {   # the corner pane $1 to the size its block needs, in its window's top-right; where nothing
+          # is open any more or the window has no room it is killed, so its program ends with it
+  local pw ph pl pt win side c
+  read -r pw ph pl pt win side < <(tmux display -p -t "$1" \
+    '#{pane_width} #{pane_height} #{pane_left} #{pane_top} #{window_width} #{@sidebar_width}')
+  [[ -n $win ]] || return 1
+  c=$(cap "$win" "$side")
+  if (( c < MIN )) || ! block "$c"; then tmux kill-pane -t "$1" 2>/dev/null; return 1; fi
+  if (( pw != WIDE || ph != ${#LINES[@]} )); then   # a resize moves it: its place is checked after
+    tmux resize-pane -t "$1" -x "$WIDE" -y "${#LINES[@]}"; pl=
+  fi
+  [[ $pl == $((win - WIDE)) && $pt == 0 ]] || tmux move-pane -t "$1" -P top-right
+}
+
+draw() {   # LINES into the pane the program runs in, no cursor and nothing under them
+  local i out=''
+  for i in "${!LINES[@]}"; do out+=$'\e['$((i + 1))$';1H'${LINES[i]}$'\e[K'; done
+  printf '\e[?25l\e[2J%s' "$out"
+}

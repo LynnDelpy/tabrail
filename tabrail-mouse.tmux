@@ -1,7 +1,8 @@
 # tabrail's mouse keys, sourced by tabrail.tmux. A click into a sidebar goes to the sidebar but does
 # not move the keyboard there; letting go of the button goes to the program under it too (the sidebar
 # drags tabs and groups with it). Right button up over a sidebar: tmux opens the menu the sidebar keeps
-# for that row (a menu takes clicks only when opened from a mouse binding like that one).
+# for that row (a menu takes clicks only when opened from a mouse binding like that one). A press into
+# a todo corner (@corner, tabrail-corner) leaves the keyboard where it is: the corner takes no clicks.
 %hidden MENUS="$XDG_RUNTIME_DIR/tabrail"
 bind -n MouseUp3Pane if -F -t = "#{@sidebar}" "source-file -q -F '$MENUS/#{pid}-#{pane_id}-#{mouse_y}.conf'" "send-keys -M -t ="
 
@@ -28,7 +29,7 @@ bind -n MouseUp3Pane if -F -t = "#{@sidebar}" "source-file -q -F '$MENUS/#{pid}-
 %hidden OFF="if -F '#{@sidebar_drag}' 'set -gu @sidebar_drag ; set-buffer -b sidebar-refresh x'"
 set -g @tabrail_out "$OUT" ; set -g @tabrail_no "$OFF"   # for configs that rebind these keys
 source-file -F "#{@tabrail_dir}/tabrail-mouse-mod.tmux"  # the same keys with shift, meta or ctrl held
-bind -n MouseDown1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; select-pane -t = ; send-keys -M -t ="
+bind -n MouseDown1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { if -F -t = "#{@corner}" "$OFF" "$OFF ; select-pane -t = ; send-keys -M -t =" }
 bind -n SecondClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; send-keys -M -t ="
 # the third press: tmux's own TripleClick1Pane copies the line, which a sidebar has no use for
 bind -n TripleClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { run -C "#{@tabrail_no}" ; select-pane -t = ; if -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -H ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel } }

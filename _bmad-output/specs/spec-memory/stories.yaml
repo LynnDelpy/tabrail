@@ -1,0 +1,53 @@
+- id: "1"
+  title: Speed test measures memory
+  description: >-
+    tabrail-perf-test also prints sidebar history lines, tmux RSS growth, PSS
+    of tabrail's processes and its control clients, at 5 and 75 tabs (SPEC.md
+    CAP-7).
+  invoke_dev_with: >-
+    Record the baseline of `tabrail-perf-test 5 75` on c9bb1d7 in Implementation
+    Notes before anything else changes. tabrail-perf-test is 98 lines: put the
+    memory helpers in a sourced file.
+- id: "2"
+  title: tabrail's panes keep no scrollback
+  description: >-
+    Sidebars, slots and tabrail-chat drop their pane's tmux history at start and
+    add none while they run (SPEC.md CAP-1).
+  invoke_dev_with: >-
+    cost-today.md has the probe: scroll-on-clear off keeps history at 0,
+    clear-history drops restored text. draw.rs is 96 lines, turn.rs 98.
+- id: "3"
+  title: Restart renews the slots
+  description: >-
+    tabrail-tmux restart also respawns every slot, so none runs the pre-story-5
+    bash; the reader stays (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    Guard each respawn with @reader_slot in the same tmux command. tabrail-tmux
+    is 96 lines. Old slot for the test: `git show 1a8f5b7:tabrail-slot`.
+- id: "4"
+  title: Reader chat lets claude go when idle
+  description: >-
+    tabrail-chat ends its claude after 10 idle minutes and starts it again at
+    the next key on the same conversation (SPEC.md CAP-3).
+  invoke_dev_with: >-
+    An idle stop must not pass for an Exit: before claude named its session, an
+    Exit makes the next start a new conversation (session.rs heard). chat.rs is
+    99 lines.
+- id: "5"
+  title: Reader bar without the restore scan
+  description: >-
+    tabrail-reader learns of a running resurrect restore from a mark its hooks
+    set, not from pgrep, inside its existing query (SPEC.md CAP-6).
+  invoke_dev_with: >-
+    tabrail.tmux is sourced before resurrect.tmux in vmConfig tmux.conf, so it
+    can set the hook options; a vmConfig change goes on its own lde/ branch,
+    pushed and merged.
+- id: "6"
+  title: One tmux connection per session
+  description: >-
+    One process per session holds tabrail's only control connection and passes
+    each sidebar its replies and the notes it needs (SPEC.md CAP-4, CAP-5).
+  invoke_dev_with: >-
+    Largest story, last. Verify a resurrect save and restore on a throwaway
+    server before and after: a sidebar's tmux -C child is what resurrect saves
+    today. Never run a tabrail test while a reviewer may run the same one.

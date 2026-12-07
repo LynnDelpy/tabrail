@@ -1,0 +1,27 @@
+- id: "1"
+  title: The Claude state hook ignores subagents and hears every ending
+  description: >-
+    tmux-claude-state filters subagent tool events, adds failed (StopFailure), interrupts and
+    tool failures (PostToolUseFailure), a new turn's own start and @claude_at; settings.json wires
+    PreToolUse, PostToolUseFailure, StopFailure; the tree shows failed (SPEC.md CAP-1..4, CAP-7).
+  invoke_dev_with: >-
+    Everything is in ~/Dev/vmConfig, a separate git repo, plus ~/.claude/settings.json (not
+    versioned, live for every Claude: edit it with jq into a temp file and rename, never by hand
+    in place). vmConfig rule: lde/ branch, commit, push, gh pr create, gh pr merge --merge, back to
+    main. If spec-claude-jump story 2 (@claude_waits) has landed by then, StopFailure sets it as
+    Stop does. Test by piping hook JSON into the hook on a tmux -L server, never the default socket.
+- id: "2"
+  title: The sidebar corrects Claude's state from its session record
+  description: >-
+    The sidebar reads every record's status (not only shell), shows failed as ✗, background
+    agents as ⧉ agents, and overrides a working or waiting state the record contradicts
+    (SPEC.md CAP-2, CAP-5, CAP-6; state-rules.md).
+  invoke_dev_with: >-
+    Sets @claude, @claude_at and the records by hand, so it does not wait for story 1. Records
+    only from a temp CLAUDE_CONFIG_DIR; never read or write ~/.claude/sessions in tests.
+- id: "3"
+  title: Alt+0 counts a failed Claude as done
+  description: >-
+    tabrail-jump puts failed tabs in the done tier; its test and README say so (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    Small: one awk condition, one stand-in tab in tabrail-jump-test (92 lines, stay under 100).

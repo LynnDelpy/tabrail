@@ -3,10 +3,11 @@
 # tabrail-tmux) on throwaway tmux servers (tabrail-test-lib), the list in a temp file (@tabrail_todo)
 # and a tmux first in PATH that logs every call tabrail-corner and tabrail-todo make: no corner while
 # the list is empty and one in every tab of both sessions within a second of the first add, the Small
-# block, a multibyte tag, an add and a hand edit of the file seen in every corner, a new tab, prefix t,
-# a restart, the tab's own panes (Duplicate, a click, Alt+0 is tabrail-jump-test's), an idle corner's
-# tmux calls, a tab switch's, and the watcher letting go of its lock with its server; then
-# tabrail-corner-test-fit: the size and place. One line per check, exits 1 if one failed.
+# block, an add and a hand edit of the file seen in every corner, a new tab, prefix t, a restart, the
+# tab's own panes (Duplicate, a click, Alt+0 is tabrail-jump-test's), an idle corner's tmux calls, a
+# tab switch's, a link planted at the /tmp folder its locks fall back to, and the watcher letting go
+# of its lock with its server; then tabrail-corner-test-fit: the size and place, and a multibyte tag's
+# columns. One line per check, exits 1 if one failed.
 L=co
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 export LC_ALL=C.UTF-8   # as tabrail-corner pins it: a column is a character here too
@@ -45,10 +46,6 @@ check "the Small block: the high, the two oldest normal, then the count of the r
 check "the tab's own panes: not the corner, no sidebar row naming it, no pane of the tab resized" \
   '[[ $(own main:1 | wc -l) == 1 && $(widths main:1) == "26 133 " &&
      $(t capture-pane -p -t "$(side main:1)" | grep -c " work") == 3 ]]'
-sed -i 's/\tvmConfig\t/\tKöniz\t/' "$F"; settle
-check "a tag with a multibyte character: the columns count characters, not bytes" \
-  '[[ $(cnr main:1 "#{pane_width}") == 32 && $(blk main:1 | sed -n 2p) == "$(row "  groups.conf uncommitted" Köniz 32)" ]]'
-sed -i 's/\tKöniz\t/\tvmConfig\t/' "$F"; settle
 settle 1; : > "$T/calls"; settle 4   # no hook of the adds above still in flight
 check "an idle corner (and the watcher): no tmux call in 4 s ($(calls))" '[[ $(calls) == 0 ]]'
 td add --me "fix the build" --tag ci; high "fix the build"; settle
@@ -70,14 +67,13 @@ check "prefix t: no corner in any tab of either session, the keyboard where it w
 td add --me "added while hidden" --tag infra; t run-shell "$R/tabrail-tmux restart"; settle 1.5
 check "an item added while they are hidden, and a restart: still no corner, still hidden" \
   '[[ $(cnt) == 0 && $(t show -gv @corner_hide 2>/dev/null) == 1 ]]'
-o send-keys -t o C-b t; settle 2
+o send-keys -t o C-b t; settle 3
 check "prefix t again: a corner in every tab, current, the keyboard still where it was" \
   '[[ $(cnt) == 5 && -z $(t show -gv @corner_hide 2>/dev/null) && $(act main:1) == "$a1" &&
      $(blk main:1) == "$(sed s/+4/+5/ <<<"$small")" ]]'
 td delete "$(td list | awk '/added while hidden/ { print $1 }')"; settle 1.5
 
 source "$R/tabrail-corner-test-fit"   # the size and place: zoom, a third session resized, a tiled pane
-
 click 130 2
 check "a real click inside a corner: the keyboard where it was, the corner in no mode" \
   '[[ $(act main:1) == "$a1" && $(cnr main:1 "#{pane_in_mode}") == 0 ]]'
@@ -89,6 +85,10 @@ t run-shell "$R/tabrail-act dup $(win main:1)"; settle 2
 check "Duplicate with the corner active: the new tab in the tab's own folder, not the corner's" \
   '[[ $(t display -p -t main:2 "#{pane_current_path}") == /tmp ]]'
 t select-pane -t "$(own main:1)"
+mkdir "$T/plant"; ln -sfn "$T/plant" "/tmp/tabrail-$UID"   # where an unset XDG_RUNTIME_DIR would write
+timeout 5 env XDG_RUNTIME_DIR= "$R/tabrail-corner" watch; e=$?; rm -f "/tmp/tabrail-$UID"
+check "a link planted at its /tmp folder: the watcher gives up on it at once ($e), writing nothing" \
+  '(( e == 0 )) && [[ -z $(ls -A "$T/plant") ]]'
 check "no failure shown in any pane" '[[ -z $(t list-panes -a -F "#{pane_in_mode}" | grep 1) ]]'
 l=$RUN/$(t display -p '#{pid}')-watch.lock   # its holder is the watcher: never a pgrep pattern
 flock -n "$l" true; held=$?; t kill-server; settle 2; flock -n "$l" true; free=$?

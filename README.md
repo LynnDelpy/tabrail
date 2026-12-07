@@ -202,7 +202,10 @@ grouped by project, with what each one is doing.
   Nothing is added to a tab switch; an idle corner makes no
   tmux call and forks nothing, and reads the list's file at most once a second. While no corner is left
   to see a change, one small process per tmux server watches the file the same way
-  (`tabrail-corner watch`, one through a lock) and goes within a second of its server. With tmux-resurrect,
+  (`tabrail-corner watch`, one through a lock) and goes within a second of its server. Its locks and
+  stamps go beside the menus' files in `$XDG_RUNTIME_DIR/tabrail`; with no `XDG_RUNTIME_DIR` they go
+  to `/tmp/tabrail-$UID`, which it makes at mode 700 and leaves alone — no corner at all, quietly — if
+  that name is already a symlink, someone else's or open to anyone. With tmux-resurrect,
   add `"~tabrail-corner->/path/to/tabrail/tabrail-corner run"` to `@resurrect-processes`: a corner
   pane comes back tiled, and the program closes that pane as soon as it sees it is not floating, while
   `tabrail-tmux ensure` makes the corners again once the restore is done.

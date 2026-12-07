@@ -2,8 +2,12 @@
 # The corner's size and place, sourced by tabrail-corner-test (its servers, helpers and $small): above
 # a zoomed pane after a restart, a third session resized 160 -> 100 -> 60 -> 41 -> 160 columns with the
 # block it cuts to at 33 and at 20, a corner's program restored into a tiled pane, and a tab left with
-# only its sidebar, its slot and its corner.
+# only its sidebar, its slot and its corner; and the columns a multibyte tag measures.
 
+sed -i 's/\tvmConfig\t/\tKöniz\t/' "$F"; settle
+check "a tag with a multibyte character: the columns count characters, not bytes" \
+  '[[ $(cnr main:1 "#{pane_width}") == 32 && $(blk main:1 | sed -n 2p) == "$(row "  groups.conf uncommitted" Köniz 32)" ]]'
+sed -i 's/\tKöniz\t/\tvmConfig\t/' "$F"; settle
 t run-shell "$R/tabrail-tmux restart"; settle 2
 z=$(own main:1); t resize-pane -Z -t "$z"; settle 1
 check "tabrail-tmux restart, then a zoomed pane: a corner in every tab, still above it on the screen" \

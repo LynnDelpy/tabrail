@@ -29,11 +29,11 @@ plain() { td list | tr -d '\000-\010\011\013-\037\177'; }                  # lis
 e=0; o=$(td list) || e=$?
 check "no list file: list prints nothing, exit $e, no file and no folder made" \
   '(( e == 0 )) && [[ -z $o && ! -e $T/state ]]'
-u=$(for a in "" bogus "add" "add --me" "add x --tag" "list x" "level i" "level i mid" "edit i" \
-      "edit i ' '" "done" "done a b" "delete" "done nope" "delete nope"; do
+u=$(for a in "" bogus "add" "add --me" "add x --tag" "add --" "list x" "level i" "level i mid" \
+      "edit i" "edit i ' '" "done" "done a b" "delete" "show" "show a b" "done nope" "delete nope"; do
       eval "td $a" >/dev/null 2>&1; echo -n "$? "; done)
 check "usage: exit 2 ($u), an action without a list file 1, still no folder" \
-  '[[ $u == "2 2 2 2 2 2 2 2 2 2 2 2 2 1 1 " && ! -e $T/state ]]'
+  '[[ $u == "2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 1 1 " && ! -e $T/state ]]'
 
 ag 0f3a add "drag test flaky" --detail "fails 1 in 5"
 check "the first add makes the folder and the file: one low item, its tag, origin and added time" \

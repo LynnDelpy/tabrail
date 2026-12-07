@@ -17,6 +17,8 @@ add() {
     --detail) (($# > 1)) || usage; detail=$(clean "$2"); shift 2 ;;
     --tag) (($# > 1)) || usage; tag=$(clean "$2"); shift 2 ;;
     --me) me=1; shift ;;
+    --) (($# > 1)) || usage; [[ -z $text ]] || usage   # a TEXT of Lynn's own starting with a dash:
+        text=$(clean "$2"); shift 2 ;;                 # the grown corner's field puts one after this
     --*) usage ;;
     *) [[ -z $text ]] || usage; text=$(clean "$1"); shift ;;
   esac; done

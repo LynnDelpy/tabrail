@@ -18,9 +18,13 @@ list() {   # high first, then oldest first; a line typed by hand last among the 
 }
 
 show() {   # one item's origin, the time it was added and its detail, tab separated; nothing for an
-           # item the list does not hold. A line typed by hand is Lynn's own and carries no time
-  K=$1 awk "$P"'key() == ENVIRON["K"] { print item() ? $5 "\t" $4 "\t" $6 : "me\t\t"; exit }' "$SRC" ||
-    die "cannot read $REAL"
+           # item the list does not hold. A line typed by hand is Lynn's own and carries no time. The
+           # control bytes go as they do in list: a hand edit of the file is the one way one of these
+           # fields carries an escape, and what reads this draws it into a terminal
+  local out
+  out=$(K=$1 awk "$P"'key() == ENVIRON["K"] { print item() ? $5 "\t" $4 "\t" $6 : "me\t\t"; exit }' \
+    "$SRC") || die "cannot read $REAL"
+  [[ -z $out ]] || tr -d "$CTL" <<<"$out"
 }
 
 change() {   # field $1 (1 level, 2 text) of the item $2 becomes $3

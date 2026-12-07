@@ -1,0 +1,53 @@
+# shellcheck shell=bash
+# The grown corner's keys in the states story 3's matrix does not name, sourced by tabrail-corner-test
+# after -test-big (whose servers, $F, $W and grab/tp/hit/rc/cx/gr/sel it uses): the edit field and the
+# item it writes, the arrows, a click on a row, the detail line under an item that has one, a text
+# starting with a dash, and the two ways out of a corner whose field is still open. The list is
+# written whole here, so every row sits at a known index and no check counts on an earlier one.
+printf '%s\n' \
+  $'normal\tfirst item\tproj\t2026-12-01 09:00\tme\t\taaaaaa' \
+  $'normal\tsecond item\tproj\t2026-12-01 09:01\tme\t\tbbbbbb' \
+  $'normal\tquote \'n\' $brace; #hash\tproj\t2026-12-01 09:03\tme\t\tdddddd' \
+  'a line Lynn typed' \
+  $'low\tagent item\tlive\t2026-12-01 09:02\tsession s9 /home/lynn/work\ta finding of its own\tcccccc' \
+  > "$F"; settle                           # rows: first, second, quote, the hand line, the agent's
+grab; hit Down
+check "the down arrow selects as j does, and is no Esc of its own: row 2, still grown" \
+  '[[ $(sel) == "$(row "❯   second item" proj $W)" && $(cnr main:1 "#{@corner_big}") == big ]]'
+hit Up
+check "the up arrow back to row 1" '[[ $(sel) == "$(row "❯   first item" proj $W)" ]]'
+tp e
+check "e: a field prefilled with the selected item's text" '[[ $(gr | tail -1) == *"first item▌"* ]]'
+hit Down; tp " fixed"; hit Enter 1.5       # the arrow must move nothing while the field is open
+check "an arrow under an open field: e writes the item it was opened on, never the one after it" \
+  '[[ $(td list | grep -c "first item fixed") == 1 &&
+     $(td list | awk "/second item/ { print \$4, \$5 }") == "second item" ]]'
+tp jjj; tp e; tp "!"; hit Enter 1.5        # down to the line typed by hand
+check "e on a line typed by hand: refused on the keys row, the line in the file byte for byte" \
+  '[[ $(gr | tail -1) == *"a line typed by hand"* && $(grep -c "^a line Lynn typed$" "$F") == 1 ]]'
+hit Escape; tp a; tp "while switching" 0.5   # the field dropped, then another left open
+t select-window -t main:2; settle; t select-window -t main:1; settle
+check "a tab switch with the field open: small again, the keyboard in the work pane, nothing added" \
+  '[[ -z $(cnr main:1 "#{@corner_big}") && $(act main:1) == "$(own main:1)" &&
+     $(td list | grep -c "while switching") == 0 ]]'
+grab; tp a; tp "while clicking out" 0.5; click 60 20
+check "a click into the work pane with the field open: the same three" \
+  '[[ -z $(cnr main:1 "#{@corner_big}") && $(act main:1) == "$(own main:1)" &&
+     $(td list | grep -c "while clicking out") == 0 ]]'
+grab; click "$(cx)" 3                      # grown with row 1 selected, then a click on row 3
+check "a click on a row of the grown list selects the item that row holds" \
+  '[[ $(gr | sed -n 3p) == "❯"* && $(gr | grep -c "❯") == 1 ]]'
+tp jj; hit Enter                           # down to the agent's item, which has a detail line
+check "Enter on an item with a detail: where it came from and when, and the detail under that" \
+  '[[ $(gr | sed -n 6p) == *"work session s9 · 2026-12-01 09:02"* &&
+     $(gr | sed -n 7p) == *"a finding of its own"* ]]'
+hit Enter; tp a; tp "--offline build broken" 0.5; hit Enter 1.5
+check "a text of Lynn's starting with a dash: added as a text not a flag, normal and hers (--me)" \
+  '[[ $(td list | awk "/offline build broken/ { print \$2 }") == normal &&
+     $(td show "$(td list | awk "/offline build broken/ { print \$1 }")") == me* ]]'
+rc 3; tp l 1.5                             # the quoted item's row menu, then Low in it
+check "a row menu for an item whose text carries a quote, a brace and a semicolon: it opens and acts" \
+  '[[ $(td list | awk "/hash/ { print \$2 }") == low ]]'
+check "the file still parses: every line but the one typed by hand seven fields, none lost" \
+  '[[ $(awk -F"\t" "NF != 7" "$F") == "a line Lynn typed" && $(td list | wc -l) == $(wc -l < "$F") ]]'
+hit Escape; settle 2                       # small again, before the suite measures a tab switch

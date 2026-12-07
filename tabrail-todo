@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The todo list: one plain-text file outside git, written by hand, by Lynn's shell and by every
 # Claude Code session (whose instruction lives in ~/.claude/CLAUDE.md); the only writer of it:
-#   add TEXT [--detail D] [--me] [--tag T]
-#                    a new item. From a Claude session (CLAUDE_CODE_SESSION_ID set, no --me) it is
+#   add [--] TEXT [--detail D] [--me] [--tag T]
+#                    a new item, its TEXT after `--` where it starts with a dash. From a Claude
+#                    session (CLAUDE_CODE_SESSION_ID set, no --me) it is
 #                    low, its origin the session and the folder, at most 3 per session; with --me (or
 #                    no session) normal, origin me, no cap. A text an open item has already (trimmed,
 #                    case and runs of whitespace folded) is refused, naming that item
@@ -81,7 +82,7 @@ newid() {   # 6 hex characters no item of either file carries
   return 1
 }
 
-usage() { echo "usage: tabrail-todo add TEXT [--detail D] [--me] [--tag T] | list | show ID |" \
+usage() { echo "usage: tabrail-todo add [--] TEXT [--detail D] [--me] [--tag T] | list | show ID |" \
                "level ID high|normal|low | edit ID TEXT | done ID | delete ID" >&2; exit 2; }
 case $1 in
   add) (($# >= 2)) || usage; shift; add "$@" ;;

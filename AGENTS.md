@@ -83,6 +83,19 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - tmux gives a pane its new size on a timer of its own, so a block drawn right after `resize-pane`
   can be wider than the pane: draw with wrapping off (`\e[?7l`) and erase nothing to the end of a row
   (without wrapping the cursor stays in the last column a full row fills, and `\e[K` would take it).
+- `stty -icanon -echo -isig` is not enough for a pane that reads keys: `-isig` leaves `ixon` on, so
+  C-s stops the pane's output and never arrives (nor does C-q), and `-icanon` leaves `icrnl` alone, so
+  Enter only reads as an empty key while the line discipline still turns tmux's CR into a newline.
+  Ask for `-ixon icrnl` as well, and read a whole escape sequence out: a key handler that lets the
+  tail of a split one through a byte at a time turns `;3M` into whatever `3` is bound to.
+- `send-keys -l "$text"` reads a text starting with a dash as flags ("invalid flag --"): pass `--`
+  first. Same for a helper of ours that forwards a text to a command with flags of its own.
+- A `run-shell` in a hook holds tmux's command queue (above), so guard it with a format rather than
+  letting it run on every event: `if -F "#{W:#{P:#{@corner_big}}}" { run -C "…" }` costs a format
+  while nothing matches, where the bare `run -C "…"` costs a queue pass on every tab switch.
+- A corner's `ensure` runs in another process than the corner's own program and has none of its
+  state (no selection, no scroll): what it computes must still agree on the pane's size, or the two
+  resize against each other once a second.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

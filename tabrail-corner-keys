@@ -3,19 +3,21 @@
 # state of the corner's own program): how it grows when it takes the keyboard and shrinks when it
 # loses it or on Esc, and what each key does to the list (tabrail-corner-item).
 # A click into a corner selects its pane (tabrail-mouse.tmux), and tabrail.tmux's
-# window-pane-changed hook pokes C-g into a corner that becomes the active pane and Esc into a grown
+# window-pane-changed hook pokes C-g into a corner that becomes the active pane and C-n into a grown
 # one that stops being it — a tab switch over session-window-changed — so nothing here ever asks
-# tmux who has the keyboard. Only the pane clicked grows: each corner runs a program of its own and
-# hears about its own pane alone. The row menus send C-x ROW . KEY (tabrail-corner-big): these same
-# keys with the selection moved to that row first.
+# tmux who has the keyboard. C-n and not Esc: Esc with a field open drops the field, which would
+# leave the corner grown with its keyboard gone. Only the pane clicked grows: each corner runs a
+# program of its own and hears about its own pane alone. The row menus send C-x ROW . KEY
+# (tabrail-corner-big): these keys with the selection moved to that row first.
 
-keyed() {   # the terminal our keys come from: one key at a time, nothing echoed, and C-c or C-z no
-            # way to leave a corner pane of ours behind. 1 where we have no terminal (then a second
-            # on the fifo is the only wait, as it was before any of this). Mouse reporting as the
-            # sidebar asks for it (src/main.rs): a press picks the row clicked, and without it
-            # tmux's own pane menu would swallow our row menus' release (AGENTS.md)
+keyed() {   # the terminal our keys come from: one key at a time, nothing echoed, no key able to leave
+            # a corner pane behind or wedge it (C-c, C-z, and C-s which would stop its output and
+            # never arrive), and tmux's Enter, a CR, turned into the newline read gives us as an empty
+            # key. 1 without a terminal (a second on the fifo is then the only wait, as before any of
+            # this). Mouse reporting as the sidebar's (src/main.rs): a press picks the row clicked,
+            # and without it tmux's own pane menu swallows our menus' release (AGENTS.md)
   [[ -t 0 ]] || return 1
-  stty -icanon -echo -isig 2>/dev/null
+  stty -icanon -echo -isig -ixon icrnl 2>/dev/null
   printf '\e[?1000h\e[?1006h'
 }
 
@@ -26,27 +28,32 @@ waitkey() {   # a key, or a second gone by: both without a fork and without a tm
   true
 }
 
-grow() {   # this corner has the keyboard: corner-layout.md's Grown block, its pane resized (fit)
+grow() {   # this corner has the keyboard: corner-layout.md's Grown block, its pane resized (fit). TOP
+           # stands (bigblock clamps it), so a shrink and grow none of Lynn's doing — src/turn.rs
+           # handing the keyboard back from a sidebar's menu — keeps the view where it was
   [[ -z $BIG ]] || return 0
-  BIG=big; IDX=${IDX:-1}; TOP=1
+  BIG=big; IDX=${IDX:-1}
   tmux set -p -t "$P" @corner_big big 2>/dev/null
   AGAIN=1
 }
 
-shrink() {   # Esc, or the keyboard gone to another pane: the Small block again, no row menus left
+shrink() {   # Esc, or the keyboard gone to another pane ($1): the Small block again, no menus left
   if [[ -n $BIG ]]; then
-    BIG=; FLD=; TXT=; MSG=; DET1=; DET2=; WROTE=   # WROTE: the menus are written again on a grow
+    BIG=; FLD=; FKEY=; TXT=; MSG=; DET1=; DET2=; WROTE=   # WROTE: the menus written again on a grow
     tmux set -pu -t "$P" @corner_big 2>/dev/null
     rm -f "$RUN/$PID-$P-"*.conf 2>/dev/null
     AGAIN=1
   fi
-  back
+  back "$1"
 }
 
-back() {   # the keyboard to the pane that had it, while this corner is the one holding it
-  local act win
-  read -r act win < <(tmux display -p -t "$P" '#{pane_active} #{window_id}' 2>/dev/null)
-  [[ $act == 1 ]] && tmux last-pane -t "$win" 2>/dev/null
+back() {   # the keyboard to the pane that had it, while this corner holds it. From the hook ($1) only
+           # where its window is not in front: there it is a tab switched away from, while in the tab
+           # in front it has just been clicked into, its C-g behind the C-n, and keeps it
+  local act win cur
+  read -r act win cur < <(tmux display -p -t "$P" \
+    '#{pane_active} #{window_id} #{window_active}' 2>/dev/null)
+  [[ $act == 1 && ( -z $1 || $cur != 1 ) ]] && tmux last-pane -t "$win" 2>/dev/null
   true
 }
 
@@ -54,14 +61,18 @@ press() {   # one key from our terminal
   local k=$1 c n=''
   case $k in
     $'\x07') grow ;;                               # C-g: the keyboard is ours now (the hook)
+    $'\x0e') shrink 1 ;;                           # C-n: another pane has it (the hook), whatever we
+                                                   # were in the middle of
     $'\e') if IFS= read -rsn2 -t 0.05 c; then      # an arrow or a click, else Esc on its own
-             case $c in '[A') move -1 ;; '[B') move 1 ;; '[<') clicked ;; esac
-           elif [[ -n $FLD ]]; then FLD=; TXT=; MSG=; AGAIN=1   # the field dropped, the list kept
+             case $c in '[A') move -1 ;; '[B') move 1 ;; '[<') clicked ;; *) drain ;; esac
+           elif [[ -n $c ]]; then drain            # one that came in split: never Esc on its own
+           elif [[ -n $FLD ]]; then FLD=; FKEY=; TXT=; MSG=; AGAIN=1  # the field dropped, list kept
            else shrink; fi ;;
     $'\x18') while IFS= read -rsn1 -t 0.3 k && [[ $k == [0-9] ]]; do n+=$k; done
              [[ $k == . ]] && { IFS= read -rsn1 -t 0.3 k || k=; }   # C-x ROW . KEY, a row menu's
-             [[ -n $n && -n $BIG ]] && { IDX=$n; SEL=; pick; }      # doing: the dot keeps 1 2 3
-             [[ -n $k ]] && press "$k" ;;                           # out of the row
+             [[ -z $FLD ]] || return 0                              # doing: the dot keeps 1 2 3 out
+             [[ -n $n && -n $BIG ]] && { IDX=$n; SEL=; pick; }      # of the row, and a menu is no
+             [[ -n $k ]] && press "$k" ;;                           # way into an open field
     *) [[ -n $BIG ]] || return 0
        if [[ -n $FLD ]]; then typed "$k"; else acted "$k"; fi ;;
   esac
@@ -71,8 +82,8 @@ acted() {   # a key in the grown list: the selection, one write, the field or th
   case $1 in
     j) move 1 ;;
     k) move -1 ;;
-    a) FLD=add; TXT=; MSG=; AGAIN=1 ;;
-    e) FLD=edit; TXT=${TEXTS[IDX - 1]}; MSG=; AGAIN=1 ;;
+    a) FLD=add; FKEY=; TXT=; MSG=; AGAIN=1 ;;
+    e) FLD=edit; FKEY=$SEL; TXT=${TEXTS[IDX - 1]}; MSG=; AGAIN=1 ;;   # FKEY: the item it writes
     x) todo "done" "$SEL" ;;   # quoted: a bare done after a command reads as a loop's
     d) todo delete "$SEL" ;;
     1) todo level "$SEL" high ;;
@@ -85,5 +96,5 @@ acted() {   # a key in the grown list: the selection, one write, the field or th
 dtl() {   # the detail and the origin of the selected item under it, or away again (CAP-5)
   [[ $BIG == detail ]] && BIG=big || BIG=detail
   tmux set -p -t "$P" @corner_big "$BIG" 2>/dev/null
-  AGAIN=1
+  MSG=; AGAIN=1                                    # a refusal stands until the next key, not past it
 }

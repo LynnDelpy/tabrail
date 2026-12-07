@@ -32,6 +32,9 @@ bigblock() {   # the Grown block of at most $1 columns and half of $2 rows into 
         at = k                                     # the selected row, and its detail under it
         if (dt) { m[++k] = "-"; row[k] = dim "      " cut(ENVIRON["D1"], w - 6) off
                   m[++k] = "-"; row[k] = dim "      " cut(ENVIRON["D2"], w - 6) off } }
+      if (dt && !at) {                             # an ensure beside the program knows the detail is
+        m[++k] = "-"; row[k] = ""                  # open but not the row it hangs under: counted all
+        m[++k] = "-"; row[k] = "" }                # the same, or it resizes the pane two rows short
       avail = rows - 1                             # the rows left over by the keys row
       if (k <= avail) top = 1
       else {                                       # scrolled as little as the selection allows
@@ -68,8 +71,8 @@ menus() {   # the menu the right button opens over a row of the grown corner: on
   for y in "${!MENU[@]}"; do
     i=${MENU[y]}; f=$RUN/$PID-$P-$y.conf; s="send-keys -t $P C-x $i ."
     if [[ $i == + ]]; then
-      printf "display-menu -x M -y M -T '#[align=centre] todo ' '+ Add…' a { %s a }\n" \
-        "send-keys -t $P" > "$f"
+      printf "display-menu -x M -y M -T '#[align=centre] todo ' '+ Add…' a { %s C-x . a }\n" \
+        "send-keys -t $P" > "$f"   # C-x . a and not a bare a: no menu reaches into an open field
     elif [[ $i != - ]]; then
       m="display-menu -x M -y M -T '#[align=centre] %s ' 'Edit…' e { %s e } '' High h { %s 1 }"
       m+=" Normal n { %s 2 } Low l { %s 3 } '' Done x { %s x } Delete d { %s d }"

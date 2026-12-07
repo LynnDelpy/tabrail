@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 # Speed test (spec-performance): per tab count N (default 5 50) a fresh throwaway tabrail server
-# (tabrail-test-lib), N tabs tab1…tabN, the reader bar on, shown in an outer server tall enough for
-# every row. After SETTLE s (60 + 2 per tab) one line per N: switch median and max (select-window until
-# ❯ on the tab's row, renamed just before so no old frame matches), the same under hook calls (one per
-# 100 ms unless 4 run) and their rate, reader median, the server's CPU over IDLE (60) s in % of a core,
-# ms per HOOK call (~/Dev/vmConfig/tmux-claude-state; missing: n/a). Waits timed out (10 s) and idle
-# halves over 25% and 5 ticks apart go to stderr. Exits 1 if setup times out, 2 on a bad count.
+# (tabrail-test-lib), N tabs tab1…tabN, the reader bar on and a todo corner in each (one item in a temp
+# list), shown in an outer server tall enough for every row. After SETTLE s (60 + 2 per tab) one line per
+# N: switch median and max (select-window until ❯ on the tab's row, renamed just before so no old frame
+# matches), the same under hook calls (one per 100 ms unless 4 run) and their rate, reader median, the
+# server's CPU over IDLE (60) s in % of a core, ms per HOOK call (~/Dev/vmConfig/tmux-claude-state;
+# missing: n/a). Waits timed out (10 s) and idle halves over 25% and 5 ticks apart go to stderr; exit
+# 1 if setup times out, 2 on a bad count.
 (( $# )) || set -- 5 50
 for n; do [[ $n =~ ^[1-9][0-9]{0,3}$ ]] && (( n >= 2 )) || { echo "usage: tabrail-perf-test [N…] (2-9999)" >&2; exit 2; }; done
 L=pt
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 HOOK=${HOOK:-$HOME/Dev/vmConfig/tmux-claude-state} IDLE=${IDLE:-60} loop='' j=0
-trap '[[ -n $loop ]] && kill "$loop" 2>/dev/null; cleanup' EXIT
-trap 'exit 130' INT; trap 'exit 143' TERM
+mkdir -p "$T/state/tabrail" && printf '%s\n' $'high\trenew the token\tinfra\t2026-12-01 09:00\tme\t\ta1' > "$T/state/tabrail/todo"
+trap '[[ -n $loop ]] && kill "$loop" 2>/dev/null; cleanup' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
 
-ready() {   # every tab a sidebar and the reader or a slot, a reader pane; the outer shows tab1 current, tabN
-  local s; s=$(t list-panes -a -F '#{window_id} #{?@sidebar,s,}#{?@reader,r,}#{?@reader_slot,r,}' | awk '
-    { s[$1] = s[$1] $2 } END { for (w in s) n += s[w] ~ /s/ && s[w] ~ /r/; print n + 0 }')
+ready() {   # every tab a sidebar, the reader or a slot and a corner; the outer shows tab1 current, tabN
+  local s; s=$(t list-panes -a -F '#{window_id} #{?@sidebar,s,}#{?@reader,r,}#{?@reader_slot,r,}#{?@corner,c,}' | awk '
+    { s[$1] = s[$1] $2 } END { for (w in s) n += s[w] ~ /s/ && s[w] ~ /r/ && s[w] ~ /c/; print n + 0 }')
   [[ $s == "$N" && -n $(rd) && $(o capture-pane -p -t o) == *"❯ tab1 "*" tab$N "* ]]
 }
 

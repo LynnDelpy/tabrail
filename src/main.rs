@@ -44,7 +44,7 @@ fn main() {
     t.ask(&format!("set -p -t {pane} @sidebar 1"));
     let place = menu::Place { pane: &pane, helper, mover, nester, namer, timer, colourer, grouper };
     // the tabs' own panes only: tmux reads /proc (current command and path) for these alone
-    let list = format!("list-panes -s -t {session} -f '#{{!:#{{@sidebar}}#{{@reader}}#{{@reader_slot}}}}' -F '{}'",
+    let list = format!("list-panes -s -t {session} -f '#{{!:#{{@sidebar}}#{{@reader}}#{{@reader_slot}}#{{@corner}}}}' -F '{}'",
                        model::FIELDS.map(|f| format!("#{{{f}}}")).join("\t"));
     // the mouse: presses and releases, and moves while a button is held (a drag's ghost)
     let _ = write!(std::io::stdout(), "\x1b]2;sidebar\x1b\\\x1b[?25l\x1b[?1002h\x1b[?1006h");

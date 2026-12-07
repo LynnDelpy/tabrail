@@ -20,12 +20,12 @@ size() { t run-shell "$R/tabrail-reader size $*"; settle 0.5; }   # PANE ROWS|up
 rd() { local f='#{pane_id}'; t list-panes -a -f '#{@reader}' -F "${1:-$f}"; }   # the reader
 slot() { local f='#{pane_id}'; t list-panes -t "$1" -f '#{@reader_slot}' -F "${2:-$f}"; }   # a tab's
 allslots() { t list-panes -a -f '#{@reader_slot}' -F "$1" | sort -u | tr '\n' ' '; }   # every one's FORMAT
-own() { t list-panes -t "$1" -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}}' -F '#{pane_id}'; }   # own panes
+own() { t list-panes -t "$1" -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}' -F '#{pane_id}'; }   # own panes
 sizes() { t list-panes -t "$1" -F '#{pane_width}x#{pane_height}' | tr '\n' ' '; }
-fixed() {   # the sizes of a tab's panes but the bar's and the slot's
-  t list-panes -t "$1" -f '#{!:#{@reader}#{@reader_slot}}' -F '#{pane_width}x#{pane_height}' | tr '\n' ' '
+fixed() {   # the sizes of a tab's panes but the bar's, the slot's and the corner's
+  t list-panes -t "$1" -f '#{!:#{@reader}#{@reader_slot}#{@corner}}' -F '#{pane_width}x#{pane_height}' | tr '\n' ' '
 }
-widths() { t list-panes -t "$1" -f '#{!:#{@reader}#{@reader_slot}}' -F '#{pane_width}' | tr '\n' ' '; }   # but bar's, slot's
+widths() { t list-panes -t "$1" -f '#{!:#{@reader}#{@reader_slot}#{@corner}}' -F '#{pane_width}' | tr '\n' ' '; }   # but bar's, slot's, corner's
 side() { local f='#{pane_id}'; t list-panes -t "$1" -f '#{@sidebar}' -F "${2:-$f}"; }     # a tab's sidebar
 at() { rd '#{window_index} #{pane_width}x#{pane_height} #{pane_left},#{pane_top}'; }   # the bar's place
 pids() {   # the processes of the slots list-panes ARGS lists: each one's pane process and its children
@@ -46,10 +46,10 @@ marked() {   # per tab of main: how many panes are the reader or a slot
     t list-panes -t "$w" -f '#{||:#{@reader},#{@reader_slot}}' -F 1 | wc -l
   done | tr '\n' ' '
 }
-cleanup() {   # this server's menu files only: they start with its pid
+cleanup() {   # this server's menu files, corner stamps and locks only: they start with its pid
   local p
   t kill-server 2>/dev/null; o kill-server 2>/dev/null
-  for p in "${spids[@]}"; do rm -f "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$p-"*.conf; done
+  for p in "${spids[@]}"; do rm -f "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$p-"*; done
   rm -rf "$T"
 }
 trap cleanup EXIT

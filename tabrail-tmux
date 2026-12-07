@@ -3,12 +3,12 @@
 # called from tabrail.tmux hooks and by hand; what its menus do is in tabrail-act and tabrail-groups:
 #   ensure [WINDOW]  give every tab (or WINDOW) a sidebar pane on the left, and a group by its folder
 #   refresh          make every sidebar redraw now
-#   restart          restart every sidebar (after cargo build)
-#   reap             close tabs where only the sidebar (and the reader pane or its slot) is left
+#   restart          restart every sidebar (after cargo build) and every corner's program
+#   reap             close tabs where only the sidebar (the reader pane or its slot, the corner) is left
 #   close WINDOW     close a tab; the reader pane moves on first (the menus' Close)
 #   group DIR        print the group of a folder: the one whose folder is the longest holding it
 # The reader pane and its slots (tabrail-reader) only when the global option @tabrail_reader names
-# its command.
+# its command; the todo corner (tabrail-corner) only while the list holds something open.
 D=$(dirname "$(readlink -f "$0")")
 CONF=$(tmux show -gv @tabrail_groups 2>/dev/null)   # the groups: the file tmux.conf names, else ours
 CONF=${CONF:-$D/groups.conf}
@@ -20,6 +20,7 @@ WIDTH=$(tmux show -gv @sidebar_width 2>/dev/null)   # one width for every sideba
 # their tab is shown)
 refresh() { tmux set-buffer -b sidebar-refresh x 2>/dev/null; true; }
 reader() { [[ -n $(tmux show -gv @tabrail_reader 2>/dev/null) ]] && "$D/tabrail-reader" "$@"; true; }
+corner() { "$D/tabrail-corner" "$@"; true; }   # the todo list in every tab's top-right corner
 
 # The group whose folder is the longest one holding DIR, at any level (read drops a line's indent);
 # on a tie the first line's; ~ expanded, symlinks not resolved
@@ -65,6 +66,7 @@ ensure() {
   fi
   reader slots "$1"
   reader follow
+  corner ensure "$1"
 }
 
 restart() {
@@ -72,12 +74,13 @@ restart() {
   for id in $(tmux list-panes -a -F '#{pane_id} #{@sidebar}' | awk '$2 == 1 { print $1 }'); do
     tmux respawn-pane -k -t "$id" "$D/target/release/tabrail"
   done
+  corner restart
 }
 
 reap() {
   local win
   for win in $(tmux list-windows -a -F '#{window_id}'); do
-    tmux list-panes -t "$win" -F '#{@sidebar}#{@reader}#{@reader_slot}' | grep -qv 1 || close "$win"
+    tmux list-panes -t "$win" -F '#{@sidebar}#{@reader}#{@reader_slot}#{@corner}' | grep -qv 1 || close "$win"
   done
   reader slots   # a tab whose reader ended gets its slot back
   reader follow   # it moves to the tab shown now, or starts again if it was the pane that ended

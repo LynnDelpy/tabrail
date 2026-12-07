@@ -16,6 +16,13 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `tmux -L outer send-keys -l $'\e[<0;5;3M'` sends a real mouse click (SGR: button 0 left, 2 right,
   32 drag; `M` press, `m` release) through tmux's own bindings. `tabrail-reader-test` does it so.
   Menu files of a test server start with its pid: delete only those, never another server's.
+- `tabrail-todo` writes the user's real todo list (`@tabrail_todo`, else `~/.local/state/tabrail/todo`),
+  and in a Claude session (`CLAUDE_CODE_SESSION_ID` set) an add is an agent's item: while testing it,
+  always set `XDG_STATE_HOME` to a temp dir and `TMUX` to a server of your own, as `tabrail-todo-test`
+  does, and never run it bare. `tabrail-corner` reads that same list and adds a floating pane to every
+  tab of the server `TMUX` names, and its `watch` outlives the command that started it: run it only
+  against a throwaway server with `@tabrail_todo` set, as `tabrail-corner-test` does. Your own shell
+  usually has `TMUX` set to the user's server, so a bare run of either lands there.
 - Helper scripts called from a shell outside that server need `TMUX=<its socket>,0,0`, or they act on
   the user's tmux. When a test server runs tabrail, kill its sidebars with it and never `pkill -f` by a
   pattern that also matches your own command line.
@@ -24,11 +31,14 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 
 - Files under 100 lines; split by job (see README's Files table).
 - tmux options the sidebar uses: pane `@sidebar` (this pane is a sidebar), `@reader` and `@reader_big`
-  (the reader pane and whether it is grown; never `@sidebar`), window
+  (the reader pane and whether it is grown; never `@sidebar`), `@corner` (a todo corner's floating
+  pane, `tabrail-corner`; never `@sidebar`), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
-  `@tabrail_reader_started`. The buffer `sidebar-refresh` is the "redraw now" signal. Keep these
-  names: running sidebars find each other by them.
+  `@tabrail_reader_started`, `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
+  (prefix t hid the corners). The buffer
+  `sidebar-refresh` is the "redraw now" signal. Keep these names: running sidebars find each other
+  by them.
 
 ## tmux pitfalls (each cost a debugging round)
 
@@ -53,3 +63,11 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   line that names the file, your own shell's included.
 - tmux.conf `$VAR` and `~` expand only outside single quotes; hooks run `run-shell` with formats
   expanded (`#{@tabrail_dir}`), not with tmux.conf variables.
+- `move-pane` moves the pane `-t` names, not `-s` ("pane is not floating" otherwise). A window that
+  shrinks drags a floating pane along to keep it in view; one that grows leaves it where it was, so a
+  corner is put back on `window-resized`.
+- A socket file under `/tmp/tmux-$UID` outlives its server: `[[ -S ]]` is no liveness check, and a
+  loop keyed on it leaks a process per dead test server. `[[ -d /proc/#{pid} ]]` is the live one.
+- A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
+  locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
+  close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

@@ -68,7 +68,15 @@ set-hook -g window-resized[50] {
   if -F "#{&&:#{@tabrail_reader},#{P:#{@reader}#{@reader_slot}}}" {
     run-shell -b "#{@tabrail_dir}/tabrail-reader fit '#{window_id}'"
   }
+  run-shell -b "#{@tabrail_dir}/tabrail-corner ensure '#{window_id}'"
 }
+
+# The todo list (tabrail-todo) small in the top-right corner of every tab, over the work pane and
+# above a zoomed one, while the list holds something open: a floating pane (@corner) that follows a
+# resize back into the corner at the width that window allows (tabrail-corner ensure, the hook above).
+# prefix t (tmux's clock mode, which tabrail replaces) hides it in every tab and shows it again.
+bind t run-shell -b "#{@tabrail_dir}/tabrail-corner toggle"
+
 # prefix &: close the tab like the menus' Close, the reader pane moving on first
 bind & confirm-before -p "kill-window #W? (y/n)" {
   run-shell -b "#{@tabrail_dir}/tabrail-tmux close '#{window_id}'"

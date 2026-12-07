@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Tests for the todo list and its only writer (tabrail-todo, -add, -item) on a temp list file
+# (XDG_STATE_HOME), the groups file and @tabrail_todo on a throwaway tmux server without sidebars
+# (tabrail-test-lib): no folder before the first add, that add making the folder and the file, an
+# agent's fields, list's columns, a duplicate, a 4th add from one session and a 4th once its three
+# are done, --me without a cap, --tag, a text and detail carrying a newline, a tab and an escape, 5
+# adds and 5 of one text at once from one session, 10 sessions at once, an add with no tmux server,
+# the sidebar-refresh buffer, a symlink of mode 600, @tabrail_todo plain and with ~, the tag from
+# the group and from the git top-level, usage; then tabrail-todo-test-item: what list prints and the
+# actions on one item. One line per check, exits 1 if one failed.
+L=todo
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+G=$T/groups.conf F=$T/state/tabrail/todo DIR=$T/work
+mkdir -p "$T/web/deep" "$T/repo/sub"; : > "$G"
+t -f /dev/null new -d -s t "sleep 600" || exit 1   # no tabrail: the list and its command alone
+t set -g @tabrail_groups "$G"
+export TMUX=$(sock),0,0
+td() { (cd "$DIR" && CLAUDE_CODE_SESSION_ID='' "$R/tabrail-todo" "$@"); }          # Lynn's side
+ag() { local s=$1; shift; (cd "$DIR" && CLAUDE_CODE_SESSION_ID=$s "$R/tabrail-todo" "$@"); }
+put() { mkdir -p "${F%/*}"; printf '%s\n' "$@" > "$F"; }                   # the file holds these
+item() { printf '%s\t%s\ttag\t%s\tme\t\t%s' "$1" "$2" "$3" "$4"; }         # level text added id
+col() { cut -f"$1" "${2:-$F}"; }
+nf() { awk -F'\t' 'END { print NF }' "${1:-$F}"; }                         # fields in the last line
+mine() { awk -F'\t' '$1 == "normal" && $5 == "me" && $6 == ""' "$F" | wc -l; }
+ids() { td list | awk '{ print $1 }' | paste -sd' '; }
+no() { ! grep -qs -- "$1" "$F" "$F.done"; }                                # in neither file
+plain() { td list | tr -d '\000-\010\011\013-\037\177'; }                  # list without a control byte
+
+e=0; o=$(td list) || e=$?
+check "no list file: list prints nothing, exit $e, no file and no folder made" \
+  '(( e == 0 )) && [[ -z $o && ! -e $T/state ]]'
+u=$(for a in "" bogus "add" "add --me" "add x --tag" "list x" "level i" "level i mid" "edit i" \
+      "edit i ' '" "done" "done a b" "delete" "done nope" "delete nope"; do
+      eval "td $a" >/dev/null 2>&1; echo -n "$? "; done)
+check "usage: exit 2 ($u), an action without a list file 1, still no folder" \
+  '[[ $u == "2 2 2 2 2 2 2 2 2 2 2 2 2 1 1 " && ! -e $T/state ]]'
+
+ag 0f3a add "drag test flaky" --detail "fails 1 in 5"
+check "the first add makes the folder and the file: one low item, its tag, origin and added time" \
+  '[[ -f $F && $(wc -l < "$F") == 1 && $(nf) == 7 && $(col 1) == low && $(col 3) == work &&
+     $(col 2) == "drag test flaky" && $(col 5) == "session 0f3a $DIR" && $(col 6) == "fails 1 in 5" &&
+     $(col 4) =~ ^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]\ [0-9][0-9]:[0-9][0-9]$ ]]'
+check "list: the item's id, level, tag and text" '[[ $(td list) == "$(col 7)  low     work        drag test flaky" ]]'
+cp "$F" "$T/before"; m=$(ag 0f3a add "Drag  test FLAKY " 2>&1); e=$?
+check "a duplicate (trimmed, case and whitespace folded) refused (exit $e): $m" \
+  '(( e == 1 )) && [[ $m == *"already on the list: low drag test flaky (work)"* ]] && cmp -s "$T/before" "$F"'
+ag 0f3a add two; ag 0f3a add three; cp "$F" "$T/before"; m=$(ag 0f3a add four 2>&1); e=$?
+check "a 4th add from one session refused (exit $e): $m" \
+  '(( e == 1 )) && [[ $m == *"3 per session is the limit"* ]] && cmp -s "$T/before" "$F"'
+for i in $(ids); do td done "$i"; done; m=$(ag 0f3a add four 2>&1); e=$?
+check "a 4th once that session's three are done (the .done file counted): refused (exit $e)" \
+  '(( e == 1 )) && [[ $m == *"3 per session is the limit"* && ! -s $F ]]'
+
+rm -f "$F" "$F.done"; for i in 1 2 3 4; do td add --me "mine $i"; done
+check "--me: normal items with origin me and no detail, no cap at 3" \
+  '[[ $(wc -l < "$F") == 4 && $(mine) == 4 ]]'
+ag st add "tagged by flag" --tag Infra
+check "--tag: that tag instead of the folder's" '[[ $(td list | grep "tagged by flag") == *"  Infra "* ]]'
+rm -f "$F"; ag sc add $'two\nlines\tand \e[31mred' --detail $'de\e[0mtail\twide'
+check "a text and detail with a newline, a tab and an escape: one item of 7 fields, nothing control out" \
+  '[[ $(wc -l < "$F") == 1 && $(nf) == 7 && $(col 2) == "two lines and [31mred" &&
+     $(col 6) == "de[0mtail wide" && $(td list) == "$(plain)" ]]'
+
+rm -f "$F"; for i in {1..5}; do ag s9 add "burst $i" 2>/dev/null & done; wait; a=$(wc -l < "$F")
+rm -f "$F"; for i in {1..5}; do ag sa add "one text" 2>/dev/null & done; wait; b=$(wc -l < "$F")
+check "5 adds at once from one session: 3 of them ($a); 5 of one text at once: 1 ($b)" \
+  '[[ $a == 3 && $b == 1 ]]'
+rm -f "$F"; for i in {1..10}; do ag "s$i" add "at once $i" & done; wait
+check "10 sessions adding at once: 10 items, none lost, no temp file left" \
+  '[[ $(wc -l < "$F") == 10 && $(ids | wc -w) == 10 && $(ls "${F%/*}" | paste -sd" ") == "todo todo.lock" ]]'
+
+m=$(TMUX=$T/none,0,0 td add --me "no tmux at all" 2>&1); e=$?
+check "an add with no tmux server: exit $e, nothing on stderr, the item written" \
+  '(( e == 0 )) && [[ -z $m ]] && grep -q "no tmux at all" "$F"'
+t delete-buffer -b sidebar-refresh 2>/dev/null; td add --me "rings the sidebars"
+check "a write sets the sidebar-refresh buffer" '[[ $(t show-buffer -b sidebar-refresh) == x ]]'
+
+printf '%s\n' "Website #283147 ◆ $T/web" > "$G"; git -C "$T/repo" init -q
+a=$(DIR=$T/web/deep ag s1 add "in a group" && DIR=$T/web/deep td list | awk '/in a group/ { print $3 }')
+b=$(DIR=$T/repo/sub ag s2 add "in a repo" && DIR=$T/repo/sub td list | awk '/in a repo/ { print $3 }')
+check "the tag: the folder's group ($a), else the git top-level's name ($b)" \
+  '[[ $a == Website && $b == repo ]]'
+
+rm -f "$F" "$F.done"; mkdir "$T/real"; : > "$T/real/list"; chmod 600 "$T/real/list"; ln -s "$T/real/list" "$F"
+td add --me "through the link"; i=$(ids); td done "$i"
+check "a list that is a symlink of mode 600: still a link, still 600, its .done beside the target at 600" \
+  '[[ -L $F && $(stat -c %a "$T/real/list") == 600 && $(stat -c %a "$T/real/list.done") == 600 &&
+     $(cut -f2 "$T/real/list.done") == "through the link" && ! -e $F.done ]]'
+rm -f "$F"; t set -g @tabrail_todo "$T/opt/list"; td add --me "in the option file"
+check "@tabrail_todo: the list is that file, its folder made" \
+  '[[ $(cut -f2 "$T/opt/list") == "in the option file" && ! -e $F ]]'
+t set -g @tabrail_todo '~/list'; HOME=$T/home td add --me "in the home list"
+check "@tabrail_todo with ~: HOME's list, that folder made" '[[ $(cut -f2 "$T/home/list") == "in the home list" ]]'
+t set -gu @tabrail_todo
+
+source "$R/tabrail-todo-test-item"   # list's order and columns, level, edit, done, delete, hand lines
+exit $((fails > 0))

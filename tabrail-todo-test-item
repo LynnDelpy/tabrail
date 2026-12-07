@@ -1,0 +1,46 @@
+# shellcheck shell=bash
+# What tabrail-todo list prints and what its actions do to one item, sourced last by
+# tabrail-todo-test (its td, ag, put, item, col, nf, ids, no, F): the order and the columns, level
+# and edit on an item, done into the .done file, the same text once it is done, delete, an unknown
+# item, a line typed by hand (listed, kept, level and edit naming it, done taking it) and the last
+# item leaving an empty list.
+
+rm -f "$F" "$F.done"
+put "$(item high 'h one' '2026-01-02 10:00' aaa111)" "$(item normal 'n old' '2026-01-01 09:00' bbb222)" \
+    "$(item normal 'n new' '2026-03-01 09:00' ccc333)" "$(item low 'l one' '2026-01-01 08:00' ddd444)" \
+    "a hand line" ""
+check "list: high first, then by age, a hand line last of the normal ones, no blank row ($(ids))" \
+  '[[ $(ids) == "aaa111 bbb222 ccc333 - ddd444" ]]'
+printf 'normal\tlong tag item\ta-very-long-tag-name\t2026-01-01 07:00\tme\t\tee5555\n' >> "$F"
+check "list: a tag longer than its column is cut, so the text column does not shift" \
+  '[[ $(td list | grep "long tag item") == "ee5555  normal  a-very-lon  long tag item" ]]'
+
+rm -f "$F" "$F.done"; for i in 1 2 3; do td add --me "mine $i"; done
+i=$(td list | awk '/mine 1/ { print $1 }'); td level "$i" high; td edit "$i" "mine one"
+check "level and edit change that item and nothing else" \
+  '[[ $(td list | head -1) == "$i  high    work        mine one" && $(wc -l < "$F") == 3 ]]'
+td done "$i"
+check "done: off the list, appended to the .done file with the time it was done" \
+  '[[ $(wc -l < "$F") == 2 && $(wc -l < "$F.done") == 1 && $(nf "$F.done") == 8 &&
+     $(col 2 "$F.done") == "mine one" && $(col 7 "$F.done") == "$i" &&
+     $(col 8 "$F.done") =~ ^20[0-9][0-9]-.*[0-9]:[0-9][0-9]$ ]]'
+td add --me "mine one"
+check "the same text again once the item is done: added" '[[ $(td list | grep -c "mine one") == 1 ]]'
+i=$(td list | awk '/mine 2/ { print $1 }'); td delete "$i"
+u=$(for a in "level nope low" "edit nope x" "done nope" "delete nope"; do td $a 2>/dev/null; echo -n "$? "; done)
+check "delete: off the list and in neither file; an unknown item refused ($u)" \
+  'no "$i" && [[ $(wc -l < "$F") == 2 && $u == "1 1 1 1 " ]]'
+
+printf 'a line Lynn typed\n' >> "$F"; td add --me "after the hand line"
+check "a line typed by hand: a normal item with its whole text, kept byte for byte by a later add" \
+  '[[ $(td list | grep -c "^-       normal  -           a line Lynn typed$") == 1 && $(grep -c "^a line Lynn typed$" "$F") == 1 ]]'
+m=$(td level "a line Lynn typed" low 2>&1); e=$?; m2=$(td edit "a line Lynn typed" x 2>&1)
+check "level and edit refuse a hand line (exit $e) as hand-typed, not as unknown: $m" \
+  '(( e == 1 )) && [[ $m == *"a line typed by hand"* && $m != *"no such item"* && $m2 == "$m" ]]'
+td done "a line Lynn typed"
+check "done takes a hand line to the .done file" \
+  'no "a line Lynn typed$" && [[ $(tail -1 "$F.done") == "a line Lynn typed	20"* ]]'
+
+for i in $(ids); do td done "$i"; done; td add --me "the last one"; i=$(ids); td delete "$i"
+check "the last item finished and one deleted: the list is there, empty, and list prints nothing" \
+  '[[ -f $F && ! -s $F && -z $(td list) ]]'

@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Tests for the todo corner (tabrail-corner, -draw; tabrail.tmux's window-resized hook and prefix t;
+# tabrail-tmux) on throwaway tmux servers (tabrail-test-lib), the list in a temp file (@tabrail_todo)
+# and a tmux first in PATH that logs every call tabrail-corner and tabrail-todo make: no corner while
+# the list is empty and one in every tab of both sessions within a second of the first add, the Small
+# block, an add and a hand edit of the file seen in every corner, a new tab, prefix t, a restart, a
+# zoomed pane, a resize, a narrow tab, the tab's own panes, a corner restored tiled, an idle corner's
+# tmux calls. One line per check, exits 1 if one failed.
+L=co
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+F=$T/todo; mkdir "$T/bin"; : > "$T/calls"
+cat > "$T/bin/tmux" <<EOF
+#!/usr/bin/env bash
+c=\$(tr '\0' ' ' < /proc/\$PPID/cmdline 2>/dev/null)   # the caller: only these two are logged
+[[ \$c == *tabrail-corner* || \$c == *tabrail-todo* ]] && echo "\$*" >> "$T/calls"
+exec "$(command -v tmux)" "\$@"
+EOF
+chmod +x "$T/bin/tmux"; PATH=$T/bin:$PATH   # the servers' run-shell jobs inherit it
+echo "set -g @tabrail_todo $F" >> "$T/conf"; calls() { wc -l < "$T/calls"; }
+cnr() { local f='#{pane_id}'; t list-panes -t "$1" -f '#{@corner}' -F "${2:-$f}"; }   # a tab's corner
+all() { t list-panes -a -f '#{@corner}' -F "$1" | sort -u | tr '\n' ' '; }   # every corner's FORMAT
+cnt() { t list-panes -a -f '#{@corner}' -F 1 | wc -l; }                     # how many there are
+blk() { t capture-pane -p -t "$(cnr "$1")" 2>/dev/null; }                   # a corner's rows
+act() { t display -p -t "$1" '#{pane_id}'; }                                # a tab's active pane
+row() { printf '%s%*s%s\n' "$1" $(( ${3:-35} - ${#1} - ${#2} )) '' "$2"; }   # LEFT RIGHT [WIDTH]
+td() { (cd "$T/work" && CLAUDE_CODE_SESSION_ID='' "$R/tabrail-todo" "$@"); }   # Lynn's side
+ag() { local s=$1; shift; (cd "$T/work" && CLAUDE_CODE_SESSION_ID=$s "$R/tabrail-todo" "$@"); }
+high() { td level "$(td list | awk -v t="$1" '$0 ~ t { print $1 }')" high; }    # the item saying $1
+serve; inner side; settle 2
+export TMUX=$(sock),0,0; a1=$(act main:1)   # the writers act on this server, never the user's
+check "an empty list: no corner in any tab, none of either session" '[[ $(cnt) == 0 && ! -e $F ]]'
+td add --me "token expires" --tag infra; high "token expires"
+td add --me "groups.conf uncommitted" --tag vmConfig; td add --me "rename group" --tag tabrail
+for i in 1 2 3 4; do ag "s$i" add "low $i" --tag tabrail; done; settle 2
+check "the first adds bring a corner to every tab of both sessions, 4 rows 35 wide in the top-right" \
+  '[[ $(all "#{pane_width}x#{pane_height} #{pane_left},#{pane_top} #{pane_floating_flag}") == "35x4 125,0 1 " &&
+     $(cnt) == 4 && $(act main:1) == "$a1" ]]'
+small=$({ row "! token expires" infra; row "  groups.conf uncommitted" vmConfig
+  row "  rename group" tabrail; echo "  +4 more"; })
+check "the Small block: the high, the two oldest normal, then the count of the rest, in both sessions" \
+  '[[ $(blk main:1) == "$small" && $(blk side:1) == "$small" ]]'
+check "the tab's own panes: not the corner, no sidebar row naming it, no pane of the tab resized" \
+  '[[ $(own main:1 | wc -l) == 1 && $(widths main:1) == "26 133 " &&
+     $(t capture-pane -p -t "$(side main:1)" | grep -c " work") == 3 ]]'
+settle 2; : > "$T/calls"; settle 4   # no hook of the adds above still in flight
+check "an idle corner (and the watcher): no tmux call in 4 s ($(calls))" '[[ $(calls) == 0 ]]'
+td add --me "fix the build" --tag ci; high "fix the build"; settle
+check "an add from a shell: the new high item in every corner within a second, the count one up" \
+  '[[ $(blk main:1 | sed -n 2p) == "$(row "! fix the build" ci)" && $(blk main:1 | tail -1) == "  +5 more" &&
+     $(blk side:1) == "$(blk main:1)" ]]'
+sed -i 's/fix the build/fix the nightly build/' "$F"; settle
+check "a hand edit of the file: every corner follows it" \
+  '[[ $(blk main:2 | sed -n 2p) == "$(row "! fix the nightly build" ci)" &&
+     $(blk side:1) == "$(blk main:2)" ]]'
+td delete "$(td list | awk '/fix the nightly build/ { print $1 }')"; settle
+check "that item gone again: every corner back to the 4 rows it had, the active pane never moved" \
+  '[[ $(blk main:1) == "$small" && $(all "#{pane_height}") == "4 " && $(act main:1) == "$a1" ]]'
+t new-window -d -t main: -c "$T/work"; settle 2
+check "a new tab: it gets a corner too" '[[ $(cnr main:4 "#{pane_width} #{pane_left}") == "35 125" ]]'
+o send-keys -t o C-b t; settle 1.5
+check "prefix t: no corner in any tab of either session, the keyboard where it was" \
+  '[[ $(cnt) == 0 && $(t show -gv @corner_hide 2>/dev/null) == 1 && $(act main:1) == "$a1" ]]'
+td add --me "added while hidden" --tag infra; t run-shell "$R/tabrail-tmux restart"; settle 1.5
+check "an item added while they are hidden, and a restart: still no corner, still hidden" \
+  '[[ $(cnt) == 0 && $(t show -gv @corner_hide 2>/dev/null) == 1 ]]'
+o send-keys -t o C-b t; settle 2
+check "prefix t again: a corner in every tab, current, the keyboard still where it was" \
+  '[[ $(cnt) == 5 && -z $(t show -gv @corner_hide 2>/dev/null) && $(act main:1) == "$a1" &&
+     $(blk main:1) == "$(sed s/+4/+5/ <<<"$small")" ]]'
+td delete "$(td list | awk '/added while hidden/ { print $1 }')"; settle 1.5
+
+t run-shell "$R/tabrail-tmux restart"; settle 2
+z=$(own main:1); t resize-pane -Z -t "$z"; settle 1
+check "tabrail-tmux restart, then a zoomed pane: a corner in every tab, still above it on the screen" \
+  '[[ $(cnt) == 5 && $(t display -p -t main:1 "#{window_zoomed_flag}") == 1 &&
+     $(o capture-pane -p -t o) == *"+4 more"* ]]'
+t resize-pane -Z -t "$z"; settle 0.5
+t new-session -d -s res -x 160 -y 46 -c "$T/work"; settle 2.5
+w=$(t display -p -t res:1 '#{window_id}')
+check "a third session: its tab has a corner of its own" '[[ $(cnr res:1 "#{pane_width}") == 35 ]]'
+t resize-window -t "$w" -x 100 -y 46; settle 1.5
+check "that tab resized 160 -> 100 columns: the corner a third of it, at the new top-right" \
+  '[[ $(cnr res:1 "#{pane_width} #{pane_left},#{pane_top}") == "33 67,0" ]]'
+t resize-window -t "$w" -x 60 -y 46; settle 1.5
+check "60 columns: it shrinks to a third, never over the sidebar" \
+  '[[ $(cnr res:1 "#{pane_width} #{pane_left}") == "20 40" ]]'
+t resize-window -t "$w" -x 41 -y 46; settle 1.5
+check "41 columns: no room for one, so none over the sidebar" '[[ -z $(cnr res:1) ]]'
+t resize-window -t "$w" -x 160 -y 46; settle 2
+check "160 columns again: a corner there again" '[[ $(cnr res:1 "#{pane_width}") == 35 ]]'
+
+p=$(t list-panes -t res:1 | wc -l)
+t split-window -d -t "$(own res:1)" -c "$T/work" "$R/tabrail-corner run"; settle
+check "a corner's program in a tiled pane (resurrect restored it so): it closes that pane" \
+  '[[ $(t list-panes -t res:1 | wc -l) == "$p" && -n $(cnr res:1) ]]'
+n=$(tabs); t kill-pane -t "$(own main:4)"; settle 2
+check "a tab left with its sidebar, its slot and its corner: it closes as before" '[[ $(tabs) == $((n - 1)) ]]'
+check "no failure shown in any pane" '[[ -z $(t list-panes -a -F "#{pane_in_mode}" | grep 1) ]]'
+exit $((fails > 0))

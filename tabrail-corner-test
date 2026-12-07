@@ -75,6 +75,8 @@ td delete "$(td list | awk '/added while hidden/ { print $1 }')"; settle 1.5
 
 source "$R/tabrail-corner-test-fit"   # the size and place: zoom, a third session resized, a tiled pane
 source "$R/tabrail-corner-test-big"   # grown: a click, the keys, the field, a row menu, the detail
+source "$R/tabrail-corner-test-edit"  # and in the states the matrix does not name: the arrows, the
+                                      # field's own item, a click on a row, a field still open
 : > "$T/calls"; t select-window -t main:2; settle; c=$(< "$T/calls"); t select-window -t main:1; settle
 check "a tab switch: not one tmux call of the corner's or the list's (${c:-none})" '[[ -z $c ]]'
 t send-keys -t "$(own main:1)" "cd /tmp" Enter; settle

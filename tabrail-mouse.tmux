@@ -32,8 +32,9 @@ set -g @tabrail_out "$OUT" ; set -g @tabrail_no "$OFF"   # for configs that rebi
 source-file -F "#{@tabrail_dir}/tabrail-mouse-mod.tmux"  # the same keys with shift, meta or ctrl held
 bind -n MouseDown1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; select-pane -t = ; send-keys -M -t ="
 bind -n SecondClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; send-keys -M -t ="
-# the third press: tmux's own TripleClick1Pane copies the line, which a sidebar has no use for
-bind -n TripleClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { if -F -t = "#{@corner}" { run -C "#{@tabrail_no}" } { run -C "#{@tabrail_no}" ; select-pane -t = ; if -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -H ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel } } }
+# the third press: tmux's own TripleClick1Pane copies the line, which a sidebar has no use for. A todo
+# corner needs no branch of its own: it asks for mouse reporting, so mouse_any_flag sends it the press
+bind -n TripleClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { run -C "#{@tabrail_no}" ; select-pane -t = ; if -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -H ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel } }
 bind -n MouseUp1Pane if -F -t = "#{@sidebar}" "send-keys -M -t = ; $NO" { if -F "#{@sidebar_drag}" "$OUT" "send-keys -M -t =" }
 bind -n MouseDragEnd1Pane if -F -t = "#{@sidebar}" "send-keys -M -t = ; $NO" { if -F "#{@sidebar_drag}" "$OUT" "send-keys -M -t =" }
 # A drag in the reader bar copies as in any pane (copy mode), unless its program takes drags itself:

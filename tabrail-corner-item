@@ -4,7 +4,8 @@
 # selection the keys and the row menus move, the one-line field `a` and `e` open, and every write —
 # all of them through tabrail-todo, which stays the list file's only writer. A refusal of its is
 # shown on the keys row until the next key and nothing is written; the list's own change brings the
-# new block within a second (tabrail-corner-run).
+# new block within a second (tabrail-corner-run). What reads the terminal reads whole sequences:
+# drain takes one we do not act on out of the way, since in acted 1 2 3, x and d are writes.
 
 rows() {   # KEYS and TEXTS from ITEMS: how tabrail-todo addresses each open item (its id, or the
            # whole text of a line typed by hand) and the text each row shows
@@ -28,24 +29,34 @@ pick() {   # the selected item: the one SEL names while the list still holds it 
   SEL=${KEYS[IDX - 1]}
 }
 
-move() {   # the selection $1 rows on, the item it lands on taken as the one it stays with
+move() {   # the selection $1 rows on, the item it lands on taken as the one it stays with. Never
+           # while a field is open — the item it writes is the one it was opened on, and a selection
+           # moved under it would say otherwise — and never while the corner is small: an arrow
+           # reaches it there too, and the IDX it moved would be the next grow's selection
+  [[ -n $BIG && -z $FLD ]] || return 0
   SEL=; IDX=$(( IDX + $1 ))
   pick
-  AGAIN=1
+  MSG=; AGAIN=1
+}
+
+drain() { local k   # a sequence of no use to us, out of the way up to the byte that ends it
+  while IFS= read -rsn1 -t 0.3 k && [[ $k != [A-Za-z~] ]]; do :; done
 }
 
 clicked() {   # what is left of an SGR report (BUTTON;COLUMN;ROW then M or m): the left button
               # pressed on a row of the grown list selects the item that row holds
   local s='' k b y
   while IFS= read -rsn1 -t 0.3 k && { [[ $k == [0-9] ]] || [[ $k == ';' ]]; }; do s+=$k; done
-  [[ $k == M && -n $BIG ]] || return 0
+  [[ $k == [Mm] ]] || drain                        # one cut short: its tail is no key of ours either
+  [[ $k == M && -n $BIG && -z $FLD ]] || return 0
   IFS=';' read -r b _ y <<<"$s"
-  [[ $b == 0 && ${MENU[y - 1]} =~ ^[0-9]+$ ]] && { IDX=${MENU[y - 1]}; SEL=; pick; AGAIN=1; }
+  [[ $b == 0 && ${MENU[y - 1]} =~ ^[0-9]+$ ]] && { IDX=${MENU[y - 1]}; SEL=; MSG=; pick; AGAIN=1; }
   true
 }
 
 detail() {   # DET1 and DET2: where the selected item came from and its detail line, as the Grown
-             # block shows them — `me · TIME` for Lynn's own, `TAG session ID · TIME` for an agent's
+             # block shows them — `me · TIME` for Lynn's own, `FOLDER session ID · TIME` for an
+             # agent's, the folder it was added in (corner-layout.md's example), not the item's tag
   local o a d s p
   DET1=; DET2=
   [[ $BIG == detail && -n $SEL ]] || return 0
@@ -57,10 +68,12 @@ detail() {   # DET1 and DET2: where the selected item came from and its detail l
   DET1="${o:-me}${a:+ · $a}"; DET2=$d
 }
 
-todo() {   # one write, its refusal kept for the keys row
+todo() {   # one write, its refusal kept for the keys row — with no tab in it: that row is one column
+           # after another, and the refusal of a line typed by hand quotes the line as the file holds
+           # it, tab and all
   MSG=
   [[ -n $2 ]] || return 0
-  MSG=$("$D/tabrail-todo" "$@" 2>&1 >/dev/null)
+  MSG=$("$D/tabrail-todo" "$@" 2>&1 >/dev/null); MSG=${MSG//$'\t'/ }
   AGAIN=1
 }
 
@@ -72,11 +85,14 @@ typed() {   # a key while the field is open: Enter keeps it, a backspace takes a
   esac
 }
 
-keep() {   # Enter in the field: the add or the edit it was opened for. Lynn's own adds are normal,
-           # origin me and tagged with this tab's group, with no cap (tabrail-todo --me)
+keep() {   # Enter in the field: the add or the edit it was opened for — the item it was opened on
+           # (FKEY), never the one the selection has moved to since. Lynn's own adds are normal,
+           # origin me and tagged with this tab's group, with no cap (tabrail-todo --me); the `--` so
+           # that a text of hers starting with a dash is a text and not a flag
   local t=$TXT
   if [[ -z ${t//[[:space:]]/} ]]; then MSG=
-  elif [[ $FLD == add ]]; then todo add --me "$t" --tag "$(tmux show -wv -t "$P" @group 2>/dev/null)"
-  else todo edit "$SEL" "$t"; fi
-  [[ -n $MSG ]] || { FLD=; TXT=; AGAIN=1; }         # a refusal keeps the field and what was typed
+  elif [[ $FLD == add ]]; then
+    todo add --me --tag "$(tmux show -wv -t "$P" @group 2>/dev/null)" -- "$t"
+  else todo edit "$FKEY" "$t"; fi
+  [[ -n $MSG ]] || { FLD=; FKEY=; TXT=; AGAIN=1; }  # a refusal keeps the field and what was typed
 }

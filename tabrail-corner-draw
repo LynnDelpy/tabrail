@@ -17,13 +17,15 @@ FITF+=' #{?#{P:#{@sidebar}},#{P:#{?@sidebar,#{pane_width},}},-} #{?@corner_at,#{
 FITF+=' #{?@corner_big,#{@corner_big},-} #{window_height}'
 
 cap() {   # the most columns a corner may take in a window $1 wide beside a sidebar of $2 columns
-          # (26 if that is not a number): a third of the window, never more than MAX (MAXBIG while it
-          # is grown), never over it
-  local c room w=$2 max=$MAX
+          # (26 if that is not a number): small a third of the window and never over MAX, grown
+          # MAXBIG — SPEC's third of the window is the Small block's, and the Grown block's keys row
+          # alone needs 53 columns, which a third of any window under 159 would cut. Never over the
+          # room beside the sidebar either
+  local c room w=$2
   [[ $w =~ ^[0-9]+$ ]] || w=26
-  [[ -z $BIG ]] || max=$MAXBIG
-  c=$(( $1 / 3 )) room=$(( $1 - w - 2 ))
-  (( c > max )) && c=$max
+  if [[ -n $BIG ]]; then c=$MAXBIG
+  else c=$(( $1 / 3 )); (( c > MAX )) && c=$MAX; fi
+  room=$(( $1 - w - 2 ))
   (( c > room )) && c=$room
   echo "$c"
 }
@@ -70,9 +72,11 @@ fit() {   # the corner pane $1 to the size its block needs, in its window's top-
   if (( c < MIN )) || ! block "$c" "$wh"; then tmux kill-pane -t "$1" 2>/dev/null; return 1; fi
   if (( pw != WIDE || ph != ${#BLOCK[@]} )); then   # a resize moves it: its place is checked after
     tmux resize-pane -t "$1" -x "$WIDE" -y "${#BLOCK[@]}" 2>/dev/null; pl=
-    read -t 0.05 -u 8 _ 2>/dev/null   # tmux gives the pane its new size in a loop of its own: a wait
-  fi                                  # on the program's own tick (fd 8, open in no other caller), so
-                                      # that the block is drawn into the pane it was cut to
+    [[ $1 == "$P" ]] && read -t 0.05 -u 8 _ 2>/dev/null   # our own pane, so a block of ours follows:
+  fi                                  # tmux gives the pane its new size in a loop of its own, and
+                                      # this waits for it on our own tick (fd 8) so that the block is
+                                      # drawn into the pane it was cut to. An ensure or the watcher
+                                      # beside us draws nothing, and must not sit out a wait per tab
   [[ $pl == $((win - WIDE)) && $pt == 0 ]] || tmux move-pane -t "$1" -P top-right 2>/dev/null
   # what it is fitted to now, so a tab switch, a swap of the reader bar or any other layout change
   # that leaves both widths alone costs the hooks a format and nothing else

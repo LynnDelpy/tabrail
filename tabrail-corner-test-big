@@ -5,10 +5,13 @@
 # click into the work pane, a tab switch and Esc — each with the keyboard where it belongs. Every
 # write goes through tabrail-todo, so a line typed by hand is in the list throughout: nothing here
 # may rewrite it, and level refuses it as it does anywhere else.
-W=53                                       # the columns it grows to: a third of its 160, under MAXBIG
+W=60                                       # the columns it grows to: MAXBIG, which fits beside the
+                                           # sidebar of a 160-column window (a third of it would cut
+                                           # the keys row, 53 columns, at any width under 159)
 cx() { echo $(( $(cnr main:1 '#{pane_left}') + 3 )); }          # a column inside tab 1's corner: it
 grab() { click "$(cx)" 2; }                                     # is only as wide as its rows need
-tp() { o send-keys -t o -l "$1"; settle "${2:-1}"; }            # keys typed into the pane shown
+tp() { o send-keys -t o -l -- "$1"; settle "${2:-1}"; }         # keys typed into the pane shown (--:
+                                                                # a text of ours may start with a dash
 hit() { o send-keys -t o "$1"; settle "${2:-1}"; }              # Enter, Escape
 rc() { local x; x=$(cx)                                         # a right click on its row $1
   o send-keys -t o -l $'\e[<2;'"$x;$1M"; o send-keys -t o -l $'\e[<2;'"$x;$1m"; settle 0.8; }
@@ -18,7 +21,7 @@ keyrow='  + a add  e edit  x done  d delete  1 2 3 level  esc'
 printf 'a line Lynn typed\n' >> "$F"; settle
 grab
 check "a click into the corner: the whole open list grown in it with the keyboard, in that tab alone" \
-  '[[ $(cnr main:1 "#{pane_width}x#{pane_height} #{pane_left},#{pane_top} #{@corner_big}") == "${W}x9 107,0 big" &&
+  '[[ $(cnr main:1 "#{pane_width}x#{pane_height} #{pane_left},#{pane_top} #{@corner_big}") == "${W}x9 $((160 - W)),0 big" &&
      $(act main:1) == "$(cnr main:1)" && $(cnr main:2 "#{pane_width}x#{pane_height}") == 35x4 &&
      $(gr | head -1) == "$(row "❯ ! token expires" infra $W)" && $(gr | tail -1) == "$keyrow" ]]'
 tp jjj; tp 1                               # three rows down: the line typed by hand, last of the normal

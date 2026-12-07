@@ -44,3 +44,19 @@ check "done takes a hand line to the .done file" \
 for i in $(ids); do td done "$i"; done; td add --me "the last one"; i=$(ids); td delete "$i"
 check "the last item finished and one deleted: the list is there, empty, and list prints nothing" \
   '[[ -f $F && ! -s $F && -z $(td list) ]]'
+
+# show, the one read the grown corner adds (CAP-5): the fields list does not print, and none of them
+# a control byte, whatever a hand edit of the file left there
+shw() { td show "$1" | tr '\t' '|'; }                                      # its fields, readably
+rm -f "$F" "$F.done"; ag 7c1 add "agent one" --detail "what to do, where"; td add --me "mine one"
+printf 'a line Lynn typed\n' >> "$F"
+printf 'normal\tescaped\ttag\t2026-01-01 07:00\tme\t\e[31mred\e[m detail\tff6666\n' >> "$F"
+a=$(shw "$(td list | awk '/agent one/ { print $1 }')"); m=$(shw "$(td list | awk '/mine one/ { print $1 }')")
+check "show: an agent item names the session and folder it came from, its time and its detail ($a)" \
+  '[[ $a =~ ^session.7c1..+[|]20[0-9][0-9]-.*[0-9]:[0-9][0-9][|]what.to.do,.where$ ]]'
+check "show: an item of Lynn's own is hers with no detail ($m)" \
+  '[[ $m =~ ^me[|]20[0-9][0-9]-.*[0-9]:[0-9][0-9][|]$ ]]'
+check "show: a line typed by hand is hers with no time, an unknown item nothing and no error" \
+  '[[ $(shw "a line Lynn typed") == "me||" && -z $(td show nope) ]] && td show nope'
+check "show: the control byte of an escape a hand edit left in a field goes, as it does from list" \
+  '[[ $(shw ff6666) == "me|2026-01-01 07:00|[31mred[m detail" ]]'

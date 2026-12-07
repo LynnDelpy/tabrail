@@ -17,7 +17,14 @@ pub struct Tab {
     pub program: String, // after the name: `· vim`, `✳` for claude, or nothing
     pub current: bool,
     pub group: String,
+    pub shell: Option<i64>, // since when a background shell of its Claude runs (shell.rs), set by frame.rs
     f: Vec<String>,
+}
+
+impl Tab {
+    pub fn pane(&self) -> &str {
+        &self.f[15]
+    }
 }
 
 /// One Tab per window from `list-panes -F` lines (FIELDS joined by tabs): its content pane, the
@@ -39,7 +46,7 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
             title: &f[16], command: &f[17], running: f[11] == "1", path: &f[18], host: &f[20],
         });
         let program = program::mark(&name, &f[17]);
-        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, f };
+        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, shell: None, f };
         by_window.insert(index, tab);
     }
     by_window.into_values().collect()
@@ -63,6 +70,10 @@ pub fn status(tab: &Tab, now: i64) -> (String, &'static str) {
     };
     // Claude's state only while claude runs: a crashed Claude leaves its @claude behind
     let claude = if tab.f[17] == "claude" { tab.f[7].as_str() } else { "" };
+    // its turn over, a shell it started in the background still runs: no hook tells @claude
+    if let (Some(since), "done" | "idle") = (tab.shell, claude) {
+        return (if since > 0 { format!("⚙ shell {}", ago(now - since)) } else { "⚙ shell".into() }, "busy");
+    }
     match claude {
         "waiting" => return ("● waits".into(), "wait"),
         "done" => return (format!("✓ {}", tab.f[9]), "done"),

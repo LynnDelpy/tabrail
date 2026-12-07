@@ -80,8 +80,10 @@ check "a click on egov's name folds it as before ($(bar))" '[[ $f == egov && $(b
 clk 5 "$e"; clk "$(x "[▾▸] egov" +)" "$e" 5 "$e"; f=$(t show -gv @sidebar_fold)
 check "press on egov's +, release on its name: folds, no field" '[[ $f == egov && $(shown) != *"New subgroup of"* ]]'
 clk 5 "$e"; r=$(y "[▾▸] 4tw"); c=$(x "[▾▸] 4tw" +)
-sgr 0 "$c" "$r" M; sgr 32 20 "$(y "│  core")" M; sgr 0 20 "$(y "│  core")" m; settle
-check "press on 4tw's +, release on egov's tab row: a group drag, 4tw's line above egov's" '[[ $(head -1 "$F") == 4tw* ]]'
+u=$(( $(y "│  core") + 1 ))   # the row under egov's own tab: into egov, before St.Gallen (its ghost's levels)
+sgr 0 "$c" "$r" M; sgr 32 20 "$u" M; sgr 0 20 "$u" m; settle
+check "press on 4tw's +, release under egov's tab row: a group drag, 4tw egov's first subgroup" \
+  '[[ $(head -1 "$F") == egov* && $(sed -n 2p "$F") == "  4tw"* ]]'
 tg() { t has-session 2>/dev/null || return 1; TMUX="$(sock),0,0" "$R/tabrail-groups" "$@"; }   # as tabrail-name calls it
 cp "$F" "$T/before"; n=$(tabs); s=$(side main:1); tg new-group X "p${s#%}" Nope; tg new-group Y "p${s#%}" Default; settle
 check "a missing or a Default PARENT: file identical (cmp), no new tab" '[[ $(tabs) == "$n" ]] && cmp -s "$T/before" "$F" && safe'

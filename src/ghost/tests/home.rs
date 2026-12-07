@@ -31,13 +31,13 @@ fn back_home_nothing_a_click_goes_there_rows_shown_at_the_press_stay() {
     }
     let (lines, _) = drag(&f, "@3", &[22]); // Winterthur's only tab under Default's header, now row 21
     assert!(lines.iter().any(|l| text(l) == "├ ▾ Winterthur") && text(&lines[21]) == "   w");
-    let mut d = Drag { row: 17, col: 5, what: Row::Tab("@8".into()), at: Some(12), spot: None };
+    let mut d = Drag { row: 17, col: 5, what: Row::Tab("@8".into()), at: Some(12), x: 5, spot: None };
     assert!(screen(&f, &mut d).is_some() && d.spot == Some(Spot::After("@5".into())));
 }
 
 #[test]
 fn a_spot_whose_row_went_since_falls_back_home() {
-    let at = |spot: Spot| Drag { row: 17, col: 5, what: Row::Tab("@8".into()), at: Some(1), spot: Some(spot) };
+    let at = |spot: Spot| Drag { row: 17, col: 5, what: Row::Tab("@8".into()), at: Some(1), x: 5, spot: Some(spot) };
     // after Köniz's ~, then Köniz folded (no ~ row) and the pointer on the top row: Zug's first, as it was
     let (f, mut d) = (frame(&["Köniz"]), at(Spot::After("@5".into())));
     let lines = screen(&f, &mut d).map(|s| s.0).unwrap_or_default();
@@ -54,7 +54,7 @@ fn a_spot_whose_row_went_since_falls_back_home() {
 #[test]
 fn the_dragged_tab_s_own_row_gone_ends_the_drag() {
     let held = |f: &Frame, d: &Drag| f.held && !gone(f, d); // what turn.rs keeps a drag on
-    let zug = || Drag { row: 17, col: 5, what: Row::Tab("@8".into()), at: Some(12), spot: None };
+    let zug = || Drag { row: 17, col: 5, what: Row::Tab("@8".into()), at: Some(12), x: 5, spot: None };
     assert!(held(&frame(&[]), &zug()), "Zug's row is drawn: held");
     // Zug's group folded away under Kunden: no row of its own anywhere, so no ghost can show
     let folded = frame(&["Kunden"]);
@@ -62,8 +62,8 @@ fn the_dragged_tab_s_own_row_gone_ends_the_drag() {
     assert!(screen(&frame(&["Kunden"]), &mut zug()).is_none(), "and nothing to draw");
     // a tab drawn twice keeps both rows in reach: one of them gone is not this
     let twice = frame_of(&format!("{TREE}Default - -\n"), &[]);
-    let h = Drag { row: 20, col: 5, what: Row::Tab("@10".into()), at: Some(3), spot: None };
+    let h = Drag { row: 20, col: 5, what: Row::Tab("@10".into()), at: Some(3), x: 5, spot: None };
     assert!(!gone(&twice, &h) && held(&twice, &h));
-    assert!(!gone(&frame(&[]), &Drag { row: 2, col: 5, what: Row::Group("EDK".into(), None, None), at: Some(4), spot: None }),
+    assert!(!gone(&frame(&[]), &Drag { row: 2, col: 5, what: Row::Group("EDK".into(), None, None), at: Some(4), x: 5, spot: None }),
             "a group drag is not a tab's");
 }

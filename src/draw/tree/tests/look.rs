@@ -42,6 +42,21 @@ fn each_guide_has_its_parent_s_hue_brighter_than_its_band() {
 }
 
 #[test]
+fn every_fold_arrow_stands_in_column_2_x_depth() {
+    // what a dragged group's level is read from and drawn at (ghost/level.rs: 2 × level, from column 0)
+    let (rows, groups) = (raw(KUNDEN, &TABS, &FOLDED, &TIME, 32), read(KUNDEN));
+    let mut seen = 0;
+    for line in rows.iter().map(|l| text(l)) {
+        if let Some(at) = line.chars().position(|c| c == '▾' || c == '▸') {
+            let name: String = line.chars().skip(at + 2).take_while(|c| !c.is_whitespace()).collect();
+            assert_eq!(groups.iter().find(|g| g.name == name).map(|g| g.depth), Some(at / 2), "{line}");
+            (seen, _) = (seen + 1, assert_eq!(at % 2, 0, "{line}"));
+        }
+    }
+    assert_eq!(seen, 9, "every header of the Guides block"); // Kunden, EDK, ville-fr, Winterthur, Biel, Köniz, New, Bern, St.Gallen
+}
+
+#[test]
 fn a_bright_tint_goes_halfway_to_white_none_or_black_dim() {
     assert_eq!(colour("#4f4821", 38), "\x1b[38;2;200;182;83m");
     assert_eq!(colour("#ffcc00", 38), "\x1b[38;2;255;229;127m");

@@ -1,32 +1,39 @@
-//! drag.rs: a group's row let go over another row. On a group's header at or right of its name (column
-//! 2 × depth + 3, tree.rs: two columns per level, the arrow and a space) the dragged group becomes that
-//! one's last subgroup (tabrail-groups nest); left of the name or on a tab's row it moves among its
-//! siblings next to the row's group or the ancestor of it that is one (groups.rs; tabrail-groups
-//! move-group): above it dragged up, below its tree dragged down. Either way with its whole tree. No
-//! sibling there, Default dragged or nested into, or a group nested into its own tree: nothing runs.
-use crate::draw::Row;
+//! drag.rs: a group's row let go where its ghost stood (ghost/group.rs). Its whole tree moves in the
+//! groups file to exactly that spot: into the group the ghost was indented to (or top level), before
+//! the group whose row it stood on (or last there), its lines re-indented 2 spaces per level
+//! (tabrail-groups place). At its own place, and for Default, which never moves, nothing runs.
+use crate::ghost::Spot;
 use crate::groups::{self, Group};
 use crate::menu::clean;
-use crate::model::Tab;
 
-/// The tmux command for group `src` let go over `row` at column `col`, if any.
-pub fn drop_on(src: &str, (row, col): (Option<&Row>, usize), tabs: &[Tab], groups: &[Group], grouper: &str)
-               -> Vec<String> {
-    let (onto, header) = match row {
-        Some(Row::Group(g, ..)) => (g.as_str(), true),
-        Some(Row::Tab(id)) => match tabs.iter().find(|t| &t.id == id) {
-            Some(t) => (t.group.as_str(), false),
-            None => return vec![],
-        },
-        _ => return vec![],
+/// The tmux command for group `src` let go at `spot`, if any.
+pub fn drop(src: &str, spot: Option<&Spot>, groups: &[Group], grouper: &str) -> Vec<String> {
+    let Some(Spot::Tree(parent, before)) = spot.filter(|&s| home(groups, src).as_ref() != Some(s)) else {
+        return vec![];
     };
-    let nest = header && groups.iter().find(|g| g.name == onto).is_some_and(|g| col >= 2 * g.depth + 3);
-    let to = if nest { groups::nests(groups, src, onto).then_some(("nest", onto)) }
-             else { groups::sibling(groups, src, onto).map(|o| ("move-group", o)) };
-    match to {
-        // only names that pass into the quotes unchanged: a cleaned name could match another group
-        Some((verb, onto)) if src != "Default" && [src, onto].iter().all(|n| clean(n) == *n && !n.contains('`')) =>
-            vec![format!("run-shell -b '{grouper} {verb} \"{src}\" \"{onto}\"'")],
-        _ => vec![],
+    let (p, b) = (parent.clone().unwrap_or_default(), before.clone().unwrap_or_default());
+    // only names that pass into the quotes unchanged: a cleaned name could match another group
+    let plain = |n: &str| clean(n) == n && !n.contains('`');
+    let own = [p.as_str(), b.as_str()].iter().any(|n| inside(groups, src, n)); // never into its own tree
+    match src != "Default" && !own && groups::find(groups, src).is_some() && [src, &p, &b].iter().all(|n| plain(n)) {
+        true => vec![format!("run-shell -b '{grouper} place \"{src}\" \"{p}\" \"{b}\"'")],
+        false => vec![],
     }
+}
+
+/// Whether `n` is `src` itself or one of its subgroups: a tree never moves into itself (the writer
+/// refuses it too, and no ghost shows there, its own rows being no part of the list it stands in).
+fn inside(groups: &[Group], src: &str, n: &str) -> bool {
+    let (Some(s), Some(i)) = (groups::find(groups, src), groups::find(groups, n)) else { return false };
+    (s..groups::subtree(groups, s).end).contains(&i)
+}
+
+/// Where group `src` is: in its parent (None top-level), before its next sibling in the file (None
+/// last in it). Default is no sibling of anyone: groups.rs appends it to every file.
+pub fn home(groups: &[Group], src: &str) -> Option<Spot> {
+    let i = groups::find(groups, src)?;
+    let parent = groups::parent(groups, i).map(|p| groups[p].name.clone());
+    let next = groups.get(groups::subtree(groups, i).end);
+    let before = next.filter(|g| g.depth == groups[i].depth && g.name != "Default").map(|g| g.name.clone());
+    Some(Spot::Tree(parent, before))
 }

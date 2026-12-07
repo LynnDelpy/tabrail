@@ -19,6 +19,7 @@ pub struct Frame {
     pub screen: Screen,
     pub size: (usize, usize),
     pub now: i64,
+    pub timers: timer::Timers, // a dragged group's ghost draws its header anew (ghost/group.rs)
     // @sidebar_drag reads 1: a drag from a sidebar is going and has not been seen outside it. Any
     // other value (out, or unset once a release or another press was handled) ends it (turn.rs)
     pub held: bool,
@@ -72,6 +73,6 @@ impl Source<'_> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
         let screen = draw::screen(&tabs, &groups, &folded, &timers, h.first().unwrap_or(&""), size, now);
         self.menus.write(size.1, &screen.rows, &tabs, &folded, &timers, &self.place);
-        Some(Frame { tabs, groups, folded, screen, size, now, held: h.get(MARK) == Some(&"1") })
+        Some(Frame { tabs, groups, folded, screen, size, now, timers, held: h.get(MARK) == Some(&"1") })
     }
 }

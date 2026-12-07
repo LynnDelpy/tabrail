@@ -54,7 +54,7 @@ clk 5 "$r"; ri=$(y "[▾▸] Infra")
 clk "$c" "$ri"
 check "No time: Infra's row at column $c folds" '[[ $(bar "[▾▸] Infra") == "▸ "* && -z $(line Infra) ]]'
 clk 5 "$ri"; ri=$(y "[▾▸] Infra"); s=$(line $W)
-drg "$c" "$r" 2 "$ri"   # left of Infra's name: on it or right of it nests (tabrail-tree-drag-test)
+drg "$c" "$r" 2 "$ri"   # a blank row above there: top level, last (the ghost's levels: tabrail-group-drag-test)
 check "Drag: press on the time, release on Infra's row left of its name: Website's line moves below, timer unchanged" \
   '[[ $(head -1 "$T/groups.conf") == Infra* && $(line $W) == "$s" ]]'
 ri=$(y "[▾▸] Infra"); e=$(x "[▾▸] Infra" "▷"); wd=$(t display -p -t "$(side main:1)" '#{pane_width}')

@@ -14,6 +14,9 @@ use crate::menu::clean;
 /// draws its own ▷ on the baseline, too low); one column in tmux.
 pub const START: &str = "\u{eb2c}";
 
+/// The + that adds a subgroup, one column in from the row's end (Default has none).
+const PLUS: &str = "+";
+
 /// The row at `width` after `lead` for a group of `n` tabs (its subgroups' included), `fold`ed or not;
 /// `time` the timer's label and colour (timer.rs). The time's colour sets the foreground alone: the
 /// tint and bold go on past it. With it the first and last column of the time (1-based, one per char,
@@ -24,7 +27,7 @@ pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, 
     let len = |s: &str| s.chars().count();
     let clean = clean(name) == *name;
     let start = if time.is_none() && clean { START } else { "" };
-    let plus = if name == "Default" { " " } else { "+" }; // Default's column blank: its ▷ where the others' is
+    let plus = if name == "Default" { " " } else { PLUS }; // Default's column blank: its ▷ where the others' is
     // never cut: a space and the ▷, a space, the + and the pad off the pane's border
     let end = if !clean { String::new() } else if start.is_empty() { format!(" {plus} ") } else { format!(" {start} {plus} ") };
     let (time, kind) = time.unwrap_or_default();
@@ -59,6 +62,22 @@ pub fn lit(line: &str, tint: &str) -> String {
     let rest = parts.next().unwrap_or_default().to_string();
     let rest = parts.fold(rest, |r, p| r + &dark + p.split_once('m').map_or("", |(_, after)| after));
     format!("{}{}{dark}\x1b[1m{rest}", &line[..at], colour(tint, 48))
+}
+
+/// A header `row` drew without its ▷ and +, as a dragged group's ghost shows it (ghost/group.rs): a
+/// ghost answers no click, and the columns `row` kept for them stay blank, so its name and its count
+/// sit where a drawn row has them. `time`: that row was drawn with one, so it has no ▷.
+pub fn ghost(line: &str, name: &str, time: bool) -> String {
+    let end = match (clean(name) == *name, time) {
+        (false, _) => String::new(), // a name clean() changes has neither
+        (true, true) => format!(" {PLUS} "),
+        (true, false) => format!(" {START} {PLUS} "),
+    };
+    // the last one: a group named + has it in its name too
+    match line.rfind(&end).filter(|_| !end.is_empty()) {
+        None => line.into(),
+        Some(at) => format!("{}{}{}", &line[..at], " ".repeat(end.chars().count()), &line[at + end.len()..]),
+    }
 }
 
 /// The tint band behind a header from its fold arrow: none without a tint.

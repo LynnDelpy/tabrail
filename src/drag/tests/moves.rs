@@ -27,10 +27,10 @@ fn a_move_leaves_the_press_it_follows_alone() {
     assert!(send(&mut drag, (12, 4), &row, false, &none).is_empty()); // the press on Website's time
     let kept = moved(&mut drag);
     assert!(matches!(&kept.what, Row::Group(g, ..) if g == "Website") && (kept.row, kept.col) == (4, 12));
-    assert!(kept.at.is_none() && kept.spot.is_none(), "a move is no pointer row of its own");
-    // and it still moves the group, from the row the press was on
+    assert!(kept.at.is_none() && kept.spot.is_none() && kept.x == 12, "a move is no pointer row of its own");
+    // at is None, so the release is the click it would be without them: Website folds, nothing moves
     let cmds = send(&mut drag, (2, 9), &group("Infra", false, None), true, &none);
-    assert_eq!(cmds, ["run-shell -b '/t/tabrail-groups move-group \"Website\" \"Infra\"'"]);
+    assert_eq!(cmds, ["set -g @sidebar_fold 'Website'", "set-buffer -b sidebar-refresh x"]);
 }
 
 #[test]

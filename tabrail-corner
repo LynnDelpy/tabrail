@@ -17,12 +17,18 @@
 # here changes the active pane (new-pane -d, resize-pane, move-pane).
 D=$(dirname "$(readlink -f "$0")")
 MIN=14 MAX=40                            # the columns a corner needs at least, and takes at most
-RUN=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/tabrail}   # beside the menus (src/menu.rs), else ours alone,
-RUN=${RUN:-/tmp/tabrail-$UID}                      # never a folder of /tmp another user can own
+RUN=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/tabrail}   # our locks, stamps and fifo: beside the menus
+STRICT=; [[ -n $RUN ]] || { RUN=/tmp/tabrail-$UID; STRICT=1; }   # (src/menu.rs), else a name in /tmp
+runok() {   # that /tmp name is one anyone could have made first, so nothing is written there unless
+            # the folder is a real directory, no symlink, ours and 700 — made so here, left alone (no
+            # other path tried) when it is not. The menus' folder is only made 700: src/menu.rs may
+            # have made it 0755 already, inside an $XDG_RUNTIME_DIR nobody else enters
+  [[ -d $RUN ]] || mkdir -m 700 "$RUN" 2>/dev/null || return 1
+  [[ -z $STRICT ]] || [[ -d $RUN && ! -L $RUN && -O $RUN && $(stat -c %a "$RUN" 2>/dev/null) == 700 ]]
+}
 export LC_ALL=C.UTF-8   # one locale for tabrail-todo list's columns and the awk measuring them
 source "$D/tabrail-corner-draw"   # cap, block, fit, draw; they use MIN, MAX, ITEMS, FITF
 source "$D/tabrail-corner-run"    # run, watch, watcher, file, changed, stamp, tick
-
 # What ensure decides on, in one tmux call: per pane its window, whether it is the corner or the
 # sidebar, and the numbers a corner's size and place need. PICK turns it into one line per action:
 # f(it) a corner, m(ake) one where its tab has none, k(ill) a second one
@@ -63,7 +69,7 @@ ensure() {
     tmux set -gu @corner_on 2>/dev/null    # the hooks leave us alone until the list fills again
     panes "$1" | xargs -rn1 tmux kill-pane -t 2>/dev/null; return
   fi
-  mkdir -p "$RUN" 2>/dev/null
+  runok || return
   while read -r act p win pid wide side pw ph pl pt at; do
     case $act in
       f) fit "$p" "$pw" "$ph" "$pl" "$pt" "$wide" "$side" "$at" ;;

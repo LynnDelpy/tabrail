@@ -45,6 +45,9 @@ set-hook -g session-window-changed[50] {
   if -F "#{&&:#{@tabrail_reader},#{!:#{P:#{@reader}}}}" {
     run-shell -b "#{@tabrail_dir}/tabrail-reader follow '#{session_id}'"
   }
+  # the tab left behind: its grown corner shrinks, so a tab is never come back to with one grown and
+  # the keyboard in it. A format over this session's panes, no tmux command while none is grown
+  run -C "#{W:#{P:#{?#{&&:#{@corner_big},#{!:#{window_active}}},send-keys -t #{pane_id} Escape ; ,}}}"
 }
 set-hook -g client-session-changed[50] {
   if -F "#{&&:#{@tabrail_reader},#{!:#{P:#{@reader}}}}" {
@@ -54,6 +57,14 @@ set-hook -g client-session-changed[50] {
 set-hook -g window-pane-changed[50] {
   if -F "#{&&:#{@tabrail_reader},#{P:#{@reader}}}" {
     run-shell -b "#{@tabrail_dir}/tabrail-reader fit '#{window_id}'"
+  }
+  # A click into a corner selects its pane (tabrail-mouse.tmux), which is how it is told to grow: the
+  # pane that has the keyboard now is this hook's own. C-g grows the corner, Esc shrinks the grown one
+  # whose keyboard another pane took; both go to its program (tabrail-corner-keys), neither spawns
+  # anything, and a tab without a grown corner pays these two formats and nothing else
+  if -F "#{&&:#{@corner},#{!:#{@corner_big}}}" { run -C "send-keys -t #{pane_id} C-g" }
+  if -F "#{&&:#{P:#{@corner_big}},#{!:#{@corner_big}}}" {
+    run -C "#{P:#{?@corner_big,send-keys -t #{pane_id} Escape,}}"
   }
 }
 # When a corner belongs in this tab (@corner_on) and it has none, or the one it has was fitted to
@@ -80,7 +91,8 @@ set-hook -g window-resized[50] {
 # The todo list (tabrail-todo) small in the top-right corner of every tab, over the work pane and
 # above a zoomed one, while the list holds something open: a floating pane (@corner) that follows a
 # resize back into the corner at the width that window allows (tabrail-corner ensure, the hooks
-# above under $CORNER, which spawn nothing while the corner is fitted to the widths it sees).
+# above under $CORNER, which spawn nothing while the corner is fitted to the widths it sees). A click
+# into it grows it to the whole list with the keyboard (@corner_big, the hooks above).
 # prefix t (tmux's clock mode, which tabrail replaces) hides it in every tab and shows it again.
 bind t run-shell -b "#{@tabrail_dir}/tabrail-corner toggle"
 

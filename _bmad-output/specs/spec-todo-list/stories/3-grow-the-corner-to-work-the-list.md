@@ -2,9 +2,10 @@
 title: 'Grow the corner to work the list'
 type: 'feature'
 created: '2026-12-04'
-status: 'ready-for-dev'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
+baseline_commit: '3d652e13d1c4689b085a68a8b33757873cd866d8'
 context:
   - '{project-root}/_bmad-output/specs/spec-todo-list/SPEC.md'
   - '{project-root}/_bmad-output/specs/spec-todo-list/corner-layout.md'
@@ -55,11 +56,24 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] corner program -- grown form, keys, field, detail -- CAP-2, CAP-3, CAP-5
-- [ ] grow/shrink on focus -- hooks or bindings as the reader bar does -- CAP-2
-- [ ] `tabrail.tmux` + menu files -- right-click menu on corner rows -- CAP-3, CAP-6
-- [ ] `tabrail-corner-test` (or a second test file) -- the matrix through SGR clicks and send-keys
-- [ ] `README.md` -- keys, menu, grow/shrink
+- [x] corner program -- grown form, keys, field, detail -- CAP-2, CAP-3, CAP-5
+      (`tabrail-corner-big` the Grown block and the row menus, `tabrail-corner-keys` the terminal and
+      the keys, `tabrail-corner-item` the selection, the field and the writes; `tabrail-todo show ID`
+      is the one read added for the origin, time and detail line CAP-5 asks for)
+- [x] grow/shrink on focus -- hooks or bindings as the reader bar does -- CAP-2
+      (pane option `@corner_big`; `tabrail.tmux`'s `window-pane-changed` pokes C-g into a corner that
+      takes the keyboard and Esc into one that loses it, `session-window-changed` into one left behind
+      by a tab switch, both `run -C` formats that cost nothing while none is grown. Focus events were
+      the first try and need the global `focus-events`, which is not ours to set: AGENTS.md)
+- [x] `tabrail.tmux` + menu files -- right-click menu on corner rows -- CAP-3, CAP-6
+      (`tabrail-mouse.tmux`: `MouseUp3Pane` sources a menu file for a grown corner as for a sidebar,
+      and `MouseDown1Pane` now selects a corner pane. Each menu item sends `C-x ROW . KEY` back to the
+      program, so no item's text is quoted into a tmux command. The corner asks for mouse reporting,
+      or tmux's own pane menu takes the right press: AGENTS.md)
+- [x] `tabrail-corner-test` (or a second test file) -- the matrix through SGR clicks and send-keys
+      (`tabrail-corner-test-big`, 16 checks; `tabrail-corner-test`'s click check moved into it)
+- [x] `README.md` -- keys, menu, grow/shrink
+      (and AGENTS.md: `@corner_big`, and four pitfalls this story paid for)
 
 **Acceptance Criteria:**
 - Given a grown corner in tab 1, when Lynn switches to tab 2, then tab 2's corner is small and tab 1's is small on return.

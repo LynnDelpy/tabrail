@@ -1,0 +1,82 @@
+# shellcheck shell=bash
+# What the grown corner does to one item, sourced by tabrail-corner-run (D, P, ITEMS, AGAIN and the
+# program's state): the selected item kept while the list changes under it, where it came from, the
+# selection the keys and the row menus move, the one-line field `a` and `e` open, and every write —
+# all of them through tabrail-todo, which stays the list file's only writer. A refusal of its is
+# shown on the keys row until the next key and nothing is written; the list's own change brings the
+# new block within a second (tabrail-corner-run).
+
+rows() {   # KEYS and TEXTS from ITEMS: how tabrail-todo addresses each open item (its id, or the
+           # whole text of a line typed by hand) and the text each row shows
+  local l
+  [[ -n $BIG ]] || return 0
+  mapfile -t KEYS < <(awk '{ i = substr($0, 1, 6); sub(/ +$/, "", i)
+      print (i == "-" ? substr($0, 29) : i) "\t" substr($0, 29) }' <<<"$ITEMS")
+  TEXTS=()
+  for l in "${!KEYS[@]}"; do TEXTS+=("${KEYS[l]#*$'\t'}"); KEYS[l]=${KEYS[l]%%$'\t'*}; done
+}
+
+pick() {   # the selected item: the one SEL names while the list still holds it (an add, a level or
+           # a hand edit beside it never moves the selection), else the one the row IDX holds now
+  local i
+  [[ -n $BIG ]] || return 0
+  if [[ -n $SEL ]]; then
+    for i in "${!KEYS[@]}"; do [[ ${KEYS[i]} == "$SEL" ]] && { IDX=$((i + 1)); return 0; }; done
+  fi
+  (( IDX > ${#KEYS[@]} )) && IDX=${#KEYS[@]}
+  (( IDX < 1 )) && IDX=1
+  SEL=${KEYS[IDX - 1]}
+}
+
+move() {   # the selection $1 rows on, the item it lands on taken as the one it stays with
+  SEL=; IDX=$(( IDX + $1 ))
+  pick
+  AGAIN=1
+}
+
+clicked() {   # what is left of an SGR report (BUTTON;COLUMN;ROW then M or m): the left button
+              # pressed on a row of the grown list selects the item that row holds
+  local s='' k b y
+  while IFS= read -rsn1 -t 0.3 k && { [[ $k == [0-9] ]] || [[ $k == ';' ]]; }; do s+=$k; done
+  [[ $k == M && -n $BIG ]] || return 0
+  IFS=';' read -r b _ y <<<"$s"
+  [[ $b == 0 && ${MENU[y - 1]} =~ ^[0-9]+$ ]] && { IDX=${MENU[y - 1]}; SEL=; pick; AGAIN=1; }
+  true
+}
+
+detail() {   # DET1 and DET2: where the selected item came from and its detail line, as the Grown
+             # block shows them — `me · TIME` for Lynn's own, `TAG session ID · TIME` for an agent's
+  local o a d s p
+  DET1=; DET2=
+  [[ $BIG == detail && -n $SEL ]] || return 0
+  IFS=$'\t' read -r o a d < <("$D/tabrail-todo" show "$SEL" 2>/dev/null)
+  if [[ $o == "session "* ]]; then                 # origin: session ID FOLDER (tabrail-todo add)
+    s=${o#session }; p=${s#* }; s=${s%% *}
+    o="${p##*/} session $s"
+  fi
+  DET1="${o:-me}${a:+ · $a}"; DET2=$d
+}
+
+todo() {   # one write, its refusal kept for the keys row
+  MSG=
+  [[ -n $2 ]] || return 0
+  MSG=$("$D/tabrail-todo" "$@" 2>&1 >/dev/null)
+  AGAIN=1
+}
+
+typed() {   # a key while the field is open: Enter keeps it, a backspace takes a character off
+  case $1 in
+    '') keep ;;
+    $'\x7f' | $'\b') TXT=${TXT%?} MSG=; AGAIN=1 ;;
+    [[:print:]]) TXT+=$1 MSG=; AGAIN=1 ;;
+  esac
+}
+
+keep() {   # Enter in the field: the add or the edit it was opened for. Lynn's own adds are normal,
+           # origin me and tagged with this tab's group, with no cap (tabrail-todo --me)
+  local t=$TXT
+  if [[ -z ${t//[[:space:]]/} ]]; then MSG=
+  elif [[ $FLD == add ]]; then todo add --me "$t" --tag "$(tmux show -wv -t "$P" @group 2>/dev/null)"
+  else todo edit "$SEL" "$t"; fi
+  [[ -n $MSG ]] || { FLD=; TXT=; AGAIN=1; }         # a refusal keeps the field and what was typed
+}

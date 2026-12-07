@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# tabrail-todo list, level, edit, done and delete, sourced by tabrail-todo (P, SRC, DONE, lock, save,
-# put, die): what it does to an item the list holds already. Each is addressed by its id, or by the
-# whole text of a line typed by hand, so that an add or a hand edit beside it can never move the
+# tabrail-todo list, show, level, edit, done and delete, sourced by tabrail-todo (P, SRC, DONE, lock,
+# save, put, die): what it does to an item the list holds already. Each is addressed by its id, or by
+# the whole text of a line typed by hand, so that an add or a hand edit beside it can never move the
 # action to another item; an unknown one is refused.
 
 list() {   # high first, then oldest first; a line typed by hand last among the normal ones
@@ -15,6 +15,12 @@ list() {   # high first, then oldest first; a line typed by hand last among the 
     die "cannot read $REAL"
   [[ -n $out ]] || return 0
   LC_ALL=C sort -t$'\t' -k1,1 -k2,2 -k3,3n <<<"$out" | cut -f4- | tr -d "$CTL"
+}
+
+show() {   # one item's origin, the time it was added and its detail, tab separated; nothing for an
+           # item the list does not hold. A line typed by hand is Lynn's own and carries no time
+  K=$1 awk "$P"'key() == ENVIRON["K"] { print item() ? $5 "\t" $4 "\t" $6 : "me\t\t"; exit }' "$SRC" ||
+    die "cannot read $REAL"
 }
 
 change() {   # field $1 (1 level, 2 text) of the item $2 becomes $3

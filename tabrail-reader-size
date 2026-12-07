@@ -38,7 +38,8 @@ place() {
 # without the bar: its slot, always small.
 fit() {
   local zoom wh active on k r h o big isbig='' rows want=''
-  local f='#{window_zoomed_flag} #{window_height} #{?@reader,reader,#{?@sidebar,sidebar,work}}'
+  # a todo corner counts as the sidebar does: taking the keyboard there never shrinks the bar
+  local f='#{window_zoomed_flag} #{window_height} #{?@reader,reader,#{?#{@sidebar}#{@corner},sidebar,work}}'
   { read -r zoom wh active on; read -r k r _ _ h o big; } < <(tmux display -p -t "$1" \
     "$f #{!=:#{@tabrail_reader},}" \; list-panes -t "$1" -f '#{@reader}' -F "$PANE" \; \
     list-panes -t "$1" -f '#{@reader_slot}' -F "$PANE" 2>/dev/null)

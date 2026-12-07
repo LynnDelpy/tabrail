@@ -7,6 +7,7 @@
 #                    no session) normal, origin me, no cap. A text an open item has already (trimmed,
 #                    case and runs of whitespace folded) is refused, naming that item
 #   list             the open items, high first, then oldest first: id, level, tag, text
+#   show ID          where one item came from: its origin, the time it was added, its detail line
 #   level ID high|normal|low
 #   edit ID TEXT     items this command wrote only; a line typed by hand is refused
 #   done ID          off the list, appended with the time it was done to the .done file beside it
@@ -80,11 +81,12 @@ newid() {   # 6 hex characters no item of either file carries
   return 1
 }
 
-usage() { echo "usage: tabrail-todo add TEXT [--detail D] [--me] [--tag T] | list |" \
+usage() { echo "usage: tabrail-todo add TEXT [--detail D] [--me] [--tag T] | list | show ID |" \
                "level ID high|normal|low | edit ID TEXT | done ID | delete ID" >&2; exit 2; }
 case $1 in
   add) (($# >= 2)) || usage; shift; add "$@" ;;
   list) (($# == 1)) || usage; files; list ;;
+  show) (($# == 2)) && [[ -n $2 ]] || usage; files; show "$2" ;;
   level) (($# == 3)) && [[ -n $2 && $3 == @(high|normal|low) ]] || usage; hold "$2"; change 1 "$2" "$3" ;;
   edit) (($# == 3)) && [[ -n $2 && -n $(clean "$3") ]] || usage; hold "$2"; change 2 "$2" "$(clean "$3")" ;;
   done) (($# == 2)) && [[ -n $2 ]] || usage; hold "$2"; finish "$2" ;;

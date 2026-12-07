@@ -74,9 +74,7 @@ check "prefix t again: a corner in every tab, current, the keyboard still where 
 td delete "$(td list | awk '/added while hidden/ { print $1 }')"; settle 1.5
 
 source "$R/tabrail-corner-test-fit"   # the size and place: zoom, a third session resized, a tiled pane
-click 130 2
-check "a real click inside a corner: the keyboard where it was, the corner in no mode" \
-  '[[ $(act main:1) == "$a1" && $(cnr main:1 "#{pane_in_mode}") == 0 ]]'
+source "$R/tabrail-corner-test-big"   # grown: a click, the keys, the field, a row menu, the detail
 : > "$T/calls"; t select-window -t main:2; settle; c=$(< "$T/calls"); t select-window -t main:1; settle
 check "a tab switch: not one tmux call of the corner's or the list's (${c:-none})" '[[ -z $c ]]'
 t send-keys -t "$(own main:1)" "cd /tmp" Enter; settle

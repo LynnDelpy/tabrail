@@ -1,9 +1,13 @@
 # shellcheck shell=bash
 # What keeps a corner current, sourced by tabrail-corner (D, RUN, FILE, ITEMS, items, tick's fd 8):
 # the program a corner pane runs, and the one watcher a tmux server has while no corner pane is left
-# to see a change. Neither makes a tmux call or forks while nothing changes: each waits a second on a
-# fifo nobody writes to and compares the list with a stamp file (bash -nt, no fork either). The stamp
-# says whether the list was there, so a list removed under a corner reads as the empty list it is.
+# to see a change. Neither makes a tmux call or forks while nothing changes: the watcher waits a
+# second on a fifo nobody writes to, a corner pane that second on its own terminal (its keys while it
+# is grown: tabrail-corner-keys), and both compare the list with a stamp file (bash -nt, no fork
+# either). The stamp says whether the list was there, so a list removed under a corner reads as the
+# empty list it is.
+source "${BASH_SOURCE[0]%-run}-keys"   # keyed, waitkey, grow, shrink, press: the grown corner's keys
+source "${BASH_SOURCE[0]%-run}-item"   # rows, pick, detail, todo: what its keys do to one item
 
 file() {   # FILE: the list, as tabrail-todo resolves it
   FILE=$(tmux show -gv @tabrail_todo 2>/dev/null); FILE=${FILE/#\~/$HOME}
@@ -17,21 +21,25 @@ tick() { local f=$RUN/$$.tick
   runok && rm -f "$f" && mkfifo -m 600 "$f" && exec 8<>"$f" && rm -f "$f"; }
 
 run() {   # the corner pane's program. Restored tiled by resurrect, it closes its pane instead
-  local p=$TMUX_PANE pid float seen again=1
-  [[ -n $p ]] || return                    # no pane of our own: never touch the one in front of us
-  read -r pid float < <(tmux display -p -t "$p" '#{pid} #{pane_floating_flag}')
-  [[ $float == 0 ]] && { tmux kill-pane -t "$p" 2>/dev/null; return; }   # restored into the layout
+  local float act seen
+  P=$TMUX_PANE
+  [[ -n $P ]] || return                    # no pane of our own: never touch the one in front of us
+  read -r PID float act < <(tmux display -p -t "$P" '#{pid} #{pane_floating_flag} #{pane_active}')
+  [[ $float == 0 ]] && { tmux kill-pane -t "$P" 2>/dev/null; return; }   # restored into the layout
   [[ $float == 1 ]] || return              # no answer at all: leave every pane alone
-  tmux set -p -t "$p" @corner 1 2>/dev/null
+  tmux set -p -t "$P" @corner 1 \; set -pu -t "$P" @corner_big 2>/dev/null   # small, whatever it was
   tick || return
-  file; seen=$RUN/$pid-$p.seen
-  trap 'again=1' WINCH                     # its pane resized: the block is cut to the new width
+  keyed && TTY=1
+  file; seen=$RUN/$PID-$P.seen; AGAIN=1
+  [[ $act == 1 ]] && grow                  # respawned (restart) in the pane that has the keyboard
+  trap 'AGAIN=1' WINCH                     # its pane resized: the block is cut to the new width
   while :; do
-    if [[ -n $again ]] || changed; then
-      again=; stamp || return              # stamped first: a write during the draw is seen next tick
-      items && { fit "$p" && draw || return; }   # unreadable: the block it has stays until it is back
+    if [[ -n $AGAIN ]] || changed; then
+      AGAIN=; stamp || return              # stamped first: a write during the draw is seen next tick
+      items && { rows; pick; detail        # unreadable: the block it has stays until it is back
+                 fit "$P" && { draw; menus; } || return; }
     fi
-    read -t 1 -u 8 _
+    waitkey
   done
 }
 

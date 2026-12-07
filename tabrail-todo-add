@@ -1,0 +1,45 @@
+# shellcheck shell=bash
+# tabrail-todo add, sourced by tabrail-todo (P, CAP, SRC, DSRC, lock, save, clean, die, newid): a new
+# item, its tag and its origin, and the two adds it refuses. Everything but the write is read under
+# the lock, so neither the duplicate check nor the cap misses an item another writer just added.
+
+project() {   # the tag: the folder's group, else the git top-level's name, else the folder's name
+  local g top
+  g=$("$D/tabrail-tmux" group "$PWD" 2>/dev/null)
+  [[ -n $g && $g != Default ]] && { echo "$g"; return; }
+  top=$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null)
+  top=${top:-$PWD}; echo "${top##*/}"
+}
+
+add() {
+  local text detail me tag level sid dir origin now new n out
+  while (($#)); do case $1 in                 # TEXT and the flags in any order
+    --detail) (($# > 1)) || usage; detail=$(clean "$2"); shift 2 ;;
+    --tag) (($# > 1)) || usage; tag=$(clean "$2"); shift 2 ;;
+    --me) me=1; shift ;;
+    --*) usage ;;
+    *) [[ -z $text ]] || usage; text=$(clean "$1"); shift ;;
+  esac; done
+  [[ -n $text ]] || usage
+  sid=${CLAUDE_CODE_SESSION_ID//[[:space:]]/}; [[ -n $me ]] && sid=   # no whitespace: fields are tabs
+  dir=${PWD//$'\t'/ }
+  if [[ -n $sid ]]; then level=low origin="session $sid $dir"; else level=normal origin=me; fi
+  tag=$(clean "${tag:-$(project)}")
+  printf -v now '%(%F %R)T' -1
+  lock
+  newid || die "no free id"
+  if [[ -n $sid ]]; then   # this session's items, the done ones counted: an add it made is spent
+    n=$(SID=$sid awk "$P"'
+        function mine() { split($5, o, " "); return o[1] == "session" && o[2] == ENVIRON["SID"] }
+        item() && mine() { n++ } END { print n + 0 }' "$SRC" "$DSRC")
+    ((n < CAP)) || die "this session has $n items, $CAP per session is the limit"
+  fi
+  new=$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s' "$level" "$text" "$tag" "$now" "$origin" "$detail" "$ID")
+  out=$(WANT=$text NEW=$new awk "$P"'
+      BEGIN { want = fold(ENVIRON["WANT"]) }
+      { line[++k] = $0; if (dup == "" && fold(item() ? $2 : $0) == want) dup = name() }
+      END { if (dup != "") { print "tabrail-todo: already on the list: " dup > "/dev/stderr"; exit 3 }
+            for (i = 1; i <= k; i++) print line[i]
+            print ENVIRON["NEW"] }' "$SRC") || exit 1
+  save "$out"
+}

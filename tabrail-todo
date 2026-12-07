@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# The todo list: one plain-text file outside git, written by hand, by Lynn's shell and by every
+# Claude Code session (whose instruction lives in ~/.claude/CLAUDE.md); the only writer of it:
+#   add TEXT [--detail D] [--me] [--tag T]
+#                    a new item. From a Claude session (CLAUDE_CODE_SESSION_ID set, no --me) it is
+#                    low, its origin the session and the folder, at most 3 per session; with --me (or
+#                    no session) normal, origin me, no cap. A text an open item has already (trimmed,
+#                    case and runs of whitespace folded) is refused, naming that item
+#   list             the open items, high first, then oldest first: id, level, tag, text
+#   level ID high|normal|low
+#   edit ID TEXT     items this command wrote only; a line typed by hand is refused
+#   done ID          off the list, appended with the time it was done to the .done file beside it
+#   delete ID        off the list, no trace
+# ID as list prints it, else the whole text of a line typed by hand (done and delete take those too).
+# A refusal says why in one line on stderr and exits non-zero.
+# The file: the global tmux option @tabrail_todo, else $XDG_STATE_HOME/tabrail/todo, else
+# ~/.local/state/tabrail/todo; done items go to that name with .done appended. One item per line,
+# fields separated by tabs (the done file's lines one more, the time it was done):
+#   level <TAB> text <TAB> tag <TAB> added <TAB> origin <TAB> detail <TAB> id
+# Every other line (one typed by hand) is an open normal item with its whole text, kept byte for
+# byte. Every write is made under flock beside the file, with its mode, and renamed into place
+# through a symlink, so a hand edit and two sessions adding at once lose nothing.
+FILE=$(tmux show -gv @tabrail_todo 2>/dev/null)
+FILE=${FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/tabrail/todo}
+FILE=${FILE/#\~/$HOME}
+CAP=3                                      # adds per Claude session
+D=$(dirname "$(readlink -f "$0")")
+mkdir -p "${FILE%/*}" 2>/dev/null
+REAL=$(readlink -f "$FILE" 2>/dev/null) || REAL=$FILE   # the file a symlink points at: written there
+DONE=$REAL.done
+source "$D/tabrail-todo-add"    # add, project
+source "$D/tabrail-todo-item"   # list, change, finish, remove
+
+# What every awk pass over the file shares: an item's fields, how it is addressed, and the text as
+# the duplicate check compares it
+P='BEGIN { FS = OFS = "\t" }
+   function item() { return NF >= 7 && ($1 == "high" || $1 == "normal" || $1 == "low") }
+   function key() { return item() ? $7 : $0 }
+   function fold(s) { gsub(/[ \t]+/, " ", s); gsub(/^ | $/, "", s); return tolower(s) }
+   function name() { return item() ? $1 " " $2 " (" $3 ")" : $0 }'
+
+die() { echo "tabrail-todo: $1" >&2; exit 1; }
+clean() { printf '%s' "$1" | tr '\t\n' '  ' | sed 's/^ *//; s/ *$//'; }   # one line, no tab, trimmed
+files() {   # the list and the done file as awk may read them: /dev/null while they are not there
+  [[ -f $REAL ]] && SRC=$REAL || SRC=/dev/null
+  [[ -f $DONE ]] && DSRC=$DONE || DSRC=/dev/null
+}
+lock() { exec 9>>"$REAL.lock" && flock 9 || die "cannot lock $REAL"; files; }   # one writer at a time
+put() {   # stdin into the file $1: written beside it, its mode kept, renamed into place
+  local real new
+  real=$(readlink -f "$1") && new=$real.new.$$ || return 1
+  if cat > "$new" && { [[ ! -e $real ]] || chmod --reference="$real" "$new"; } && mv -f "$new" "$real"
+  then return 0; fi
+  rm -f "$new"; return 1
+}
+save() {   # the list's new lines (none: an empty file), then every sidebar redraws
+  if [[ -n $1 ]]; then printf '%s\n' "$1"; fi | put "$REAL" || die "cannot write $REAL"
+  tmux set-buffer -b sidebar-refresh x 2>/dev/null   # see tabrail-tmux refresh
+  true
+}
+newid() {   # 6 hex characters no item of either file carries
+  local i
+  for i in 1 2 3; do
+    ID=$(od -An -tx1 -N3 /dev/urandom | tr -d ' \n')
+    grep -qsF -- $'\t'"$ID" "$REAL" "$DONE" || return 0
+  done
+  return 1
+}
+
+usage() { echo "usage: tabrail-todo add TEXT [--detail D] [--me] [--tag T] | list |" \
+               "level ID high|normal|low | edit ID TEXT | done ID | delete ID" >&2; exit 2; }
+case $1 in
+  add) (($# >= 2)) || usage; shift; add "$@" ;;
+  list) (($# == 1)) || usage; files; list ;;
+  level) (($# == 3)) && [[ -n $2 && $3 == @(high|normal|low) ]] || usage; lock; change 1 "$2" "$3" ;;
+  edit) (($# == 3)) && [[ -n $2 && -n $(clean "$3") ]] || usage; lock; change 2 "$2" "$(clean "$3")" ;;
+  done) (($# == 2)) && [[ -n $2 ]] || usage; lock; finish "$2" ;;
+  delete) (($# == 2)) && [[ -n $2 ]] || usage; lock; remove "$2" ;;
+  *) usage ;;
+esac

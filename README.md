@@ -159,6 +159,27 @@ grouped by project, with what each one is doing.
   (after the timer) grows the bar by a sixth of the window, up to two thirds, `▼` shrinks it by a
   sixth, down to 4 rows; that size holds until the next question or until the bar is back at 4
   rows. A double-click does nothing to it.
+- Todo list (`tabrail-todo`): one ongoing list in a plain-text file outside git,
+  `~/.local/state/tabrail/todo` (`$XDG_STATE_HOME/tabrail/todo`, or the file the global option
+  `@tabrail_todo` names), done items appended to that name with `.done` after it. One item per line,
+  its fields separated by tabs — level, text, tag, added, origin, detail, id — so it reads in `cat`
+  and edits in any editor while writers run: every write is made under a lock, beside the file, with
+  its mode, and renamed into place through a symlink, and a line that is not of that form (one typed
+  by hand) is an open normal item with its whole text, kept byte for byte.
+  `tabrail-todo add TEXT [--detail D] [--me] [--tag T]` adds an item, `list` prints the open ones
+  (high first, then oldest first: id, level, tag, text), and `level ID high|normal|low`,
+  `edit ID TEXT`, `done ID` (off the list, into the `.done` file with the time it was done) and
+  `delete ID` (no trace) are Lynn's side. An item is addressed by the id `list` prints, so an add or
+  a hand edit beside it never moves the change to another item; a line typed by hand goes by its
+  whole text, and `level` and `edit` refuse it rather than rewrite it. An add from a Claude Code
+  session (`CLAUDE_CODE_SESSION_ID` set, no `--me`) is low, carries the session and the folder as its
+  origin and is refused after 3 per session; with `--me`, or no session, it is normal with the origin
+  `me` and no cap. Either way a text an open item has already (trimmed, case and runs of whitespace
+  folded) is refused naming that item, and every refusal is one line on stderr with a non-zero exit.
+  The tag is the project: the group whose folder holds the adder's folder (as a new tab's), else the
+  git top-level's name, else the folder's name. Agents only add: `~/.claude/CLAUDE.md` tells every
+  session to read `tabrail-todo list` and add what it noticed outside its task, and never to change
+  or remove an item.
 - Fast: only the sidebar shown works. Each keeps one tmux control-mode connection; the one of the tab
   shown (current in its session, a terminal attached) redraws when tmux reports a change and every
   second, listing only the tabs' own panes. The others neither draw nor tick until their tab is
@@ -181,6 +202,7 @@ Needs tmux (tested with 3.8), `fzf` for the pickers and name fields, and Rust to
 ```bash
 cargo build --release --offline           # target/release/tabrail and tabrail-chat
 cp groups.conf.example groups.conf        # or set @tabrail_groups to a file of your own
+ln -s "$PWD/tabrail-todo" ~/.local/bin/   # optional: the todo list for the shell and for agents
 ```
 
 In `~/.tmux.conf`:
@@ -189,6 +211,7 @@ In `~/.tmux.conf`:
 set -g mouse on
 set -g status off                          # optional: the sidebar shows tabs and the time
 set -g @tabrail_groups "$HOME/.config/tabrail/groups.conf"   # optional
+set -g @tabrail_todo "$HOME/.config/tabrail/todo"            # optional: the todo list's file
 set -goq @sidebar_width 26                 # optional: the starting width (-o: a reload keeps a dragged one)
 source-file ~/src/tabrail/tabrail.tmux
 ```
@@ -266,6 +289,7 @@ Optional inputs, shown when present:
 | `tabrail-tab-drag-test`, `tabrail-tab-drag-test-mark`, `tabrail-tab-drag-test-plain` | Dragging a tab with its ghost on throwaway tmux servers with real SGR presses, moves and releases (~/Dev/vmConfig's mouse config sourced if there, copies into a file, never the X selection), every command the sidebars send logged by a tmux first in PATH: into another group after a tab (the ghost's guides and reverse video, the header lit, a title change meanwhile, 50 moves without a command, two other sidebars after), first under a header, last in a folded group, a group without tabs of its own, no spot, back home, out into the next pane (no resize, no copy mode, the mark left out), a click, Default, let go on another row than the last move's; `-mark`, sourced by it: after a sidebar click and after a sidebar drag a drag in a pane (in copy mode or not) copies and a border drag resizes, the mark unset (after a double click too); a sidebar drag let go in the sidebar or in a pane in copy mode keeping a selection copies nothing; out over the border into a pane in copy mode, over the status line, skipping the border, let go right after leaving, started by a second click (no resize) and a tab switched by key mid-drag: no ghost, nothing run, out until the next press after a release outside; a double click and a press held still: the clock still ticks; the dragged tab's window killed mid-drag: the ghost goes, the clock ticks, nothing runs; `-plain`, sourced last with tabrail's own bindings re-sourced over vmConfig's copy: a drag let go in a pane copies nothing, a drag started by a third click resizes nothing over the border, a release carrying a modifier bit ends the drag, and a mark unset under a held drag ends it by the next frame |
 | `tabrail-folder-test` | The folder a new tab joins a group by and opens in, on a throwaway tmux server, the groups file a temp file: the longest folder winning at any level whatever the line order, a name prefix, a tie after `~` expansion, a hand-written Default line never matched, a `new-window` in a subgroup's folder joining it, New tab in a group's own folder, in the first of its nearest ancestor with folders (one and two levels up) and at home, each in the group asked for |
 | `tabrail-timer-state-test` | `tabrail-timer` and its state file alone, no tmux server: toggle, start twice, reset, rename, no file, usage, garbage dropped, racing writes |
+| `tabrail-todo-test` | The todo list on a temp list file (`XDG_STATE_HOME`), the groups file and `@tabrail_todo` on a throwaway tmux server of its own: the first add making folder and file, an agent's fields, `list`'s columns and order, a duplicate and a 4th add from one session refused, the same text once the item is done, `--me` without a cap, level, edit, done, delete, an unknown item, a line typed by hand, the tag from the group, the git top-level and the folder, 10 sessions adding at once, a symlink of mode 600, no tmux, usage |
 | `tabrail-shown-test` | Only the sidebar shown works: which sidebars write per tab switch, hook burst, detach, attach, width set while hidden, new tab, second session and `switch-client`, on throwaway tmux servers |
 | `tabrail-jump-test` | Alt+0 on throwaway tmux servers with real M-0 keys and stand-in Claudes (`exec -a claude sleep 1d`), `@claude` and `@claude_waits` set by hand: waiting before done, oldest first, wrapping, from an idle tab and from one in the order; a waiting tab running a shell never; two presses at once; the sidebar the same but for `❯`; no or a non-numeric `@claude_waits` last, ties by index (9 before 10); claude in a pane not active, in a reader or a slot pane not counted, behind an active sidebar counted; another session's older Claude at the same index never; only the current tab (the others busy) or none left: no `select-window`; no pane in a mode, no `returned`; `run-shell` of the helper silent, exit 0 |
 | `tabrail-perf-test [N…]` | Speed at N tabs (default 5 and 50) on throwaway tmux servers, the reader bar on: per N one line with the tab switch median and max (until the new tab's sidebar marks it), the same under Claude hook calls (one every 100 ms unless 4 run) and the rate they reached, the reader's median (until it is in the new tab), idle tmux CPU and ms per hook call. `SETTLE=` seconds to wait before measuring (60 + 2 per tab), `IDLE=` seconds of idle measured (60), `HOOK=` the hook (`~/Dev/vmConfig/tmux-claude-state`; missing: n/a); `5 50` takes ~12 min. On stderr: waits timed out after 10 s (their values near 10000 ms) and idle halves too far apart to be steady; exit 1 when setup times out |
@@ -274,6 +298,7 @@ Optional inputs, shown when present:
 | `tabrail-act` | What the menus do outside the groups file: new tab, duplicate, fold (the groups file: tabrail-groups) |
 | `tabrail-groups`, `tabrail-groups-new`, `tabrail-groups-move` | The groups file: its tree (`tree`: depth, name and icon per group, the pickers showing depth and name; `folder`: where a group's new tab opens, its first folder, else the first of its nearest ancestor that has folders) and its writers, for the menus and group drags: rename group (only the name: indent and spacing kept), new group, move group, nest, place; rename and move write through a symlink, keep the mode and rename into place; `-new` (sourced): new group, at the end or with a parent as its subgroup after the parent's subtree (written as rename and move are, if exactly that line was added); `-move` (sourced): `move-group` (a group's tree next to a sibling's: above it or below its tree), `nest` (a group's tree after another's, one level deeper; no parent: top-level after the last group line) and `place` (a group's tree into a parent or top level, right before a group line of that parent or last in it: where a drag's ghost stood), only the moved group lines re-indented, 2 spaces per level, written if the lines but for leading whitespace stayed the same |
 | `tabrail-timer` | The group timers' state file, its only writer: start, stop, toggle, reset, rename (under flock, renamed into place) |
+| `tabrail-todo`, `tabrail-todo-add`, `tabrail-todo-item` | The todo list's file (`@tabrail_todo`, else `~/.local/state/tabrail/todo`), its only writer: the paths, the line form, the lock and the write beside the file (mode kept, renamed into place through a symlink); `-add` (sourced): a new item with its tag and origin, the duplicate and the 3-per-session cap; `-item` (sourced): `list` (high first, then oldest first), `level`, `edit`, `done` (into the `.done` file with the time it was done) and `delete`, each on the item an id or a hand-written line's whole text names |
 | `tabrail-move`, `tabrail-pick` | Move a tab to a group in a picker (the tree, indented); the picker (Claude Code's option-list style, fzf), or a name field with `-q` |
 | `tabrail-nest` | The group menu's Move into group…: Top level and the tree but the group's own in a picker, the pick through `tabrail-groups nest` |
 | `tabrail-colour` | The group menu's Colour…: `palette` as swatches in a picker, the pick written into column 2 of the group's line (through a symlink, mode kept, renamed into place) |

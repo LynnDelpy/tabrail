@@ -1,0 +1,44 @@
+# shellcheck shell=bash
+# tabrail-todo list, level, edit, done and delete, sourced by tabrail-todo (P, SRC, DONE, lock, save,
+# put, die): what it does to an item the list holds already. Each is addressed by its id, or by the
+# whole text of a line typed by hand, so that an add or a hand edit beside it can never move the
+# action to another item; an unknown one is refused.
+
+list() {   # high first, then oldest first; a line typed by hand last among the normal ones
+  awk "$P"'
+      /^[[:space:]]*$/ { next }
+      { if (item()) { l = $1; txt = $2; t = $3; a = $4; i = $7 }
+        else { l = "normal"; txt = $0; t = "-"; a = "~"; i = "-"; gsub(/\t/, " ", txt) }
+        printf "%d\t%s\t%d\t%-6s  %-6s  %-10s  %s\n",
+          (l == "high" ? 1 : l == "low" ? 3 : 2), a, NR, i, l, t, txt }' "$SRC" |
+    LC_ALL=C sort -t$'\t' -k1,1 -k2,2 -k3,3n | cut -f4-
+}
+
+change() {   # field $1 (1 level, 2 text) of the item $2 becomes $3
+  local out
+  out=$(F=$1 K=$2 V=$3 awk "$P"'
+      key() == ENVIRON["K"] && !hit {
+        if (!item()) { print "tabrail-todo: " ENVIRON["K"] ": a line typed by hand, edit the file" > "/dev/stderr"
+                       hand = 1; exit }           # an exit in END sets the status, so not there
+        hit = 1; $(ENVIRON["F"] + 0) = ENVIRON["V"] }
+      { print }
+      END { exit hand ? 3 : (hit ? 0 : 1) }' "$SRC") || { (($? == 1)) && die "no such item: $2"; exit 1; }
+  save "$out"
+}
+
+finish() {   # off the list, appended to the done file with the time it was done
+  local line now
+  line=$(K=$1 awk "$P"'key() == ENVIRON["K"] { print; exit }' "$SRC")
+  [[ -n $line ]] || die "no such item: $1"
+  printf -v now '%(%F %R)T' -1
+  { if [[ -f $DONE ]]; then cat "$DONE"; fi; printf '%s\t%s\n' "$line" "$now"; } | put "$DONE" ||
+    die "cannot write $DONE"
+  remove "$1"
+}
+
+remove() {   # off the list, no trace
+  local out
+  out=$(K=$1 awk "$P"'key() == ENVIRON["K"] && !hit { hit = 1; next } { print }
+      END { exit hit ? 0 : 1 }' "$SRC") || die "no such item: $1"
+  save "$out"
+}

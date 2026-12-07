@@ -16,6 +16,10 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `tmux -L outer send-keys -l $'\e[<0;5;3M'` sends a real mouse click (SGR: button 0 left, 2 right,
   32 drag; `M` press, `m` release) through tmux's own bindings. `tabrail-reader-test` does it so.
   Menu files of a test server start with its pid: delete only those, never another server's.
+- `tabrail-todo` writes the user's real todo list (`@tabrail_todo`, else `~/.local/state/tabrail/todo`),
+  and in a Claude session (`CLAUDE_CODE_SESSION_ID` set) an add is an agent's item: while testing it,
+  always set `XDG_STATE_HOME` to a temp dir and `TMUX` to a server of your own, as `tabrail-todo-test`
+  does, and never run it bare.
 - Helper scripts called from a shell outside that server need `TMUX=<its socket>,0,0`, or they act on
   the user's tmux. When a test server runs tabrail, kill its sidebars with it and never `pkill -f` by a
   pattern that also matches your own command line.
@@ -27,7 +31,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   (the reader pane and whether it is grown; never `@sidebar`), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
-  `@tabrail_reader_started`. The buffer `sidebar-refresh` is the "redraw now" signal. Keep these
+  `@tabrail_reader_started`, `@tabrail_todo` (the todo list's file, `tabrail-todo`). The buffer `sidebar-refresh` is the "redraw now" signal. Keep these
   names: running sidebars find each other by them.
 
 ## tmux pitfalls (each cost a debugging round)

@@ -2,9 +2,10 @@
 title: 'The list file and the add command'
 type: 'feature'
 created: '2026-12-04'
-status: 'ready-for-dev'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
+baseline_commit: '3cccb4bf04d8f13020649e0ee06d8438d64eb548'
 context:
   - '{project-root}/_bmad-output/specs/spec-todo-list/SPEC.md'
   - '{project-root}/_bmad-output/specs/spec-todo-list/todo-file.md'
@@ -52,10 +53,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tabrail-todo` (+ a sourced file if it passes 100 lines) -- add, list, level, edit, done, delete; list path from `@tabrail_todo`, else `~/.local/state/tabrail/todo` -- CAP-4, CAP-6
-- [ ] `tabrail-todo-test` -- the matrix on a temp list file
+- [x] `tabrail-todo` (+ a sourced file if it passes 100 lines) -- add, list, level, edit, done, delete; list path from `@tabrail_todo`, else `~/.local/state/tabrail/todo` -- CAP-4, CAP-6
+- [x] `tabrail-todo-test` -- the matrix on a temp list file
 - [ ] `~/.claude/CLAUDE.md` -- when you notice something outside your task worth doing later, read `tabrail-todo list`, and if nothing says the same, `tabrail-todo add "…" --detail "…"`; never change or remove items -- CAP-4
-- [ ] `README.md`, `AGENTS.md` -- the command, the file, `@tabrail_todo`
+      (text ready, left for Lynn to append: an agent may not write her global instructions)
+- [x] `README.md`, `AGENTS.md` -- the command, the file, `@tabrail_todo`
 
 **Acceptance Criteria:**
 - Given the list file absent, when the first add runs, then the folder and file are created.

@@ -100,10 +100,18 @@ No intent_gap and no bad_spec, so no loopback; `review_loop_iteration` stays 0.
 | EC1 | The window's height is never capped, only its width | low | rejected | Needs a terminal under about 5 rows for a 4-row block; the fix adds a query field and a clamp |
 | BH10 | Every list change forks one `tabrail-todo list` per tab | low | rejected | Real and linear, but the spec's constraint covers the idle cost, which is verified at zero tmux calls, and list changes are human-paced. Bounding it means one renderer per server, which is a redesign |
 | EC12 | `restart` leaves a stale watcher running the old code | low | rejected | The `flock` means only one watcher runs and the old one goes with its server; the proposed `pkill -f` fix is the pattern AGENTS.md explicitly warns about |
-| EC13 | `reap` never calls `tabrail-corner`, so a corner killed by hand is not remade on `pane-exited` | low | rejected | Nobody kills a corner by hand, and the next resize, attach or list change remakes it |
+| EC13 | `reap` never calls `tabrail-corner`, so a corner killed by hand is not remade on `pane-exited` | false | rejected | Disproved while writing the test for it: killing a corner fires `pane-exited`, which runs `tabrail-tmux reap`, which calls `ensure`, which remakes it at once. There is no stable "no corner" state to assert, which is why the guard's own check had to use the watcher form instead. My first rejection reason (nobody does this by hand) was weaker than the real one |
 | BH7 | `tabrail-jump` folds `@corner` into field 5 instead of adding one | low | rejected | A corner is never also `@reader_slot`, so the folded value is always empty or exactly `1`. The test gap it names is real and is patched under VG1 |
 | VGO3 | `src/model.rs:29`'s new `f[23]` skip is unreachable because `src/main.rs:46` already filters corners out | false | rejected | Redundant rather than wrong, and the same shape as the pre-existing `f[21]`/`f[22]` pair |
 | BH4b | Stamp and lock files are never pruned | low | rejected | Bounded by the login session, since `/run/user/$UID` is cleared on logout; only the `/tmp` fallback would persist and that fallback is being made per-UID |
 | BH4a | The stamp directory is shared with the menus and falls back to a multi-user `/tmp/tabrail` | medium if reachable | defer | Pre-existing, not caused by this story: `src/menu.rs:30` has had the identical fallback since `4b97d5f`, and `tabrail-mouse.tmux:6`, `tabrail-reader-test:72` and `tabrail-test-lib:52` share the path. A coherent fix is one guard used by all of them; fixing only the corner would make it refuse to start whenever `src/menu.rs` created the directory first at 0755 |
 | AC-perf | The 50-tab median tab switch grew 2 ms (20 to 22 ms) | low, unverified | defer | Measured under deliberate load (three review agents, 1.6Gi free) after an earlier run was killed for low memory. Counter-evidence: `max` improved 47 to 31 ms and `switch@hooks` 17 to 16 ms, and the SPEC's own constraint (~8 ms at 5 tabs, no tmux call added to a switch) holds, with 9 to 8 ms measured and zero idle tmux calls proven by `tabrail-corner-test`. Mechanism if real: 50 more resident bash processes. What would settle it: one `tabrail-perf-test 50` on an idle machine |
 
+### Verification note
+
+`tabrail-corner-test` looked badly flaky mid-review (17, 0 and 21 failures across three runs). That
+measurement was void: an implementation subagent was running the same suite at the same time, and
+`tabrail-test-lib` keys its server on a fixed `-L tabrail-$L`, so both runs shared one server and each
+`cleanup` killed the other's. Re-run alone on a quiet machine the suite is 27/27 twice, and the full
+set is 144 checks with no failure (corner 27, reader 34, slot 23, jump 15, shown 17, todo 28) on a
+clean `cargo build --release --offline`. The collision is recorded as deferred work.

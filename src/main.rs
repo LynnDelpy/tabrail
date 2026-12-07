@@ -17,6 +17,7 @@ mod model;
 mod name;
 mod program;
 mod row;
+mod shell;
 mod shown;
 mod ssh;
 mod timer;

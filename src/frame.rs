@@ -7,7 +7,7 @@ use crate::groups::{self, Group};
 use crate::menu::{self, Place};
 use crate::model::{self, Tab};
 use crate::shown::Wake;
-use crate::{timer, width};
+use crate::{shell, timer, width};
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fs, path::PathBuf};
@@ -66,7 +66,9 @@ impl Source<'_> {
         if self.keep.keep(t, self.pane, size.0, h.get(MARK + 1..).unwrap_or_default()) || wake == Wake::Layout {
             return None;
         }
-        let tabs = model::tabs(&t.ask(&self.list));
+        let mut tabs = model::tabs(&t.ask(&self.list));
+        let shells = shell::read(); // every redraw too: no hook fires when a shell ends
+        tabs.iter_mut().for_each(|tab| tab.shell = shells.get(tab.pane()).copied());
         let conf = h.get(4).filter(|p| !p.is_empty()).map(PathBuf::from).unwrap_or(self.conf.clone());
         let groups = groups::read(&fs::read_to_string(conf).unwrap_or_default());
         let timers = timer::Timers::read(); // every redraw: tabrail-timer changes it from any sidebar

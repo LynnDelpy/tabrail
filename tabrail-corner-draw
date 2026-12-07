@@ -1,13 +1,19 @@
 # shellcheck shell=bash
-# The corner's block and the pane it lives in, sourced by tabrail-corner (D, MIN, MAX, ITEMS):
+# The corner's block and the pane it lives in, sourced by tabrail-corner (MIN, MAX, ITEMS):
 # corner-layout.md's Small block — the three most important open items and a count of the rest, the
 # text cut before the tag, dim but for the level marker (`!` high, blank normal, `↓` low) and the tag
 # — the columns it needs, and the pane resized and moved to the top-right around it. Colours:
-# Catppuccin Mocha, as the sidebar's (src/draw.rs).
+# Catppuccin Mocha, as the sidebar's (src/draw.rs). A column is a character, not a byte: tabrail-corner
+# pins a UTF-8 locale, so a tag like Köniz and the `…` measure as what they take on the screen.
 DIM=$'\e[38;2;108;112;134m' TAGC=$'\e[38;2;180;190;254m' HIGH=$'\e[38;2;243;139;168m' OFF=$'\e[m'
+# what fit asks tmux when its caller has not got the numbers already: the sidebar's own width, which a
+# border drag changes before @sidebar_width follows (src/width.rs), and the window option @corner_at,
+# what the corner was last fitted to — tabrail.tmux's hooks spawn nothing while it still holds
+FITF='#{pane_width} #{pane_height} #{pane_left} #{pane_top} #{window_width}'
+FITF+=' #{P:#{?@sidebar,#{pane_width},}} #{@corner_at}'
 
-cap() {   # the most columns a corner may take in a window $1 wide beside a sidebar $2 (@sidebar_width,
-          # 26 if it is not a number): a third of the window, never more than MAX, never over the sidebar
+cap() {   # the most columns a corner may take in a window $1 wide beside a sidebar of $2 columns
+          # (26 if that is not a number): a third of the window, never more than MAX, never over it
   local c room w=$2
   [[ $w =~ ^[0-9]+$ ]] || w=26
   c=$(( $1 / 3 )) room=$(( $1 - w - 2 ))
@@ -43,18 +49,22 @@ block() {   # ITEMS (tabrail-todo list: id, level, tag, text in fixed columns) a
   [[ $WIDE =~ ^[0-9]+$ ]] && (( ${#LINES[@]} ))
 }
 
-fit() {   # the corner pane $1 to the size its block needs, in its window's top-right; where nothing
-          # is open any more or the window has no room it is killed, so its program ends with it
-  local pw ph pl pt win side c
-  read -r pw ph pl pt win side < <(tmux display -p -t "$1" \
-    '#{pane_width} #{pane_height} #{pane_left} #{pane_top} #{window_width} #{@sidebar_width}')
+fit() {   # the corner pane $1 to the size its block needs, in its window's top-right; $2… are FITF's
+          # numbers where the caller has them. Where nothing is open any more or the window has no
+          # room it is killed, so its program ends with it
+  local pw=$2 ph=$3 pl=$4 pt=$5 win=$6 side=$7 at=$8 c
+  [[ -n $win ]] || read -r pw ph pl pt win side at < <(tmux display -p -t "$1" "$FITF")
   [[ -n $win ]] || return 1
+  [[ $side == - ]] && side=                        # a tab without a sidebar yet (PICK's placeholder)
   c=$(cap "$win" "$side")
   if (( c < MIN )) || ! block "$c"; then tmux kill-pane -t "$1" 2>/dev/null; return 1; fi
   if (( pw != WIDE || ph != ${#LINES[@]} )); then   # a resize moves it: its place is checked after
-    tmux resize-pane -t "$1" -x "$WIDE" -y "${#LINES[@]}"; pl=
+    tmux resize-pane -t "$1" -x "$WIDE" -y "${#LINES[@]}" 2>/dev/null; pl=
   fi
-  [[ $pl == $((win - WIDE)) && $pt == 0 ]] || tmux move-pane -t "$1" -P top-right
+  [[ $pl == $((win - WIDE)) && $pt == 0 ]] || tmux move-pane -t "$1" -P top-right 2>/dev/null
+  # what it is fitted to now, so a tab switch, a swap of the reader bar or any other layout change
+  # that leaves both widths alone costs the hooks a format and nothing else
+  [[ $at == "$win-$side" ]] || tmux set -w -t "$1" @corner_at "$win-$side" 2>/dev/null
 }
 
 draw() {   # LINES into the pane the program runs in, no cursor and nothing under them

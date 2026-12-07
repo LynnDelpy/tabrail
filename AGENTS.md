@@ -33,10 +33,12 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - tmux options the sidebar uses: pane `@sidebar` (this pane is a sidebar), `@reader` and `@reader_big`
   (the reader pane and whether it is grown; never `@sidebar`), `@corner` (a todo corner's floating
   pane, `tabrail-corner`; never `@sidebar`), window
-  `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
+  `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
+  its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
   `@tabrail_reader_started`, `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
-  (prefix t hid the corners). The buffer
+  (prefix t hid the corners) and `@corner_on` (a corner belongs in every tab: what the resize and
+  layout hooks check, with `@corner_at`, before they spawn anything). The buffer
   `sidebar-refresh` is the "redraw now" signal. Keep these names: running sidebars find each other
   by them.
 

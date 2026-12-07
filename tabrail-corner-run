@@ -1,0 +1,50 @@
+# shellcheck shell=bash
+# What keeps a corner current, sourced by tabrail-corner (D, RUN, FILE, ITEMS, items, tick's fd 8):
+# the program a corner pane runs, and the one watcher a tmux server has while no corner pane is left
+# to see a change. Neither makes a tmux call or forks while nothing changes: each waits a second on a
+# fifo nobody writes to and compares the list with a stamp file (bash -nt, no fork either). The stamp
+# says whether the list was there, so a list removed under a corner reads as the empty list it is.
+
+file() {   # FILE: the list, as tabrail-todo resolves it
+  FILE=$(tmux show -gv @tabrail_todo 2>/dev/null); FILE=${FILE/#\~/$HOME}
+  FILE=${FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/tabrail/todo}
+}
+# the change to wait for: the list written since the stamp, or gone while the stamp says it was there
+changed() { [[ $FILE -nt $seen ]] || [[ ! -e $FILE && -s $seen ]]; }
+stamp() { mkdir -p "$RUN" 2>/dev/null; { [[ -e $FILE ]] && echo 1 || :; } > "$seen" 2>/dev/null; }
+# fd 8 on a fifo nobody writes to: read -t 1 waits a second there without a fork
+tick() { local f=$RUN/$$.tick
+  mkdir -p "$RUN" && rm -f "$f" && mkfifo -m 600 "$f" && exec 8<>"$f" && rm -f "$f"; }
+
+run() {   # the corner pane's program. Restored tiled by resurrect, it closes its pane instead
+  local p=$TMUX_PANE pid float seen again=1
+  [[ -n $p ]] || return                    # no pane of our own: never touch the one in front of us
+  read -r pid float < <(tmux display -p -t "$p" '#{pid} #{pane_floating_flag}')
+  [[ $float == 0 ]] && { tmux kill-pane -t "$p" 2>/dev/null; return; }   # restored into the layout
+  [[ $float == 1 ]] || return              # no answer at all: leave every pane alone
+  tmux set -p -t "$p" @corner 1 2>/dev/null
+  tick || return
+  file; seen=$RUN/$pid-$p.seen
+  trap 'again=1' WINCH                     # its pane resized: the block is cut to the new width
+  while :; do
+    if [[ -n $again ]] || changed; then
+      again=; stamp || return              # stamped first: a write during the draw is seen next tick
+      items && { fit "$p" && draw || return; }   # unreadable: the block it has stays until it is back
+    fi
+    read -t 1 -u 8 _
+  done
+}
+
+watch() {   # one per tmux server: it brings the corners back once the list stops being empty
+  local pid seen
+  pid=$(tmux display -p '#{pid}')          # the server it belongs to: a socket file outlives it
+  [[ -n $pid ]] && mkdir -p "$RUN" && exec 7>>"$RUN/$pid-watch.lock" || return
+  flock -n 7 || return                     # one per server, gone within a second of the server
+  file; tick || return
+  seen=$RUN/$pid-watch.seen; stamp || return
+  while [[ -d /proc/$pid ]]; do
+    read -t 1 -u 8 _
+    [[ -d /proc/$pid ]] && changed && { stamp || return; ensure; }   # gone meanwhile: no stamp left
+  done
+}
+watcher() { "$0" watch </dev/null >/dev/null 2>&1 6>&- 7>&- 8>&- 9>&- & }   # no lock of our caller's

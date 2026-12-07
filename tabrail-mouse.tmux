@@ -32,13 +32,14 @@ source-file -F "#{@tabrail_dir}/tabrail-mouse-mod.tmux"  # the same keys with sh
 bind -n MouseDown1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { if -F -t = "#{@corner}" "$OFF" "$OFF ; select-pane -t = ; send-keys -M -t =" }
 bind -n SecondClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; send-keys -M -t ="
 # the third press: tmux's own TripleClick1Pane copies the line, which a sidebar has no use for
-bind -n TripleClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { run -C "#{@tabrail_no}" ; select-pane -t = ; if -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -H ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel } }
+bind -n TripleClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { if -F -t = "#{@corner}" { run -C "#{@tabrail_no}" } { run -C "#{@tabrail_no}" ; select-pane -t = ; if -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -H ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel } } }
 bind -n MouseUp1Pane if -F -t = "#{@sidebar}" "send-keys -M -t = ; $NO" { if -F "#{@sidebar_drag}" "$OUT" "send-keys -M -t =" }
 bind -n MouseDragEnd1Pane if -F -t = "#{@sidebar}" "send-keys -M -t = ; $NO" { if -F "#{@sidebar_drag}" "$OUT" "send-keys -M -t =" }
 # A drag in the reader bar copies as in any pane (copy mode), unless its program takes drags itself:
 # tabrail-chat asks only for presses (the wheel, its buttons), so tmux would drop its drags
 bind -n MouseDrag1Pane if -F -t = "#{&&:#{@sidebar_drag},#{!:#{@sidebar}}}" "$OUT" { if -F -t = "#{||:#{pane_in_mode},#{?#{@reader},#{||:#{mouse_button_flag},#{mouse_all_flag}},#{mouse_any_flag}}}" "send-keys -M -t =" "copy-mode -M -t =" }
-bind -T copy-mode-vi MouseDown1Pane "$OFF ; select-pane" ; bind -T copy-mode MouseDown1Pane "$OFF ; select-pane"
+%hidden SEL="$OFF ; if -F -t = '#{!:#{@corner}}' 'select-pane -t ='"   # -t =: the pane under the mouse
+bind -T copy-mode-vi MouseDown1Pane "$SEL" ; bind -T copy-mode MouseDown1Pane "$SEL"
 bind -T copy-mode-vi MouseDragEnd1Pane if -F "#{@sidebar_drag}" "$OUT" "send-keys -X copy-pipe-and-cancel"
 bind -T copy-mode MouseDragEnd1Pane if -F "#{@sidebar_drag}" "$OUT" "send-keys -X copy-pipe-and-cancel"
 bind -n MouseDown1Border "$OFF ; select-pane -t =" ; bind -n MouseDrag1Border if -F "#{@sidebar_drag}" "$OUT" "resize-pane -M"

@@ -1,0 +1,36 @@
+# shellcheck shell=bash
+# The corner's size and place, sourced by tabrail-corner-test (its servers, helpers and $small): above
+# a zoomed pane after a restart, a third session resized 160 -> 100 -> 60 -> 41 -> 160 columns with the
+# block it cuts to at 33 and at 20, a corner's program restored into a tiled pane, and a tab left with
+# only its sidebar, its slot and its corner.
+
+t run-shell "$R/tabrail-tmux restart"; settle 2
+z=$(own main:1); t resize-pane -Z -t "$z"; settle 1
+check "tabrail-tmux restart, then a zoomed pane: a corner in every tab, still above it on the screen" \
+  '[[ $(cnt) == 5 && $(t display -p -t main:1 "#{window_zoomed_flag}") == 1 &&
+     $(o capture-pane -p -t o) == *"+4 more"* ]]'
+t resize-pane -Z -t "$z"; settle 0.5
+t new-session -d -s res -x 160 -y 46 -c "$T/work"; settle 2.5
+w=$(t display -p -t res:1 '#{window_id}')
+check "a third session: its tab has a corner of its own" '[[ $(cnr res:1 "#{pane_width}") == 35 ]]'
+t resize-window -t "$w" -x 100 -y 46; settle 1.5
+cut33=$({ row "! token expires" infra 33; row "  groups.conf uncommit…" vmConfig 33
+  row "  rename group" tabrail 33; echo "  +4 more"; })
+check "that tab resized 160 -> 100 columns: a third of it at the new top-right, the text cut to fit" \
+  '[[ $(cnr res:1 "#{pane_width} #{pane_left},#{pane_top}") == "33 67,0" && $(blk res:1) == "$cut33" ]]'
+t resize-window -t "$w" -x 60 -y 46; settle 1.5
+cut20=$({ row "! token expi…" infra 20; row "  groups.…" vmConfig 20
+  row "  rename g…" tabrail 20; echo "  +4 more"; })
+check "60 columns: it shrinks to a third, never over the sidebar, every text cut before its tag" \
+  '[[ $(cnr res:1 "#{pane_width} #{pane_left}") == "20 40" && $(blk res:1) == "$cut20" ]]'
+t resize-window -t "$w" -x 41 -y 46; settle 1.5
+check "41 columns: no room for one, so none over the sidebar" '[[ -z $(cnr res:1) ]]'
+t resize-window -t "$w" -x 160 -y 46; settle 2
+check "160 columns again: a corner there again" '[[ $(cnr res:1 "#{pane_width}") == 35 ]]'
+
+p=$(t list-panes -t res:1 | wc -l)
+t split-window -d -t "$(own res:1)" -c "$T/work" "$R/tabrail-corner run"; settle
+check "a corner's program in a tiled pane (resurrect restored it so): it closes that pane" \
+  '[[ $(t list-panes -t res:1 | wc -l) == "$p" && -n $(cnr res:1) ]]'
+n=$(tabs); t kill-pane -t "$(own main:4)"; settle 2
+check "a tab left with its sidebar, its slot and its corner: it closes as before" '[[ $(tabs) == $((n - 1)) ]]'

@@ -333,6 +333,15 @@ resurrect saves a floating pane like any other and restores it tiled; with that 
 pane runs the corner's program again, which closes a pane that is not floating, and
 `tabrail-tmux ensure` makes the corners over once the restore is done.
 
+What resurrect does not save is a user option, so a tab's group (`@group`) would die with the server:
+after a restart every tab that a folder in the groups file does not name would come back in Default,
+the hand-sorted ones all of them. `tabrail-groups-keep` keeps them in
+`$XDG_STATE_HOME/tabrail/groups`, written on every save resurrect makes and read back when its restore
+is done, before `tabrail-tmux ensure` gives the tabs still without a group the one of their folder.
+tabrail.tmux sets the two hooks it needs, `@resurrect-hook-post-save-all` and
+`@resurrect-hook-post-restore-all`, unless they already hold a command of yours — then call
+`tabrail-groups-keep save` and `load` from it yourself.
+
 ## Files
 
 | File | Job |
@@ -351,6 +360,7 @@ pane runs the corner's program again, which closes a pane that is not floating, 
 | `tabrail-move-test` | The reader bar's move in tmux calls, counted by a logging `tmux` first in PATH: a tab switch at most 4, `fit` with the bar or slot in place 1; a slot out of place and a zoomed tab without a slot switched to, on throwaway tmux servers |
 | `tabrail-chat-test`, `tabrail-chat-session-test` | `tabrail-chat`'s tests on a throwaway tmux server: what it shows and its keys; its claude's options, restarts and the way out |
 | `tabrail-bar-test` | The reader bar sized by `tabrail-chat` in it (its height, buttons, away, tab switch, zoom), against the fake claude on throwaway tmux servers |
+| `tabrail-groups-keep-test` | `tabrail-groups-keep` on a throwaway tmux server, state in a temp `XDG_STATE_HOME`: what save writes and leaves out, load back onto a tab without a group, a group a tab has kept, a window that is gone, a garbled line, no file, usage |
 | `tabrail-timer-test` | The group timers in the sidebar on throwaway tmux servers, state in a temp `XDG_STATE_HOME`: the menu's items (Default's, none for a name with quotes), start, stop, resume and reset by right-click, the time's colour, two groups, a second session, rename, folded, kill-server, a narrow sidebar, a garbled file, a group's last tab closed |
 | `tabrail-colour-test` | A group's colour on throwaway tmux servers, the groups file a symlink to a temp copy: Colour… in the menus (none for Default or a name `clean()` changes), New group…'s palette tint (the first unused, in any case; Mustard once the old 25 are), the picker's swatches, current mark and search on colour names only, the pick in column 2 alone (link and mode kept), every sidebar, Esc, a hand-written tint, the group renamed meanwhile, the same tint again, a 50x20 client |
 | `tabrail-timer-click-test` | A click on a group's time on throwaway tmux servers, real SGR presses: stop and resume (both sessions, fold state kept, folded too); beside it, the name, off the time, no time, a drag from it and a tab row as before; a nested header's time after its guide |
@@ -370,6 +380,7 @@ pane runs the corner's program again, which closes a pane that is not floating, 
 | `tabrail-test-lib` | What the tests share: the throwaway servers, clicks, checks, slots and their processes, a tab's own panes (sidebar, reader, slot and corner skipped) |
 | `tabrail-act` | What the menus do outside the groups file: new tab, duplicate, fold (the groups file: tabrail-groups) |
 | `tabrail-groups`, `tabrail-groups-new`, `tabrail-groups-move` | The groups file: its tree (`tree`: depth, name and icon per group, the pickers showing depth and name; `folder`: where a group's new tab opens, its first folder, else the first of its nearest ancestor that has folders) and its writers, for the menus and group drags: rename group (only the name: indent and spacing kept), new group, move group, nest, place; rename and move write through a symlink, keep the mode and rename into place; `-new` (sourced): new group, at the end or with a parent as its subgroup after the parent's subtree (written as rename and move are, if exactly that line was added); `-move` (sourced): `move-group` (a group's tree next to a sibling's: above it or below its tree), `nest` (a group's tree after another's, one level deeper; no parent: top-level after the last group line) and `place` (a group's tree into a parent or top level, right before a group line of that parent or last in it: where a drag's ghost stood), only the moved group lines re-indented, 2 spaces per level, written if the lines but for leading whitespace stayed the same |
+| `tabrail-groups-keep` | Every tab's group across a tmux server restart: `save` writes session, window index and group per tab that has one (Default and the tabs without one left out, renamed into place), `load` gives every tab without a group the one the file holds for its session and index, so a restore's folder groups and later hand moves stay. resurrect saves no user options; tabrail.tmux hands it to its post-save-all and post-restore-all hooks, a hook set by hand kept |
 | `tabrail-timer` | The group timers' state file, its only writer: start, stop, toggle, reset, rename (under flock, renamed into place) |
 | `tabrail-todo`, `tabrail-todo-add`, `tabrail-todo-item` | The todo list's file (`@tabrail_todo`, else `~/.local/state/tabrail/todo`), its only writer: the paths, the line form, the lock and the write beside the file (mode kept, renamed into place through a symlink); `-add` (sourced): a new item with its tag and origin, the duplicate and the 3-per-session cap; `-item` (sourced): `list` (high first, then oldest first), `show` (an item's origin, time and detail, for the grown corner), `level`, `edit`, `done` (into the `.done` file with the time it was done) and `delete`, each on the item an id or a hand-written line's whole text names |
 | `tabrail-move`, `tabrail-pick` | Move a tab to a group in a picker (the tree, indented); the picker (Claude Code's option-list style, fzf), or a name field with `-q` |

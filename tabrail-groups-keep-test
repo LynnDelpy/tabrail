@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Tests for tabrail-groups-keep on a throwaway tmux server (never the user's), state in a temp
+# XDG_STATE_HOME: save writes one line per tab that has a group, without the ones that have none or
+# sit in Default; load puts them back, keeps a group a tab already has, skips a line whose window is
+# gone and one that is garbled, and says nothing with no file at all; usage. The hooks that call it:
+# tabrail-tmux-test. One line per check, exits 1 if one failed.
+R=$(dirname "$(readlink -f "$0")")
+T=$(mktemp -d)
+S=tabrail-keep-$$
+trap 'tmux -L "$S" kill-server 2>/dev/null; rm -rf "$T"' EXIT
+export XDG_STATE_HOME=$T/state
+unset TMUX_PANE
+F=$T/state/tabrail/groups fails=0
+check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
+t() { tmux -L "$S" "$@"; }
+keep() { t run-shell "XDG_STATE_HOME=$XDG_STATE_HOME $R/tabrail-groups-keep $1"; sleep 0.6; }
+group() { t show -wv -t "$1" @group 2>/dev/null; }
+put() { mkdir -p "${F%/*}"; printf '%s\n' "$@" > "$F"; }
+
+t -f /dev/null new -d -s work
+t new-window -d -t work
+t new-window -d -t work
+idx=($(t list-windows -t work -F '#{window_index}'))
+t set -w -t "work:${idx[0]}" @group Kunden
+t set -w -t "work:${idx[1]}" @group St.Gallen
+t set -w -t "work:${idx[2]}" @group Default   # the group of a tab that has none: never written
+
+keep save
+check "save writes a line per group" "[[ \$(wc -l < $F) == 2 ]]"
+line="work	${idx[0]}	Kunden"
+check "save writes session, index, group" "grep -qxF \"\$line\" $F"
+check "save leaves Default out" "! grep -q Default $F"
+
+t set -wu -t "work:${idx[0]}" @group
+t set -w -t "work:${idx[1]}" @group Infra
+keep load
+check "load gives a tab its group back" "[[ \$(group work:${idx[0]}) == Kunden ]]"
+check "load keeps the group a tab has" "[[ \$(group work:${idx[1]}) == Infra ]]"
+
+t set -wu -t "work:${idx[0]}" @group
+put "work	${idx[0]}	Kunden" "work	99	Zug" "gone	1	Biel" "   " "work"
+keep load
+check "load skips a window that is gone" "[[ \$(group work:${idx[0]}) == Kunden ]]"
+check "load skips a garbled line" "! t list-windows -a -F '#{@group}' | grep -qE 'Zug|Biel'"
+
+rm -f "$F"
+t set -wu -t "work:${idx[0]}" @group
+keep load
+check "load without a file leaves the tabs alone" "[[ -z \$(group work:${idx[0]}) ]]"
+
+"$R/tabrail-groups-keep" >/dev/null 2>&1; e=$?
+check "usage exits 2" "[[ $e == 2 ]]"
+
+[[ $fails == 0 ]] || exit 1

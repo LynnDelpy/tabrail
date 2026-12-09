@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Every tab's group (its window option @group) across a tmux server restart: resurrect saves no user
+# options, so without this each tab comes back in Default and only the groups whose folders the groups
+# file names get theirs back (tabrail-tmux ensure). tabrail.tmux wires the two hooks resurrect calls;
+# also usable by hand:
+#   save   write the group of every tab that has one: session, window index, group, tab-separated
+#   load   give every tab without a group the one the file holds for its session and its index
+# The file: $XDG_STATE_HOME/tabrail/groups, else ~/.local/state/tabrail/groups, renamed into place.
+# Windows keep their index across a restore, so session name and index are the key; a tab that has a
+# group already keeps it, which leaves a restore's own folder groups and later hand moves alone.
+DIR=${XDG_STATE_HOME:-$HOME/.local/state}/tabrail
+FILE=$DIR/groups
+
+save() {
+  local tmp
+  mkdir -p "$DIR" || return 0
+  tmp=$FILE.new.$$
+  if tmux list-windows -a -F '#{session_name}	#{window_index}	#{@group}' 2>/dev/null |
+       awk -F'\t' 'NF == 3 && $3 != "" && $3 != "Default"' > "$tmp"
+  then mv "$tmp" "$FILE"
+  else rm -f "$tmp"; fi
+}
+
+load() {
+  local session index group
+  [[ -r $FILE ]] || return 0
+  while IFS=$'\t' read -r session index group; do
+    [[ -z $session || -z $index || -z $group ]] && continue
+    [[ -n $(tmux show -wv -t "$session:$index" @group 2>/dev/null) ]] && continue
+    tmux set -w -t "$session:$index" @group "$group" 2>/dev/null
+  done < "$FILE"
+  tmux set-buffer -b sidebar-refresh x 2>/dev/null   # see tabrail-tmux
+  true
+}
+
+case $1 in
+  save) save ;;
+  load) load ;;
+  *) echo "usage: tabrail-groups-keep save | load" >&2
+     exit 2 ;;
+esac

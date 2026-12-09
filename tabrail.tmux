@@ -103,4 +103,15 @@ bind & confirm-before -p "kill-window #W? (y/n)" {
   run-shell -b "#{@tabrail_dir}/tabrail-tmux close '#{window_id}'"
 }
 
+# Each tab's group across a restart (tabrail-groups-keep): resurrect saves no user options, so it
+# writes them on every save of its own and puts them back when its restore is done, before ensure
+# gives the tabs without one the group of their folder. A hook set by hand is left alone; the paths
+# go in expanded, as resurrect reads these options as plain shell commands.
+if -F "#{!:#{@resurrect-hook-post-save-all}}" {
+  set -gF @resurrect-hook-post-save-all "#{@tabrail_dir}/tabrail-groups-keep save"
+}
+if -F "#{!:#{@resurrect-hook-post-restore-all}}" {
+  set -gF @resurrect-hook-post-restore-all "#{@tabrail_dir}/tabrail-groups-keep load"
+}
+
 run-shell -b "#{@tabrail_dir}/tabrail-tmux ensure"

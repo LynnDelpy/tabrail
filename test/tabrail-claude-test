@@ -8,7 +8,7 @@
 # One line per check, exits 1 if one failed.
 L=claude
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
-export CLAUDE_CONFIG_DIR=$T/cc; mkdir -p "$T/cc/sessions"   # before serve: the sidebars inherit it
+mkdir -p "$CLAUDE_CONFIG_DIR/sessions"   # the lib points it at a temp dir; the sidebars inherit it
 sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
 echo 'set -g default-shell /bin/bash' >> "$T/conf"   # exec -a
 serve
@@ -37,7 +37,7 @@ check "a stand-in Claude tab, its own pane found, and a sidebar showing its row"
 state thinking 10; rm -f "$T/cc/sessions/1.json"; settle 2
 check "thinking with no record at all: the state the hook wrote" 'holds "…"'
 before=$(opts)
-rec idle 0; settle 2
+rec idle 0; settle 1   # 1 s, not 2: the guard is 3 s and a single-shot check must not race it
 check "an idle record of this very second: too fresh to trust, the turn still reads as streaming" \
   '[[ $(row) == *"…"* ]]'
 rec idle 5

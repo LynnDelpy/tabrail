@@ -28,11 +28,12 @@ pub fn enter() {
     write("\x1b[?1049h\x1b[?7l\x1b[?1000h\x1b[?1006h\x1b[?2004h\x1b[2J\x1b[H");
 }
 
-/// This pane keeps no tmux scrollback, as the sidebar's does (src/main.rs): with scroll-on-clear off
-/// neither the alternate screen `enter` turns on nor a repaint's ESC[2J (main.rs) moves a screen
-/// into the pane's history, and what was in the pane before this started (a resurrect restore
-/// writes its saved text back) goes once. The pane is found by this terminal, since the reader command unsets
-/// TMUX_PANE (tmux.rs); outside tmux nothing is asked, so no other server is reached.
+/// This pane keeps no tmux scrollback, as the sidebar's does (src/main.rs): with scroll-on-clear
+/// off neither the alternate screen `enter` turns on nor a repaint's ESC[2J (main.rs) moves a
+/// screen into the pane's history, and what was in the pane before this started (a resurrect
+/// restore writes its saved text back) goes once. The pane is found by this terminal, since the
+/// reader command unsets TMUX_PANE (tmux.rs); outside tmux nothing is asked, so no other
+/// server is reached.
 fn no_scrollback() {
     let link = std::fs::read_link("/proc/self/fd/0").ok();
     let tty = link.as_deref().and_then(|p| p.to_str());

@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Tests for tabrail-perf-test-mem, the memory fields of tabrail-perf-test, on a throwaway tmux server
+# (tabrail-test-lib) with the todo list in a temp file so every tab has a corner: bash -n over the
+# helper (a file only ever sourced, where no run of the test catches a quoting break), a pid gone
+# before the read counting 0 with nothing on stderr and no server at all, then the set pss counts (the
+# sidebar, reader, slot and corner panes with their children, plus tabrail outside them, and never a
+# tab's own shell nor this test's own child with the server in its TMUX), pss in MiB above 0, ctl
+# against the server's control clients, hist and rss numeric, mem's four fields and its grow=n/a when
+# an RSS read comes back empty, and memok taking a full line and failing one without ctl. One line per
+# check, exits 1 if one failed.
+L=pm
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+check "bash -n parses the helper, the one thing a run of the speed test cannot do" \
+  "bash -n '$R/tabrail-perf-test-mem'"
+source "$R/tabrail-perf-test-mem" || exit 1
+
+kids() { local p; while read -r p; do echo "$p"; pgrep -P "$p" | kids; done; }   # pids and their trees
+outside() {   # tabrail outside the panes: this server's corner watcher, by its name and its TMUX
+  local p
+  for p in $(pgrep -f 'tabrail-corner watch'); do
+    grep -qFa "TMUX=$(sock)," "/proc/$p/environ" 2>/dev/null && echo "$p"
+  done
+}
+want() {   # the set pset should hold, worked out otherwise: the pane marks, pgrep -P, that watcher
+  { t list-panes -a -f '#{@sidebar}#{@reader}#{@reader_slot}#{@corner}' -F '#{pane_pid}' | kids
+    outside; } | sort -u
+}
+
+# A pid gone between the list and the read, with no server and no tmux call: the live one alone counts
+sleep 300 & live=$!; settle 0.5
+dead=$(bash -c 'echo $$')
+two=$( ( pset() { printf '%s\n' "$dead" "$live"; }; pss ) 2>"$T/err" )
+one=$( ( pset() { echo "$live"; }; pss ) 2>>"$T/err" )
+check "a pid gone before the read counts 0, nothing on stderr, no server needed" \
+  '[[ ! -d /proc/$dead && $two == "$one" && $two != 0.0 && ! -s $T/err ]]'
+kill "$live"
+
+printf '%s\n' $'high\trenew the token\tinfra\t2026-12-01 09:00\tme\t\ta1' > "$T/todo"
+echo "set -g @tabrail_todo $T/todo" >> "$T/conf"
+serve; settle 3
+own1=$(t list-panes -t main:1 -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}' -F '#{pane_pid}')
+export TMUX=$(sock),$spid,0   # a child of ours now looks like a tabrail process outside the panes
+sleep 300 & ours=$!; settle 0.5
+want > "$T/want"; pset | sort -u > "$T/got"; p=$(pss) c=$(ctl)
+miss=$(comm -23 "$T/want" "$T/got")   # wanted and not counted: a dropped mark or filter
+extra=$(comm -13 "$T/want" "$T/got" | while read -r q; do [[ -d /proc/$q ]] && echo "$q"; done)
+
+check "three tabs, each with a sidebar, a corner and the reader or a slot, and one watcher" \
+  '[[ $(t list-panes -a -F "#{@sidebar}#{@corner}#{@reader}#{@reader_slot}" | grep -c 1) == 9 &&
+     $(outside | wc -l) == 1 && $(wc -l < "$T/want") -ge 12 ]]'
+check "pset holds the tabrail panes with their children and tabrail outside them, nothing else" \
+  '[[ -z $miss && -z $extra ]]'   # a fork of theirs gone again by now is in neither and counts 0
+check "a tab own shell, this test and its child are left out, TMUX or not" \
+  '[[ -n $own1 && $(grep -cx -e "$own1" -e "$$" -e "$ours" "$T/got") == 0 ]]'
+check "pss sums their PSS in MiB, above 0" '[[ $p =~ ^[0-9]+\.[0-9]$ && $p != 0.0 ]]'
+check "ctl counts the control clients of the server, not the terminal attached to it" \
+  '[[ $c == "$(t list-clients -F "#{client_flags}" | grep -c control-mode)" && $c -ge 1 ]]'
+check "hist sums the sidebars history lines, rss reads the server VmRSS" \
+  '[[ $(hist) =~ ^[0-9]+$ && $(rss) -gt 1000 ]]'
+kill "$ours"
+
+re='^hist=[0-9]+ grow=-?[0-9]+\.[0-9]+MiB pss=[0-9]+\.[0-9]+MiB ctl=[1-9][0-9]*$'
+check "mem prints the four fields, grow against the RSS it is given" '[[ $(mem "$(rss)") =~ $re ]]'
+check "grow is n/a while an RSS read comes back empty, as hook and rate are" \
+  '[[ $( (spid=$dead; mem 17000) ) == *"grow=n/a pss="* ]]'
+good="tabs=3 switch=8ms hook=n/a hist=743 grow=0.3MiB pss=7.7MiB ctl=3"
+check "memok takes a full line and fails one that lost its ctl" \
+  '[[ $(memok "$good") == ok* && $(memok "${good% ctl=3}") == FAIL* ]]'
+
+exit $((fails > 0))

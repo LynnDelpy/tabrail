@@ -345,3 +345,12 @@ status: open
 - source_spec: `_bmad-output/specs/spec-todo-list/stories/3-grow-the-corner-to-work-the-list.md`
   summary: A window under about 16 rows gives the grown corner fewer rows than the small one, and with the detail open the selected row itself can scroll out from under its own detail.
   evidence: Low and unreachable on a normal terminal. `bigblock` takes half the window's rows with a floor of 3, and there is no height check before drawing as there is for `MIN` columns. The scroll clamp keeps `at + dt*2` in view rather than `at`, so in a very short window the two detail rows win over the row they belong to.
+- source_spec: `_bmad-output/specs/spec-memory/stories/1-speed-test-measures-memory.md`
+  summary: hist counts sidebar panes only, so story 2's first AC does not observe the slots or tabrail-chat it also changes.
+  evidence: The field is frozen as "sum of history_size over sidebar panes" (story 1 Boundaries) and tabrail-perf-test-mem:9 filters on @sidebar. Story 2's slots have a second AC of their own, but in this test the reader pane runs tabrail-test-lib's 'cd / && exec sleep 99999', not tabrail-chat, so the chat's own history cannot be seen at all from hist.
+- source_spec: `_bmad-output/specs/spec-memory/stories/1-speed-test-measures-memory.md`
+  summary: The awk quoting pitfall added to AGENTS.md sits under "tmux pitfalls" though no tmux is in it.
+  evidence: AGENTS.md's pitfall list already carries non-tmux traps (LINES, pgrep -f, stty, send-keys -l), so the placement is consistent, but the transferable half ("a comment-only edit after a green run is never re-run") would be read sooner next to the build and test lines. Deferred because the fix edits an agent-context file.
+- source_spec: `_bmad-output/specs/spec-memory/stories/1-speed-test-measures-memory.md`
+  summary: Story 6's target of pss at most 30 MiB predates the todo corner and is unreachable as written.
+  evidence: The baseline measures pss=164.1MiB at 75 tabs, where cost-today.md's 55.5 MiB at 73 counted only sidebars and their control clients. The difference is the 75 `tabrail-corner run` shells spec-todo-list added after this spec was written, which story 1's frozen field definition counts ("its panes' processes and their children for sidebars, slots and the reader"). Story 6 removes 74 control clients, ~38 MiB of the total, so its AC cannot be met without a decision from the user on whether the corners belong in the figure.

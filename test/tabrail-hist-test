@@ -14,7 +14,9 @@ plant() {   # 3000 lines into the pane FILTER matches in every tab, as a restore
 }
 serve
 
-check "a fresh server: no sidebar, slot or reader pane holds any history" '[[ $(hsize) == 0 ]]'
+marked6='$(t list-panes -a -f "#{@sidebar}#{@reader}#{@reader_slot}" -F 1 | wc -l) == 6'
+check "a fresh server: 3 sidebars, the reader and 2 slots are there, and none holds history" \
+  "[[ $marked6 && \$(hsize) == 0 ]]"   # the count first: hsize sums nothing as 0
 check "scroll-on-clear off on the sidebar, slot and reader panes, never on a tab's own and never globally" \
   '[[ $(t show -gv scroll-on-clear) == on && -z $(t show -pv -t "$(own :1)" scroll-on-clear) &&
      $(t show -pv -t "$(side :1)" scroll-on-clear) == off &&
@@ -22,23 +24,28 @@ check "scroll-on-clear off on the sidebar, slot and reader panes, never on a tab
 for w in 2 3 1 2 3 1 2 3 1; do t select-window -t ":$w"; sleep 0.3; done
 settle 2
 check "nine tabs shown again, each sidebar repainted: still no history anywhere" '[[ $(hsize) == 0 ]]'
-o resize-window -t o -x 120 -y 30; settle 2
-check "the terminal resized to 120x30: no history, every sidebar drawn at its new height" \
-  '[[ $(hsize) == 0 && $(t capture-pane -p -t "$(side :1)" | grep -c .) -gt 0 ]]'
-o resize-window -t o -x 160 -y 46; settle 2
-check "and back to 160x46: no history" '[[ $(hsize) == 0 ]]'
+shrink() { o resize-window -t o -x "$1" -y "$2"; for w in 1 2 3; do t select-window -t ":$w"; settle 0.4; done; }
+shrink 120 30; settle 1   # every tab shown once: tmux resizes a tab when it is shown
+check "the terminal resized to 120x30: every tab took it, no history, every sidebar drawn again" \
+  '[[ $(t list-windows -F "#{window_width}x#{window_height}" | sort -u) == 120x30 && $(hsize) == 0 &&
+     $(t capture-pane -p -t "$(side :1)" | grep -c .) -gt 0 ]]'
+shrink 160 46; settle 1   # a grow takes rows back OUT of the history: this guards only against adding
+check "and back to 160x46: every tab took it, no history" \
+  '[[ $(t list-windows -F "#{window_width}x#{window_height}" | sort -u) == 160x46 && $(hsize) == 0 ]]'
 t select-pane -t "$(rd)"; size "$(rd)" up; size "$(rd)" up   # it only sizes while it has the keyboard
 check "the reader bar grown: neither it nor a sidebar holds history" \
   '[[ $(rd "#{pane_height}") -gt 4 && $(hsize) == 0 ]]'
-size "$(rd)" down; size "$(rd)" down; t last-pane -t :1; settle
+size "$(rd)" down; size "$(rd)" down
+t select-window -t :1; t select-pane -t "$(own :1)"; settle   # the keyboard off the bar, tab 1 shown
 check "the bar small again: no history" '[[ $(rd "#{pane_height}") == 4 && $(hsize) == 0 ]]'
 check "a resurrect save would take one screen at most from each of tabrail's panes" '[[ -z $(over) ]]'
 
 op=$(own :1); seq 3000 > "$(t display -p -t "$op" '#{pane_tty}')"; settle
 h=$(t display -p -t "$op" '#{history_size}')
 plant '#{@sidebar}'
-check "3000 lines written into every sidebar and into tab 1's own pane: history there now" \
-  '[[ $(hsize "#{@sidebar}") -gt 0 && $h -gt 0 ]]'
+check "3000 lines written into every sidebar and into tab 1's own pane: history in each of them" \
+  '[[ $(t list-panes -a -f "#{@sidebar}" -F "#{history_size}" | grep -cv "^0$") == 3 && $h -gt 0 ]]'
+check "and a resurrect save would now take more than a screen from them" '[[ -n $(over) ]]'
 t run-shell "$R/tabrail-tmux restart"; settle 3
 check "tabrail-tmux restart over sidebars holding history: none left, the one shown drawn again" \
   '[[ $(hsize "#{@sidebar}") == 0 && $(t capture-pane -p -t "$(side :1)" | grep -c .) -gt 0 ]]'

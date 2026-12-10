@@ -5,10 +5,12 @@
 # with HELPERS_ONLY=1 set first, no servers are made. Needs target/release/tabrail-chat.
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 E=$'\e' C=main
-chat() {   # the pane's chat started again with these options (claude: $CHAT_CLAUDE, else the fake)
+chat() {   # the pane's chat started again with these options (claude: $CHAT_CLAUDE, else the fake;
+           # its idle limit $CHAT_IDLE seconds, else the 600 it would use anyway)
   rm -f "$T/go"   # the shell's stty after it ends: $T/stty
   t respawn-pane -k -t main -c "$T/work" -e "TABRAIL_CHAT_CLAUDE=${CHAT_CLAUDE-$D/tabrail-chat-fake}" \
-    -e "TABRAIL_CHAT_FAKE_LOG=$T" "$R/target/release/tabrail-chat $*; stty -a > $T/stty; exec sleep 99"
+    -e "TABRAIL_CHAT_FAKE_LOG=$T" -e "TABRAIL_CHAT_IDLE=${CHAT_IDLE-600}" \
+    "$R/target/release/tabrail-chat $*; stty -a > $T/stty; exec sleep 99"
   settle 1
 }
 row() { t capture-pane -p -t "$C" | sed -n "$1p"; }

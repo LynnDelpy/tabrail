@@ -4,10 +4,12 @@
 mod bar;
 mod chat;
 mod claude;
+mod idle;
 mod input;
 mod json;
 mod keys;
 mod mouse;
+mod opts;
 mod session;
 mod stream;
 mod term;

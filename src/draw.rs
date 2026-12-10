@@ -44,7 +44,9 @@ pub struct Screen {
 }
 
 /// What to write to turn `shown` into `lines`: only the lines that differ, so a menu tmux shows
-/// over the sidebar is not painted over by lines that stayed the same.
+/// over the sidebar is not painted over by lines that stayed the same. The cursor is left at home
+/// after a write: a pane that loses rows then takes the ones below the cursor away instead of
+/// moving them into the history the sidebar's pane keeps empty (src/main.rs).
 pub fn changes(shown: &mut Vec<String>, lines: Vec<String>) -> String {
     let mut text = String::new();
     if shown.len() != lines.len() {
@@ -57,6 +59,7 @@ pub fn changes(shown: &mut Vec<String>, lines: Vec<String>) -> String {
         }
     }
     *shown = lines;
+    if !text.is_empty() { text.push_str("\x1b[H"); }
     text
 }
 

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Tests that tabrail's panes keep no tmux scrollback (spec-memory CAP-1) on throwaway tmux servers
+# (tabrail-test-lib): the sidebars, the slots and the reader pane after their tabs are shown again,
+# after the terminal is resized and after the reader bar is grown and made small, what a resurrect
+# save would take from each of them (one screen at most), and text in a pane before tabrail starts
+# (what a restore writes back, and an older sidebar's own history) dropped by tabrail-tmux restart
+# with the tabs' own panes left alone. One line per check, exits 1 if one fails.
+L=hist
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+plant() {   # 3000 lines into the pane FILTER matches in every tab, as a restore writes saved text
+  local p
+  for p in $(t list-panes -a -f "$1" -F '#{pane_tty}'); do seq 3000 > "$p"; done
+  settle
+}
+serve
+
+check "a fresh server: no sidebar, slot or reader pane holds any history" '[[ $(hsize) == 0 ]]'
+check "scroll-on-clear off on the sidebar, slot and reader panes, never on a tab's own and never globally" \
+  '[[ $(t show -gv scroll-on-clear) == on && -z $(t show -pv -t "$(own :1)" scroll-on-clear) &&
+     $(t show -pv -t "$(side :1)" scroll-on-clear) == off &&
+     $(t show -pv -t "$(rd)" scroll-on-clear) == off && $(t show -pv -t "$(slot :2)" scroll-on-clear) == off ]]'
+for w in 2 3 1 2 3 1 2 3 1; do t select-window -t ":$w"; sleep 0.3; done
+settle 2
+check "nine tabs shown again, each sidebar repainted: still no history anywhere" '[[ $(hsize) == 0 ]]'
+o resize-window -t o -x 120 -y 30; settle 2
+check "the terminal resized to 120x30: no history, every sidebar drawn at its new height" \
+  '[[ $(hsize) == 0 && $(t capture-pane -p -t "$(side :1)" | grep -c .) -gt 0 ]]'
+o resize-window -t o -x 160 -y 46; settle 2
+check "and back to 160x46: no history" '[[ $(hsize) == 0 ]]'
+t select-pane -t "$(rd)"; size "$(rd)" up; size "$(rd)" up   # it only sizes while it has the keyboard
+check "the reader bar grown: neither it nor a sidebar holds history" \
+  '[[ $(rd "#{pane_height}") -gt 4 && $(hsize) == 0 ]]'
+size "$(rd)" down; size "$(rd)" down; t last-pane -t :1; settle
+check "the bar small again: no history" '[[ $(rd "#{pane_height}") == 4 && $(hsize) == 0 ]]'
+check "a resurrect save would take one screen at most from each of tabrail's panes" '[[ -z $(over) ]]'
+
+op=$(own :1); seq 3000 > "$(t display -p -t "$op" '#{pane_tty}')"; settle
+h=$(t display -p -t "$op" '#{history_size}')
+plant '#{@sidebar}'
+check "3000 lines written into every sidebar and into tab 1's own pane: history there now" \
+  '[[ $(hsize "#{@sidebar}") -gt 0 && $h -gt 0 ]]'
+t run-shell "$R/tabrail-tmux restart"; settle 3
+check "tabrail-tmux restart over sidebars holding history: none left, the one shown drawn again" \
+  '[[ $(hsize "#{@sidebar}") == 0 && $(t capture-pane -p -t "$(side :1)" | grep -c .) -gt 0 ]]'
+check "only their own panes: tab 1's own pane keeps its lines" \
+  '[[ $(t display -p -t "$op" "#{history_size}") == "$h" ]]'
+exit $((fails > 0))

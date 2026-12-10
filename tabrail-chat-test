@@ -67,4 +67,9 @@ o resize-window -t o -x 160 -y 30; settle 1
 check "resize 120x4 to 160x30: rewrapped at 160, 29 conversation rows" \
   '[[ $(t display -p -t main "#{pane_width}x#{pane_height}") == 160x30 && $(row 1) == m13 && $(row 28) == m40 &&
      $(row 29) == "$(words 1 37)" && $(row 30) == "❯ type to ask" ]]'
+check "the pane keeps no tmux scrollback: scroll-on-clear off and no history after the answers and the resize" \
+  '[[ $(t display -p -t "$C" "#{history_size}") == 0 && $(t show -pv -t "$C" scroll-on-clear) == off ]]'
+seq 3000 > "$(t display -p -t "$C" '#{pane_tty}')"; settle 0.5; chat --model m
+check "3000 lines in the pane when it starts, as a resurrect restore leaves: gone once it draws" \
+  '[[ $(t display -p -t "$C" "#{history_size}") == 0 && $(row 30) == "❯ type to ask" ]]'
 exit $((fails > 0))

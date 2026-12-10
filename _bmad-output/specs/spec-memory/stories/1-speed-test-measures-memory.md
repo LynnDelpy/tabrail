@@ -2,7 +2,7 @@
 title: 'Speed test measures memory'
 type: 'chore'
 created: '2026-12-07'
-status: 'done'
+status: 'in-progress'
 baseline_commit: 'c9bb1d7b21963990218e6c762a6a2b0cd41f1bfb'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -18,12 +18,12 @@ context:
 
 **Problem:** `tabrail-perf-test` measures time and CPU only, so none of this spec's memory work can be shown before and after, and it has only run at 5 and 50 tabs while the user runs 73 (SPEC CAP-7).
 
-**Approach:** Per tab count, after the switch passes, the same line also prints the sidebars' history lines, the inner server's RSS growth over the passes, the PSS of everything tabrail runs for that server, and its control-mode clients. Record the baseline at 5 and 75 tabs before any other story of this spec lands.
+**Approach:** Per tab count, after the switch passes, the same line also prints the sidebars' history lines, the inner server's RSS growth over the passes, the PSS of everything tabrail runs for that server apart from the todo corners, its control-mode clients, and the corners' PSS on its own. Record the baseline at 5 and 75 tabs before any other story of this spec lands.
 
 ## Boundaries & Constraints
 
 **Always:**
-- The existing fields keep their names, order and meaning; the new ones come after them: `hist=<lines>` (sum of `history_size` over sidebar panes), `grow=<MiB>` (server VmRSS after both passes minus before the first), `pss=<MiB>` (PSS from `/proc/PID/smaps_rollup` of every process tabrail runs for the inner server: its panes' processes and their children for sidebars, slots and the reader, and any tabrail process outside panes, such as a shared connection later), `ctl=<n>` (control-mode clients of the inner server).
+- The existing fields keep their names, order and meaning; the new ones come after them: `hist=<lines>` (sum of `history_size` over sidebar panes), `grow=<MiB>` (server VmRSS after both passes minus before the first), `pss=<MiB>` (PSS from `/proc/PID/smaps_rollup` of every process tabrail runs for the inner server except the todo corners: its panes' processes and their children for sidebars, slots and the reader, and any tabrail process outside panes, such as a shared connection later), `ctl=<n>` (control-mode clients of the inner server), `corner=<MiB>` (PSS of the corner processes of that server: its `@corner` panes' processes and their children, and any `tabrail-corner` process outside panes, such as the watcher).
 - Only the throwaway servers' processes count, never the user's (`tabrail-pt`, `$T`).
 - Leaves no server, process or file behind; Ctrl-C and TERM as today.
 
@@ -33,7 +33,7 @@ context:
 
 | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----------|--------------|---------------------------|----------------|
-| Today's code | `tabrail-perf-test 5 75` | `hist` above 0, `ctl` equal to the tab count, `pss` in MiB | N/A |
+| Today's code | `tabrail-perf-test 5 75` | `hist` above 0, `ctl` equal to the tab count, `pss` and `corner` in MiB, each above 0 and disjoint | N/A |
 | No hook | `HOOK=/nonexistent` | memory fields still printed | N/A |
 | A process gone between list and read | sidebar exits mid-read | it counts 0 | no error output |
 
@@ -49,12 +49,12 @@ context:
 
 **Execution:**
 - [x] new sourced helper next to `tabrail-perf-test` (e.g. `tabrail-perf-test-mem`) -- `hist`, `rss`, `pss`, `ctl` functions -- keeps the test under 100 lines.
-- [x] `tabrail-perf-test` -- RSS before the first pass, the four fields appended to the line; header comment lists them.
+- [x] `tabrail-perf-test` -- RSS before the first pass, the five fields appended to the line; header comment lists them.
 - [x] `README.md` -- Files table row; the Fast bullet's numbers stay until stories change them.
 - [x] this story's Implementation Notes -- baseline of `tabrail-perf-test 5 75` on c9bb1d7 before anything else.
 
 **Acceptance Criteria:**
-- Given main at c9bb1d7, when `tabrail-perf-test 5 75` runs, then it exits 0 with two lines carrying all old fields plus `hist`, `grow`, `pss`, `ctl`, and `tmux -L tabrail-pt ls` fails afterwards.
+- Given main at c9bb1d7, when `tabrail-perf-test 5 75` runs, then it exits 0 with two lines carrying all old fields plus `hist`, `grow`, `pss`, `ctl`, `corner`, and `tmux -L tabrail-pt ls` fails afterwards.
 - Given the 75-tab line, then `ctl=75` and `hist` is above 0 (today's sidebars clear into history).
 
 ## Design Notes
@@ -113,17 +113,25 @@ tabs=75 switch=30ms max=46ms switch@hooks=25ms hooks=9.8/s reader=120ms idle=0.6
   2.2 MiB over the two passes at 75 tabs. The second pass runs only while `HOOK` is executable, so
   with no hook `grow` and `hist` span the one pass a count then makes, and such a line is not
   comparable with a full run's.
-- `pss` sums `Pss:` from `/proc/PID/smaps_rollup` over the descendants of the sidebar, reader, slot
-  and corner panes' pids plus the descendants of every other process whose `TMUX` names that socket
-  *and* that server pid (`-L tabrail-pt` is reused by every tab count, so the pid keeps a leftover of
-  the count before out; the corner watcher carries session `-1` there but the same pid, so it stays
-  in), the tabs' own panes' descendants and the test's own (`$$`, which its hook calls hang under)
-  marked out first.
-  Checked by dumping the counted set at 3 tabs: 3 sidebars, their 3 `tmux -C attach-session`,
-  3 `tabrail-corner run`, 1 `tabrail-corner watch` (today's only tabrail process outside a pane, and
-  what the field's "shared connection later" is for), 2 slots with their `tabrail-slot` sleeps and the
-  reader's `sleep 99999`; the 3 tabs' own zsh and the test's own processes excluded.
+- `pss` and `corner` sum `Pss:` from `/proc/PID/smaps_rollup` over one walk of `/proc`, split by
+  `pset`: the tabs' own panes' descendants and the test's own (`$$`, which its hook calls hang under)
+  are marked out first, then the `@corner` panes' descendants, then the sidebar, reader and slot
+  panes' descendants and every other process whose `TMUX` names that socket *and* that server pid
+  (`-L tabrail-pt` is reused by every tab count, so the pid keeps a leftover of the count before out;
+  the corner watcher carries session `-1` there but the same pid, so it stays in). Of those outside
+  the panes, the ones whose command line names `tabrail-corner` go to `corner`, the rest to `pss`:
+  a pane is told by its mark, never by a name, so dropping `@corner` from either filter moves the
+  corners into `pss` instead of hiding them. The two sets are disjoint and their union is what the
+  single field counted: at 3 tabs `pss=3.7MiB` and `corner=4.0MiB` against the one `pss=7.7MiB` of
+  the run before the amendment.
+  Checked by dumping the counted set at 3 tabs: in `pss` 3 sidebars, their 3 `tmux -C attach-session`,
+  2 slots with their `tabrail-slot` sleeps and the reader's `sleep 99999`; in `corner` 3
+  `tabrail-corner run` and 1 `tabrail-corner watch` (today's only tabrail process outside a pane);
+  the 3 tabs' own zsh and the test's own processes in neither.
 - `ctl` counts `#{client_control_mode}` over `list-clients`, so the outer server's attach is not in it.
+- The baseline block above was measured before the user's amendment, when one `pss` held both sets:
+  its `pss=164.1MiB` at 75 tabs is today's `pss` plus `corner`. The amended fields' own baseline is
+  the coordinator's to record.
 - The reader `pss` counts here is the lib's `cd / && exec sleep 99999`, not the live reader's
   `claude -p`, which cost-today.md puts at 141 MiB on its own: `pss` is what tabrail's own processes
   cost on a throwaway server, not the live footprint, and CAP-3's saving will not show in it.
@@ -133,16 +141,36 @@ tabs=75 switch=30ms max=46ms switch@hooks=25ms hooks=9.8/s reader=120ms idle=0.6
 - Verification: the run above; `SETTLE=5 IDLE=2 HOOK=/nonexistent ./tabrail-perf-test 3` gives
   `tabs=3 ... hook=n/a hist=743 grow=0.3MiB pss=7.7MiB ctl=3` and its `ok` line, exit 0, nothing on
   stderr, no server left, and `3 4` in one run gives a line and an `ok` per count. The committed
-  `tabrail-perf-test-mem-test` (11 checks, exit 0) holds the matrix's third row (a pid gone before
-  the read counts 0, nothing on stderr, no server needed) and the counted set itself: dropping
-  `#{@corner}` from the two filters, dropping `closure(held, 1)` or dropping `closure(theirs, 0)`
-  each make it FAIL, which no run of the speed test could. A helper with a syntax error now makes
-  the test exit 2 with a word on stderr before a server starts. `bash -n` and `shellcheck -x` on the
-  three files leave only the classes the repo's own tests carry (SC2016, SC2034, SC2154, SC2155,
-  SC2015). The test stays at 99 lines, the helper is 58 and its test 70.
+  `tabrail-perf-test-mem-test` (14 checks, exit 0) holds the matrix's third row (a pid gone before
+  the read counts 0, nothing on stderr, no server needed), the counted set itself and its split:
+  dropping `#{@corner}` from the `@corner` filter or from the `theirs` one, dropping the
+  `tabrail-corner` name rule, dropping `closure(held, 1)` (which a job planted with `run-shell`
+  stands in for, as a shared connection will) or dropping `closure(theirs, 0)` each make it FAIL,
+  which no run of the speed test could. A helper with a syntax error now makes the test exit 2 with
+  a word on stderr before a server starts. `bash -n` and `shellcheck -x` on the three files leave
+  only the classes the repo's own tests carry (SC2016, SC2034, SC2154, SC2155, SC2015). The test
+  stays at 99 lines, the helper is 71 and its test 86.
 - An apostrophe in the awk comment `# the tabs' own panes` closed the program's single quote, so the
   helper did not parse and the test could not source it; it was a comment-only edit made after a
   green run, which is why no run caught it. AGENTS.md has the pitfall.
+
+## Spec Change Log
+
+- 2026-12-10, the frozen block amended by the user, not by this build: `pss` now excludes the todo
+  corners and a fifth field `corner` counts them, after `ctl`. Triggered by the baseline this story
+  recorded: 164.2 MiB at 75 tabs against the 55.5 MiB of cost-today.md, because spec-todo-list's
+  corners came after this spec was written and the field counted every process tabrail runs. The
+  user's decision is in PR #62 (`lde/spec-memory-corners`, SPEC.md CAP-4 keeping 30 MiB, new CAP-8
+  giving the corners 25 MiB, and cost-today.md's corner section), and story 7 now owns the corners'
+  cost. The same PR makes this story's variance finding a SPEC constraint: a speed claim is the median
+  of three runs.
+  Known-bad state avoided: one figure mixing 86 MiB of corner bash with 78 MiB of sidebars, control
+  clients, slots and the reader, against a 30 MiB target that was written for the second group alone,
+  which would have made story 6 unpassable while hiding the larger cost.
+  KEEP: the `theirs` filter still excludes `@corner`, or the corners are marked as a tab's own panes
+  and leave both fields; `pset` and the corner set stay disjoint and their union is what the single
+  field counted before; the test's mutation checks (`#{@corner}`, `closure(held, 1)`,
+  `closure(theirs, 0)`) keep failing the build when the partition changes.
 
 ## Review Triage Log
 

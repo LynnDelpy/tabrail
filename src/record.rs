@@ -1,14 +1,19 @@
-//! Claude's background shells: a Claude whose turn is done while a shell it started in the background
-//! still runs has status "shell" in its session record, `~/.claude/sessions/<pid>.json` (in
-//! $CLAUDE_CONFIG_DIR if set). A tab's Claude that moved its chat to the background shows that
-//! session: the record with `jobId` equal to its `parkedJobId`. No hook fires when the shell ends, so
-//! the records are read on every redraw, like the timers.
+//! Claude's session records, `~/.claude/sessions/<pid>.json` (in $CLAUDE_CONFIG_DIR if set): what each
+//! Claude says it is doing, which the sidebar uses to correct a state no hook reported (status.rs).
+//! `shell` is a Claude whose turn is done while a background shell of its own still runs, `busy` one
+//! working, `idle` one at its prompt, `waiting` one asking. A tab's Claude that moved its chat to the
+//! background shows that session: the record with `jobId` equal to its `parkedJobId`. No hook fires
+//! when any of this changes, so the records are read on every redraw, like the timers.
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::{env, fs};
 
-/// Pane id -> since when (epoch seconds, 0 if not known) a background shell of the Claude it shows runs.
-pub fn read() -> HashMap<String, i64> {
+/// The statuses Claude writes. An unknown one counts as no record at all: a sidebar that guessed at it
+/// would show a state the rules below never agreed to.
+const KNOWN: [&str; 4] = ["shell", "busy", "idle", "waiting"];
+
+/// Pane id -> (status, since when it has held, epoch seconds, 0 if the record does not say).
+pub fn read() -> HashMap<String, (String, i64)> {
     let home = || PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".claude");
     let dir = env::var_os("CLAUDE_CONFIG_DIR").filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(home);
     let records: Vec<String> = fs::read_dir(dir.join("sessions")).into_iter().flatten().flatten()
@@ -20,20 +25,20 @@ pub fn read() -> HashMap<String, i64> {
 
 /// Each record with a tmux pane (`"tmux":"8:@69.%209"`): its own status, or the status of the session
 /// whose job it parked.
-pub(crate) fn parse(records: &[String]) -> HashMap<String, i64> {
+pub(crate) fn parse(records: &[String]) -> HashMap<String, (String, i64)> {
     let job = |id: &str| records.iter().find(|r| field(r, "jobId") == Some(id));
-    let mut shells = HashMap::new();
+    let mut out = HashMap::new();
     for r in records {
         let Some((_, pane)) = field(r, "tmux").and_then(|t| t.rsplit_once('.')) else { continue };
         let shown = match field(r, "parkedJobId") {
             Some(id) => match job(id) { Some(s) => s, None => continue },
             None => r,
         };
-        if field(shown, "status") == Some("shell") {
-            shells.insert(pane.to_string(), number(shown, "statusUpdatedAt").map_or(0, |ms| ms / 1000));
-        }
+        let Some(status) = field(shown, "status").filter(|s| KNOWN.contains(s)) else { continue };
+        let at = number(shown, "statusUpdatedAt").map_or(0, |ms| ms / 1000);
+        out.insert(pane.to_string(), (status.to_string(), at));
     }
-    shells
+    out
 }
 
 /// A string field as Claude writes it, `"key":"value"`; these values hold no quotes. A key quoted inside

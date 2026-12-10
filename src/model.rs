@@ -3,13 +3,13 @@
 use crate::{name, program};
 use std::collections::BTreeMap;
 
-pub const FIELDS: [&str; 24] = [
+pub const FIELDS: [&str; 25] = [
     "window_id", "window_index", "window_name", "window_active", "@group", "@sidebar",
     "pane_active", "@claude", "@claude_since", "@claude_took", "@finished",
     "pane_command_running", "pane_command_start_time", "pane_command_end_time",
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
-    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner",
-];
+    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at",
+];   // new names go at the end: the indexes above are read by number (status.rs, name.rs)
 
 pub struct Tab {
     pub id: String,
@@ -17,13 +17,18 @@ pub struct Tab {
     pub program: String, // after the name: `· vim`, `✳` for claude, or nothing
     pub current: bool,
     pub group: String,
-    pub shell: Option<i64>, // since when a background shell of its Claude runs (shell.rs), set by frame.rs
+    pub record: Option<(String, i64)>, // what its Claude's session record says (record.rs), by frame.rs
     f: Vec<String>,
 }
 
 impl Tab {
     pub fn pane(&self) -> &str {
         &self.f[15]
+    }
+
+    /// One of FIELDS by index, empty where a line was short: what status.rs and row.rs read.
+    pub(crate) fn field(&self, i: usize) -> &str {
+        self.f.get(i).map_or("", String::as_str)
     }
 }
 
@@ -46,7 +51,7 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
             title: &f[16], command: &f[17], running: f[11] == "1", path: &f[18], host: &f[20],
         });
         let program = program::mark(&name, &f[17]);
-        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, shell: None, f };
+        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, record: None, f };
         by_window.insert(index, tab);
     }
     by_window.into_values().collect()
@@ -59,36 +64,4 @@ pub fn ago(seconds: i64) -> String {
         60..=3599 => format!("{}m", s / 60),
         _ => format!("{}h{}m", s / 3600, s % 3600 / 60),
     }
-}
-
-/// (text, kind) right of a tab; kind picks the colour: busy, wait, done, fail, dim.
-pub fn status(tab: &Tab, now: i64) -> (String, &'static str) {
-    let num = |i: usize| tab.f[i].parse::<i64>().unwrap_or(now);
-    let icon = |s: &str| match s {
-        "writing" => "✎", "running" => "⚙", "reading" => "◎", "searching" => "⌕",
-        "delegating" => "⧉", _ => "…",
-    };
-    // Claude's state only while claude runs: a crashed Claude leaves its @claude behind
-    let claude = if tab.f[17] == "claude" { tab.f[7].as_str() } else { "" };
-    // its turn over, a shell it started in the background still runs: no hook tells @claude
-    if let (Some(since), "done" | "idle") = (tab.shell, claude) {
-        return (if since > 0 { format!("⚙ shell {}", ago(now - since)) } else { "⚙ shell".into() }, "busy");
-    }
-    match claude {
-        "waiting" => return ("● waits".into(), "wait"),
-        "done" => return (format!("✓ {}", tab.f[9]), "done"),
-        "idle" => return ("◇".into(), "dim"),
-        "" => {}
-        state => return (format!("{} {}", icon(state), ago(now - num(8))), "busy"),
-    }
-    if tab.f[11] == "1" && now - num(12) >= 3 {
-        return (format!("⏱ {}", ago(now - num(12))), "busy");
-    }
-    if tab.f[10] == "1" {
-        return ("✓".into(), "done");
-    }
-    if !tab.f[13].is_empty() && !matches!(tab.f[14].as_str(), "" | "0") {
-        return (format!("✗ {}", tab.f[14]), "fail");
-    }
-    (String::new(), "dim")
 }

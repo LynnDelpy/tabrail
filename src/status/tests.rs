@@ -83,16 +83,4 @@ fn a_failed_turn_is_never_overridden() {
     assert_eq!(show(failed()), ("✗ 3m0s".into(), "fail"), "and with no record either");
 }
 
-#[test]
-fn only_while_claude_runs() {
-    let zsh = Facts { claude: "done", took: "2m", program: "zsh", ..Default::default() };
-    assert_eq!(show(Facts { rec: Some(("busy", 760)), ..zsh }), (String::new(), "dim"));
-}
-
-#[test]
-fn an_older_hook_that_writes_no_claude_at_keeps_the_rules_it_had() {
-    for state in ["thinking", "writing", "running", "reading", "searching", "delegating", "waiting"] {
-        let t = Facts { claude: state, since: "1000", rec: Some(("idle", 990)), ..Default::default() };
-        assert_ne!(show(t).0, "◇", "{state}: without @claude_at the record must not override it");
-    }
-}
+mod edges;

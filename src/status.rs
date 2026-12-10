@@ -23,8 +23,9 @@ pub fn status(tab: &Tab, now: i64) -> (String, &'static str) {
     if claude == "failed" {   // a turn that ended in an error: no record can contradict it, none runs
         return (format!("✗ {}", tab.field(9)), "fail");
     }
-    let shell = |rt: i64| {   // PR #54: a background shell of its own outliving the turn
-        (if rt > 0 { format!("⚙ shell {}", ago(now - rt)) } else { "⚙ shell".into() }, "busy")
+    // record.rs gives 0 for a record that does not say when: then the state shows without a time
+    let held = |icon: &str, rt: i64| {
+        (if rt > 0 { format!("{icon} {}", ago(now - rt)) } else { icon.to_string() }, "busy")
     };
     // the record only wins where it is newer than the state the hook wrote and has held for 3 s: a
     // record written in the same second as the state, or just now, is the turn itself being reported
@@ -32,11 +33,10 @@ pub fn status(tab: &Tab, now: i64) -> (String, &'static str) {
     let newer = |rt: i64| at.is_some_and(|a| rt > a) && now - rt >= 3;
     if let Some((r, rt)) = tab.record.as_ref().map(|(r, rt)| (r.as_str(), *rt)) {
         match (claude, r) {
-            ("done" | "idle", "shell") => return shell(rt),
-            ("done" | "idle", "busy") if now - rt >= 3 => {   // agents it left running
-                return (format!("⧉ agents {}", ago(now - rt)), "busy");
-            }
-            (c, "shell") if (working(c) || c == "waiting") && newer(rt) => return shell(rt),
+            ("done" | "idle", "shell") => return held("⚙ shell", rt),   // PR #54
+            // agents it left running; with no time there is no 3 s to wait for either
+            ("done" | "idle", "busy") if rt == 0 || now - rt >= 3 => return held("⧉ agents", rt),
+            (c, "shell") if (working(c) || c == "waiting") && newer(rt) => return held("⚙ shell", rt),
             (c, "idle") if (working(c) || c == "waiting") && newer(rt) => {
                 return ("◇".into(), "dim");   // the turn ended without a hook: Esc while it streamed
             }

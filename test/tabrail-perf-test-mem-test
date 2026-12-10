@@ -12,8 +12,8 @@
 L=pm
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 check "bash -n parses the helper, the one thing a run of the speed test cannot do" \
-  "bash -n '$R/tabrail-perf-test-mem'"
-source "$R/tabrail-perf-test-mem" || exit 1
+  "bash -n '$D/tabrail-perf-test-mem'"
+source "$D/tabrail-perf-test-mem" || exit 1
 
 kids() { local p; while read -r p; do echo "$p"; pgrep -P "$p" | kids; done; }   # pids and their trees
 outside() {   # tabrail outside the panes: this server's corner watcher, by its name and its TMUX

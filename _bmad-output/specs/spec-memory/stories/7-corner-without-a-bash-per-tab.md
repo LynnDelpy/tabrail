@@ -28,7 +28,7 @@ context:
 - The list stays the user's: the corner reads it and does what it does today, nothing more.
 - No tmux call and no fork while nothing changes, as the bash does now (fifo tick, `-nt` against the stamp).
 - A corner restored tiled by resurrect still closes its pane; a corner keeps no scrollback (story 2).
-- Tests only with `XDG_STATE_HOME` on a temp dir and `TMUX` on a throwaway server, as `tabrail-corner-test` and `tabrail-todo-test` do, never bare.
+- Tests only with `XDG_STATE_HOME` on a temp dir and `TMUX` on a throwaway server, as `test/tabrail-corner-test` and `test/tabrail-todo-test` do, never bare.
 
 **Never:** Change what the corner shows or its keys; a crate; one process drawing two tabs' corners into one pane; test on the default socket or run two tabrail tests at once.
 
@@ -54,8 +54,8 @@ context:
 - `tabrail-corner-keys` (100), `tabrail-corner-item` (98) -- the grown corner's keys and what they do.
 - `tabrail-corner-draw` (94), `tabrail-corner-big` (84) -- small block, grown block, `fit`, `menus`.
 - `src/main.rs`, `src/program.rs` -- how the binary picks its job today; `src/draw.rs`, `src/menu.rs` -- the sidebar's drawing and its menu files (same `RUN` folder).
-- `tabrail-corner-test` (97), `-test-big` (84), `-test-edit` (53), `-test-fit` (40); `tabrail-todo-test`.
-- `tabrail-perf-test-mem` -- the `corner` field (story 1); `README.md` Files table and corner bullets.
+- `test/tabrail-corner-test` (97), `-test-big` (84), `-test-edit` (53), `-test-fit` (40); `test/tabrail-todo-test`.
+- `test/tabrail-perf-test-mem` -- the `corner` field (story 1); `README.md` Files table and corner bullets.
 
 ## Tasks & Acceptance
 
@@ -68,7 +68,7 @@ context:
 
 **Acceptance Criteria:**
 - Given three runs of `tabrail-perf-test 5 75`, then `corner` is at most 25 MiB in each and `pss` stays within 2 MiB of story 6's figure.
-- Given `tabrail-corner-test`, `tabrail-corner-test-big`, `tabrail-corner-test-edit`, `tabrail-corner-test-fit`, `tabrail-todo-test`, `tabrail-bar-test`, run one at a time, then all pass.
+- Given `test/tabrail-corner-test`, `test/tabrail-corner-test-big`, `test/tabrail-corner-test-edit`, `test/tabrail-corner-test-fit`, `test/tabrail-todo-test`, `test/tabrail-bar-test`, run one at a time, then all pass.
 - Given a throwaway server with a resurrect save and restore, then every tab that should have a corner has exactly one and none is tiled.
 
 ## Design Notes
@@ -79,4 +79,4 @@ Two routes, both inside the AC. A corner mode of the binary: ~530 lines of bash 
 
 **Commands:**
 - `cargo build --release --offline` -- expected: no warnings.
-- every corner and todo test, one at a time, then three `./tabrail-perf-test 5 75` -- expected: no FAIL; `corner` as in the ACs.
+- every corner and todo test, one at a time, then three `./test/tabrail-perf-test 5 75` -- expected: no FAIL; `corner` as in the ACs.

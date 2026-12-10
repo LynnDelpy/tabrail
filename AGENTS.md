@@ -9,6 +9,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 
 - `cargo build --release --offline`: standard library only, no crates (crates.io is not reachable
   without the proxy, and none are needed). After a build, `tabrail-tmux restart` restarts the sidebars.
+- The tests are in `test/`, run from the repo root, one at a time: `./test/tabrail-reader-test`. A
+  test reaches the scripts it drives through `$R` (the repo root) and its sibling test files through
+  `$D`, both set by `test/tabrail-test-lib`. A new test file goes there too.
 - Never test against the user's tmux (the default socket): it runs their work, Claude chats included.
   Use a throwaway server, `tmux -L test -f <conf>`, and show it inside a second one to see and drive it:
   `tmux -L outer -f /dev/null new -d "TMUX= tmux -L test attach"` (`-f /dev/null`: not the user's

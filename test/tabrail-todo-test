@@ -93,5 +93,5 @@ t set -g @tabrail_todo '~/list'; HOME=$T/home td add --me "in the home list"
 check "@tabrail_todo with ~: HOME's list, that folder made" '[[ $(cut -f2 "$T/home/list") == "in the home list" ]]'
 t set -gu @tabrail_todo
 
-source "$R/tabrail-todo-test-item"   # list's order and columns, level, edit, done, delete, hand lines
+source "$D/tabrail-todo-test-item"   # list's order and columns, level, edit, done, delete, hand lines
 exit $((fails > 0))

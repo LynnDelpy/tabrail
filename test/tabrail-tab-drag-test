@@ -85,6 +85,6 @@ check "Default: under Default's header, its first tab ($(order))" '[[ $(grp z) =
 reset; e=$(($(y 'EDK') + 1)); grab '[ │]z$'; to "$at"; up "$e"   # no move to the row let go on
 check "Let go on another row than the last move's: where it was let go, EDK's first ($(order))" \
   '[[ $(grp z) == EDK && $(order) == "home z e1 e2 w b kz n r tw" ]]'
-source "$R/tabrail-tab-drag-test-mark"
-source "$R/tabrail-tab-drag-test-plain"
+source "$D/tabrail-tab-drag-test-mark"
+source "$D/tabrail-tab-drag-test-plain"
 exit $((fails > 0))

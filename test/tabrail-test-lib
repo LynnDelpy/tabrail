@@ -4,7 +4,8 @@
 # 'cd / && exec sleep 99999'; a test may add lines before serve), shown inside -L tabrail-$L-o
 # (-f /dev/null) for clicks, keys and the screen. Needs target/release/tabrail.
 unset TMUX TMUX_PANE
-R=$(dirname "$(readlink -f "$0")")
+D=$(dirname "$(readlink -f "$0")")   # the tests' own folder
+R=$(dirname "$D")                    # the repo root: the scripts they test
 T=$(mktemp -d)
 export XDG_STATE_HOME=$T/state   # the sidebars' group timers (tabrail-timer): never the user's
 fails=0 spids=()

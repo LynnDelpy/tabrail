@@ -37,7 +37,7 @@ context:
 | Restore running | mark set, its pid alive | `follow` exits 0, nothing moves | N/A |
 | Restore died | mark set, pid gone | `follow` moves the reader | N/A |
 | Restore done | post hook ran | mark unset, `follow` moves | N/A |
-| Real restore | resurrect save, kill, restore (as `tabrail-slot-test`) | every tab its slot, one reader | N/A |
+| Real restore | resurrect save, kill, restore (as `test/tabrail-slot-test`) | every tab its slot, one reader | N/A |
 
 </frozen-after-approval>
 
@@ -48,7 +48,7 @@ context:
 - `tabrail-reader-size` -- `fit`'s query.
 - `tabrail.tmux` -- sourced by vmConfig `tmux.conf:65`, before `resurrect.tmux` (88) and continuum (91): may set the resurrect hook options; 77 lines.
 - `~/Dev/vmConfig/tmux.conf` -- no resurrect hooks set today; read only unless the hooks belong there.
-- `tabrail-reader-test`, `tabrail-slot-test` -- the restore check runs with its own `@resurrect-dir`.
+- `test/tabrail-reader-test`, `test/tabrail-slot-test` -- the restore check runs with its own `@resurrect-dir`.
 
 ## Tasks & Acceptance
 
@@ -61,9 +61,9 @@ context:
 **Acceptance Criteria:**
 - Given three runs of `tabrail-perf-test 5 75`, none of them warning about idle halves on stderr, then the median of the three 75-tab reader medians is at most 100 ms, against 133 ms in cost-today.md's baseline (one run proves nothing here: the three spanned 120-154 ms).
 - Given a throwaway server with a resurrect save and restore, then every tab has its slot and one reader, as before.
-- Given `tabrail-reader-test`, `tabrail-slot-test`, `tabrail-bar-test`, then all pass.
+- Given `test/tabrail-reader-test`, `test/tabrail-slot-test`, `test/tabrail-bar-test`, then all pass.
 
 ## Verification
 
 **Commands:**
-- `./tabrail-reader-test`, `./tabrail-slot-test`, `./tabrail-bar-test`, then three `./tabrail-perf-test 5 75`, one at a time -- expected: no FAIL; reader median as above.
+- `./test/tabrail-reader-test`, `./test/tabrail-slot-test`, `./test/tabrail-bar-test`, then three `./test/tabrail-perf-test 5 75`, one at a time -- expected: no FAIL; reader median as above.

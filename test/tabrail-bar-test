@@ -4,7 +4,7 @@
 # tabrail-chat-test-lib's helpers on the bar's pane C). One line per check, exits 1 if one failed.
 L=bar HELPERS_ONLY=1
 source "$(dirname "$(readlink -f "$0")")/tabrail-chat-test-lib"
-echo "cd $T/work && TABRAIL_CHAT_CLAUDE=$R/tabrail-chat-fake TABRAIL_CHAT_FAKE_LOG=$T" \
+echo "cd $T/work && TABRAIL_CHAT_CLAUDE=$D/tabrail-chat-fake TABRAIL_CHAT_FAKE_LOG=$T" \
   "exec $R/target/release/tabrail-chat" > "$T/reader"
 sed -i "s|^set -g @tabrail_reader .*|set -g @tabrail_reader 'sh $T/reader'|" "$T/conf"
 serve; settle; C=$(rd)
@@ -84,7 +84,7 @@ check "while resurrect restores, a tab switch leaves the bar in place; after it,
 p=$(own :1); t respawn-pane -k -t "$p" "printf tabrailword; exec sleep 99"; settle; dblclick 30 1
 check "double-click on a word in an own pane: tmux's own, the word copied; the bar unchanged" \
   '[[ $(t show-buffer 2>/dev/null) == tabrailword && $(h) == 4 ]]'
-t respawn-pane -k -t "$p" -e "TABRAIL_CHAT_CLAUDE=$R/tabrail-chat-fake" -e "TABRAIL_CHAT_FAKE_LOG=$T" \
+t respawn-pane -k -t "$p" -e "TABRAIL_CHAT_CLAUDE=$D/tabrail-chat-fake" -e "TABRAIL_CHAT_FAKE_LOG=$T" \
   "$R/target/release/tabrail-chat"; settle 4; ph=$(t display -p -t "$p" '#{pane_height}')
 t send-keys -t "$p" -l "$x"; settle; screen=$(t capture-pane -p -t "$p")
 check "tabrail-chat in an ordinary pane: no buttons, no resize" \

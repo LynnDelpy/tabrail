@@ -35,5 +35,5 @@ reset() { printf '%s\n' "${b[@]}" > "$F"; t set -g @sidebar_fold "${1:-}"; t set
 want() { local i; for i; do if [[ $i == [0-9] ]]; then echo "${b[i]}"; else echo "$i"; fi; done > "$T/want"; }
 is() { want "$@"; cmp -s "$T/want" "$F"; }                                # the file holds these lines
 safe() { [[ -L $T/groups.conf && $(stat -c %a "$F") == 640 && -z $(ls "$T/real" | grep new) ]]; }
-source "$R/tabrail-tree-drag-test-writer"
+source "$D/tabrail-tree-drag-test-writer"
 exit $((fails > 0))

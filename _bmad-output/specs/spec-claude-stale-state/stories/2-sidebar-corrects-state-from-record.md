@@ -4,7 +4,7 @@ type: 'bugfix'
 created: '2026-12-07'
 status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context:
   - '{project-root}/_bmad-output/specs/spec-claude-stale-state/SPEC.md'
   - '{project-root}/_bmad-output/specs/spec-claude-stale-state/state-rules.md'
@@ -102,11 +102,12 @@ Now 1000; `A` = `@claude_at`, `Rt` = record time in s.
   `busy` splits by state. So "first match wins" is load-bearing only for `failed`, which matches any
   record and therefore has to be checked before the record is consulted at all. That is how it is
   written, and a mutation that moves it later fails one test.
-- **It is backward compatible by construction.** `newer` needs `@claude_at`, which only story 1's hook
-  writes, so against the hook as it was the record can still only reach the `done`/`idle` rows: PR
-  #54's `⚙ shell` behaviour exactly, and nothing else. There is a test over all seven working and
-  waiting states for it, because a Claude that has not restarted since the merge is the common case
-  for a while.
+- **What an older hook changes, corrected after review.** `newer` needs `@claude_at`, which only
+  story 1's hook writes, so against the hook as it was a record cannot touch a working or waiting
+  state: the `◇` correction waits for that Claude to restart. The `done`/`idle` rows never needed
+  `@claude_at` though, so `⧉ agents` **is** new for a tab whose Claude has not restarted, where
+  before this story only a `shell` record was read. An earlier version of this note claimed the
+  behaviour was PR #54's exactly; it is not, and the test now pins both halves.
 - Mutations, each reverted after: dropping `newer`'s 3-second guard, dropping its `@claude_at`
   requirement, letting an older record win, moving the `failed` check later, and dropping the agents
   row's own 3-second guard each fail exactly the test for that rule (1, 2, 1, 1 and 1 failures).
@@ -118,3 +119,38 @@ Now 1000; `A` = `@claude_at`, `Rt` = record time in s.
   the row changes to ◇, which is what "display only" means in practice.
 - The record's time is read from `statusUpdatedAt` in milliseconds and divided once, in `record.rs`,
   so every rule above works in seconds and the matrix's numbers are the numbers in the tests.
+
+## Review Triage Log
+
+One blind-hunter pass over the merged-in commits, read-only (no suite, no tmux: this session owns the
+sockets). It traced all 12 matrix rows and their error cells by hand and found the code faithful to
+every one, so everything below is outside what the tests look at. Two findings were verified by
+running them before being accepted.
+
+**Patched**
+
+| # | Claim | Verdict | What was done |
+|---|---|---|---|
+| 1 | The agents row ignores `record.rs`'s own "0 means the record does not say" sentinel, so a record with no `statusUpdatedAt` renders `⧉ agents 499144h4m` | confirmed by running it: `rt` 0 on a `done` tab gave `⧉ agents 16m` at the tests' now of 1000, i.e. the full epoch in production | Both the shell and agents rows now go through one `held(icon, rt)` helper that prints the icon alone when `rt` is 0, which is what the matrix already specifies for the shell row's `Rt 0` cell. A test covers both. |
+| 2 | Every suite but `tabrail-claude-test` lets the user's live Claude records steer its sidebars: the lib isolates `XDG_STATE_HOME` but not `CLAUDE_CONFIG_DIR`, and a live record names a pane id a throwaway server reuses | confirmed by inspection; the pane ids in her live records overlap the range the bigger suites reach | One line in `test/tabrail-test-lib` exports `CLAUDE_CONFIG_DIR` into the temp dir, which removes the class rather than the instance. |
+| 3 | The "too fresh" check races the 3-second guard it tests: a single-shot assertion 2 s after the write | confirmed by reading; `settle 2` lands 2 s from a write whose sub-second remainder can push `now - rt` to 3 | `settle 1`, so the guard cannot have expired. The check after it is the positive control that redraws happen at all. |
+| 4 | The story's own backward-compatibility note was wrong about the `⧉ agents` row | confirmed by running it: no `@claude_at`, a `busy` record 240 s old on a `done` tab gives `⧉ agents 4m` | Note corrected above, and the regression test now pins both halves instead of only the seven working and waiting states. |
+| 5 | `README.md` still read "`model.rs` tabs and status" after `status()` moved out | confirmed | Fixed, and `status/tests/edges.rs` named beside it. |
+
+**Deferred, and one of them is a frozen rule**
+
+| # | Claim | Verdict |
+|---|---|---|
+| 6 | `rt > a` compares whole seconds, so a record written later in the same second as the hook's last write never becomes newer, and never will: the row keeps `… 17m` for good, which is the bug this story exists to fix | **Confirmed as reasoning, and not mine to fix.** state-rules.md freezes the rule as "`Rt > A`". `rt >= a` would close it, and the reviewer walked the three affected arms for `rt == a` without finding a case where `>=` fires wrongly. It trades a rare permanent stale state for a theoretical same-second misread, which is Lynn's call, not an implementation detail. The window is the sub-second remainder after a tool result, so it is rare; the consequence lasts until the next prompt. |
+| 7 | No staleness bound, and two records claiming one pane resolve by `fs::read_dir` order, so which wins changes between redraws | Confirmed, needs a hard kill or a crash to reach (all live records on this machine belong to live pids). The Boundaries freeze the lookup as "records found as `src/shell.rs` finds them today", so both a liveness check (the file name is the pid, and AGENTS.md prescribes `[[ -d /proc/PID ]]`) and a highest-`statusUpdatedAt` tie-break are changes to that rule. |
+| 8 | A torn read of a record mid-write yields a valid but tiny `statusUpdatedAt`, which finding 1's fix does not cover: `rt` 1 still renders a huge age | Plausible, unsettled. It depends on whether Claude writes those files atomically; `inotifywait -m -e create,moved_to,modify ~/.claude/sessions` over a few turns answers it, and a `moved_to` per update means atomic and the path is theoretical. An upper bound on `now - rt` would cover it either way, but is not in the matrix. |
+| 9 | A fifo named `*.json` in the sessions dir blocks the visible sidebar's redraw for good; a huge file is read per redraw | Confirmed by reading, needs a hostile or very odd file, and the same `read_to_string` shape predates this story. |
+
+**Noted, no action: the contract says so**
+
+- `⧉ agents <now - Rt>` is the age of the record's *status*, not of the agents, so a session that went
+  `busy` at the turn's start reads `⧉ agents 4m` for agents 10 s old. Matrix row 6 specifies exactly
+  that (took 2m, Rt 760 predating the turn), so it is the contract.
+- `✗ 3m0s` for a failed turn and `✗ 2` for a command's exit code share the glyph and the colour. They
+  can never appear on one row (the exit-code branch needs `claude` not to be the foreground program),
+  and the hook always writes a unit, so the suffix tells them apart.

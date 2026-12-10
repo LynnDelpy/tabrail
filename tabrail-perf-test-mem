@@ -1,0 +1,50 @@
+# shellcheck shell=bash
+# The memory fields of tabrail-perf-test (spec-memory CAP-7), sourced by it after tabrail-test-lib:
+# hist (the sidebars' history lines), rss (the inner server's VmRSS in KiB), pss (MiB over every
+# process tabrail runs for that server: its sidebar, reader, slot and corner panes with their children,
+# plus any other process holding that socket in TMUX, the tabs' own panes and the test's own left out)
+# and ctl (its control-mode clients); mem prints the four as fields. Only the throwaway servers'
+# processes count, never the user's, and one gone between the list and the read counts 0.
+
+hist() { t list-panes -a -f '#{@sidebar}' -F '#{history_size}' | awk '{ s += $1 } END { print s + 0 }'; }
+rss() { awk '/^VmRSS:/ { print $2 }' "/proc/$spid/status" 2>/dev/null; }   # KiB, nothing once it is gone
+ctl() { t list-clients -F '#{client_control_mode}' | awk '$1 == 1 { n++ } END { print n + 0 }'; }
+
+pss() {   # PSS, not RSS: the shared libraries count once over all the sidebars, not 3 MB each
+  local s mine theirs held
+  s=$(t display -p '#{socket_path}')
+  mine=$(t list-panes -a -f '#{@sidebar}#{@reader}#{@reader_slot}#{@corner}' -F '#{pane_pid}')
+  theirs=$(t list-panes -a -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}' -F '#{pane_pid}')
+  held=$(grep -lFa "TMUX=$s," /proc/[0-9]*/environ 2>/dev/null | awk -F/ '{ print $3 }')
+  awk -v mine="$mine" -v theirs="$theirs $$" -v held="$held" '
+    function closure(list, v,   q, n, i, j, m, p, c) {   # these pids and every descendant, marked v
+      n = split(list, q, " ")
+      for (i = 1; i <= n; i++) {
+        p = q[i]
+        if (p == "" || p in mark) continue
+        mark[p] = v
+        m = split(kid[p], c, " ")
+        for (j = 1; j <= m; j++) { n++; q[n] = c[j] }
+      }
+    }
+    BEGIN {
+      while (("cat /proc/[0-9]*/stat 2>/dev/null" | getline l) > 0) {   # pid (comm) state ppid …
+        p = l + 0; sub(/^.*\) /, "", l); split(l, f, " "); kid[f[2]] = kid[f[2]] " " p
+      }
+      closure(theirs, 0); closure(mine, 1)   # the tabs' own panes and the test first: never counted
+      n = split(held, h, " ")
+      for (i = 1; i <= n; i++) if (!(h[i] in mark)) mark[h[i]] = 1   # tabrail outside the panes
+      for (p in mark) if (mark[p]) {
+        r = "/proc/" p "/smaps_rollup"
+        while ((getline l < r) > 0) if (l ~ /^Pss:/) k += substr(l, 6) + 0
+        close(r)
+      }
+      printf "%.1f", k / 1024
+    }'
+}
+
+mem() {   # the four fields of the test's line; $1 the VmRSS in KiB read before the first pass
+  local r; r=$(rss)
+  printf 'hist=%s grow=%sMiB pss=%sMiB ctl=%s' "$(hist)" \
+    "$(awk -v a="${1:-0}" -v b="${r:-0}" 'BEGIN { printf "%.1f", (b - a) / 1024 }')" "$(pss)" "$(ctl)"
+}

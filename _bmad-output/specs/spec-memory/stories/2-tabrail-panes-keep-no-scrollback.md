@@ -2,10 +2,10 @@
 title: "tabrail's panes keep no scrollback"
 type: 'bugfix'
 created: '2026-12-07'
-status: 'in-progress'
+status: 'done'
 baseline_commit: 'c9bb1d7b21963990218e6c762a6a2b0cd41f1bfb'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context:
   - '{project-root}/_bmad-output/specs/spec-memory/SPEC.md'
   - '{project-root}/_bmad-output/specs/spec-memory/cost-today.md'
@@ -96,9 +96,12 @@ Probe (cost-today.md): `set -p scroll-on-clear off` on the pane keeps history at
   line-buffered, a string without a newline sat in the buffer until the first draw, and a hidden
   sidebar never draws -- that one cost a round of `tabrail-slot-test`'s restore check, where a
   restored sidebar's pane shrank by the reader's 4 rows before its first frame.
-- `tabrail-chat` keeps its cursor on the input row and cannot be homed, so it drops the pane's
-  history instead whenever the pane has fewer rows than before (`src/chat/main.rs`,
-  `term::drop_history`, one `clear-history` per shrink and none otherwise).
+- `tabrail-chat` keeps its cursor on the input row and cannot be homed, so it first dropped the
+  pane's history on every shrink instead. That was removed again in review (triage finding 1): the
+  chat is on tmux's alternate screen, which keeps no history at all, so the shrink could never leak
+  anything, while the `clear-history` it ran cancels copy mode and so could eat a drag's copy in the
+  bar. What the chat needs is the one `clear-history` in `term::no_scrollback`, before `enter` turns
+  the alternate screen on, which is where a restore's saved text is dropped.
 - `src/draw.rs` and `src/turn.rs` needed nothing else: `ESC[2J` stays, so a full repaint still
   replaces every row, after a resize too.
 - Tests: `tabrail-hist-test` is new and carries the matrix on one throwaway server (`scroll-on-clear`
@@ -125,6 +128,66 @@ tabs=75 switch=30ms max=43ms switch@hooks=24ms hooks=9.8/s reader=120ms idle=0.6
   spread of story 1's three clean runs, so nothing here shows up as slower.
 - Every `tabrail-*-test` passes, one at a time. Two runs of one test back to back on the same socket
   fail on "server exited unexpectedly" (the known leftover-socket collision), so they were spaced.
+- Verified independently of the implementation run, since story 1's lesson was that a green report
+  can come from a file that no longer exists: `./tabrail-perf-test 5 75` here gave `hist=0` at both
+  counts, `grow` 0.1 and 1.2 MiB, `pss` 6.1/79.5 and `corner` 6.2/84.6, exit 0, nothing on stderr
+  (load 4.14 at start, 2.15 after). All 23 suites, one at a time: 489 checks, 0 FAIL. Three mutations
+  rebuilt one at a time: dropping the `ESC[H` fails 7 checks of `tabrail-hist-test`, dropping the
+  sidebar's `scroll-on-clear off` fails 8, gutting `tabrail-slot` fails `tabrail-slot-test` on both
+  the save size and the post-restore history. One mutation of mine silently did not apply (a `sed`
+  that never matched) and the green result looked like coverage for a moment: assert a mutation is
+  present before trusting that it was caught.
+- Two tmux facts measured during the review, both of which change how this story should be read:
+  a pane on the alternate screen keeps no history at all (so `tabrail-chat` needs only the one
+  `clear-history` before `enter`, and a shrink there can leak nothing), and **a pane that grows takes
+  rows back out of its history** (so the matrix's "Resize ... and back" row reads 0 on a broken build
+  too; measure while the pane is small). Both are now in AGENTS.md's pitfalls.
 - Left alone on purpose: the todo corners. `tabrail-corner-draw` clears with `ESC[2J` too, so a
   corner's pane does keep scrollback, but CAP-1 names the sidebars, the slots and `tabrail-chat`
   only, and a corner redraws just when the list changes. Noted on the todo list instead.
+
+## Review Triage Log
+
+Two layers ran on the merged commit (blind-hunter, verification-gap), read-only: no reviewer may run
+a tabrail suite while this session owns the sockets. 25 claims. Three facts were measured on a
+throwaway server before any of them was accepted or rejected, and two of those overturned a
+reviewer's reasoning.
+
+**Measured, and load-bearing for the verdicts below**
+
+| Probe | Result |
+|---|---|
+| 3000 lines written to a pane on the alternate screen, then a 24 -> 10 row shrink | `history_size` 0 both times: tmux keeps no history for such a pane at all |
+| `copy-mode -t P`, then `clear-history -t P` | `pane_in_mode` 1 -> 0: `clear-history` cancels copy mode |
+| a pane grown back after a shrink that leaked history | 5 -> 53 -> **5**: a grow takes rows back *out* of the history |
+
+**Patched in this follow-up (PR #65), most serious first**
+
+| # | Claim | Verdict | What was done |
+|---|---|---|---|
+| 1 | `term::drop_history()` cannot do its job and cancels copy mode | confirmed by the first two probes | Removed the branch, `drop_history` and the `OnceLock`. `tabrail-chat` is on the alternate screen from `enter()` to exit, so no clear and no shrink can leak there and there was never history to drop; the call still ran and `clear-history` cancels copy mode, which a drag in the bar holds until its release copies. Pure cost against a frozen Boundary ("copy mode in the reader bar works as today"). `tabrail-chat-test`, `tabrail-bar-test` and `tabrail-chat-session-test` stay green with it gone, 66 checks: the branch was dead. The measurement is now in the `no_scrollback` doc comment so it is not re-added. |
+| 2 | `draw::changes` has no unit test | confirmed | `src/draw/tests.rs`, 4 tests. The `ESC[H` mutation now fails `cargo test` in 0.01 s (3 of 4) where it previously needed a 21 s tmux run. `src/draw.rs` goes to 102 lines, just over the convention: the alternative is leaving the one function whose contract is now subtle covered only by a serialized tmux suite. |
+| 3 | `hsize` sums an empty set to 0, so "no history" can pass with no panes | confirmed (`awk 'END { print s + 0 }'` on empty input prints 0) | The marked set is counted first: 3 sidebars, the reader and 2 slots. |
+| 4 | Both resize rows prove no resize happened, and no slot ever shrank | confirmed | `shrink()` selects every tab, since tmux resizes a tab when it is shown (the idiom `tabrail-slot-test:69` already uses), and the window size is asserted at both ends. |
+| 5 | `over()` has no positive control and is never called when it should be non-empty | confirmed | Asserted non-empty right after the plant, which makes every later `-z $(over)` mean something. |
+| 6 | "3000 lines into **every** sidebar" was a sum `-gt 0`, which one sidebar satisfies | confirmed | All three sidebars must now hold history. |
+
+**Rejected or corrected**
+
+| # | Claim | Verdict |
+|---|---|---|
+| 7 | Of the eight history checks, `:29` ("and back to 160x46") is the one that cannot fail on the `ESC[H` mutation | **wrong in detail, and its reasoning is wrong.** `:29` did fail in the original mutation run; `:43` was the one spared. The row is weak, but because a grow takes rows back out of history (probe 3), not because a grow cannot add them. The original run's 7 failures were largely one nondeterministic early leak propagating forward; the hardened test's 2 are the deterministic detections. |
+| 8 | `term::size()`'s `(80, 4)` fallback can fire a spurious `clear-history` | moot: the branch it depended on is gone. |
+
+**Deferred, with the reasoning (see deferred-work.md)**
+
+| # | Claim | Verdict |
+|---|---|---|
+| 9 | AC2 runs resurrect with pane-contents capture **off**, so "saved contents are one screen at most" measures a model of a save against a save that captured nothing | confirmed by reading both ends (`tabrail-slot-test:11` greps only `@resurrect-processes`; `@resurrect-capture-pane-contents 'on'` is vmConfig `tmux.conf:80`; `save.sh:252` gates `dump_pane_contents` on it). Deferred, not patched: it changes what an AC of a merged story measures, and the honest fix asserts the real artifact. Lynn's call. |
+| 10 | `tabrail-chat` in a pane that is not the reader wipes that pane's scrollback and leaves `scroll-on-clear off` on it after exit | confirmed as behaviour. The frozen task line explicitly contemplates "in any pane", so whether this is wanted is frozen intent and not mine to settle. With finding 1 patched, the lingering option is the only residue. |
+| 11 | `enter()` now blocks on two synchronous tmux calls before `stty raw` and before the alternate screen | plausible, not reproduced. The pitfall behind it is real and documented (a `run-shell` without `-b` holds tmux's queue for a whole resurrect restore), and `src/chat/tmux.rs` does the same lookup on a background thread with retries precisely for that reason. |
+| 12 | The sidebar has one `clear-history` and no recovery, and draws with autowrap on | plausible, narrow. The autowrap choice is pre-existing and `draw::fit` relies on it. |
+| 13 | `tabrail-reader start` sets `scroll-on-clear off` after `respawn-pane`, not before | confirmed, net effect nil: the `clear-history` in the same command list undoes anything the window leaks. Ordering is accidental rather than defended. |
+| 14 | Mouse reporting is enabled before the control attach, so reports buffer across three blocking asks | plausible; a pre-existing ordering made newly visible by this story's flush. |
+| 15 | AC1's `grow` is not among the fields the SPEC calls stable | confirmed. Two independent runs agree it roughly halved (0.4/2.3 -> 0.1/1.2 and 0.2/1.2), so the claim holds on two runs, not one, but `grow` is not in the SPEC's 0.2% set. |
+| 16 | The matrix's "Restored" row is untested for slots, and "Old tabrail" plants text rather than letting a pre-fix sidebar write it | confirmed; CAP-2's story owns the pre-story-slot case. |

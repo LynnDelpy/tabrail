@@ -31,7 +31,7 @@ pss() {   # PSS, not RSS: the shared libraries count once over all the sidebars,
       while (("cat /proc/[0-9]*/stat 2>/dev/null" | getline l) > 0) {   # pid (comm) state ppid …
         p = l + 0; sub(/^.*\) /, "", l); split(l, f, " "); kid[f[2]] = kid[f[2]] " " p
       }
-      closure(theirs, 0); closure(mine, 1)   # the tabs' own panes and the test first: never counted
+      closure(theirs, 0); closure(mine, 1)   # first the panes of the tabs and the test: never counted
       n = split(held, h, " ")
       for (i = 1; i <= n; i++) if (!(h[i] in mark)) mark[h[i]] = 1   # tabrail outside the panes
       for (p in mark) if (mark[p]) {

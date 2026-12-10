@@ -74,10 +74,12 @@ done
 check "terminal resize: in each tab shown the bar 180x4 across the bottom, the sidebar 26; every slot" \
   '[[ -n $same && $(allslots "#{pane_width}x#{pane_height} #{pane_at_bottom}") == "180x4 1 " ]]'
 o resize-window -t o -x 160 -y 46; settle 2
-ids=$(allslots '#{pane_id}:#{pane_pid}'); t run-shell "$R/tabrail-tmux restart"; settle
-check "restart keeps every slot" '[[ $(allslots "#{pane_id}:#{pane_pid}") == "$ids" ]]'
+ids=$(allslots '#{pane_id}') pp=$(allslots '#{pane_pid}'); t run-shell "$R/tabrail-tmux restart"; settle 2
+check "restart keeps every slot, with a new process in each" \
+  '[[ $(allslots "#{pane_id}") == "$ids" && $(allslots "#{pane_pid}") != "$pp" ]]'
 t select-pane -t "$(slot :2)"; t run-shell "$R/tabrail-act dup $(win :2)"; settle 2
 check "Duplicate with the slot active: the tab's own folder" '[[ $(t display -p -t :3 "#{pane_current_path}") == "$T/work" ]]'
 
+source "$D/tabrail-slot-test-restart"   # restart renewing the slots, and what it leaves alone
 source "$D/tabrail-slot-test-save"   # the resurrect save and restore, and what the save took
 exit $((fails > 0))

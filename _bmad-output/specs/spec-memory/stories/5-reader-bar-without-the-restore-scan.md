@@ -59,7 +59,7 @@ context:
 - [ ] `README.md` -- the reader's restore wait; Files table if a file is added.
 
 **Acceptance Criteria:**
-- Given three runs of `tabrail-perf-test 5 75`, then the median of the three 75-tab reader medians is at most 100 ms, against 133 ms in cost-today.md's baseline (one run proves nothing here: the three spanned 120-154 ms).
+- Given three runs of `tabrail-perf-test 5 75`, none of them warning about idle halves on stderr, then the median of the three 75-tab reader medians is at most 100 ms, against 133 ms in cost-today.md's baseline (one run proves nothing here: the three spanned 120-154 ms).
 - Given a throwaway server with a resurrect save and restore, then every tab has its slot and one reader, as before.
 - Given `tabrail-reader-test`, `tabrail-slot-test`, `tabrail-bar-test`, then all pass.
 

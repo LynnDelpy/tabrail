@@ -94,7 +94,17 @@ The 164.2 MiB is not the 55.5 MiB above: that counted sidebars and their control
 spec-todo-list's corners came after this spec was written, and story 1's field counts every process
 tabrail runs for the server. Live, from `/proc/*/smaps_rollup`: 74 `tabrail-corner run` shells hold
 86 MiB PSS, 1.2 MiB each (six sourced bash files: run, keys, item, draw, big), against 0.24 MiB for a
-Rust sidebar. Roughly, of the 164 MiB at 75 tabs: 86-90 corners, 39 control clients, 18 sidebars, the
-rest slots and the reader. The corners are the larger per-tab cost, and story 6 moves 38 of the 164.
-So `pss` counts tabrail without the corners (30 MiB, CAP-4) and `corner` counts the corners
-(25 MiB, CAP-8).
+Rust sidebar. Split and re-measured on the same build: at 75 tabs `pss=79.6MiB corner=85.4MiB`, at 5 tabs
+`pss=6.1MiB corner=7.0MiB`. The sum is 165.0 against the 164.1-164.3 the single field measured, 0.5%
+apart, so the partition loses nothing. The corners are 52% of what the old field counted, and at
+5 tabs one corner costs a tab about what everything else tabrail runs for it costs together. Of the
+79.6 MiB: ~39 control clients, ~18 sidebars, the rest slots and the reader.
+
+So `pss` counts tabrail without the corners and `corner` counts the corners. Story 6 moves `pss`
+from 79.6 to 30 MiB (CAP-4), story 7 moves `corner` from 85.4 to 25 MiB (CAP-8).
+
+A run under load measures the machine, not the build. The split run came out with a 5-tab switch of
+24 ms against 9-10 ms clean and a 5-tab hook call of 38.9 ms against 9.4-11.1, slower than the same
+run's 75-tab one, at load average 8.4 against 0.5-0.6; its memory fields were identical. The test
+says so itself on stderr ("idle halves ... are over 25% apart"), so that warning disqualifies a run
+from a speed claim.

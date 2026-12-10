@@ -62,7 +62,7 @@ context:
 - [ ] `README.md` -- Fast bullet (one connection per session, the new numbers), Files table, `AGENTS.md` if a pitfall shows.
 
 **Acceptance Criteria:**
-- Given three runs of `tabrail-perf-test 5 75`, then every 75-tab line shows `ctl=1` and `pss` at most 30 MiB (the todo corners are counted in `corner`, not in `pss`: story 1, CAP-4), and across the three the median switch median (also `switch@hooks`) is at most 1.5× the 5-tab one, `hook` at most 10 ms and reader at most 50 ms.
+- Given three runs of `tabrail-perf-test 5 75`, none of them warning about idle halves on stderr, then every 75-tab line shows `ctl=1` and `pss` at most 30 MiB (the todo corners are counted in `corner`, not in `pss`: story 1, CAP-4), and across the three the median switch median (also `switch@hooks`) is at most 1.5× the 5-tab one, `hook` at most 10 ms and reader at most 50 ms.
 - Given every `tabrail-*-test`, run one at a time, then all pass.
 
 ## Design Notes

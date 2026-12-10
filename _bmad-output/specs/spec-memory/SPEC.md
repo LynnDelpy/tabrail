@@ -29,7 +29,7 @@ Pain, for the one user of the sidebar: the VM has 16 GiB, 1.4 GiB free and no sw
   - **success:** With the fake claude and a short idle limit, `tabrail-chat` has no claude child once the limit passes; the next question starts claude with `--resume` on the same session and its answer shows; a turn running longer than the limit is not cut.
 - **CAP-4**
   - **intent:** tabrail's tmux control connections do not grow with tabs: hidden sidebars hold none of their own.
-  - **success:** At 75 tabs on a throwaway server, at most one tabrail control-mode client per session (today one per sidebar), and tabrail's processes with their tmux clients at most 30 MiB PSS (`pss`, with the todo corners counted apart in `corner`; today 55.5 MiB at 73).
+  - **success:** At 75 tabs on a throwaway server, at most one tabrail control-mode client per session (today one per sidebar), and tabrail's processes with their tmux clients at most 30 MiB PSS (`pss`, with the todo corners counted apart in `corner`; today 79.6 MiB at 75).
 - **CAP-5**
   - **intent:** A tab switch and a Claude hook call at 75 tabs cost what they cost at 5.
   - **success:** `tabrail-perf-test 5 75`: the 75-tab switch median, also under hook calls, is at most 1.5× the 5-tab one, and a hook call at most 10 ms.
@@ -42,7 +42,7 @@ Pain, for the one user of the sidebar: the VM has 16 GiB, 1.4 GiB free and no sw
 
 - **CAP-8**
   - **intent:** A todo corner costs a tab what a sidebar does: no bash of its own per tab.
-  - **success:** At 75 tabs `corner` is at most 25 MiB (today ~90 MiB, 1.2 MiB per `tabrail-corner run` against 0.24 MiB per sidebar), and the corner behaves as before: its small and grown block, keys, row menus and detail rows, `@corner_hide`, `@corner_on`, `@corner_at`, `@corner_big`, its place after a resize; `tabrail-corner-test` and its companions pass.
+  - **success:** At 75 tabs `corner` is at most 25 MiB (today 85.4 MiB, 1.2 MiB per `tabrail-corner run` against 0.24 MiB per sidebar), and the corner behaves as before: its small and grown block, keys, row menus and detail rows, `@corner_hide`, `@corner_on`, `@corner_at`, `@corner_big`, its place after a resize; `tabrail-corner-test` and its companions pass.
 
 ## Constraints
 
@@ -51,7 +51,10 @@ Pain, for the one user of the sidebar: the VM has 16 GiB, 1.4 GiB free and no sw
 - Resurrect keeps restoring sidebars, slots and the reader. It saves a pane process's children: a sidebar's is its `tmux -C` client today, matched in vmConfig `@resurrect-processes` by `~attach-session -f ignore-size,no-output`; a sidebar with no child restores as a bare shell. vmConfig is a separate repo: `lde/` branch, commit, push, merge.
 - Standard library only; files under 100 lines, and `control.rs`, `turn.rs`, `draw.rs`, `tabrail-tmux`, `tabrail-slot-test`, `chat.rs`, `view.rs` are at 96-100 already; tmux option and buffer names kept (AGENTS.md).
 - Measured and verified on throwaway tmux servers only, one tabrail test at a time. The live server's RSS does not fall until it restarts (freed scrollback is reused by tmux), so memory is judged by history lines, growth and PSS, never by the live server's RSS.
-- A speed claim is the median of three runs of `tabrail-perf-test 5 75`: single-run medians move by up to 37% between runs of one build, while `pss`, `corner`, `ctl` and `hist` repeat to within 0.2% (cost-today.md).
+- A speed claim is the median of three runs of `tabrail-perf-test 5 75`: single-run medians move by up to 37% between runs of one build, while `pss`, `corner`, `ctl` and `hist` repeat to within 0.2%. A run counts for a speed claim only if `tabrail-perf-test` printed no idle-halves warning on
+stderr: under load it measures the machine, not the build (at load 8.4 a 5-tab hook call came out at
+38.9 ms against 9.4-11.1 clean, and slower than the same run's 75-tab one), while its memory fields
+hold (cost-today.md).
 - `README.md` is the behaviour reference: its Fast bullet, the `tabrail-chat` bullet, `tabrail-tmux restart` and the Files table change with this work.
 
 ## Non-goals

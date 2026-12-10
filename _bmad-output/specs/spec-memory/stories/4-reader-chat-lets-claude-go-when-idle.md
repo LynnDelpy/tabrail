@@ -3,7 +3,6 @@ title: "Reader chat lets claude go when idle"
 type: 'feature'
 created: '2026-12-07'
 status: 'ready-for-dev'
-baseline_commit: 'c9bb1d7b21963990218e6c762a6a2b0cd41f1bfb'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

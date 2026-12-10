@@ -3,7 +3,6 @@ title: 'Reader bar without the restore scan'
 type: 'refactor'
 created: '2026-12-07'
 status: 'ready-for-dev'
-baseline_commit: 'c9bb1d7b21963990218e6c762a6a2b0cd41f1bfb'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -60,11 +59,11 @@ context:
 - [ ] `README.md` -- the reader's restore wait; Files table if a file is added.
 
 **Acceptance Criteria:**
-- Given `tabrail-perf-test 5 75`, then the 75-tab reader median is at least 30 ms below story 1's baseline and at most 100 ms.
+- Given three runs of `tabrail-perf-test 5 75`, then the median of the three 75-tab reader medians is at most 100 ms, against 133 ms in cost-today.md's baseline (one run proves nothing here: the three spanned 120-154 ms).
 - Given a throwaway server with a resurrect save and restore, then every tab has its slot and one reader, as before.
 - Given `tabrail-reader-test`, `tabrail-slot-test`, `tabrail-bar-test`, then all pass.
 
 ## Verification
 
 **Commands:**
-- `./tabrail-reader-test`, `./tabrail-slot-test`, `./tabrail-bar-test`, then `./tabrail-perf-test 5 75`, one at a time -- expected: no FAIL; reader median as above.
+- `./tabrail-reader-test`, `./tabrail-slot-test`, `./tabrail-bar-test`, then three `./tabrail-perf-test 5 75`, one at a time -- expected: no FAIL; reader median as above.

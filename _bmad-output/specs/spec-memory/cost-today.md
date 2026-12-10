@@ -69,3 +69,32 @@ Against spec-performance (2026-11-25: 50-tab switch 18-19 ms, reader 95 ms): the
 its 100 ms limit, the hook over 10 ms, the switch 2.5× the 5-tab one (limit 1.5×). ~42 ms of every
 reader move is `tabrail-reader`'s `pgrep -f` for a running resurrect restore (~690 processes);
 resurrect offers `@resurrect-hook-pre-restore-all` and `-post-restore-all`.
+
+## Baseline with the memory fields (2026-12-10)
+
+`tabrail-perf-test 5 75` after story 1, main 49e4d6c, release build, three runs:
+
+```
+tabs=5  switch=9/9/10ms   reader=80/84/96ms    hook=9.4/10.4/11.1ms  hist=1483/1522/1483 grow=0.4-0.5MiB pss=12.3MiB    ctl=5
+tabs=75 switch=30/33/41ms reader=120/133/154ms hook=12.2/12.8/15.2ms hist=1698/1695/1699 grow=2.2-2.3MiB pss=164.1-164.3MiB ctl=75
+```
+
+Measured on 49e4d6c, not the stories' c9bb1d7: at c9bb1d7 the test has no todo corner, so a run there
+would leave out what every later story is judged against. No spec-memory story had landed, so 49e4d6c
+is still the state before this spec's work.
+
+The two kinds of field do not read the same way. `pss`, `ctl` and `hist` repeat to within 0.2%, so one
+run carries a claim about them; the medians move by up to 37% between runs of one build on an idle
+machine, and the 75-tab switch alone spans 30-41 ms, most of the distance CAP-5 asks for. Hence a
+speed claim is the median of three runs.
+
+## The todo corners
+
+The 164.2 MiB is not the 55.5 MiB above: that counted sidebars and their control clients only.
+spec-todo-list's corners came after this spec was written, and story 1's field counts every process
+tabrail runs for the server. Live, from `/proc/*/smaps_rollup`: 74 `tabrail-corner run` shells hold
+86 MiB PSS, 1.2 MiB each (six sourced bash files: run, keys, item, draw, big), against 0.24 MiB for a
+Rust sidebar. Roughly, of the 164 MiB at 75 tabs: 86-90 corners, 39 control clients, 18 sidebars, the
+rest slots and the reader. The corners are the larger per-tab cost, and story 6 moves 38 of the 164.
+So `pss` counts tabrail without the corners (30 MiB, CAP-4) and `corner` counts the corners
+(25 MiB, CAP-8).

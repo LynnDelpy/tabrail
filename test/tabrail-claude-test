@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Tests that a sidebar corrects Claude's state from its session record (src/status.rs, src/record.rs;
+# spec-claude-stale-state's state-rules.md) on throwaway tmux servers (tabrail-test-lib), with
+# CLAUDE_CONFIG_DIR in a temp dir the sidebars inherit and a stand-in Claude (exec -a claude sleep 1d):
+# a turn left streaming by Esc turning to ◇ once an idle record is newer, the same state left alone
+# while the record is older or too fresh, agents and a background shell outliving a finished turn, and
+# a failed turn reading ✗. Display only: no @claude option is written and no hook runs.
+# One line per check, exits 1 if one failed.
+L=claude
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+mkdir -p "$CLAUDE_CONFIG_DIR/sessions"   # the lib points it at a temp dir; the sidebars inherit it
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+echo 'set -g default-shell /bin/bash' >> "$T/conf"   # exec -a
+serve
+t new-window -d -n cx -c "$T/work" 'exec -a claude sleep 1d'; settle 2
+W=main:=cx
+P=$(t list-panes -t "$W" -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}' -F '#{pane_id}')
+
+state() {   # the tab's Claude state as its hook would leave it: @claude $1, written $2 seconds ago
+  t set -w -t "$W" @claude "$1"
+  t set -w -t "$W" @claude_at "$((EPOCHSECONDS - ${2:-0}))"
+  t set -w -t "$W" @claude_since "$((EPOCHSECONDS - 300))"
+  t set -w -t "$W" @claude_took 2m
+}
+rec() {   # a session record for the stand-in's pane: status $1, its time $2 seconds ago (default now)
+  printf '{"tmux":"8:@1.%s","status":"%s","statusUpdatedAt":%s}' \
+    "$P" "$1" "$(( (EPOCHSECONDS - ${2:-0}) * 1000 ))" > "$T/cc/sessions/1.json"
+}
+row() { t capture-pane -p -t "$(side :1)" | grep -F cx | head -1; }
+opts() { t show -w -t "$W" | grep '^@claude' | sort | tr '\n' ' '; }
+holds() {   # up to 8 s for the cx row to hold $1, which is longer than any redraw of its own takes
+  local i; for i in {1..16}; do [[ $(row) == *"$1"* ]] && return 0; sleep 0.5; done; return 1
+}
+
+check "a stand-in Claude tab, its own pane found, and a sidebar showing its row" \
+  '[[ -n $P && $(t display -p -t "$W" "#{pane_current_command}") == claude && $(row) == *cx* ]]'
+state thinking 10; rm -f "$T/cc/sessions/1.json"; settle 2
+check "thinking with no record at all: the state the hook wrote" 'holds "…"'
+before=$(opts)
+rec idle 0; settle 1   # 1 s, not 2: the guard is 3 s and a single-shot check must not race it
+check "an idle record of this very second: too fresh to trust, the turn still reads as streaming" \
+  '[[ $(row) == *"…"* ]]'
+rec idle 5
+check "Esc while it streamed: an idle record newer than the state turns the row to ◇" 'holds "◇"'
+check "and it got there without a single @claude option being written" '[[ $(opts) == "$before" ]]'
+rec idle 600   # older than @claude_at, so it says nothing about this turn
+state thinking 10; settle 2
+check "a record older than the state: left as the hook wrote it" '[[ $(row) == *"…"* ]]'
+state done 10; rec busy 5
+check "agents left running after the turn: ⧉ agents" 'holds "⧉ agents"'
+state done 10; rec shell 5
+check "a background shell outliving the turn: ⚙ shell" 'holds "⚙ shell"'
+state failed 10; rec busy 5
+check "a failed turn, which no record overrides: ✗ and the time it took" 'holds "✗ 2m"'
+rm -f "$T/cc/sessions/1.json"
+check "and ✗ with no record either" 'holds "✗ 2m"'
+exit $((fails > 0))

@@ -103,6 +103,18 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   panes` hands the rest of the program to bash, which cannot parse it. `bash -n` on that file catches
   it, on the script that sources it never (`source` is runtime); and a comment-only edit made after a
   green run is not re-run, so the file ships broken.
+- A pane that loses rows moves the rows below the cursor into its history whatever `scroll-on-clear`
+  says, and a pane that grows takes rows back *out* of it. So `#{history_size}` read after a resize
+  and back reads the same as before, on a broken build too: measure it while the pane is small. A
+  pane on the alternate screen (`\e[?1049h`) keeps no history at all, so neither a clear nor a shrink
+  can leak there, and `clear-history` on it does nothing but cancel copy mode.
+- tmux-resurrect saves pane contents only while `@resurrect-capture-pane-contents` is on, which a
+  throwaway server has only if the test sets it (`save.sh` skips `dump_pane_contents` otherwise), and
+  it names them `pane_contents/pane-SESSION:WINDOW.PANE` inside `pane_contents.tar.gz`, never by pane
+  id. `capture_pane_contents` writes a file only `if pane_has_any_content`, so a blank pane (a slot
+  waiting as `sleep`, a sidebar whose tab was hidden and never drew) is saved as no file: a missing
+  file is the good outcome, and a check that reads it as a failure fails on a healthy tree. Each of
+  those two cost a false alarm.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

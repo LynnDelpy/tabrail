@@ -37,15 +37,18 @@ alone() {   # tab NAME waiting since 100, the oldest, else idle: 4 presses from 
 }
 
 inner; t rename-window -t main:1 shell
-stand A done 1000; stand B waiting 1200; stand C done 1100
+stand A done 1000; stand B waiting 1200; stand C done 1100; stand J failed 1050
 t new-window -d -n D -c "$T/work"; state D waiting 900   # @claude left on a shell
 o -f /dev/null new -d -s o -x 160 -y 46 "TMUX= tmux -L tabrail-$L attach -t main; sleep 600"
 o set -g status off; settle 3
 
-s=$(jump shell 4)
-check "4 presses from shell: B A C B, D never, 4 selects ($s)" '[[ $s == "B A C B" && $(t show -gv @selects) == 4 ]]'
-s=$(jump A 1)
-check "from A, in the order: C ($s)" '[[ $s == C ]]'
+s=$(jump shell 5)
+check "5 presses from shell: B A J C B, failed J among the done, D never, 5 selects ($s)" \
+  '[[ $s == "B A J C B" && $(t show -gv @selects) == 5 ]]'
+state D failed 900; s=$(jump shell 5)   # the other way @claude is left on a plain shell tab
+check "failed left on a shell tab (D): never visited either ($s)" '[[ $s == "B A J C B" ]]'
+state D waiting 900; s=$(jump A 1)
+check "from A, in the order: the failed one ($s)" '[[ $s == J ]]'
 go shell; o send-keys -t o M-0 M-0; settle 1.5
 check "two presses at once from shell: A ($(cur))" '[[ $(cur) == A ]]'
 go shell; settle; b=$(bar shell); o send-keys -t o M-0; settle; a=$(bar B)
@@ -63,24 +66,24 @@ mark R @reader; mark S @reader_slot; mark K @corner; settle   # the slot after e
 t select-pane -t "$(side main:=H)"   # H's sidebar active, claude its only own pane
 s=$(alone G)
 check "claude in G's first pane, a shell active: not counted ($s)" \
-  '[[ $s == "B A C B" && $(panes G) == *"0claude "* && $(panes G) != *"1claude"* ]]'
+  '[[ $s == "B A J C" && $(panes G) == *"0claude "* && $(panes G) != *"1claude"* ]]'
 s=$(alone R)
 check "claude active in a pane marked @reader: not counted ($s)" \
-  '[[ $s == "B A C B" && $(panes R "#{@reader}") == *"1claude1 "* ]]'
+  '[[ $s == "B A J C" && $(panes R "#{@reader}") == *"1claude1 "* ]]'
 s=$(alone S)
 check "claude active in a pane marked @reader_slot: not counted ($s)" \
-  '[[ $s == "B A C B" && $(panes S "#{@reader_slot}") == *"1claude1 "* ]]'
+  '[[ $s == "B A J C" && $(panes S "#{@reader_slot}") == *"1claude1 "* ]]'
 s=$(alone K)
 check "claude active in a pane marked @corner (tabrail-corner): not counted ($s)" \
-  '[[ $s == "B A C B" && $(panes K "#{@corner}") == *"1claude1 "* ]]'
+  '[[ $s == "B A J C" && $(panes K "#{@corner}") == *"1claude1 "* ]]'
 s=$(alone H)
 check "claude in H, its sidebar the active pane: counted, first ($s)" \
-  '[[ $s == "H B A C" && $(t display -p -t main:=H "#{@sidebar}") == 1 ]]'
+  '[[ $s == "H B A J" && $(t display -p -t main:=H "#{@sidebar}") == 1 ]]'
 s=$(jump shell 4)
 check "session two's Claude, index 1 as shell, waiting since 1: never, main kept ($s)" \
-  '[[ $s == "B A C B" && $(t display -p -t two:=X "#{window_index}") == 1 && $(client) == main ]]'
+  '[[ $s == "B A J C" && $(t display -p -t two:=X "#{window_index}") == 1 && $(client) == main ]]'
 
-state A thinking 1000; state C writing 1100; s=$(jump B 1)
+state A thinking 1000; state C writing 1100; state J thinking 1050; s=$(jump B 1)
 check "only B left, A and C busy: stays on B, no select-window ($s)" '[[ $s == B && $(t show -gv @selects) == 0 ]]'
 state B idle; s=$(jump shell 1)
 check "none left: stays on shell, no select-window ($s)" '[[ $s == shell && $(t show -gv @selects) == 0 ]]'

@@ -12,7 +12,8 @@ vm() { patch -s -f -p0 -d "$T/vm" "${@:2}" < "$P/$1-vmconfig.patch" >/dev/null 2
 { ! vm 5 --dry-run || vm 5; } && { vm 6 -R --dry-run || vm 6; } ||   # 5 where none is applied, then 6
   { echo "FAIL 5-, 6-vmconfig.patch do not apply to copies of ~/Dev/vmConfig's tmux.conf, tmux-mouse.conf"; exit 1; }
 { echo "source-file $T/vm/tmux-mouse.conf"; echo "set -g @resurrect-dir $T/resurrect"
-  grep '^set -g @resurrect-processes' "$T/vm/tmux.conf" | sed "s|~/Dev/tabrail/|$R/./|g"; } >> "$T/conf"   # ./ tells restored slots
+  grep -E '^set -g @resurrect-(processes|capture-pane-contents)' "$T/vm/tmux.conf" |
+    sed "s|~/Dev/tabrail/|$R/./|g"; } >> "$T/conf"   # ./ tells restored slots; captured: so a save really takes contents
 serve
 check "every tab holds one slot or the reader; slots 160x4 across the bottom" \
   '[[ $(marked) == "1 1 1 " && $(allslots "#{pane_width}x#{pane_height} #{pane_left},#{pane_top}") == "160x4 0,42 " ]]'
@@ -73,28 +74,12 @@ done
 check "terminal resize: in each tab shown the bar 180x4 across the bottom, the sidebar 26; every slot" \
   '[[ -n $same && $(allslots "#{pane_width}x#{pane_height} #{pane_at_bottom}") == "180x4 1 " ]]'
 o resize-window -t o -x 160 -y 46; settle 2
-ids=$(allslots '#{pane_id}:#{pane_pid}'); t run-shell "$R/tabrail-tmux restart"; settle
-check "restart keeps every slot" '[[ $(allslots "#{pane_id}:#{pane_pid}") == "$ids" ]]'
+ids=$(allslots '#{pane_id}') pp=$(allslots '#{pane_pid}'); t run-shell "$R/tabrail-tmux restart"; settle 2
+check "restart keeps every slot, with a new process in each" \
+  '[[ $(allslots "#{pane_id}") == "$ids" && $(allslots "#{pane_pid}") != "$pp" ]]'
 t select-pane -t "$(slot :2)"; t run-shell "$R/tabrail-act dup $(win :2)"; settle 2
 check "Duplicate with the slot active: the tab's own folder" '[[ $(t display -p -t :3 "#{pane_current_path}") == "$T/work" ]]'
-n=$(tabs) w=$(win :2) k=$(pids -t :2)
-for p in $(own "$w"); do t kill-pane -t "$p"; done; settle 2
-check "only sidebar and slot left: the tab closes (kill-window), no sleep of its slot left" \
-  '[[ $(tabs) == $((n - 1)) && $(marked) == "1 1 1 1 " ]] && gone "$k"'
-check "@sidebar_width never written" '[[ -z $(t show -gv @sidebar_width 2>/dev/null) ]]'
-check "no failure shown in any pane" '[[ -z $(t list-panes -a -F "#{pane_in_mode}" | grep 1) ]]'
 
-n=$(tabs) saved=$(allslots '#{pane_id}' | wc -w) k=$(pids -a) big=$(over)
-t run-shell "$RES/save.sh quiet"; t kill-server; settle 1
-check "kill-server: no sleep of any slot left; the save took one screen at most" 'gone "$k" && [[ -z $big ]]'
-inner boot; o respawn-pane -k -t o "TMUX= tmux -L tabrail-$L attach -t boot; sleep 60"; settle 2
-t run-shell "$RES/restore.sh"
-for i in {1..60}; do [[ $(tabs 2>/dev/null) == "$n" && -z $(marked | tr -d ' 1') ]] && break; sleep 0.5; done
-settle 4
-check "restore: every tab holds exactly one slot or the reader" \
-  '[[ $(tabs) == "$n" && $(marked | tr -d " 1") == "" && $(t list-panes -t boot -f "#{||:#{@reader},#{@reader_slot}}" -F 1) == 1 ]]'
-check "restore: the saved slots are slots again, across the bottom, respawned without the shell, as new ones" \
-  '[[ $(t list-panes -a -f "#{&&:#{@reader_slot},#{m:*/./tabrail-slot*,#{pane_start_command}}}" -F 1 | wc -l) == "$saved" &&
-     $(allslots "#{e|-:#{window_width},#{pane_width}} #{pane_height} #{pane_at_bottom}") == "0 4 1 " && -z $(badslots) ]]'
-check "restore: no sidebar, slot or reader pane holds history" '[[ $(hsize) == 0 ]]'
+source "$D/tabrail-slot-test-restart"   # restart renewing the slots, and what it leaves alone
+source "$D/tabrail-slot-test-save"   # the resurrect save and restore, and what the save took
 exit $((fails > 0))

@@ -8,6 +8,8 @@ D=$(dirname "$(readlink -f "$0")")   # the tests' own folder
 R=$(dirname "$D")                    # the repo root: the scripts they test
 T=$(mktemp -d)
 export XDG_STATE_HOME=$T/state   # the sidebars' group timers (tabrail-timer): never the user's
+export CLAUDE_CONFIG_DIR=$T/cc   # and the Claude session records they read (src/record.rs): a live
+# record of hers names a pane id a throwaway server reuses, and would steer its rows (src/status.rs)
 fails=0 spids=()
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 t() { tmux -L "tabrail-$L" "$@"; }
@@ -47,6 +49,15 @@ over() {   # tabrail's panes holding more than one screen, what a resurrect save
   local f='#{@sidebar}#{@reader}#{@reader_slot}' p h
   t list-panes -a -f "$f" -F '#{pane_id} #{pane_height}' |
     while read -r p h; do (( $(t capture-pane -p -S - -t "$p" | wc -l) > h )) && echo "$p"; done
+}
+savedrows() {   # per "SESSION:WINDOW.PANE HEIGHT" line on stdin (how resurrect names its files, not
+  local d=$1 id h f   # by pane id) that the save in $1 really captured: that name, its rows and its
+  rm -rf "$T/pc"; mkdir -p "$T/pc"   # height. A pane resurrect found blank (a slot, a sidebar whose
+  tar xzf "$d/pane_contents.tar.gz" -C "$T/pc" 2>/dev/null || return   # tab was hidden) is no file and
+  while read -r id h; do                                              # no line: it saved nothing
+    f="$T/pc/pane_contents/pane-$id"
+    [[ -f $f ]] && echo "$id $(wc -l < "$f") $h"
+  done
 }
 win() { t display -p -t "$1" '#{window_id}'; }
 tabs() { t list-windows -t main | wc -l; }

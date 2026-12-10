@@ -38,16 +38,26 @@ fn main() {
     let ids: Vec<&str> = ids.split(' ').chain(["0", ""]).collect();
     let (session, menus, view) = (ids[0], menu::Files::new(ids[1], &pane), shown::Shown::new(ids[0], ids[2]));
     let _ = Command::new("stty").args(["-icanon", "-echo"]).stdin(Stdio::inherit()).status();
+    // first of all the cursor home, where draw.rs keeps it: a pane that loses rows takes the ones
+    // below the cursor away instead of moving them into the history this pane holds none of. Then
+    // the mouse: presses and releases, and moves while a button is held (a drag's ghost). Flushed:
+    // stdout holds a line without one, and a hidden sidebar never draws
+    let mut out = std::io::stdout();
+    let _ = write!(out, "\x1b[H\x1b]2;sidebar\x1b\\\x1b[?25l\x1b[?1002h\x1b[?1006h").and_then(|_| out.flush());
     let mut t = Tmux::attach(session).expect("tmux -C attach");
     let tx = t.tx.clone();
     thread::spawn(move || input::read_clicks(tx));
     t.ask(&format!("set -p -t {pane} @sidebar 1"));
+    // its pane keeps no scrollback: with tmux's scroll-on-clear off a repaint's ESC[2J (draw.rs)
+    // clears the screen without moving it into the pane's history, and what was there before this
+    // started (a resurrect restore writes a pane's saved text back, an older sidebar left its own)
+    // goes once. One command per line: each gets its own reply (control.rs).
+    t.ask(&format!("set -p -t {pane} scroll-on-clear off"));
+    t.ask(&format!("clear-history -t {pane}"));
     let place = menu::Place { pane: &pane, helper, mover, nester, namer, timer, colourer, grouper };
     // the tabs' own panes only: tmux reads /proc (current command and path) for these alone
     let list = format!("list-panes -s -t {session} -f '#{{!:#{{@sidebar}}#{{@reader}}#{{@reader_slot}}#{{@corner}}}}' -F '{}'",
                        model::FIELDS.map(|f| format!("#{{{f}}}")).join("\t"));
-    // the mouse: presses and releases, and moves while a button is held (a drag's ghost)
-    let _ = write!(std::io::stdout(), "\x1b]2;sidebar\x1b\\\x1b[?25l\x1b[?1002h\x1b[?1006h");
     let source = frame::Source { pane: &pane, list, conf: dir.join("groups.conf"), place, menus, keep: Default::default() };
     let mut sidebar = turn::Loop { source, view, drag: None, frame: None, shown: Vec::new(), drawn: (0, 0), menu_open: None,
                                    ghost: false };

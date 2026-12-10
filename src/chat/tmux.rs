@@ -84,7 +84,7 @@ fn takes(pane: &str, rows: usize) -> bool {
     matches!(n[..], [1, 0, window, height] if rows.clamp(4, (window / 3).max(4)) != height)
 }
 
-fn tmux(args: &[&str]) -> Option<String> {
+pub fn tmux(args: &[&str]) -> Option<String> {
     let out = Command::new("tmux").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }

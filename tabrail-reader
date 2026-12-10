@@ -46,13 +46,16 @@ slots() {   # also puts a slot out of place (a sidebar added beside it) back acr
     END { for (i in side) if (i in out) print "p", out[i], i; else if (!(i in has)) print "m", side[i], i }')
 }
 
-start() {   # in window win: its slot becomes the reader (no slot: one is made first)
+# in window win: its slot becomes the reader (no slot: one is made first). The pane keeps no
+# scrollback, as a slot does (tabrail-slot): a slot it takes over may not have marked its own yet
+start() {
   local last id=$s
   last=$(tmux show -gv @tabrail_reader_started 2>/dev/null)
   (( EPOCHSECONDS - ${last:-0} < 10 )) && return
   tmux set -g @tabrail_reader_started "$EPOCHSECONDS"
   [[ -n $id ]] || id=$(mkslot "$side" "$win") || return
-  tmux respawn-pane -k -t "$id" "$CMD" && tmux set -p -t "$id" @reader 1 \; set -pu -t "$id" @reader_slot
+  tmux respawn-pane -k -t "$id" "$CMD" && tmux set -p -t "$id" @reader 1 \; set -pu -t "$id" @reader_slot \; \
+    set -p -t "$id" scroll-on-clear off \; clear-history -t "$id"
 }
 
 follow() {

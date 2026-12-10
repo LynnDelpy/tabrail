@@ -38,6 +38,15 @@ badslots() {   # the slots whose pane's process is not a plain sleep with one ch
     [[ $(ps -o args= -p "$p" --ppid "$p" | sort | xargs) == "sleep infinity tabrail-slot infinity" ]] || echo "$p"
   done
 }
+hsize() {   # the history lines of tabrail's panes together, or of those FILTER matches
+  local f='#{@sidebar}#{@reader}#{@reader_slot}'
+  t list-panes -a -f "${1:-$f}" -F '#{history_size}' | awk '{ s += $1 } END { print s + 0 }'
+}
+over() {   # tabrail's panes holding more than one screen, what a resurrect save would take from them
+  local f='#{@sidebar}#{@reader}#{@reader_slot}' p h
+  t list-panes -a -f "$f" -F '#{pane_id} #{pane_height}' |
+    while read -r p h; do (( $(t capture-pane -p -S - -t "$p" | wc -l) > h )) && echo "$p"; done
+}
 win() { t display -p -t "$1" '#{window_id}'; }
 tabs() { t list-windows -t main | wc -l; }
 marked() {   # per tab of main: how many panes are the reader or a slot

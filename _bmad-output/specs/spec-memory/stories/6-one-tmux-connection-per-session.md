@@ -50,7 +50,7 @@ context:
 - `src/turn.rs`, `src/frame.rs` -- the shown sidebar's turn and its `display` + `list-panes` per frame.
 - `src/main.rs` -- start-up: `display` for ids, `Tmux::attach`, `set -p @sidebar 1`.
 - `src/width.rs` -- a hidden sidebar's `display`/`resize-pane` on its tab's layout change.
-- `tabrail-shown-test` -- which sidebars write per case; `tabrail-perf-test` -- `ctl`, `pss` (story 1).
+- `test/tabrail-shown-test` -- which sidebars write per case; `test/tabrail-perf-test` -- `ctl`, `pss` (story 1).
 - `tabrail-tmux` `restart`, `ensure`; vmConfig `tmux.conf:83` `@resurrect-processes`.
 
 ## Tasks & Acceptance
@@ -58,12 +58,12 @@ context:
 **Execution:**
 - [ ] `src/` -- the per-session connection process (a mode of the `tabrail` binary or a second binary in `Cargo.toml`) and the sidebars' side of it behind today's `Tmux` interface; split files by job, none over 100 lines.
 - [ ] resurrect -- verify save and restore on a throwaway server; adjust what a sidebar leaves for resurrect, or vmConfig, so restore works.
-- [ ] tests -- the matrix; `tabrail-shown-test`'s cases still hold.
+- [ ] tests -- the matrix; `test/tabrail-shown-test`'s cases still hold.
 - [ ] `README.md` -- Fast bullet (one connection per session, the new numbers), Files table, `AGENTS.md` if a pitfall shows.
 
 **Acceptance Criteria:**
 - Given three runs of `tabrail-perf-test 5 75`, none of them warning about idle halves on stderr, then every 75-tab line shows `ctl=1` and `pss` at most 30 MiB (the todo corners are counted in `corner`, not in `pss`: story 1, CAP-4), and across the three the median switch median (also `switch@hooks`) is at most 1.5× the 5-tab one, `hook` at most 10 ms and reader at most 50 ms.
-- Given every `tabrail-*-test`, run one at a time, then all pass.
+- Given every `test/tabrail-*-test`, run one at a time, then all pass.
 
 ## Design Notes
 
@@ -73,4 +73,4 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
 
 **Commands:**
 - `cargo build --release --offline` -- expected: no warnings.
-- every `./tabrail-*-test`, one at a time, then three `./tabrail-perf-test 5 75` -- expected: no FAIL; the 75-tab line as in the ACs.
+- every `./test/tabrail-*-test`, one at a time, then three `./test/tabrail-perf-test 5 75` -- expected: no FAIL; the 75-tab line as in the ACs.

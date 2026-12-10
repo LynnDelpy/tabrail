@@ -48,7 +48,7 @@ context:
 - `src/chat/chat.rs` -- `new` starts claude at once, `key`, `send`, `claude` events, `failed`; 99 lines.
 - `src/chat/main.rs` -- loop wakes every 200 ms (`recv_timeout`): a place to check the limit; 85 lines.
 - `src/chat/claude.rs` -- the process, `kill` on drop.
-- `tabrail-chat-session-test`, `tabrail-chat-fake`, `tabrail-chat-test-lib` -- fake claude logs args, pids and input.
+- `test/tabrail-chat-session-test`, `test/tabrail-chat-fake`, `test/tabrail-chat-test-lib` -- fake claude logs args, pids and input.
 - `README.md` -- the `tabrail-chat` bullet.
 
 ## Tasks & Acceptance
@@ -56,19 +56,19 @@ context:
 **Execution:**
 - [ ] `src/chat/session.rs` (or a new `idle.rs`) -- quiet stop: the stopped process's `Exit` must not reach `heard` as a crash, nor forget the session.
 - [ ] `src/chat/chat.rs` / `main.rs` -- last activity, the limit check, start at the first key after a stop; split a file rather than pass 100 lines.
-- [ ] `tabrail-chat-session-test` or a new test -- the matrix with `TABRAIL_CHAT_IDLE=2`.
+- [ ] `test/tabrail-chat-session-test` or a new test -- the matrix with `TABRAIL_CHAT_IDLE=2`.
 - [ ] `README.md` -- the bullet: claude ends after 10 idle minutes and starts again at the next key.
 
 **Acceptance Criteria:**
 - Given the fake claude and `TABRAIL_CHAT_IDLE=2`, when an answer ends and 3 s pass, then the fake's pid is gone and the rows are unchanged.
 - Given that, when a key and a question follow, then the fake's last args end in `--resume <its session>` and the answer shows.
-- Given `tabrail-chat-test`, `tabrail-chat-session-test`, `tabrail-bar-test`, then all pass.
+- Given `test/tabrail-chat-test`, `test/tabrail-chat-session-test`, `test/tabrail-bar-test`, then all pass.
 
 ## Verification
 
 **Commands:**
 - `cargo build --release --offline` -- expected: no warnings.
-- `./tabrail-chat-session-test`, `./tabrail-chat-test`, `./tabrail-bar-test`, one at a time -- expected: no FAIL.
+- `./test/tabrail-chat-session-test`, `./test/tabrail-chat-test`, `./test/tabrail-bar-test`, one at a time -- expected: no FAIL.
 
 **Manual checks (if no CLI):**
 - Live, after the user restarts the reader pane: `pgrep -P $(pgrep -x tabrail-chat) claude` prints nothing 10 minutes after the last answer.

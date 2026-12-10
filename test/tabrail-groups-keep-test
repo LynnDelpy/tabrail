@@ -4,7 +4,8 @@
 # sit in Default; load puts them back, keeps a group a tab already has, skips a line whose window is
 # gone and one that is garbled, and says nothing with no file at all; usage. The hooks that call it:
 # tabrail-tmux-test. One line per check, exits 1 if one failed.
-R=$(dirname "$(readlink -f "$0")")
+D=$(dirname "$(readlink -f "$0")")   # the tests' own folder
+R=$(dirname "$D")                    # the repo root: the scripts they test
 T=$(mktemp -d)
 S=tabrail-keep-$$
 trap 'tmux -L "$S" kill-server 2>/dev/null; rm -rf "$T"' EXIT

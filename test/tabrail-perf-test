@@ -12,7 +12,7 @@
 (( $# )) || set -- 5 50
 for n; do [[ $n =~ ^[1-9][0-9]{0,3}$ ]] && (( n >= 2 )) || { echo "usage: tabrail-perf-test [N…] (2-9999)" >&2; exit 2; }; done
 L=pt; source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
-source "$R/tabrail-perf-test-mem" || { echo "tabrail-perf-test: tabrail-perf-test-mem did not source" >&2; exit 2; }
+source "$D/tabrail-perf-test-mem" || { echo "tabrail-perf-test: tabrail-perf-test-mem did not source" >&2; exit 2; }
 HOOK=${HOOK:-$HOME/Dev/vmConfig/tmux-claude-state} IDLE=${IDLE:-60} loop='' j=0
 mkdir -p "$T/state/tabrail" && printf '%s\n' $'high\trenew the token\tinfra\t2026-12-01 09:00\tme\t\ta1' > "$T/state/tabrail/todo"
 trap '[[ -n $loop ]] && kill "$loop" 2>/dev/null; cleanup' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM

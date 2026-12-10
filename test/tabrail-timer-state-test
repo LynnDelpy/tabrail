@@ -3,7 +3,8 @@
 # exist), state in a temp XDG_STATE_HOME: toggle, start twice, reset then start, rename, no state file,
 # usage, garbage dropped on a write, racing writes. The sidebar's side: tabrail-timer-test. One line
 # per check, exits 1 if one failed.
-R=$(dirname "$(readlink -f "$0")")
+D=$(dirname "$(readlink -f "$0")")   # the tests' own folder
+R=$(dirname "$D")                    # the repo root: the scripts they test
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 export XDG_STATE_HOME=$T/state TMUX=$T/none,0,0

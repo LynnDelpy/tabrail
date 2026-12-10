@@ -2,7 +2,7 @@
 title: 'Restart renews the slots'
 type: 'chore'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -50,9 +50,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tabrail-tmux` -- `restart` respawns slots too, guarded per pane; stay under 100 lines (move a function out if needed).
-- [ ] new test or a split of `test/tabrail-slot-test` -- the matrix rows.
-- [ ] `README.md` -- restart renews the slots, leaves the reader.
+- [x] `tabrail-tmux` -- `restart` respawns slots too, guarded per pane; stay under 100 lines (move a function out if needed).
+- [x] new test or a split of `test/tabrail-slot-test` -- the matrix rows.
+- [x] `README.md` -- restart renews the slots, leaves the reader.
 
 **Acceptance Criteria:**
 - Given a throwaway server with old bash slots, when `tabrail-tmux restart` runs (with `TMUX` set to the test socket), then `ps` shows no `bash` for any slot, every slot's `history_size` is 0, every tab has one slot or the reader, and the reader's pane id and pid are unchanged.
@@ -66,3 +66,52 @@ context:
 
 **Manual checks (if no CLI):**
 - After merge, live: `git -C ~/Dev/tabrail pull && cargo build --release --offline && ~/Dev/tabrail/tabrail-tmux restart`, then `pgrep -fc '^bash .*/tabrail-slot'` prints 0 (the user runs this, never the agent).
+
+## Implementation Notes
+
+- **`renew` went into `tabrail-reader`, not `tabrail-tmux`.** The story offered "move a function out if
+  needed" to keep `tabrail-tmux` under 100 lines, but the reader already owns the slots (`slots`,
+  `follow`, `fit`, `start`, `mkslot`), and `tabrail-tmux`'s one-line `reader()` wrapper already
+  returns without doing anything when `@tabrail_reader` is unset -- which is the matrix's "No reader"
+  row for free, with no code of its own. `restart` grew no line at all: `corner restart` became
+  `reader renew; corner restart`. `tabrail-reader` is 97 lines and `tabrail-tmux` still 99, and no
+  unrelated function had to move.
+- The guard is in the same tmux command as the respawn, as the Boundaries require:
+  `tmux if -F -t "$id" '#{@reader_slot}' "respawn-pane -k -t $id '$D/tabrail-slot'"`. A pane that
+  became the reader since the listing has had `@reader_slot` unset by `start`, so the body never runs
+  and a chat is never respawned out from under itself.
+- **One existing assertion changed by design.** `test/tabrail-slot-test`'s "restart keeps every slot"
+  compared `pane_id:pane_pid` before and after a restart. Respawning a slot necessarily gives it a new
+  process, and the matrix says "respawned, same shape, same pane ids", so it now asserts the pane ids
+  are unchanged and the pids are not. That is the story's intent, not a test relaxed to fit the code;
+  `test/tabrail-reader-test`'s "restart keeps the reader's pid" had to keep passing untouched, and
+  does, which is the other half of the same rule.
+- Tests are a new `test/tabrail-slot-test-restart`, 36 lines, sourced before the save part so it
+  reuses the server. The old shape comes from `git show 1a8f5b7:tabrail-slot` run in each slot pane,
+  and that state is asserted before the restart (`comms` is `bash`, `badslots` is not empty), so the
+  renewal has a positive control rather than only an after-state.
+- Mutation: removing `reader renew` from `restart` fails 4 checks, including a cascade into the save
+  check, since the old bash slots then survive into the resurrect save.
+
+## Verification gap worth naming
+
+The race row's check runs the exact `if -F` command `renew` runs, against a pane whose `@reader_slot`
+was just removed, and the pane is left alone. But it does not go through `renew` itself, because a
+pane without that option is never in `renew`'s listing in the first place. So the guard as `renew`
+uses it is covered indirectly -- by the reader never being listed and never respawned, which
+`test/tabrail-reader-test` and the "reader is left alone" check both pin -- plus that command-shape
+check. Staging the true race, a mark vanishing between the listing and that pane's own command, is
+not reachable from a test without a shim between the two, and the story's error-handling cell asks
+only that "the `if -F` body skips it", which is what is tested.
+
+## Left for Lynn
+
+The payoff is live, and only she can take it: 52 of her slots still run the pre-story-5 bash. After
+this merges, in `~/Dev/tabrail`:
+
+```
+git switch main && git pull --ff-only && cargo build --release --offline && ./tabrail-tmux restart
+pgrep -fc '^bash .*/tabrail-slot'     # expect 0
+```
+
+The story says she runs this, never the agent, and nothing here touches her tmux.

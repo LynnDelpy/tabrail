@@ -2,7 +2,7 @@
 title: 'The Claude state hook ignores subagents and hears every ending'
 type: 'bugfix'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -58,11 +58,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tmux-claude-state` -- read `agent_id`, `is_interrupt`, `error`; the rules above; header comment names every wired event and the new options -- SPEC CAP-1..4.
-- [ ] `tmux-claude-state-test-lib` (new) -- the shared setup moved out of `tmux-claude-state-test` (server, shim, `check`, `call`, `ran`, `opts`, `ago`); `call` passes `agent_id`, `is_interrupt`, `error` when set (e.g. env `AG`, `INT`, `ERR`), absent otherwise; `opts` leaves `@claude_at` out so the old expectations hold -- both test files under 100 lines.
-- [ ] `tmux-claude-state-test` -- sources the lib, checks unchanged.
-- [ ] `tmux-claude-state-test-turns` (new) -- one check per I/O row, plus `@claude_at` set to now by every row that sets `@claude` and absent after SessionEnd.
-- [ ] `tmux-formats.conf` -- `failed` reads `✗ <@claude_error> after <@claude_took>` in the tree.
+- [x] `tmux-claude-state` -- read `agent_id`, `is_interrupt`, `error`; the rules above; header comment names every wired event and the new options -- SPEC CAP-1..4.
+- [x] `tmux-claude-state-test-lib` (new) -- the shared setup moved out of `tmux-claude-state-test` (server, shim, `check`, `call`, `ran`, `opts`, `ago`); `call` passes `agent_id`, `is_interrupt`, `error` when set (e.g. env `AG`, `INT`, `ERR`), absent otherwise; `opts` leaves `@claude_at` out so the old expectations hold -- both test files under 100 lines.
+- [x] `tmux-claude-state-test` -- sources the lib, checks unchanged.
+- [x] `tmux-claude-state-test-turns` (new) -- one check per I/O row, plus `@claude_at` set to now by every row that sets `@claude` and absent after SessionEnd.
+- [x] `tmux-formats.conf` -- `failed` reads `✗ <@claude_error> after <@claude_took>` in the tree.
 - [ ] `~/.claude/settings.json` -- after the merge: tmux-claude-state on PreToolUse (`*`), PostToolUseFailure (`*`, beside claude-journal's entry), StopFailure, timeout 5 like the others.
 
 **Acceptance Criteria:**
@@ -86,3 +86,63 @@ The filter goes before the parked-job lookup, so a subagent event costs one jq a
 **Commands:**
 - `cd <vmConfig worktree> && ./tmux-claude-state-test && ./tmux-claude-state-test-turns && wc -l tmux-claude-state*` -- expected: all `ok`, exit 0, every file under 100 lines.
 - `jq -e '.hooks.PreToolUse and .hooks.StopFailure' ~/.claude/settings.json` -- expected: true.
+
+## Implementation Notes
+
+- Edited in a separate worktree, `~/Dev/vmConfig-hook` on `lde/claude-state-hook`, as the Boundaries
+  require: every running Claude runs this hook out of `~/Dev/vmConfig`'s working tree, so a
+  half-edited file there breaks every tab. Merged as vmConfig PR #22 (`c15dc8a`) and pulled into the
+  live tree, so the hook is live; `tmux-formats.conf` went with it.
+- `tmux-claude-state` 74 lines, `-test` 68, `-test-lib` 42, `-test-turns` 61. 33 ok and 16 ok, both
+  exit 0. The Design Notes' `if -F` command is built in a variable so the line stays inside the
+  file's own width (119 columns, the unchanged `jq` line).
+- `state()` is the only path that writes `@claude`, and it writes `@claude_at` with it, so no event
+  can set a state without saying when. `took()` is shared by `Stop` and `StopFailure`, so the two
+  cannot drift. The subagent filter sits above the parked-job lookup, so such an event costs one `jq`.
+- Five mutations, each reverted after, to show the checks bite: no subagent filter fails 4 checks;
+  `state` without `@claude_at` fails 12; `PostToolUse` without the new-turn reset fails 4; the
+  interrupt branch collapsed to `thinking` fails 1; `SessionEnd` keeping `@claude_at` fails 1 in each
+  file. The hook was restored byte for byte after each (md5 compared, not `git checkout`, which would
+  have taken unstaged work with it).
+- The tree format was checked by rendering it on a throwaway server rather than by reading the format
+  string: `failed` reads `✗ rate_limit after 2m5s`, and `done` and the `*ing` states are unchanged.
+- Confirmed live, read-only, on this session's own tab: `@claude thinking`, `@claude_at 1796913285`,
+  `@claude_since 1796912775`. So the new hook runs clean on real Claude Code payloads and `@claude_at`
+  is being written per event while `@claude_since` stays at the turn's start.
+
+## Left for Lynn
+
+- **`~/.claude/settings.json` is not done, on purpose.** That file configures the Claude Code harness
+  itself -- which hooks run on which tool events, for every session on this machine -- and this story
+  reached this session through an agent queue rather than from Lynn. Harness config does not get
+  edited on an agent's say-so, so the task box stays unchecked and the command is below. It is also
+  the order the story asks for ("Merge the hook before wiring the new events in settings.json"), and
+  the merge is done.
+
+```
+jq '.hooks.PreToolUse += [{matcher: "*", hooks: [{type: "command", command: "~/Dev/vmConfig/tmux-claude-state", timeout: 5}]}]
+  | .hooks.PostToolUseFailure += [{matcher: "*", hooks: [{type: "command", command: "~/Dev/vmConfig/tmux-claude-state", timeout: 5}]}]
+  | .hooks.StopFailure += [{hooks: [{type: "command", command: "~/Dev/vmConfig/tmux-claude-state", timeout: 5}]}]'   ~/.claude/settings.json > /tmp/settings.json && jq -e . /tmp/settings.json >/dev/null &&
+  mv /tmp/settings.json ~/.claude/settings.json
+```
+
+  Tested against a copy of the real file, not the file: `.hooks` goes from 7 keys and 8 entries to 9
+  keys and 11, `PreToolUse` and `StopFailure` appear, `jq -e '.hooks.PreToolUse and .hooks.StopFailure'`
+  returns true, and a set difference of every before-entry against the after-file comes back empty, so
+  nothing of claude-journal's or bmad-loop's is dropped or reordered. That copy also confirms CAP-7
+  from the Intent: `.hooks` today has no `PreToolUse` key at all, so the hook's whole PreToolUse branch
+  (writing, running, reading, searching, delegating) has been dead in production.
+
+  Check the shape of the existing entries before running it: `jq '.hooks | keys' ~/.claude/settings.json`
+  and `jq '.hooks.PostToolUse' ~/.claude/settings.json`. `+=` adds and keeps what is there
+  (claude-journal's and bmad-loop's entries), which is what the Boundaries ask; if `.hooks.StopFailure`
+  is absent, `+=` on null creates the array.
+
+- Two acceptance criteria follow from that step and cannot be met before it: `jq '.hooks | keys'`
+  listing PreToolUse and StopFailure, and a new Claude's tab showing `⚙` on a Bash call (the story
+  says Lynn checks that one; never drive her tmux).
+- One assumption in the frozen Intent is unverified against a live payload: that a subagent's tool
+  event carries `agent_id`. The filter is written to the spec, and the tests feed `agent_id`, but no
+  real subagent payload was observed, and `PreToolUse` is not wired yet anyway. The ⚙ check above is
+  what will confirm the key name; if a subagent still flips a done tab back to `thinking` afterwards,
+  that field is the first thing to look at.

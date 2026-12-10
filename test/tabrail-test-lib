@@ -48,6 +48,15 @@ over() {   # tabrail's panes holding more than one screen, what a resurrect save
   t list-panes -a -f "$f" -F '#{pane_id} #{pane_height}' |
     while read -r p h; do (( $(t capture-pane -p -S - -t "$p" | wc -l) > h )) && echo "$p"; done
 }
+savedrows() {   # per "SESSION:WINDOW.PANE HEIGHT" line on stdin (how resurrect names its files, not
+  local d=$1 id h f   # by pane id) that the save in $1 really captured: that name, its rows and its
+  rm -rf "$T/pc"; mkdir -p "$T/pc"   # height. A pane resurrect found blank (a slot, a sidebar whose
+  tar xzf "$d/pane_contents.tar.gz" -C "$T/pc" 2>/dev/null || return   # tab was hidden) is no file and
+  while read -r id h; do                                              # no line: it saved nothing
+    f="$T/pc/pane_contents/pane-$id"
+    [[ -f $f ]] && echo "$id $(wc -l < "$f") $h"
+  done
+}
 win() { t display -p -t "$1" '#{window_id}'; }
 tabs() { t list-windows -t main | wc -l; }
 marked() {   # per tab of main: how many panes are the reader or a slot

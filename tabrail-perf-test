@@ -5,12 +5,14 @@
 # N: switch median and max (select-window until ❯ on the tab's row, renamed just before so no old frame
 # matches), the same under hook calls (one per 100 ms unless 4 run) and their rate, reader median, the
 # server's CPU over IDLE (60) s in % of a core, ms per HOOK call (~/Dev/vmConfig/tmux-claude-state;
-# missing: n/a). Waits timed out (10 s) and idle halves over 25% and 5 ticks apart go to stderr; exit
-# 1 if setup times out, 2 on a bad count.
+# missing: n/a), then hist, grow, pss, ctl, corner (tabrail-perf-test-mem: corner the todo corners, pss
+# the rest; checked there, one pass with no HOOK, so hist and grow span one). Waits timed out (10 s) and
+# idle halves over 25% and 5 ticks apart go to stderr; exit 1 if setup times out or a check failed, 2 on
+# a bad count or an unsourceable helper.
 (( $# )) || set -- 5 50
 for n; do [[ $n =~ ^[1-9][0-9]{0,3}$ ]] && (( n >= 2 )) || { echo "usage: tabrail-perf-test [N…] (2-9999)" >&2; exit 2; }; done
-L=pt
-source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+L=pt; source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+source "$R/tabrail-perf-test-mem" || { echo "tabrail-perf-test: tabrail-perf-test-mem did not source" >&2; exit 2; }
 HOOK=${HOOK:-$HOME/Dev/vmConfig/tmux-claude-state} IDLE=${IDLE:-60} loop='' j=0
 mkdir -p "$T/state/tabrail" && printf '%s\n' $'high\trenew the token\tinfra\t2026-12-01 09:00\tme\t\ta1' > "$T/state/tabrail/todo"
 trap '[[ -n $loop ]] && kill "$loop" 2>/dev/null; cleanup' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
@@ -78,10 +80,8 @@ med() {   # median of column $1 of file $2, µs in, ms out
 
 for N; do
   setup || { echo "tabs=$N: setup timed out, a tab without its sidebar, reader or slot, or corner" >&2; exit 1; }
-  sleep "${SETTLE:-$((60 + 2 * N))}"
-  idle=$(idle) miss=0
-  pass > "$T/pass"
-  max=$(cut -d' ' -f1 "$T/pass" | sort -n | tail -1)
+  sleep "${SETTLE:-$((60 + 2 * N))}"; idle=$(idle) miss=0 r0=$(rss)   # r0: grow counts from here
+  pass > "$T/pass"; max=$(cut -d' ' -f1 "$T/pass" | sort -n | tail -1)
   sock=$(t display -p '#{socket_path}') pane=$(own :1 | head -1) hk=n/a busy=n/a rate=n/a
   if [[ -x $HOOK && -n $sock ]]; then
     us t0; for ((i = 0; i < 100; i++)); do hook "$i"; done; us a
@@ -91,9 +91,9 @@ for N; do
     rate=$(awk -v n="$(wc -l < "$T/done")" -v d="$((p1 - p0))" 'BEGIN { printf "%.1f/s", n * 1e6 / d }')
     wait "$loop"; loop='' busy=$(med 1 "$T/busy")ms
   fi
-  echo "tabs=$N switch=$(med 1 "$T/pass")ms max=$(((max + 500) / 1000))ms switch@hooks=$busy hooks=$rate" \
-    "reader=$(med 2 "$T/pass")ms idle=$idle% hook=$hk"
+  line="tabs=$N switch=$(med 1 "$T/pass")ms max=$(((max + 500) / 1000))ms switch@hooks=$busy hooks=$rate"
+  line+=" reader=$(med 2 "$T/pass")ms idle=$idle% hook=$hk $(mem "$r0")"; echo "$line"; memok "$line"
   (( miss )) && echo "tabs=$N: $miss waits timed out (10 s after the switch)" >&2
   t kill-server; o kill-server; settle 1
 done
-exit 0
+exit $((fails > 0))

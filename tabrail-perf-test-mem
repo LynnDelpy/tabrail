@@ -1,0 +1,71 @@
+# shellcheck shell=bash
+# The memory fields of tabrail-perf-test (spec-memory CAP-7 and CAP-8), sourced by it after
+# tabrail-test-lib: hist (the sidebars' history lines), rss (the inner server's VmRSS in KiB), pset
+# (every process tabrail runs for that server, tagged p or c), pss (the PSS in MiB of the p ones: its
+# sidebar, reader and slot panes with their children, plus any other process whose TMUX names that
+# server), corner (the MiB of the c ones: its @corner panes with their children, and the processes
+# outside the panes whose command line names tabrail-corner, the watcher today) and ctl (its
+# control-mode clients). The two sets are disjoint and the tabs' own panes and the test's own tree are
+# in neither. mem prints the five fields of the test's line, grow n/a unless both RSS reads are there,
+# and memok checks a line with the lib's check. Only the throwaway servers' processes count, never the
+# user's, and one gone between the list and the read counts 0. No apostrophe in the awk program below:
+# it would end its quote (AGENTS.md). Tests: tabrail-perf-test-mem-test.
+
+hist() { t list-panes -a -f '#{@sidebar}' -F '#{history_size}' | awk '{ s += $1 } END { print s + 0 }'; }
+rss() { awk '/^VmRSS:/ { print $2 }' "/proc/$spid/status" 2>/dev/null; }   # KiB, nothing once it is gone
+ctl() { t list-clients -F '#{client_control_mode}' | awk '$1 == 1 { n++ } END { print n + 0 }'; }
+
+pset() {   # the processes tabrail runs for the inner server: "p PID" for pss, "c PID" for a corner
+  local s p mine corn theirs held pane
+  s=$(t display -p '#{socket_path},#{pid}')   # TMUX holds both: a leftover of another server is out
+  mine=$(t list-panes -a -f '#{@sidebar}#{@reader}#{@reader_slot}' -F '#{pane_pid}')
+  corn=$(t list-panes -a -f '#{@corner}' -F '#{pane_pid}')
+  theirs=$(t list-panes -a -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}' -F '#{pane_pid}')
+  held=$(grep -lFa "TMUX=$s," /proc/[0-9]*/environ 2>/dev/null | awk -F/ '{ print $3 }')
+  pane=" $(t list-panes -a -F '#{pane_pid}' | tr '\n' ' ')"   # a pane has its mark, never a name
+  for p in $held; do   # a tabrail-corner outside the panes, today the watcher, goes with the corners
+    [[ $pane == *" $p "* ]] && continue
+    grep -qFa tabrail-corner "/proc/$p/cmdline" 2>/dev/null && corn+=" $p"
+  done
+  awk -v mine="$mine" -v corn="$corn" -v theirs="$theirs $$" -v held="$held" '
+    function closure(list, v,   q, n, i, j, m, p, c) {   # these pids and every descendant, marked v
+      n = split(list, q, " ")
+      for (i = 1; i <= n; i++) {
+        p = q[i]
+        if (p == "" || p in mark) continue
+        mark[p] = v
+        m = split(kid[p], c, " ")
+        for (j = 1; j <= m; j++) { n++; q[n] = c[j] }
+      }
+    }
+    BEGIN {
+      while (("cat /proc/[0-9]*/stat 2>/dev/null" | getline l) > 0) {   # pid (comm) state ppid …
+        p = l + 0; sub(/^.*\) /, "", l); split(l, f, " "); kid[f[2]] = kid[f[2]] " " p
+      }
+      closure(theirs, 0)                     # first the panes of the tabs and the test: never counted
+      closure(corn, 2)                       # then the corners, so held leaves them where they are
+      closure(mine, 1); closure(held, 1)     # the rest of what tabrail runs for the server
+      for (p in mark) if (mark[p]) { k = mark[p] == 2 ? "c" : "p"; print k, p }
+    }'
+}
+
+psum() {   # the PSS in MiB of the pset lines tagged $1, read from stdin: one gone meanwhile counts 0
+  awk -v k="$1" '$1 == k { r = "/proc/" $2 "/smaps_rollup"
+    while ((getline l < r) > 0) if (l ~ /^Pss:/) s += substr(l, 6) + 0
+    close(r) } END { printf "%.1f", s / 1024 }'
+}
+pss() { pset | psum p; }      # PSS, not RSS: the shared libraries count once over all the sidebars
+corner() { pset | psum c; }   # the todo corners on their own: a bash per tab, CAP-8
+
+mem() {   # the five fields of the test's line; $1 the VmRSS in KiB read before the first pass
+  local r g=n/a all; r=$(rss) all=$(pset)   # one walk of /proc for both sums
+  [[ -n $1 && -n $r ]] && g=$(awk -v a="$1" -v b="$r" 'BEGIN { printf "%.1fMiB", (b - a) / 1024 }')
+  printf 'hist=%s grow=%s pss=%sMiB ctl=%s corner=%sMiB' \
+    "$(hist)" "$g" "$(psum p <<< "$all")" "$(ctl)" "$(psum c <<< "$all")"
+}
+
+memok() {   # $1 the test's line: the five fields in it, each a number, and a control client at least
+  local l=$1 re=' hist=[0-9]+ grow=-?[0-9]+\.[0-9]+MiB pss=[0-9]+\.[0-9]+MiB ctl=[1-9][0-9]*'
+  re+=' corner=[0-9]+\.[0-9]+MiB$'
+  check "tabs=$N the five memory fields in the line" '[[ $l =~ $re ]]'
+}

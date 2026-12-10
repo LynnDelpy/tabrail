@@ -96,6 +96,10 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - A corner's `ensure` runs in another process than the corner's own program and has none of its
   state (no selection, no scroll): what it computes must still agree on the pane's size, or the two
   resize against each other once a second.
+- An apostrophe in a comment inside a single-quoted awk program ends the quote: `# the tabs' own
+  panes` hands the rest of the program to bash, which cannot parse it. `bash -n` on that file catches
+  it, on the script that sources it never (`source` is runtime); and a comment-only edit made after a
+  green run is not re-run, so the file ships broken.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

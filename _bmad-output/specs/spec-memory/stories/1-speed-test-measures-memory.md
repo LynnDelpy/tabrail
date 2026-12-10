@@ -2,7 +2,7 @@
 title: 'Speed test measures memory'
 type: 'chore'
 created: '2026-12-07'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'c9bb1d7b21963990218e6c762a6a2b0cd41f1bfb'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -77,11 +77,26 @@ tabs=5 switch=9ms max=16ms switch@hooks=9ms hooks=9.8/s reader=80ms idle=0.07% h
 tabs=75 switch=30ms max=46ms switch@hooks=25ms hooks=9.8/s reader=120ms idle=0.67% hook=12.2ms hist=1698 grow=2.2MiB pss=164.1MiB ctl=75
 ```
 
-- A second run of the same build, for the variance the later stories are read against: at 5 tabs
-  switch 9, reader 84, hook 10.4, hist 1522, grow 0.5, pss 12.3, ctl 5; at 75 switch 33, max 63,
-  switch@hooks 26, reader 133, hook 12.8, hist 1695, grow 2.3, pss 164.3, ctl 75. So `pss`, `hist`
-  and `ctl` repeat within 0.2%, the medians within 10% and `max` within 35%: a story's claim on the
-  memory fields can rest on one run, one on a median needs the gap to be well over 10%.
+- Two more runs, so the later stories know what a difference has to beat. The first is the one
+  above, the second the same build, the third this story's final code (the review patches: the
+  narrowed `TMUX` match and `closure(held, 1)`):
+
+| tabs | field | run 1 | run 2 | run 3 | spread |
+|---|---|---|---|---|---|
+| 5 | switch / reader / hook ms | 9 / 80 / 9.4 | 9 / 84 / 10.4 | 10 / 96 / 11.1 | 11 / 20 / 18% |
+| 5 | hist / grow / pss / ctl | 1483 / 0.4 / 12.3 / 5 | 1522 / 0.5 / 12.3 / 5 | 1483 / 0.5 / 12.3 / 5 | 3 / - / 0 / 0% |
+| 75 | switch / reader / hook ms | 30 / 120 / 12.2 | 33 / 133 / 12.8 | 41 / 154 / 15.2 | 37 / 28 / 25% |
+| 75 | max / switch@hooks ms | 46 / 25 | 63 / 26 | 57 / 30 | 37 / 20% |
+| 75 | hist / grow / pss / ctl | 1698 / 2.2 / 164.1 / 75 | 1695 / 2.3 / 164.3 / 75 | 1699 / 2.2 / 164.2 / 75 | 0.2 / - / 0.1 / 0% |
+
+- So the two kinds of field are not read the same way. `pss`, `ctl` and `hist` repeat to within 0.2%
+  at 75 tabs, and a story may rest a claim about them on a single run. The medians move by up to 37%
+  between runs of one build on an idle-looking machine, so a speed claim needs either a gap well
+  over that or several runs; the 75-tab switch alone spans 30 to 41 ms here, which is most of the
+  distance CAP-5 asks spec-performance to close. `grow` is 0.4-0.5 MiB at 5 tabs and 2.2-2.3 at 75,
+  steady enough to compare but only to one decimal.
+- The run above is run 1. Taking any single run as the baseline would flatter or punish the later
+  stories by a third, which is why all three are here.
 - Measured on main 49e4d6c, not the frontmatter's c9bb1d7: at c9bb1d7 the test has no todo corner
   (spec-todo-list added it afterwards, 25 lines of this very test), so a run there would measure a
   tabrail the user no longer runs and leave the 75 corners out of the `pss` the later stories are
@@ -157,3 +172,11 @@ before the review, by `bash -n` on the two files.
 | BH10a, EC7 | The frontmatter `baseline_commit` and AC 1 say c9bb1d7 while the notes record 49e4d6c | low | rejected, surfaced | Real and documented at length in the notes. Both fixes edit this build's spec, which triage rejects, and the AC is the human's to change. Raised with the user instead: `baseline_commit` is also the workflow's own field, so the spec author's perf-baseline value collides with it |
 | BH10c | The Code Map still says `tabrail-perf-test` is 98 lines and does not list the new file | low | rejected | True (99 now). The fix edits this build's spec |
 | VG-O2 | `hist` covers `@sidebar` panes only, while story 2 changes slots and `tabrail-chat` too | medium | defer | Correct, and story 1's frozen field definition is explicitly "sum of `history_size` over sidebar panes". It makes story 2's first AC thin: its slots have a second AC, but the reader runs the lib's `sleep` in this test, so chat's history is unobservable here. Not this story's defect |
+
+Every patch above is in the tree. Verification after them, run one test at a time: a helper with a
+syntax error appended makes `./tabrail-perf-test 3` exit 2 with its word on stderr before any server
+starts, and the helper was restored byte for byte; `./tabrail-perf-test-mem-test` 11 ok, exit 0,
+twice; `./tabrail-perf-test 5 75` exit 0 in 9 min 14 s, both lines plus an `ok` per count, nothing on
+stderr, `tmux -L tabrail-pt ls` failing afterwards; `SETTLE=5 IDLE=2 HOOK=/nonexistent
+./tabrail-perf-test 3` exit 0 with `hook=n/a` and the four fields. No tmux server, process or
+runtime file of either test left behind.

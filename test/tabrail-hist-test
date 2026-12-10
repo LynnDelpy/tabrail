@@ -29,14 +29,16 @@ shrink 120 30; settle 1   # every tab shown once: tmux resizes a tab when it is 
 check "the terminal resized to 120x30: every tab took it, no history, every sidebar drawn again" \
   '[[ $(t list-windows -F "#{window_width}x#{window_height}" | sort -u) == 120x30 && $(hsize) == 0 &&
      $(t capture-pane -p -t "$(side :1)" | grep -c .) -gt 0 ]]'
-shrink 160 46; settle 1   # a grow takes rows back OUT of the history: this guards only against adding
-check "and back to 160x46: every tab took it, no history" \
-  '[[ $(t list-windows -F "#{window_width}x#{window_height}" | sort -u) == 160x46 && $(hsize) == 0 ]]'
+shrink 160 46; shrink 120 30; settle 1   # the matrix's "and back", read small again on purpose: a
+check "after 160x46 and back down: every tab took it, no history" \
+  '[[ $(t list-windows -F "#{window_width}x#{window_height}" | sort -u) == 120x30 && $(hsize) == 0 ]]'
+shrink 160 46; settle 1   # grow takes rows back OUT of the history, so a reading after one proves nothing
 t select-pane -t "$(rd)"; size "$(rd)" up; size "$(rd)" up   # it only sizes while it has the keyboard
 check "the reader bar grown: neither it nor a sidebar holds history" \
   '[[ $(rd "#{pane_height}") -gt 4 && $(hsize) == 0 ]]'
 size "$(rd)" down; size "$(rd)" down
 t select-window -t :1; t select-pane -t "$(own :1)"; settle   # the keyboard off the bar, tab 1 shown
+# the bar going small shrinks the reader pane 30 -> 4: for that pane this is still a reading while small
 check "the bar small again: no history" '[[ $(rd "#{pane_height}") == 4 && $(hsize) == 0 ]]'
 check "a resurrect save would take one screen at most from each of tabrail's panes" '[[ -z $(over) ]]'
 

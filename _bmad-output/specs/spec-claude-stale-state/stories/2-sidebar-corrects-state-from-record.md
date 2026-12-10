@@ -2,7 +2,7 @@
 title: 'The sidebar corrects Claude state from its session record'
 type: 'bugfix'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -66,13 +66,13 @@ Now 1000; `A` = `@claude_at`, `Rt` = record time in s.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/shell.rs` → record reader -- every record's status and time per pane, PR #54's lookup rules kept -- CAP-5, CAP-6.
-- [ ] `src/model.rs` -- `@claude_at` field; `Tab` carries the record; `status()` out to its own file.
-- [ ] new status file -- the table, `failed` included -- CAP-2, CAP-5, CAP-6.
-- [ ] `src/frame.rs` -- wire the record per tab.
-- [ ] tests -- record parsing (all statuses, parked chat, odd records) and one unit test per I/O row.
-- [ ] `tabrail-claude-test` (new, committed, under 100 lines) -- `tabrail-test-lib`, temp `CLAUDE_CONFIG_DIR` exported before the servers start, a stand-in Claude tab: thinking with `@claude_at` now, then an idle record for its pane written 1 s later turns its row to `◇` within 6 s with no hook or buffer touched; done plus a busy record shows `⧉ agents`; failed shows `✗`.
-- [ ] `README.md` -- status bullet (`✗ 3m` failed, `⧉ agents 4m`, the record correcting a stale working or waiting state), optional inputs (`failed`, `@claude_at`, `@claude_error`), Files table.
+- [x] `src/shell.rs` → record reader -- every record's status and time per pane, PR #54's lookup rules kept -- CAP-5, CAP-6.
+- [x] `src/model.rs` -- `@claude_at` field; `Tab` carries the record; `status()` out to its own file.
+- [x] new status file -- the table, `failed` included -- CAP-2, CAP-5, CAP-6.
+- [x] `src/frame.rs` -- wire the record per tab.
+- [x] tests -- record parsing (all statuses, parked chat, odd records) and one unit test per I/O row.
+- [x] `tabrail-claude-test` (new, committed, under 100 lines) -- `tabrail-test-lib`, temp `CLAUDE_CONFIG_DIR` exported before the servers start, a stand-in Claude tab: thinking with `@claude_at` now, then an idle record for its pane written 1 s later turns its row to `◇` within 6 s with no hook or buffer touched; done plus a busy record shows `⧉ agents`; failed shows `✗`.
+- [x] `README.md` -- status bullet (`✗ 3m` failed, `⧉ agents 4m`, the record correcting a stale working or waiting state), optional inputs (`failed`, `@claude_at`, `@claude_error`), Files table.
 
 **Acceptance Criteria:**
 - Given the repo, when `cargo test --offline` runs, then every test passes.
@@ -83,3 +83,38 @@ Now 1000; `A` = `@claude_at`, `Rt` = record time in s.
 **Commands:**
 - `cargo build --release --offline && cargo test --offline && wc -l src/*.rs src/*/*.rs | sort -n | tail -3` -- expected: builds, tests pass, every file under 100 lines.
 - `./tabrail-claude-test` -- expected: all `ok`, exit 0; `git -C ~/Dev/vmConfig diff --stat tabrail-groups.conf` unchanged by the run. Never two tabrail tests at once.
+
+## Implementation Notes
+
+- `src/shell.rs` became `src/record.rs` (`git mv`, so the history follows) and now returns pane ->
+  (status, seconds) for every record instead of a time for `shell` alone. Its lookup rules are
+  untouched: the config dir, the pane out of `tmux`, a parked chat through `parkedJobId` -> `jobId`,
+  records in any order, garbage skipped. A `KNOWN` list holds the four statuses Claude writes, and
+  anything else -- or a record with no `status` -- counts as no record, as the Boundaries ask.
+- `status()` moved to `src/status.rs` with its own tests. It needed the tab's raw fields, which were
+  private to `model.rs`; rather than make them public the Tab grew one accessor, `field(i)`, which
+  also returns "" for a short line instead of panicking. `@claude_at` is FIELDS index 24, appended, so
+  every index already read by number stayed where it was.
+- `src/model.rs` is 67 lines and `src/status.rs` 69, so the move fixed the 94-line crowding the story
+  worried about. `src/status/tests.rs` came out at 106 and was trimmed to 98.
+- **The table's rows are disjoint except the first.** Walking it, no two rows can match the same
+  (state, record) pair: the `done`/`idle` rows and the working/waiting rows cannot both apply, and
+  `busy` splits by state. So "first match wins" is load-bearing only for `failed`, which matches any
+  record and therefore has to be checked before the record is consulted at all. That is how it is
+  written, and a mutation that moves it later fails one test.
+- **It is backward compatible by construction.** `newer` needs `@claude_at`, which only story 1's hook
+  writes, so against the hook as it was the record can still only reach the `done`/`idle` rows: PR
+  #54's `⚙ shell` behaviour exactly, and nothing else. There is a test over all seven working and
+  waiting states for it, because a Claude that has not restarted since the merge is the common case
+  for a while.
+- Mutations, each reverted after: dropping `newer`'s 3-second guard, dropping its `@claude_at`
+  requirement, letting an older record win, moving the `failed` check later, and dropping the agents
+  row's own 3-second guard each fail exactly the test for that rule (1, 2, 1, 1 and 1 failures).
+  Over the integration test, deleting the whole record block from `status()` fails its ◇, `⧉ agents`
+  and `⚙ shell` checks, so that test observes the override rather than the states around it.
+- `test/tabrail-claude-test` is 57 lines. It needs `default-shell /bin/bash` for `exec -a claude`, as
+  `tabrail-jump-test` does, and it exports `CLAUDE_CONFIG_DIR` before `serve` so the sidebars inherit
+  it. Its strongest check is the cheapest one: the `@claude*` options are compared before and after
+  the row changes to ◇, which is what "display only" means in practice.
+- The record's time is read from `statusUpdatedAt` in milliseconds and divided once, in `record.rs`,
+  so every rule above works in seconds and the matrix's numbers are the numbers in the tests.

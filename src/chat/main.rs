@@ -41,10 +41,7 @@ fn main() {
         let size = term::size();
         let (rows, at) = chat.frame(size);
         if drawn != size {
-            // fewer rows than before: tmux moved those below the cursor into the pane's history,
-            // which this pane keeps empty (term.rs); either way it reflowed what is left
-            if size.1 < drawn.1 { term::drop_history(); }
-            (shown, drawn) = (Vec::new(), size); // repaint them all
+            (shown, drawn) = (Vec::new(), size); // tmux reflowed the old rows: repaint them all
         }
         let text = changes(&mut shown, rows);
         if !text.is_empty() || at != cursor {

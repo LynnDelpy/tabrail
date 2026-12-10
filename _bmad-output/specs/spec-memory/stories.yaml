@@ -48,6 +48,15 @@
     One process per session holds tabrail's only control connection and passes
     each sidebar its replies and the notes it needs (SPEC.md CAP-4, CAP-5).
   invoke_dev_with: >-
-    Largest story, last. Verify a resurrect save and restore on a throwaway
+    Largest story of the first six. Verify a resurrect save and restore on a throwaway
     server before and after: a sidebar's tmux -C child is what resurrect saves
     today. Never run a tabrail test while a reviewer may run the same one.
+- id: "7"
+  title: The todo corner without a bash per tab
+  description: >-
+    A corner pane holds no bash of its own: 74 of them cost 86 MiB PSS, more
+    than the control clients story 6 removes (SPEC.md CAP-8).
+  invoke_dev_with: >-
+    Two routes in Design Notes, pick one and say why first: a corner mode of the
+    binary, or one drawer per server with the pane a plain sleep. tabrail-corner
+    keeps its interface. Never run tabrail-corner or tabrail-todo bare.

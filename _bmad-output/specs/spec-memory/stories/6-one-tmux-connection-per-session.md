@@ -3,7 +3,6 @@ title: 'One tmux connection per session'
 type: 'refactor'
 created: '2026-12-07'
 status: 'ready-for-dev'
-baseline_commit: 'c9bb1d7b21963990218e6c762a6a2b0cd41f1bfb'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -63,7 +62,7 @@ context:
 - [ ] `README.md` -- Fast bullet (one connection per session, the new numbers), Files table, `AGENTS.md` if a pitfall shows.
 
 **Acceptance Criteria:**
-- Given `tabrail-perf-test 5 75`, then the 75-tab line shows `ctl=1`, `pss` at most 30 MiB, switch median (also `switch@hooks`) at most 1.5× the 5-tab one, `hook` at most 10 ms, reader at most 50 ms.
+- Given three runs of `tabrail-perf-test 5 75`, none of them warning about idle halves on stderr, then every 75-tab line shows `ctl=1` and `pss` at most 30 MiB (the todo corners are counted in `corner`, not in `pss`: story 1, CAP-4), and across the three the median switch median (also `switch@hooks`) is at most 1.5× the 5-tab one, `hook` at most 10 ms and reader at most 50 ms.
 - Given every `tabrail-*-test`, run one at a time, then all pass.
 
 ## Design Notes
@@ -74,4 +73,4 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
 
 **Commands:**
 - `cargo build --release --offline` -- expected: no warnings.
-- every `./tabrail-*-test`, one at a time, then `./tabrail-perf-test 5 75` -- expected: no FAIL; the 75-tab line as in the ACs.
+- every `./tabrail-*-test`, one at a time, then three `./tabrail-perf-test 5 75` -- expected: no FAIL; the 75-tab line as in the ACs.

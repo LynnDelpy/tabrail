@@ -2,7 +2,7 @@
 title: 'Speed test measures memory'
 type: 'chore'
 created: '2026-12-07'
-status: 'in-progress'
+status: 'done'
 baseline_commit: 'c9bb1d7b21963990218e6c762a6a2b0cd41f1bfb'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -97,6 +97,27 @@ tabs=75 switch=30ms max=46ms switch@hooks=25ms hooks=9.8/s reader=120ms idle=0.6
   steady enough to compare but only to one decimal.
 - The run above is run 1. Taking any single run as the baseline would flatter or punish the later
   stories by a third, which is why all three are here.
+- The split, after the user's amendment, `./tabrail-perf-test 5 75` on this story's final code,
+  exit 0, no server left:
+
+```
+tabs=5  switch=24ms max=62ms  switch@hooks=17ms hooks=9.7/s reader=162ms idle=0.08% hook=38.9ms hist=1483 grow=0.4MiB pss=6.1MiB  ctl=5  corner=7.0MiB
+tabs=75 switch=61ms max=108ms switch@hooks=54ms hooks=9.6/s reader=223ms idle=4.75% hook=15.4ms hist=1699 grow=2.3MiB pss=79.6MiB ctl=75 corner=85.4MiB
+```
+
+- Read the memory fields of that run and ignore its speed: the machine carried a load average of 8.4
+  (two of the user's own `fabaclaude` processes at ~83% of a core each, two python at 55-62%) where
+  the three runs above had 0.5-0.6. The test said so itself on stderr, `tabs=75: idle halves 8.80%
+  and 0.70% are over 25% apart`, and a 5-tab hook call of 38.9 ms against the 75-tab one of 15.4 ms
+  is the load, not the tabs. So the speed baseline stays the median of the three clean runs above,
+  and a later story's run does not count as a sample while that warning is on it.
+- The memory fields held up even so: `hist` 1699 and `grow` 2.3 MiB are exactly the clean runs'
+  figures, and `pss` 79.6 plus `corner` 85.4 is 165.0 MiB against the 164.1-164.3 the single field
+  measured, 0.5% apart. The corners are 52% of what the old single field counted, which is the
+  proportion story 6 and story 7 are judged on; neither target turns on a tenth of a MiB (story 6
+  moves `pss` from 79.6 to 30, story 7 `corner` from 85.4 to 25).
+- At 5 tabs the split is 6.1 + 7.0 MiB, so a corner costs a tab about what everything else tabrail
+  runs for it costs together, which is CAP-8's case in one line.
 - Measured on main 49e4d6c, not the frontmatter's c9bb1d7: at c9bb1d7 the test has no todo corner
   (spec-todo-list added it afterwards, 25 lines of this very test), so a run there would measure a
   tabrail the user no longer runs and leave the 75 corners out of the `pss` the later stories are

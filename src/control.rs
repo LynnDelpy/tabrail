@@ -1,22 +1,26 @@
-//! One control-mode connection to tmux (`tmux -C`). tmux pushes what changed (tab switched, added,
-//! renamed, closed, resized, and %paste-buffer-changed from `tabrail-tmux refresh`), and commands go
-//! over the same pipe, so nothing is spawned while the sidebar runs.
+//! The sidebar's connection to tmux, as the rest of it sees it: commands, each with its own reply, and
+//! what tmux pushes (tab switched, added, renamed, closed, resized, and %paste-buffer-changed from
+//! `tabrail-tmux refresh`), so nothing is spawned while the sidebar runs. One tmux control connection
+//! serves all the sidebars of a session (hub.rs, reached by link.rs).
 use crate::input::Click;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{ChildStdin, Command, Stdio};
+use crate::link::Link;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::thread;
-use std::time::Duration;
+use std::sync::Arc;
+use std::{thread, time::Duration};
+
+/// The note a lost and found hub leaves in `notes`: notifications went by while it was gone.
+pub const LOST: &str = "%tabrail-lost";
 
 pub enum Event {
     Click(Click),
     Note(String), // a notification line (`%session-window-changed $1 @4`)
     Reply(Vec<String>),
+    Lost(u64), // the hub was lost and dialled again: this connection's number
     Gone,
 }
 
 pub struct Tmux {
-    input: ChildStdin,
+    link: Arc<Link>,
     pub rx: Receiver<Event>,
     pub tx: Sender<Event>,
     pub clicks: Vec<Click>,
@@ -24,25 +28,32 @@ pub struct Tmux {
 }
 
 impl Tmux {
-    /// Attach to `session` without a say in window sizes and without pane output.
-    pub fn attach(session: &str) -> std::io::Result<Tmux> {
-        let mut child = Command::new("tmux")
-            .args(["-C", "attach-session", "-f", "ignore-size,no-output", "-t", session])
-            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
-            .spawn()?;
+    /// Connect through the hub of `session` on the tmux server `server` (its pid), `pane` in `window`.
+    pub fn attach(server: &str, session: &str, pane: &str, window: &str) -> Option<Tmux> {
+        let link = Link::open(server, session, pane, window)?;
         let (tx, rx) = channel();
-        let (out, events) = (child.stdout.take().expect("stdout is piped"), tx.clone());
-        thread::spawn(move || read(out, events));
-        Ok(Tmux { input: child.stdin.take().expect("stdin is piped"), rx, tx, clicks: vec![], notes: vec![] })
+        let (reader, events) = (link.clone(), tx.clone());
+        thread::spawn(move || reader.read(events));
+        Some(Tmux { link, rx, tx, clicks: vec![], notes: vec![] })
+    }
+
+    /// Whether this sidebar's tab is shown: a hidden one is sent only what it follows (route.rs).
+    pub fn shown(&self, on: bool) {
+        self.link.shown(on);
     }
 
     /// Send one command (one per line: each gets its own reply) and wait for its reply; clicks and
-    /// notifications that come in meanwhile wait in `clicks` and `notes`.
+    /// notifications that come in meanwhile wait in `clicks` and `notes`. A hub lost after it was
+    /// sent leaves it without one: an empty reply.
     pub fn ask(&mut self, cmd: &str) -> Vec<String> {
-        let _ = writeln!(self.input, "{cmd}").and_then(|_| self.input.flush());
+        let sent = self.link.send(&format!("C {cmd}"));
         loop {
             match self.rx.recv() {
                 Ok(Event::Reply(lines)) => return lines,
+                Ok(Event::Lost(n)) if n > sent => {
+                    self.keep(Event::Lost(n));
+                    return Vec::new();
+                }
                 event => self.keep(event.unwrap_or(Event::Gone)),
             }
         }
@@ -67,31 +78,9 @@ impl Tmux {
         match event {
             Event::Click(c) => self.clicks.push(c),
             Event::Note(line) => self.notes.push(line),
+            Event::Lost(_) => self.notes.push(LOST.into()), // what it missed meanwhile: shown.rs asks again
             Event::Reply(_) => {}
             Event::Gone => std::process::exit(0),
         }
     }
-}
-
-/// Replies to our commands are %begin … %end blocks flagged 1 (the attach itself is flagged 0);
-/// every other line starting with % is a notification.
-fn read(out: impl Read, events: Sender<Event>) {
-    let (mut ours, mut theirs) = (None::<Vec<String>>, false);
-    for line in BufReader::new(out).lines().map_while(Result::ok) {
-        let end = line.starts_with("%end ") || line.starts_with("%error ");
-        if end && ours.is_some() {
-            let _ = events.send(Event::Reply(ours.take().unwrap_or_default()));
-        } else if let Some(lines) = ours.as_mut() {
-            lines.push(line);
-        } else if theirs {
-            theirs = !end;
-        } else if line.starts_with("%begin ") {
-            (ours, theirs) = if line.ends_with(" 1") { (Some(vec![]), false) } else { (None, true) };
-        } else if line.starts_with("%exit") {
-            break;
-        } else if line.starts_with('%') && events.send(Event::Note(line)).is_err() {
-            return;
-        }
-    }
-    let _ = events.send(Event::Gone);
 }

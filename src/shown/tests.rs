@@ -36,3 +36,12 @@ fn hidden_wakes_for_its_own_layout_only() {
     assert!(!a.note("%layout-change @7 b25d,80x24,0,0,3 b25d,80x24,0,0,3 *") && !a.layout);
     assert!(!a.note("%layout-change @4 b25d,80x24,0,0,1 b25d,80x24,0,0,1 *") && a.layout && !a.is());
 }
+
+#[test]
+fn a_lost_and_found_hub_has_every_sidebar_ask_the_terminals_again() {
+    // a switch went by while the hub was gone: the sidebar that thinks it is shown is not
+    let mut a = tab("@4", &["@4"]);
+    assert!(a.is() && a.note(crate::control::LOST));
+    a.clients(&["@7".into()]);
+    assert!(!a.is());
+}

@@ -4,7 +4,7 @@
 //! terminal (not a sidebar) attaching, detaching or switching sessions costs one `list-clients` of
 //! the terminals, and a `%layout-change` of its own tab one `display` to keep its width (width.rs),
 //! and a `resize-pane` if it is off.
-use crate::control::Tmux;
+use crate::control::{Tmux, LOST};
 
 #[derive(PartialEq)]
 pub enum Wake {
@@ -54,6 +54,7 @@ impl Shown {
         if ask || self.seen.is_none() {
             self.ask(t);
         }
+        t.shown(self.is()); // what the hub passes on to this sidebar depends on it (route.rs)
         self.is()
     }
 
@@ -78,6 +79,8 @@ impl Shown {
                 self.layout = true;
                 false
             }
+            // the hub was lost and found again: a switch or a terminal may have gone by (control.rs)
+            Some(LOST) => true,
             // control clients (the sidebars) are named client-PID, terminals by their tty
             Some("%client-session-changed" | "%client-detached") => {
                 w.next().is_some_and(|c| !c.starts_with("client-"))

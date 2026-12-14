@@ -27,3 +27,6 @@ check "restore: the saved slots are slots again, across the bottom, respawned wi
   '[[ $(t list-panes -a -f "#{&&:#{@reader_slot},#{m:*/./tabrail-slot*,#{pane_start_command}}}" -F 1 | wc -l) == "$saved" &&
      $(allslots "#{e|-:#{window_width},#{pane_width}} #{pane_height} #{pane_at_bottom}") == "0 4 1 " && -z $(badslots) ]]'
 check "restore: no sidebar, slot or reader pane holds history" '[[ $(hsize) == 0 ]]'
+read -r pid mid < "$T/mid"
+check "restore: mid-restore the mark held restore.sh's own pid, and is cleared at its end" \
+  '[[ -n $pid && $pid == "$mid" && -z $(t show -gqv @tabrail_restore) ]]'

@@ -12,14 +12,16 @@
 #                     tmux moved it (layout command, terminal resize); in a tab without it, its slot
 #   size PANE ROWS|up|down  tabrail-chat in the bar (PANE) sizing it: its own height or a button's step
 #   away WINDOW       before WINDOW closes: move it to the tab tmux shows next
-# follow and fit read @tabrail_reader in their one query (a tab switch: two tmux calls), the rest here
-[[ $1 == follow || $1 == fit ]] || { CMD=$(tmux show -gv @tabrail_reader 2>/dev/null); [[ -n $CMD ]] || exit 0; }
-for p in $(pgrep -u "$UID" -f '^bash [^ ]*/tmux-resurrect/scripts/restore[.]sh'); do
-  grep -qaF "TMUX=${TMUX%%,*}," "/proc/$p/environ" 2>/dev/null && exit 0; done   # ensure follows
-exec 8> "/tmp/tabrail-reader-$UID.lock"; flock -w 5 8 || exit 0   # one at a time (hooks burst)
 D=$(dirname "$(readlink -f "$0")")
-source "$D/tabrail-reader-size"   # height, fit, size, place, tall; they use reader, sidebar
+source "$D/tabrail-reader-size"   # height, fit, size, place, tall, restoring; they use reader, sidebar
 source "$D/tabrail-reader-move"   # state, move: follow's one query and one chained call
+# follow and fit read @tabrail_reader and the restore mark in their one query (a tab switch: two tmux
+# calls), the rest in this one; while resurrect restores this server (restoring) nothing is done
+if [[ $1 != follow && $1 != fit ]]; then
+  read -r mark CMD < <(tmux display -p "$MARK #{@tabrail_reader}" 2>/dev/null)
+  [[ -n $CMD ]] && ! restoring "$mark" || exit 0
+fi
+exec 8> "/tmp/tabrail-reader-$UID.lock"; flock -w 5 8 || exit 0   # one at a time (hooks burst)
 
 # the reader's pane, its window and its height if taller than small; a window's sidebar pane
 reader() { tmux list-panes -a -f '#{@reader}' -F '#{pane_id} #{window_id} #{@reader_big}' | head -1; }

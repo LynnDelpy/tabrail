@@ -14,7 +14,7 @@ echo \$\$ > "$T/pid"; [[ \$1 == other ]] || hook pre-restore-all
 sleep 300 & echo \$! > "$T/sleep"; wait; [[ \$1 == other ]] || hook post-restore-all
 EOF
 chmod +x "$S/restore.sh"
-restore() { t run-shell -b "$S/restore.sh $1"; sleep 0.7; }   # started: its hook has run
+restore() { t run-shell -b "$S/restore.sh $1; true"; sleep 0.7; }   # started: its hook has run; true: a kill -9 shows no failure
 stop() { kill ${1:+-9} "$(<"$T/sleep")"; [[ -z $1 ]] || kill -9 "$(<"$T/pid")"; settle 1; }   # 9: dies without its post hook
 mark() { t show -gqv @tabrail_restore; }
 serve
@@ -47,4 +47,5 @@ t set -gu @tabrail_restore; restore other; t select-window -t :3; settle
 check "another server's restore (a restore.sh that marks nothing here) running: the bar moves (tab 3)" \
   '[[ $(at) == "3 160x4 0,42" && -z $(mark) ]]'
 stop 9
+check "no failure shown in any pane" '[[ -z $(t list-panes -a -F "#{pane_in_mode}" | grep 1) ]]'
 exit $((fails > 0))

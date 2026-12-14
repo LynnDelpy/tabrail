@@ -26,6 +26,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   tab of the server `TMUX` names, and its `watch` outlives the command that started it: run it only
   against a throwaway server with `@tabrail_todo` set, as `tabrail-corner-test` does. Your own shell
   usually has `TMUX` set to the user's server, so a bare run of either lands there.
+- A test isolates `CLAUDE_CONFIG_DIR` the way it isolates `XDG_STATE_HOME` (`test/tabrail-test-lib` does):
+  a throwaway server reuses the very pane ids that the user's live Claude session records
+  (`$CLAUDE_CONFIG_DIR/sessions`) name, so the user's running Claudes would steer the test's sidebars.
 - Helper scripts called from a shell outside that server need `TMUX=<its socket>,0,0`, or they act on
   the user's tmux. When a test server runs tabrail, kill its sidebars with it and never `pkill -f` by a
   pattern that also matches your own command line.
@@ -40,7 +43,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
   its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
-  `@tabrail_reader_started`, `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
+  `@tabrail_reader_started`, `@tabrail_restore` (the pid of a running resurrect `restore.sh`, set by
+  tabrail.tmux's pre-restore hook and cleared by its post hook: `tabrail-reader` idles while it names
+  a live one), `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
   (prefix t hid the corners) and `@corner_on` (a corner belongs in every tab: what the resize and
   layout hooks check, with `@corner_at`, before they spawn anything). The buffer
   `sidebar-refresh` is the "redraw now" signal. Keep these names: running sidebars find each other

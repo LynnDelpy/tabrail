@@ -2,7 +2,8 @@
 # Tests for the reader bar's slots (tabrail-slot; tabrail-reader slots, follow, fit; tabrail-tmux) on
 # throwaway tmux servers (tabrail-test-lib), with copies of ~/Dev/vmConfig's mouse config (sourced
 # after tabrail.tmux) and resurrect entry, patched by stories/5- and 6-vmconfig.patch where not applied;
-# the restore runs tmux-resurrect with its own @resurrect-dir. One line per check, exits 1 if one fails.
+# the restore runs tmux-resurrect with its own @resurrect-dir, a hook of its own noting the restore
+# mark mid-restore (tabrail.tmux sets the others). One line per check, exits 1 if one fails.
 L=st
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 V=$HOME/Dev/vmConfig P=$R/_bmad-output/specs/spec-reader-bar/stories
@@ -12,6 +13,7 @@ vm() { patch -s -f -p0 -d "$T/vm" "${@:2}" < "$P/$1-vmconfig.patch" >/dev/null 2
 { ! vm 5 --dry-run || vm 5; } && { vm 6 -R --dry-run || vm 6; } ||   # 5 where none is applied, then 6
   { echo "FAIL 5-, 6-vmconfig.patch do not apply to copies of ~/Dev/vmConfig's tmux.conf, tmux-mouse.conf"; exit 1; }
 { echo "source-file $T/vm/tmux-mouse.conf"; echo "set -g @resurrect-dir $T/resurrect"
+  echo "set -g @resurrect-hook-pre-restore-pane-processes 'echo \$\$ \$(tmux show -gqv @tabrail_restore) > $T/mid'"
   grep -E '^set -g @resurrect-(processes|capture-pane-contents)' "$T/vm/tmux.conf" |
     sed "s|~/Dev/tabrail/|$R/./|g"; } >> "$T/conf"   # ./ tells restored slots; captured: so a save really takes contents
 serve

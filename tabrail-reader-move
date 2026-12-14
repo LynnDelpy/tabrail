@@ -3,18 +3,20 @@
 # comes from one tmux call (state), the move is one more (move); a tab switch costs no other.
 # Needs SMALL and PANE (tabrail-reader-size), D and newslot (tabrail-reader): sourced after them.
 
-# window $1 (a session's current one; none: the current one) as win, its zoom flag (to), CMD (the
-# reader's command), its sidebar (side) and first slot (s; sout out if out of place); the reader
-# anywhere: r in window rwin (zoomed if from is 1), rh rows, isbig its @reader_big
+# window $1 (a session's current one; none: the current one) as win, its zoom flag (to), the restore
+# mark (mark), CMD (the reader's command; none while a restore runs), its sidebar (side) and first
+# slot (s; sout out if out of place); the reader anywhere: r in window rwin (zoomed if from is 1), rh
+# rows, isbig its @reader_big
 state() {
-  local k p w z h o b; win='' side='' s='' sout='' r=''
-  { read -r win to CMD
+  local k p w z h o b; win='' mark='' side='' s='' sout='' r=''
+  { read -r win to mark CMD
     while read -r k p w z h o b; do case $k in
       s) side=${side:-$p} ;; l) [[ -n $s ]] || s=$p sout=$o ;;
       r) [[ -n $r ]] || r=$p rwin=$w from=$z rh=$h isbig=$b ;; esac; done
-  } < <(tmux display -p ${1:+-t "$1"} '#{window_id} #{window_zoomed_flag} #{@tabrail_reader}' \; \
+  } < <(tmux display -p ${1:+-t "$1"} "#{window_id} #{window_zoomed_flag} $MARK #{@tabrail_reader}" \; \
       list-panes ${1:+-t "$1"} -f '#{||:#{@sidebar},#{@reader_slot}}' -F "$PANE" \; \
       list-panes -a -f '#{@reader}' -F "$PANE" 2>/dev/null)
+  ! restoring "$mark" || CMD=''   # follow does nothing without it
 }
 
 # the reader swaps places with win's slot, made below its sidebar if it has none; both SMALL rows

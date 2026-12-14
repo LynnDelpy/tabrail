@@ -46,7 +46,7 @@
   title: One tmux connection per session
   description: >-
     One process per session holds tabrail's only control connection and passes
-    each sidebar its replies and the notes it needs (SPEC.md CAP-4, CAP-5).
+    each sidebar its replies and the notes it needs (SPEC.md CAP-4).
   invoke_dev_with: >-
     Largest story of the first six. Verify a resurrect save and restore on a throwaway
     server before and after: a sidebar's tmux -C child is what resurrect saves
@@ -60,3 +60,12 @@
     Two routes in Design Notes, pick one and say why first: a corner mode of the
     binary, or one drawer per server with the pane a plain sleep. tabrail-corner
     keeps its interface. Never run tabrail-corner or tabrail-todo bare.
+- id: "8"
+  title: Where a 75-tab switch spends its time
+  description: >-
+    Measure each step of a tab switch and a hook call at 5 and 75 tabs, then fix
+    the steps that grow with the tab count (SPEC.md CAP-5, CAP-6).
+  invoke_dev_with: >-
+    Measurement first, in Implementation Notes, before any code changes. Candidates:
+    the shown sidebar's list-panes -s per frame, frame.rs writing every menu file
+    before it returns. Three clean runs per claim; a change that moves nothing is reverted.

@@ -101,10 +101,23 @@ apart, so the partition loses nothing. The corners are 52% of what the old field
 79.6 MiB: ~39 control clients, ~18 sidebars, the rest slots and the reader.
 
 So `pss` counts tabrail without the corners and `corner` counts the corners. Story 6 moves `pss`
-from 79.6 to 42 MiB (CAP-4; 41.0 measured with story 6's hub), story 7 moves `corner` from 85.4 to 25 MiB (CAP-8).
+from 79.6 to 52 MiB (CAP-4; story 6's hub measures 51.6), story 7 moves `corner` from 85.4 to 25 MiB (CAP-8).
 
 A run under load measures the machine, not the build. The split run came out with a 5-tab switch of
 24 ms against 9-10 ms clean and a 5-tab hook call of 38.9 ms against 9.4-11.1, slower than the same
 run's 75-tab one, at load average 8.4 against 0.5-0.6; its memory fields were identical. The test
 says so itself on stderr ("idle halves ... are over 25% apart"), so that warning disqualifies a run
 from a speed claim.
+
+## After the hub (story 6, 2026-12-14)
+
+`tabrail-perf-test 5 75` on story 6's branch, three runs, exit 0, nothing on stderr, load at start 1.0 to 4.0:
+`ctl=1` (75 before), `pss` 51.6 / 51.6 / 51.6 (78.6 before). Per command at 75 tabs: sidebars 24.3
+(0.324 each), their named `sleep` children for resurrect 8.4, slots 16.6, hub 1.6, its tmux client 0.5,
+reader 0.1. A hand measurement on a server nobody had switched through gave 41.0, with the sidebars at
+13.9 (0.185 each): a sidebar shown once costs 0.14 MiB more, cause not measured.
+
+The wake-ups were not why a switch is slow. 75-tab switch median 33 / 41 / 30 ms against 9 / 10 / 8 at 5
+tabs (3.7×; 30 to 41 ms before the hub too), `switch@hooks` 26 / 36 / 21, hook 10.8 / 16.7 / 11.0 ms
+(median 11.0). Candidates for where the time goes, unmeasured: the shown sidebar's `list-panes -s` per
+frame, and `frame.rs` writing every menu file before it returns the frame (story 8).

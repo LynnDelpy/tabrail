@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Tests for the hub (src/hub.rs, src/link.rs): one tmux control connection per session instead of one
+# per sidebar, on throwaway tmux servers (tabrail-test-lib). The matrix of spec-memory story 6: one
+# connection for all the sidebars of a session and none of their own, the hub killed (the sidebars
+# draw and switch again within 2 s, one new hub), two sessions (one hub each), restart (every sidebar
+# respawned and working), and the hub ending with its last sidebar. A resurrect save and restore:
+# tabrail-slot-test; detach and attach: tabrail-shown-test. One line per check, exits 1 if one failed.
+L=hb
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+hubs() { pgrep -f -- "--hub .*/$spid-hub-" | tr '\n' ' '; }          # this server's hubs: their pids
+ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }    # its control clients
+screen() { o capture-pane -p -t o | grep -m1 '❯'; }
+sidebars() { t list-panes -a -f '#{@sidebar}' -F '#{pane_pid}'; }
+kids() { local p; for p in $(sidebars); do ps -o args= --ppid "$p"; done | sort -u; }   # what they run
+within() { local i; for i in $(seq "$2"); do eval "$1" && return 0; sleep 0.2; done; return 1; }   # CMD TRIES
+serve; settle 2
+h=$(hubs)
+check "three sidebars, one hub, one control client of the server's own" '[[ $(sidebars | wc -l) == 3 && $(wc -w <<< "$h") == 1 && $(ctl) == 1 ]]'
+check "a sidebar runs one child, a sleep with its own name: nothing of tmux's" \
+  '[[ $(kids) == "$R/target/release/tabrail infinity" ]]'
+t rename-window -t :2 renamed2; t select-window -t :2
+check "a tab switch reaches the sidebars through the hub" 'within "[[ \$(screen) == *\"❯ renamed2\"* ]]" 10'
+kill $h; sleep 0.3
+t rename-window -t :3 after-term; t select-window -t :3
+check "the hub killed: tab 3 shows within 2 s, one new hub, one control client" \
+  'within "[[ \$(screen) == *\"❯ after-term\"* ]]" 10 && n=$(hubs) && [[ $(wc -w <<< "$n") == 1 && $n != "$h" && $(ctl) == 1 ]]'
+kill -9 $(hubs); t rename-window -t :1 after-kill; t select-window -t :1
+check "and killed with -9: tab 1 shows within 2 s" 'within "[[ \$(screen) == *\"❯ after-kill\"* ]]" 10 && [[ $(wc -w <<< "$(hubs)") == 1 ]]'
+before=$(sidebars | sort | tr '\n' ' ')
+t run-shell "$R/tabrail-tmux restart"; settle 3
+check "restart: every sidebar respawned (new pids), working, still one hub and one control client" \
+  '[[ $(sidebars | wc -l) == 3 && $(sidebars | sort | tr "\n" " ") != "$before" && $(ctl) == 1 && $(wc -w <<< "$(hubs)") == 1 ]]'
+t rename-window -t :2 after-restart; t select-window -t :2
+check "restart: a switch shows" 'within "[[ \$(screen) == *\"❯ after-restart\"* ]]" 10'
+t new -d -s two -x 160 -y 46 -c "$T/work"; settle 3
+o new-window -d -t o: "TMUX= tmux -L tabrail-$L attach -t two; sleep 60"; settle 1
+check "a second session: its own hub and control client, its sidebar draws its tab" \
+  '[[ $(wc -w <<< "$(hubs)") == 2 && $(ctl) == 2 && $(t capture-pane -p -t "$(t list-panes -t two -f "#{@sidebar}" -F "#{pane_id}")") == *"❯"* ]]'
+t kill-session -t two; sleep 6
+check "its last sidebar gone: its hub ends within 6 s, the first session keeps its own" \
+  '[[ $(wc -w <<< "$(hubs)") == 1 && $(ctl) == 1 ]]'
+t kill-server; sleep 1
+check "tmux gone: no hub left, no socket file" '[[ -z $(hubs) && -z $(ls "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-hub-"* 2>/dev/null) ]]'
+exit $((fails > 0))

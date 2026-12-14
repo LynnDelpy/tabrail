@@ -107,11 +107,12 @@ context:
   the "does nothing" row and two more. Against the real restore a missing pre hook fails the mark check
   **and** "the saved slots are slots again": the reader acting mid-restore damages the restore, so the
   mark is doing real work there, not only in the stand-in. The old `pgrep` put back fails `tabrail-move-test`.
-- **A pitfall that cost a round, now in AGENTS.md.** `tabrail-tmux ensure` waits while *any* command line
-  contains `tmux-resurrect/scripts/restore.sh`, my own harness commands included (a mutation script with
-  that text in it). Every run started from one showed no sidebar, slot or reader at its first check and
-  looked like a broken build. It was not; the patterns went into a script file. Also added, as the spec
-  session asked: a test isolates `CLAUDE_CONFIG_DIR` like `XDG_STATE_HOME`.
+- **A pitfall that cost a round.** `tabrail-tmux ensure` waited while *any* command line contained
+  `tmux-resurrect/scripts/restore.sh`, my own harness commands included (a mutation script with that text
+  in it). Every run started from one showed no sidebar, slot or reader at its first check and looked like
+  a broken build. It was not; the patterns went into a script file. The story forbids touching ensure's
+  wait, so it went to its own PR (#73, anchored to `bash …/restore.sh`) and no pitfall is added here.
+  Also added, as the spec session asked: a test isolates `CLAUDE_CONFIG_DIR` like `XDG_STATE_HOME`.
 - Sizes: `tabrail-reader` 97 to 99, `-size` 79 to 86, `-move` 37 to 39. `tabrail.tmux` was 117 lines on main
   (the story's Code Map said 77) and 123 with the hooks; at the spec session's request the three resurrect
   hooks moved into `tabrail-resurrect.tmux` (18 lines), sourced the way `tabrail-mouse.tmux` is, which

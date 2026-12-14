@@ -72,10 +72,6 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `display-message` clients is held (a client that becomes the first while the config loads waits).
 - `pgrep -f` for resurrect's restore: anchor it (`^bash …/restore[.]sh`), or it matches any command
   line that names the file, your own shell's included.
-  `tabrail-tmux ensure` does not anchor its own (`[t]mux-resurrect/scripts/restore.sh`) and waits while
-  one matches, so a command of yours that carries that text (a `sed`, a `python3` with it as an
-  argument, the `zsh -c` that holds your whole script) leaves a throwaway server without sidebars,
-  slots or reader until it ends: keep such text in a file you run, not in the command line.
 - tmux.conf `$VAR` and `~` expand only outside single quotes; hooks run `run-shell` with formats
   expanded (`#{@tabrail_dir}`), not with tmux.conf variables.
 - `move-pane` moves the pane `-t` names, not `-s` ("pane is not floating" otherwise). A window that

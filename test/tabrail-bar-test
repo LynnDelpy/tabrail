@@ -29,12 +29,14 @@ check "away: 12 rows, the own pane clicked: 4 rows; more answer text: still 4" \
   '[[ $b == 12 && $(h) == 4 && $(row 3) == "more 8" ]]'
 click 5 44
 check "back: clicked into, nothing typed: still 4 rows" '[[ $(rd "#{pane_active} #{pane_height}") == "1 4" ]]'
-hs=; for i in 1 2 3 4 5; do up; hs+=" $(h)"; done; down; hs+=" $(h)"
+hs=; for i in 1 2 3 4 5; do up; hs+=" $(h)"; done; grown=$(hsize); down; hs+=" $(h)"
 check "▲ five times, then ▼: 11 18 25 30 30 rows, then 23" '[[ $hs == " 11 18 25 30 30 23" ]]'
 down; down; down; hs=$(h); down
 check "▼ down to 4 rows; at 4 it stays 4" '[[ $hs == 4 && $(h) == 4 ]]'
+# read with the bar at 30, where the sidebar is at its smallest: a pane that grows back takes rows
+# out of its history again, so the reading after ▼ cannot fail on its own
 check "the bar grown to 30 rows and small again: no scrollback in it, nor in a sidebar or a slot" \
-  '[[ $(hsize) == 0 ]]'
+  '[[ $grown == 0 && $(hsize) == 0 ]]'
 rm -f "$T/go"; t send-keys -t "$C" -l 'lines 3 more'; settle 0.5
 check "typing a short question after a long answer (17 rows): still 4 rows" '[[ $(h) == 4 ]]'
 keys Enter; m=$(h); up; b=$(h); touch "$T/go"; settle

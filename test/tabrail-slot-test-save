@@ -1,0 +1,29 @@
+# shellcheck shell=bash
+# A resurrect save and restore of the slots, sourced by tabrail-slot-test (its servers, helpers, $RES
+# and $T): what the save really took from each sidebar and slot, out of the pane_contents archive it
+# wrote, and then the restore -- one slot or the reader per tab, the saved slots slots again across the
+# bottom and respawned without a shell, and no history in any of tabrail's panes.
+n=$(tabs) w=$(win :2) k=$(pids -t :2)
+for p in $(own "$w"); do t kill-pane -t "$p"; done; settle 2
+check "only sidebar and slot left: the tab closes (kill-window), no sleep of its slot left" \
+  '[[ $(tabs) == $((n - 1)) && $(marked) == "1 1 1 1 " ]] && gone "$k"'
+check "@sidebar_width never written" '[[ -z $(t show -gv @sidebar_width 2>/dev/null) ]]'
+check "no failure shown in any pane" '[[ -z $(t list-panes -a -F "#{pane_in_mode}" | grep 1) ]]'
+
+n=$(tabs) saved=$(allslots '#{pane_id}' | wc -w) k=$(pids -a) big=$(over)
+rows=$(t list-panes -a -f '#{||:#{@sidebar},#{@reader_slot}}' -F '#{session_name}:#{window_index}.#{pane_index} #{pane_height}')
+t run-shell "$RES/save.sh quiet"; t kill-server; settle 1
+check "kill-server: no sleep of any slot left; the save took one screen at most" 'gone "$k" && [[ -z $big ]]'
+got=$(savedrows "$T/resurrect" <<< "$rows") over1=$(awk '$2 > $3' <<< "$got")
+check "the save really captured a sidebar, and took one screen at most from every sidebar and slot" \
+  '[[ -n $rows && -n $got && -z $over1 ]]'
+inner boot; o respawn-pane -k -t o "TMUX= tmux -L tabrail-$L attach -t boot; sleep 60"; settle 2
+t run-shell "$RES/restore.sh"
+for i in {1..60}; do [[ $(tabs 2>/dev/null) == "$n" && -z $(marked | tr -d ' 1') ]] && break; sleep 0.5; done
+settle 4
+check "restore: every tab holds exactly one slot or the reader" \
+  '[[ $(tabs) == "$n" && $(marked | tr -d " 1") == "" && $(t list-panes -t boot -f "#{||:#{@reader},#{@reader_slot}}" -F 1) == 1 ]]'
+check "restore: the saved slots are slots again, across the bottom, respawned without the shell, as new ones" \
+  '[[ $(t list-panes -a -f "#{&&:#{@reader_slot},#{m:*/./tabrail-slot*,#{pane_start_command}}}" -F 1 | wc -l) == "$saved" &&
+     $(allslots "#{e|-:#{window_width},#{pane_width}} #{pane_height} #{pane_at_bottom}") == "0 4 1 " && -z $(badslots) ]]'
+check "restore: no sidebar, slot or reader pane holds history" '[[ $(hsize) == 0 ]]'

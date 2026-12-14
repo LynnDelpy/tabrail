@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Tests for the reader bar idling while resurrect restores this server (tabrail-reader, `restoring` in
+# tabrail-reader-size, the restore hooks in tabrail.tmux) on throwaway tmux servers (tabrail-test-lib),
+# with a stand-in restore.sh that evals the hooks as resurrect's does, in its own shell, and waits
+# between them: running, finished, killed without its post hook, a mark whose pid another process
+# took, one that is no pid. The real restore: tabrail-slot-test. One line per check, exits 1 if one failed.
+L=rr
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+S=$T/tmux-resurrect/scripts; mkdir -p "$S"
+cat > "$S/restore.sh" <<EOF
+#!/usr/bin/env bash
+hook() { eval "\$(tmux show -gqv "@resurrect-hook-\$1")"; }
+echo \$\$ > "$T/pid"; [[ \$1 == other ]] || hook pre-restore-all
+sleep 300 & echo \$! > "$T/sleep"; wait; [[ \$1 == other ]] || hook post-restore-all
+EOF
+chmod +x "$S/restore.sh"
+restore() { t run-shell -b "$S/restore.sh $1"; sleep 0.7; }   # started: its hook has run
+stop() { kill ${1:+-9} "$(<"$T/sleep")"; [[ -z $1 ]] || kill -9 "$(<"$T/pid")"; settle 1; }   # 9: dies without its post hook
+mark() { t show -gqv @tabrail_restore; }
+serve
+t select-window -t :2; settle
+check "no restore: a tab switch moves the bar to tab 2" '[[ $(at) == "2 160x4 0,42" ]]'
+
+restore; t select-window -t :1; settle; b=$(rd); t set -p -t "$b" @reader_big 10; t resize-pane -t "$b" -y 10; t kill-pane -t "$(slot :3)"; settle
+t run-shell "$R/tabrail-reader slots"; t run-shell "$R/tabrail-reader fit $(win :2)"; settle
+check "restore running: the pre hook put its pid in the mark, which a live restore.sh holds" \
+  '[[ $(mark) == $(<"$T/pid") && $(tr "\0" " " < /proc/$(mark)/cmdline) == *"$S/restore.sh"* ]]'
+check "restore running: tab 2's switch, slots, fit and the layout hook do nothing (bar still in tab 2, 10 rows, tab 3 without a slot)" \
+  '[[ $(at) == "2 160x10 0,36" && $(marked) == "1 1 0 " ]]'
+stop
+check "restore done: its post hook cleared the mark" '[[ -z $(mark) ]]'
+t run-shell "$R/tabrail-reader fit $(win :2)"; t run-shell "$R/tabrail-reader slots"; settle
+check "restore done: fit puts the bar back to 4 rows and slots a slot into tab 3, as before" \
+  '[[ $(at) == "2 160x4 0,42" && $(marked) == "1 1 1 " ]]'
+
+restore; stop 9
+check "restore killed without its post hook: the mark is left" '[[ -n $(mark) && ! -d /proc/$(mark) ]]'
+t select-window -t :3; settle
+check "the mark's pid gone: a tab switch moves the bar (tab 3)" '[[ $(at) == "3 160x4 0,42" ]]'
+
+t set -g @tabrail_restore "$$"; t select-window -t :1; settle
+check "the mark's pid a live process that is no restore.sh: the bar moves (tab 1)" '[[ $(at) == "1 160x4 0,42" ]]'
+t set -g @tabrail_restore abc; t select-window -t :2; settle
+check "a mark that is no pid: the bar moves (tab 2)" '[[ $(at) == "2 160x4 0,42" ]]'
+
+t set -gu @tabrail_restore; restore other; t select-window -t :3; settle
+check "another server's restore (a restore.sh that marks nothing here) running: the bar moves (tab 3)" \
+  '[[ $(at) == "3 160x4 0,42" && -z $(mark) ]]'
+stop 9
+exit $((fails > 0))

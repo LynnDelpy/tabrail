@@ -34,7 +34,12 @@ at() { rd '#{window_index} #{pane_width}x#{pane_height} #{pane_left},#{pane_top}
 pids() {   # the processes of the slots list-panes ARGS lists: each one's pane process and its children
   local p; for p in $(t list-panes "$@" -f '#{@reader_slot}' -F '#{pane_pid}'); do echo "$p"; pgrep -P "$p"; done | xargs
 }
-gone() { [[ -n $1 ]] && ! ps -p "${1// /,}" >/dev/null; }   # none of these processes (pids) is left
+gone() {   # none of these processes (pids) is left, waited for up to 10 s: the hangup of a killed pane or
+  local i   # server reaches its sleeps late on a loaded machine, and one look after a fixed pause failed then
+  [[ -n $1 ]] || return 1
+  for i in {1..50}; do ps -p "${1// /,}" >/dev/null || return 0; sleep 0.2; done
+  return 1
+}
 badslots() {   # the slots whose pane's process is not a plain sleep with one child, a sleep named tabrail-slot
   local p
   for p in $(allslots '#{pane_pid}'); do

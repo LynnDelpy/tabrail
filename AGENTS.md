@@ -121,6 +121,10 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   waiting as `sleep`, a sidebar whose tab was hidden and never drew) is saved as no file: a missing
   file is the good outcome, and a check that reads it as a failure fails on a healthy tree. Each of
   those two cost a false alarm.
+- `/proc/PID/io` `wchar` counts `write()`, not `sendto()`: a Rust `UnixStream` sends with `sendto`, so a test
+  of "who writes" that reads `wchar` alone sees a sidebar that asks the hub every second as silent (it looked
+  like a stalled sidebar until `strace` showed it ticking). `tabrail-shown-test` adds the context switches of
+  the process's threads, which a blocked hidden sidebar does not move.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

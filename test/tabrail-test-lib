@@ -77,8 +77,12 @@ marked() {   # per tab of main: how many panes are the reader or a slot
   done | tr '\n' ' '
 }
 cleanup() {   # this server's menu files, corner stamps and locks only: they start with its pid
-  local p
+  local p i
   t kill-server 2>/dev/null; o kill-server 2>/dev/null
+  # kill-server returns before the server has gone: the next run on this socket name met it "exited
+  # unexpectedly" (a test started right after another, a failure from its first check). The socket is
+  # unlinked as the server exits
+  for i in {1..50}; do [[ -S $(sock) || -S ${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/tabrail-$L-o ]] || break; sleep 0.1; done
   for p in "${spids[@]}"; do rm -f "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$p-"*; done
   rm -rf "$T"
 }

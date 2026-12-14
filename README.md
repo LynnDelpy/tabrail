@@ -264,6 +264,10 @@ grouped by project, with what each one is doing.
   `scroll-on-clear` off and drops its pane's history when it starts, and a sidebar leaves the cursor
   at home after a repaint, so a repaint, a resize, the bar grown and the text a resurrect restore
   writes back leave nothing in a pane's history (the tabs' own panes keep theirs).
+  At 75 tabs (`tabrail-perf-test 5 75`) tabrail runs for a server one control client (`ctl=1`, 75 before:
+  one per sidebar) and holds 41.0 MiB of PSS (`pss`, 78.6 before; the bound is 42): sidebars 13.9, the
+  `sleep` that lets resurrect save each of them 8.5, slots 16.7 (two sleeps each), the hub and its tmux
+  client 1.9. The sleeps are what resurrect needs and cost 0.11 MiB each; the todo corners count apart.
   A `swap-window` onto the tab shown tells the control connections nothing: that tab's sidebar shows
   its last frame until the next tab switch or a click on it (the reader bar does not follow either). Rust, standard
   library only.

@@ -18,7 +18,8 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   tmux.conf with its plugins), then `tmux -L outer capture-pane -p` reads the screen and
   `tmux -L outer send-keys -l $'\e[<0;5;3M'` sends a real mouse click (SGR: button 0 left, 2 right,
   32 drag; `M` press, `m` release) through tmux's own bindings. `tabrail-reader-test` does it so.
-  Menu files of a test server start with its pid: delete only those, never another server's.
+  Menu files of a test server start with its pid, and so do its hub's socket and lock (`PID-hub-…`, the
+  sidebars' one tmux connection per session, `src/hub.rs`): delete only those, never another server's.
 - `tabrail-todo` writes the user's real todo list (`@tabrail_todo`, else `~/.local/state/tabrail/todo`),
   and in a Claude session (`CLAUDE_CODE_SESSION_ID` set) an add is an agent's item: while testing it,
   always set `XDG_STATE_HOME` to a temp dir and `TMUX` to a server of your own, as `tabrail-todo-test`

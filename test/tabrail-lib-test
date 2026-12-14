@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Test of tabrail-test-lib's own guard: no tmux call made from a test can reach the user's server. The lib
+# puts tmux's socket directory inside the test's temp dir, so a call that names no server of ours (a bare
+# tmux, a helper run with `TMUX=",pid,0"` after a `$(sock)` that came out empty) finds an empty "default"
+# there. Read-only calls only: were the guard gone, `display -p` would answer from the user's own server.
+# One line per check, exits 1 if one failed.
+L=lb
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+real=/tmp/tmux-$(id -u)/default
+check "tmux's socket directory is the test's own" '[[ $TMUX_TMPDIR == "$T"/* && -d $TMUX_TMPDIR ]]'
+check "a bare tmux finds no server, though the user may have one at $real" '! tmux display -p x >/dev/null 2>&1'
+check "an empty socket in TMUX (a failed \$(sock)) finds none either" '! TMUX=",123,0" tmux display -p x >/dev/null 2>&1'
+check "no TMUX at all: none" '! env -u TMUX tmux display -p x >/dev/null 2>&1'
+serve
+check "a server of the test's own is found by its name, and its socket is under the test's dir" \
+  '[[ $(t display -p "#{socket_path}") == "$T"/tmux/* && $(t display -p "#{session_name}") == main ]]'
+check "and still not by a bare call from inside the test" '! tmux display -p x >/dev/null 2>&1'
+exit $((fails > 0))

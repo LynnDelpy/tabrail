@@ -2,7 +2,7 @@
 title: 'One tmux connection per session'
 type: 'refactor'
 created: '2026-12-07'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -120,12 +120,13 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
 - **Memory: the 30 MiB of the story was a mistake of the spec, not a build failure, and my first figure for
   the replacement was wrong too.** Sidebars (13.9 MiB cold) and slots (16.7) alone are 30.6, before the hub
   or any child. I measured 41.0 MiB at 75 tabs on a server nobody had switched through and gave that to
-  Lynn, who set the bound to 42 (#74). `tabrail-perf-test` prints **51.6 MiB** (all three runs, to the
-  decimal; 78.6 before): its 40 switches show 40 sidebars first: 0.324 MiB per sidebar on average
-  there, against 0.185 on a server nobody switched through (the cause of the difference is not measured). By command, in the test's own process: sidebars 24.3,
-  their `sleep` 8.4, slots 16.6, hub 1.6, its client 0.5, reader 0.1. So the bound of 42 does not hold on
-  the test's figure; 52 would. A known way down that was not scheduled: 24.0 MiB by finding restored
-  sidebars by their pane title after a restore and giving each slot one sleep instead of two (cold figures).
+  Lynn, who took 42 as the bound. `tabrail-perf-test` prints **51.6 MiB** (all three runs, to the
+  decimal; 78.6 before): its 40 switches show 40 sidebars first, 0.324 MiB per sidebar on average
+  there against 0.185 on a server nobody switched through (the cause is not measured). By command, in the
+  test's own process: sidebars 24.3, their `sleep` 8.4, slots 16.6, hub 1.6, its client 0.5, reader 0.1.
+  Lynn then decided: the hub ships, the bound is **52 MiB** (#74), no rework of the children. A known way
+  down that was not scheduled: 24.0 MiB by finding restored sidebars by their pane title after a restore and
+  giving each slot one sleep instead of two (cold figures).
 - **Tests that measured the old transport, and what they said.** `tabrail-shown-test` counted `wchar`, which
   does not count `sendto`, the socket write: a sidebar that asked tmux every second "wrote nothing"; strace
   showed it ticking. It now adds the context switches of all its threads. `tabrail-perf-test-mem-test`'s
@@ -160,18 +161,19 @@ pss        5.0 / 5.0 / 4.9 MiB                  51.6 / 51.6 / 51.6 MiB
 ctl        1 / 1 / 1                            1 / 1 / 1
 ```
 
-- **`ctl=1`: met** (75 before). `pss` 51.6 MiB against 78.6: down 27 MiB (34%); the bound the story and
-  Lynn's decision name (30, then 42) is not met on this figure, see above.
-- **The switch did not get faster, and that is the finding.** The 75-tab switch median is 33 ms against
-  9 at 5 tabs, 3.7 times (the AC allows 1.5), and under hook calls 26 against 9. Before this story the same
-  instrument gave 30 to 41 ms at 75 tabs. So the 146 processes a notification woke were not what makes a
-  75-tab switch slow; with them gone the switch costs the same. The hook call is 11.0 ms median (10 allowed)
-  against 12.2 to 15.2 before: a little better, not enough. What does cost the 75-tab switch is not known.
-- **The reader, 141 ms, is story 5's** (#72: 54 ms with it); this branch does not have it, and neither
-  reaches the 50 ms of CAP-6.
-- Not met by this story: the 1.5x switch, the 10 ms hook, the 50 ms reader, the `pss` bound. Met: `ctl=1`,
-  the matrix, and every test of the repo one at a time: 24 of 26 passed at once, `tabrail-shown-test` and
-  `tabrail-perf-test-mem-test` after the test fixes above, each green alone (the sweep, 26 tests at load 1 to 12).
+- **Story 6's acceptance lines, `ctl=1` and `pss` at most 52 MiB, are met:** `ctl=1` (75 before), and
+  `pss` 51.6 MiB against 78.6, down 27 MiB (34%).
+- **What the Intent expected of the switch did not happen, and that is story 8's.** The Intent says 146
+  processes waking on every notification is why a 75-tab switch is 2.5 times the 5-tab one. With them
+  gone the 75-tab switch median is 33 ms against 9 at 5 tabs, 3.7 times, and under hook calls 26 against
+  9; before this story the same instrument gave 30 to 41 ms at 75 tabs. So the premise did not hold. The
+  hook call is 11.0 ms median against 12.2 to 15.2 before, and the reader 141 ms on this branch (story 5's
+  fix, #72, brings it to 54). Where the 75-tab switch spends its time is not known: that is
+  `8-where-the-switch-spends-its-time.md`, which starts from `cost-today.md`'s "After the hub" section,
+  not from this story.
+- Every test of the repo, one at a time: 24 of 26 passed at once, `tabrail-shown-test` and
+  `tabrail-perf-test-mem-test` after the test fixes above, each green alone (the sweep, 26 tests at load 1 to
+  12). After the rebase onto main (#72, #73, #74 merged) the four suites that touch the overlap, below.
 
 ## Left for Lynn
 

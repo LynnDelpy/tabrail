@@ -2,7 +2,7 @@
 title: 'The todo corner without a bash per tab'
 type: 'refactor'
 created: '2026-12-10'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

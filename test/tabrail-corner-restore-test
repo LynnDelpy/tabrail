@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Tests for the todo corners across a resurrect save and restore (tabrail-corner run, the entry the README
+# gives for it in @resurrect-processes, tabrail-tmux ensure) on throwaway tmux servers
+# (tabrail-test-lib), the list in a temp file: every tab a floating corner before, and after kill-server
+# and a restore every tab exactly one, none of them tiled (no pane runs the corner's program outside a
+# floating one). Not asserted: how many panes the restore leaves. Resurrect saves a corner pane with no
+# command (its program is the pane's only process, as the bash one was), so a restored corner comes back as
+# a bare shell that nothing types the entry into, on main as here. One line per check.
+L=cr
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+V=$HOME/Dev/vmConfig RES=$HOME/.tmux/plugins/tmux-resurrect/scripts
+F=$T/todo; printf '%s\n' $'high\tfix the build\tci\t2026-12-01 09:00\tme\t\ta1' $'normal\tsecond\tci\t2026-12-01 09:01\tme\t\ta2' > "$F"
+{ echo "set -g @tabrail_todo $F"; echo "set -g @resurrect-dir $T/resurrect"
+  grep -E '^set -g @resurrect-(processes|capture-pane-contents)' "$V/tmux.conf" | sed "s|~/Dev/tabrail/|$R/./|g"
+  echo "set -ag @resurrect-processes ' \"~tabrail-corner->$R/tabrail-corner run\"'"; } >> "$T/conf"
+serve; settle 3
+corners() { t list-panes -s -t main -f '#{@corner}' -F '#{pane_floating_flag}' | sort | uniq -c | tr -s ' ' | tr '\n' ' '; }
+n=$(tabs)
+check "before: every tab one floating corner" '[[ $(corners) == " $n 1 " || $(corners) == "$n 1 " ]]'
+t run-shell "$RES/save.sh quiet"; t kill-server; settle 1
+inner boot; o respawn-pane -k -t o "TMUX= tmux -L tabrail-$L attach -t boot; sleep 60"; settle 2
+t run-shell "$RES/restore.sh"
+for i in {1..60}; do [[ $(tabs 2>/dev/null) == "$n" ]] && break; sleep 0.5; done
+for i in {1..40}; do [[ $(corners) =~ ^\ ?$n\ 1\ $ ]] && break; sleep 0.5; done
+check "after the restore: every tab one floating corner" '[[ $(corners) == " $n 1 " || $(corners) == "$n 1 " ]]'
+check "and none tiled: no pane runs the corner's program outside a floating pane" \
+  '[[ -z $(t list-panes -s -t main -f "#{&&:#{==:#{pane_current_command},tabrail-corner},#{==:#{pane_floating_flag},0}}" -F 1) ]]'
+exit $((fails > 0))

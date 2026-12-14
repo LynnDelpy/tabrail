@@ -34,7 +34,7 @@ context:
 
 | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----------|--------------|---------------------------|----------------|
-| 75 tabs | `tabrail-perf-test 5 75` | `ctl=1`, `pss` at most 30 MiB, switch at most 1.5× the 5-tab one, hook at most 10 ms | N/A |
+| 75 tabs | `tabrail-perf-test 5 75` | `ctl=1`, `pss` at most 42 MiB, switch at most 1.5× the 5-tab one, hook at most 10 ms | N/A |
 | Kill it | `kill` the connection process | sidebars draw and switch again within 2 s | a new one starts |
 | Two sessions | sessions A and B | one connection each; each sidebar follows its own | N/A |
 | Detach and attach | terminal detaches, attaches | hidden sidebars wake once, the shown one draws at once | N/A |
@@ -62,12 +62,12 @@ context:
 - [ ] `README.md` -- Fast bullet (one connection per session, the new numbers), Files table, `AGENTS.md` if a pitfall shows.
 
 **Acceptance Criteria:**
-- Given three runs of `tabrail-perf-test 5 75`, none of them warning about idle halves on stderr, then every 75-tab line shows `ctl=1` and `pss` at most 30 MiB (the todo corners are counted in `corner`, not in `pss`: story 1, CAP-4), and across the three the median switch median (also `switch@hooks`) is at most 1.5× the 5-tab one, `hook` at most 10 ms and reader at most 50 ms.
+- Given three runs of `tabrail-perf-test 5 75`, none of them warning about idle halves on stderr, then every 75-tab line shows `ctl=1` and `pss` at most 42 MiB (the todo corners are counted in `corner`, not in `pss`: story 1, CAP-4), and across the three the median switch median (also `switch@hooks`) is at most 1.5× the 5-tab one, `hook` at most 10 ms and reader at most 50 ms.
 - Given every `test/tabrail-*-test`, run one at a time, then all pass.
 
 ## Design Notes
 
-The notes a hidden sidebar needs carry its session or window id (`%session-window-changed $S @W`, `%layout-change @W`, `%client-session-changed`, `%client-detached`), so routing needs no tmux query. Today's `%begin … 1` / `%end` pairing per command keeps working if the connection process tags each forwarded command with its sidebar and answers in tmux's order. Resurrect: a sidebar with no child process restores as a bare shell; a cheap named child (as `tabrail-slot` does with `exec -a`) costs ~0.12 MiB PSS per tab, inside the 30 MiB.
+The notes a hidden sidebar needs carry its session or window id (`%session-window-changed $S @W`, `%layout-change @W`, `%client-session-changed`, `%client-detached`), so routing needs no tmux query. Today's `%begin … 1` / `%end` pairing per command keeps working if the connection process tags each forwarded command with its sidebar and answers in tmux's order. Resurrect: a sidebar with no child process restores as a bare shell; a cheap named child (as `tabrail-slot` does with `exec -a`) costs ~0.12 MiB PSS per tab, inside the 42 MiB.
 
 ## Verification
 

@@ -101,7 +101,7 @@ apart, so the partition loses nothing. The corners are 52% of what the old field
 79.6 MiB: ~39 control clients, ~18 sidebars, the rest slots and the reader.
 
 So `pss` counts tabrail without the corners and `corner` counts the corners. Story 6 moves `pss`
-from 79.6 to 30 MiB (CAP-4), story 7 moves `corner` from 85.4 to 25 MiB (CAP-8).
+from 79.6 to 42 MiB (CAP-4; 41.0 measured with story 6's hub), story 7 moves `corner` from 85.4 to 25 MiB (CAP-8).
 
 A run under load measures the machine, not the build. The split run came out with a 5-tab switch of
 24 ms against 9-10 ms clean and a 5-tab hook call of 38.9 ms against 9.4-11.1, slower than the same

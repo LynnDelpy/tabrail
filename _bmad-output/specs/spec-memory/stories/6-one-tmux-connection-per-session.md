@@ -2,7 +2,7 @@
 title: 'One tmux connection per session'
 type: 'refactor'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -116,12 +116,15 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
   `0700`, refuses one that is not a real directory of this user, and closes a loose one of ours; the socket is
   `0600`. `UnixStream::peer_cred` is still unstable in std, so a private directory is the access control, as
   it should have been for menu.rs, whose files share it.
-- **Memory: the 30 MiB of the story was a mistake of the spec, not a build failure.** 75 tabs, steady state,
-  per process from `smaps_rollup`: sidebars 13.9 MiB, their `sleep` 8.5, slots 16.7 (two sleeps each), hub 1.4,
-  its one tmux client 0.5, reader 0.1: **41.0 MiB**, from 78.6. Sidebars and slots alone are 30.6, before the
-  hub or any child. Lynn chose to ship as built with the bound at 42 MiB (#74). A known way down that was
-  not scheduled: 24.0 MiB by finding restored sidebars by their pane title after a restore and giving each slot
-  one sleep instead of two.
+- **Memory: the 30 MiB of the story was a mistake of the spec, not a build failure, and my first figure for
+  the replacement was wrong too.** Sidebars (13.9 MiB cold) and slots (16.7) alone are 30.6, before the hub
+  or any child. I measured 41.0 MiB at 75 tabs on a server nobody had switched through and gave that to
+  Lynn, who set the bound to 42 (#74). `tabrail-perf-test` prints **51.6 MiB** (all three runs, to the
+  decimal; 78.6 before): its 40 switches show 40 sidebars, and a sidebar that has been shown keeps its
+  frame and menu buffers, 0.324 MiB against 0.185. By command, in the test's own process: sidebars 24.3,
+  their `sleep` 8.4, slots 16.6, hub 1.6, its client 0.5, reader 0.1. So the bound of 42 does not hold on
+  the test's figure; 52 would. A known way down that was not scheduled: 24.0 MiB by finding restored
+  sidebars by their pane title after a restore and giving each slot one sleep instead of two (cold figures).
 - **Tests that measured the old transport, and what they said.** `tabrail-shown-test` counted `wchar`, which
   does not count `sendto`, the socket write: a sidebar that asked tmux every second "wrote nothing"; strace
   showed it ticking. It now adds the context switches of all its threads. `tabrail-perf-test-mem-test`'s
@@ -135,3 +138,37 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
 - Mutations, each reverted and compared with `cmp`: sidebar without its sleep (restore check fails), hub always
   saying `x` (three rows), hub passing hidden sidebars everything (shown test), and earlier the pre-existing
   checks of `tabrail-hub-test` on a missing re-sync.
+
+## Measured
+
+Three runs of `tabrail-perf-test 5 75` on this branch (off main: the reader fix of story 5 is not in it),
+543, 560 and 543 s, exit 0, nothing on stderr, one-minute load at start 1.04, 1.30 and 4.02:
+
+```
+                5 tabs                                75 tabs
+switch     9 / 10 / 8 ms                        33 / 41 / 30 ms
+@hooks     9 / 12 / 8 ms                        26 / 36 / 21 ms
+hook       9.5 / 14.3 / 9.9 ms                  10.8 / 16.7 / 11.0 ms
+reader     89 / 109 / 88 ms                     141 / 159 / 141 ms
+pss        5.0 / 5.0 / 4.9 MiB                  51.6 / 51.6 / 51.6 MiB
+ctl        1 / 1 / 1                            1 / 1 / 1
+```
+
+- **`ctl=1`: met** (75 before). `pss` 51.6 MiB against 78.6: down 27 MiB (34%); the bound the story and
+  Lynn's decision name (30, then 42) is not met on this figure, see above.
+- **The switch did not get faster, and that is the finding.** The 75-tab switch median is 33 ms against
+  9 at 5 tabs, 3.7 times (the AC allows 1.5), and under hook calls 26 against 9. Before this story the same
+  instrument gave 30 to 41 ms at 75 tabs. So the 146 processes a notification woke were not what makes a
+  75-tab switch slow; with them gone the switch costs the same. The hook call is 11.0 ms median (10 allowed)
+  against 12.2 to 15.2 before: a little better, not enough. What does cost the 75-tab switch is not known.
+- **The reader, 141 ms, is story 5's** (#72: 54 ms with it); this branch does not have it, and neither
+  reaches the 50 ms of CAP-6.
+- Not met by this story: the 1.5x switch, the 10 ms hook, the 50 ms reader, the `pss` bound. Met: `ctl=1`,
+  the matrix, every test of the repo one at a time (26 of 26 after the three test fixes above).
+
+## Left for Lynn
+
+After pulling and building: `./tabrail-tmux restart` in `~/Dev/tabrail`. Each sidebar is respawned and the
+first one starts the hub. Then, in her tmux: `tmux list-clients -F '#{client_control_mode}' | grep -c 1`
+should print 1 (73 before), `pgrep -fc -- '--hub '` 1, and a resurrect save then restore (or
+`prefix Ctrl-r` on a throwaway) should bring the sidebars back as before: vmConfig is unchanged.

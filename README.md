@@ -265,10 +265,10 @@ grouped by project, with what each one is doing.
   at home after a repaint, so a repaint, a resize, the bar grown and the text a resurrect restore
   writes back leave nothing in a pane's history (the tabs' own panes keep theirs).
   At 75 tabs (`tabrail-perf-test 5 75`) tabrail runs for a server one control client (`ctl=1`, 75 before:
-  one per sidebar) and `pss` reads 51.6 MiB (78.6 before): the sidebars 24.3 (0.19 each until shown once,
-  0.32 after: they keep their frame and menu buffers), the `sleep` that lets resurrect save each of them
-  8.4, the slots 16.6 (two sleeps each), the hub and its tmux client 2.1. The sleeps are what resurrect
-  needs and cost 0.11 MiB each; the todo corners count apart.
+  one per sidebar) and `pss` reads 51.6 MiB (78.6 before): the sidebars 24.3 (0.32 each on average after
+  the test's switches, 0.19 each on a server never switched through), the `sleep` that lets resurrect save
+  each of them 8.4, the slots 16.6 (two sleeps each), the hub and its tmux client 2.1. The sleeps are
+  what resurrect needs and cost 0.11 MiB each; the todo corners count apart.
   A `swap-window` onto the tab shown tells the control connections nothing: that tab's sidebar shows
   its last frame until the next tab switch or a click on it (the reader bar does not follow either). Rust, standard
   library only.
@@ -357,7 +357,8 @@ Optional inputs, shown when present:
   child of its process: the sidebar starts a `sleep` named like itself (`…/target/release/tabrail
   infinity`), which an entry `"~release/tabrail->/path/to/tabrail/target/release/tabrail"` in
   `@resurrect-processes` turns back into a sidebar. The older entry for the control client
-  (`"~attach-session -f ignore-size,no-output->…"`) matches nothing any more and can go.
+  (`"~attach-session -f ignore-size,no-output->…"`) matches nothing a sidebar runs now, but the last save
+  made before this build still names it: keep it until a save has run on this build.
 
 With tmux-resurrect, the todo corners need an entry of their own as well:
 

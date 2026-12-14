@@ -2,7 +2,7 @@
 title: 'One tmux connection per session'
 type: 'refactor'
 created: '2026-12-07'
-status: 'done'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -110,7 +110,8 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
   save, the saved reader's, which comes back as a bare shell there because that test's reader command has
   no restore entry; plain main does the same, A/B on a worktree of `c76fc00`). A sidebar without the sleep
   gives four extra bare shells and fails that check. The `~attach-session -f ignore-size,no-output` entry
-  matches nothing now and can go (README).
+  matches nothing a sidebar runs now, but the save she has now still names it: it stays until a save has run
+  on this build (README).
 - **Security review of the socket.** An automated review flagged the socket directory: the fallback is a shared
   `/tmp/tabrail`, where another user could plant a directory and stand in for a hub. `dial.rs` now creates it
   `0700`, refuses one that is not a real directory of this user, and closes a loose one of ours; the socket is
@@ -120,8 +121,8 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
   the replacement was wrong too.** Sidebars (13.9 MiB cold) and slots (16.7) alone are 30.6, before the hub
   or any child. I measured 41.0 MiB at 75 tabs on a server nobody had switched through and gave that to
   Lynn, who set the bound to 42 (#74). `tabrail-perf-test` prints **51.6 MiB** (all three runs, to the
-  decimal; 78.6 before): its 40 switches show 40 sidebars, and a sidebar that has been shown keeps its
-  frame and menu buffers, 0.324 MiB against 0.185. By command, in the test's own process: sidebars 24.3,
+  decimal; 78.6 before): its 40 switches show 40 sidebars first: 0.324 MiB per sidebar on average
+  there, against 0.185 on a server nobody switched through (the cause of the difference is not measured). By command, in the test's own process: sidebars 24.3,
   their `sleep` 8.4, slots 16.6, hub 1.6, its client 0.5, reader 0.1. So the bound of 42 does not hold on
   the test's figure; 52 would. A known way down that was not scheduled: 24.0 MiB by finding restored
   sidebars by their pane title after a restore and giving each slot one sleep instead of two (cold figures).

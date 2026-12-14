@@ -131,7 +131,17 @@ Same runs, not this story's: the 75-tab switch is 34/40/33 ms against 8/10/9 at 
 
 ## Left for Lynn
 
-A server that was started before this build and has not read `tabrail.tmux` again has no pre-restore hook, so
-a restore run by hand on it (prefix Ctrl-r) no longer idles the bar until `tabrail.tmux` is sourced again;
-a restart (continuum's, at tmux's start) always sets it. The post hook keeps its old value on such a server
-(the `if -F` guard), so the mark is not cleared by it there; the pid check makes that harmless.
+`tabrail-tmux restart` does not read `tabrail.tmux` again, so the running server has no pre-restore hook
+until it does. That is worse than "the bar no longer idles": the real-restore mutant above (no pre hook)
+shows the reader acting mid-restore and breaking the restored slots. So between pulling this build and
+the commands below, a restore run by hand (prefix Ctrl-r) on the live server is worse than before this
+story; the restore at tmux's own start (continuum) always sources the file first and is not affected.
+
+```
+tmux set -gu @resurrect-hook-post-restore-all   # optional: lets the new post hook (with the clear) in
+tmux source-file ~/Dev/tabrail/tabrail.tmux     # hooks are indexed [50]: sourcing again replaces them
+tmux show -g | grep resurrect-hook              # the pre hook prints  tmux set -g @tabrail_restore $$
+```
+
+Skipping the first line leaves the old post hook, which is harmless: the pid check ends a mark when its
+restore does.

@@ -32,6 +32,7 @@ impl Chat {
 
     /// false: quit.
     pub fn key(&mut self, key: Key) -> bool {
+        if let Some(e) = self.claude.woke() { self.view.push(Entry::Dim(e)); }
         match key {
             key @ (Key::WheelUp | Key::WheelDown | Key::PageUp | Key::PageDown) => self.view.scroll(key, self.page),
             Key::Click(row, col) => self.bar.click(row, col),
@@ -80,9 +81,7 @@ impl Chat {
 
     /// One dim line, once: claude exiting after a failed turn adds none.
     fn failed(&mut self, line: String) {
-        if !self.claude.ended {
-            self.view.push(Entry::Dim(line));
-        }
+        if !self.claude.ended { self.view.push(Entry::Dim(line)); }
         (self.turn, self.claude.ended) = (None, true);
     }
 
@@ -94,6 +93,7 @@ impl Chat {
         let cursor = (rows.len() + row, col);
         rows.extend(input);
         self.bar.fit((width, height), self.turn.is_some(), &mut self.input, &mut self.view);
+        self.claude.tick(self.turn.is_some()); // the idle limit, where the loop comes past anyway
         (rows, cursor)
     }
 }

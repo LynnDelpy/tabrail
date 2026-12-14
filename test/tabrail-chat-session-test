@@ -43,6 +43,25 @@ check "Ctrl-D on the empty line: ends; main screen, mouse off, autowrap on, stty
   '[[ -s $T/stty && $(t display -p -t main "#{alternate_on} #{mouse_any_flag} #{wrap_flag}") == "0 0 1" ]] &&
    grep -q " icanon" "$T/stty" && grep -q " echo " "$T/stty" && ! kill -0 "$(tail -1 "$T/pids")" 2>/dev/null'
 
+# the idle limit (TABRAIL_CHAT_IDLE): claude let go while nothing happens, started again at a key.
+# No row of the matrix produces the "no session named yet" start here, since the fake names one at
+# init as claude does; the conversation is resumed on that name, which is what the Boundaries ask
+CHAT_IDLE=2 chat --model m
+ask hi; n=$(wc -l < "$T/args") pid=$(tail -1 "$T/pids") was=$(t capture-pane -p -t "$C"); settle 3
+check "the idle limit passes: claude gone, and not one row changed by it" \
+  '! kill -0 "$pid" 2>/dev/null && [[ $(t capture-pane -p -t "$C") == "$was" ]]'
+keys a
+check "the first key after that starts claude again with --resume, before any Enter" \
+  '[[ $(wc -l < "$T/args") == $((n + 1)) && $(tail -1 "$T/args") == "$fixed --model m --resume sid-$n" ]]'
+keys Enter
+check "and the question that key began is answered" '[[ $(row 3) == "a two" ]]'
+rm -f "$T/go"; ask stream; pid=$(tail -1 "$T/pids"); settle 3
+check "a turn running past the limit: never cut" 'kill -0 "$pid" 2>/dev/null'
+touch "$T/go"; settle 1
+CHAT_IDLE=0 chat --model m; ask hi; pid=$(tail -1 "$T/pids"); settle 3
+check "TABRAIL_CHAT_IDLE=0: never let go" 'kill -0 "$pid" 2>/dev/null'
+
+unset CHAT_IDLE
 CHAT_CLAUDE=$T/nowhere chat --model m
 check "claude not found: one dim line at the start" '[[ $(row 1) == "claude did not start: "* ]] && dim 1'
 ask hi

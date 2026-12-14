@@ -251,9 +251,9 @@ grouped by project, with what each one is doing.
   with the reader pane, the helper that moves it, in two tmux calls (one to look, one to move).
   `tabrail-perf-test`, reader bar on and a todo corner in every tab: a tab switch shows its sidebar
   current after ~8 ms at 5 tabs and ~22 ms at 50 (~9 and ~20 ms before the corners, so they cost
-  nothing at 5 tabs and a few ms at 50), the bar is in the new tab after ~70
-  and ~95 ms (most of it `pgrep` looking for a resurrect restore, before the first call), and tmux
-  idles at 0.1% and 0.4% of a core.
+  nothing at 5 tabs and a few ms at 50), the bar is in the new tab after ~25 ms at 5 tabs and ~55 ms
+  at 75 (medians of three runs; it read the restore mark in its one query, where a `pgrep` over every
+  process of the machine came first before, ~80 and ~130 ms), and tmux idles at 0.1% and 0.4% of a core.
   tabrail's panes keep no tmux scrollback: every sidebar, every slot and the reader pane has tmux's
   `scroll-on-clear` off and drops its pane's history when it starts, and a sidebar leaves the cursor
   at home after a repaint, so a repaint, a resize, the bar grown and the text a resurrect restore

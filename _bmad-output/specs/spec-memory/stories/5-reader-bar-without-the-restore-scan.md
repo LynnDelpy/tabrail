@@ -2,7 +2,7 @@
 title: 'Reader bar without the restore scan'
 type: 'refactor'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -67,3 +67,71 @@ context:
 
 **Commands:**
 - `./test/tabrail-reader-test`, `./test/tabrail-slot-test`, `./test/tabrail-bar-test`, then three `./test/tabrail-perf-test 5 75`, one at a time -- expected: no FAIL; reader median as above.
+
+## Implementation Notes
+
+- **Route:** `tabrail.tmux` sets the hook; `~/Dev/vmConfig/tmux.conf` has no `resurrect-hook` line and needed
+  none (resurrect reads its hook options when a restore runs, so the order of sourcing does not even
+  matter). Nothing was handed to the spec session.
+- The mark is `@tabrail_restore`, the pid of `restore.sh`: the pre hook is `tmux set -g @tabrail_restore $$`
+  (resurrect `eval`s it in `restore.sh`'s own shell; single quotes keep tmux off the `$$`, checked with
+  `show -gv` on a throwaway server). The post hook is the one tabrail already owned
+  (`tabrail-groups-keep load`) with `; tmux set -gu @tabrail_restore` last, so there is still one value.
+  Each keeps its `if -F` guard: a hook the user set is left alone, and README says what to put in it.
+- **`restoring` checks more than the story's example.** `[[ -d /proc/PID ]]` alone would hold the bar for
+  as long as some other process happens to have a mark's recycled pid, so it also reads
+  `/proc/PID/cmdline` (`mapfile`, a builtin: still nothing spawned) for `tmux-resurrect/scripts/restore.sh`,
+  the substring the old `pgrep` and `tabrail-tmux ensure` use. A non-numeric mark counts as none.
+  The story says "e.g." there, and the test has a row for it (the mark names a live `sleep`).
+- The mark is read where the reader already asks tmux: `state()` (`follow`, `away`'s `state`), `fit`'s
+  query, and for `slots`, `size`, `away` and `renew` the one `display` that replaced
+  `tmux show -gv @tabrail_reader`. `MARK` is never empty (`-`): `@tabrail_reader` holds spaces and is last
+  in each `read`, so an empty field would shift the command into the mark. In `state()` a live restore
+  blanks `CMD`, which `follow` already treats as "nothing to do". A tab switch is still two tmux calls.
+  The check moved behind the sourcing and, for `follow` and `fit`, behind the lock: a hook burst during a
+  restore now takes the lock one at a time and exits after its one query.
+- **Tests.** `test/tabrail-restore-test` (new) runs a stand-in `restore.sh` that evals the hooks in its own
+  shell: running (the mark is its pid; a tab switch, `slots`, `fit` and the layout hook do nothing), done
+  (the post hook cleared the mark, `fit` and `slots` work), killed without its post hook, the pid taken by a
+  live non-restore, a mark that is no pid, and a restore that marked nothing on this server. The real
+  restore is `tabrail-slot-test`, which notes the mark from a hook of its own mid-restore. The pgrep count is
+  in `tabrail-move-test` (a logging `pgrep` first in PATH, with a control that a caller named
+  `tabrail-reader` is logged: my first control failed because `bash -c 'one command'` execs it, so the
+  shim's parent was no longer that process, and a shim that never matches would have passed vacuously).
+  `tabrail-bar-test` faked a restore as a bare process with `TMUX` in its environment, which the old scan
+  saw and the mark cannot; its stand-in now evals the hooks as resurrect does, and the row still says what
+  it said.
+- Mutations, each reverted and compared with `cmp` after: `-d /proc/PID` alone fails the recycled-pid row;
+  a post hook without the clear fails "the mark is cleared"; `fit` without the check, `follow` without it
+  and the `slots`/`size` group without it each fail the "does nothing" row; no pre hook fails the mark row,
+  the "does nothing" row and two more. Against the real restore a missing pre hook fails the mark check
+  **and** "the saved slots are slots again": the reader acting mid-restore damages the restore, so the
+  mark is doing real work there, not only in the stand-in. The old `pgrep` put back fails `tabrail-move-test`.
+- **A pitfall that cost a round, now in AGENTS.md.** `tabrail-tmux ensure` waits while *any* command line
+  contains `tmux-resurrect/scripts/restore.sh`, my own harness commands included (a mutation script with
+  that text in it). Every run started from one showed no sidebar, slot or reader at its first check and
+  looked like a broken build. It was not; the patterns went into a script file. Also added, as the spec
+  session asked: a test isolates `CLAUDE_CONFIG_DIR` like `XDG_STATE_HOME`.
+- Sizes: `tabrail-reader` 97 to 99, `-size` 79 to 86, `-move` 37 to 39; `tabrail.tmux` 117 to 123, over the
+  convention before this story and not split here (that question is still open with Lynn).
+
+## Measured
+
+Three runs of `tabrail-perf-test 5 75` on this build, 540-545 s each, exit 0, nothing on stderr (no idle-halves
+warning), one-minute load at start 2.62, 0.48 and 2.92:
+
+```
+tabs=5  reader=21/25/24ms   tabs=75 reader=54/66/48ms   (median of the three 75-tab medians: 54 ms)
+```
+
+Against the 133 ms of cost-today.md: the story's limit (at most 100 ms) is met. **CAP-6 itself (at most 50 ms
+at 75 tabs) is not**: the median is 54 ms, one run reached 48. Where the rest goes was not looked into.
+Same runs, not this story's: the 75-tab switch is 34/40/33 ms against 8/10/9 at 5 tabs and a hook call
+15.3/17.3/14.7 ms, so CAP-5 is still open (story 6). `hist=0`, `pss` 78.6-78.7 MiB, `corner` 84.9 MiB.
+
+## Left for Lynn
+
+A server that was started before this build and has not read `tabrail.tmux` again has no pre-restore hook, so
+a restore run by hand on it (prefix Ctrl-r) no longer idles the bar until `tabrail.tmux` is sourced again;
+a restart (continuum's, at tmux's start) always sets it. The post hook keeps its old value on such a server
+(the `if -F` guard), so the mark is not cleared by it there; the pid check makes that harmless.

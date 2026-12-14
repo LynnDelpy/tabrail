@@ -110,8 +110,14 @@ bind & confirm-before -p "kill-window #W? (y/n)" {
 if -F "#{!:#{@resurrect-hook-post-save-all}}" {
   set -gF @resurrect-hook-post-save-all "#{@tabrail_dir}/tabrail-groups-keep save"
 }
+# A restore marks itself for tabrail-reader, which idles while one runs: the pre hook stores the
+# restore script's pid ($$ in the shell that evals the hook; single quotes keep tmux off it), the
+# post hook clears it after the groups. A mark whose process is gone counts as no restore.
+if -F "#{!:#{@resurrect-hook-pre-restore-all}}" {
+  set -g @resurrect-hook-pre-restore-all 'tmux set -g @tabrail_restore $$'
+}
 if -F "#{!:#{@resurrect-hook-post-restore-all}}" {
-  set -gF @resurrect-hook-post-restore-all "#{@tabrail_dir}/tabrail-groups-keep load"
+  set -gF @resurrect-hook-post-restore-all "#{@tabrail_dir}/tabrail-groups-keep load; tmux set -gu @tabrail_restore"
 }
 
 run-shell -b "#{@tabrail_dir}/tabrail-tmux ensure"

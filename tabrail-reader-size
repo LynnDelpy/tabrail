@@ -9,7 +9,13 @@ SMALL=4
 # rows, in (across the bottom) or out, @reader_big
 PANE='#{?@reader,r,#{?@sidebar,s,l}} #{pane_id} #{window_id} #{window_zoomed_flag} #{pane_height}'
 PANE+=' #{?#{&&:#{pane_at_bottom},#{==:#{pane_width},#{window_width}}},in,out} #{@reader_big}'
+# the restore mark (tabrail.tmux's resurrect hooks): the pid of a running restore.sh, never empty in a read
+MARK='#{?@tabrail_restore,#{@tabrail_restore},-}'
 
+restoring() {   # MARK: a restore of this server runs; a pid gone, or taken by another process, is none
+  local c; [[ $1 =~ ^[0-9]+$ ]] || return
+  mapfile -d '' c 2>/dev/null < "/proc/$1/cmdline"; [[ ${c[*]} == *tmux-resurrect/scripts/restore.sh* ]]
+}
 tall() { echo $(( $(tmux display -p -t "$1" '#{window_height}') * 2 / 3 )); }   # the most, in window $1
 
 height() {   # reader $1 to $2 rows, kept in @reader_big above SMALL; also a slot back to SMALL rows
@@ -37,13 +43,14 @@ place() {
 # rows; a layout command spreads the bar too) unless its one query finds both right already. A tab
 # without the bar: its slot, always small.
 fit() {
-  local zoom wh active on k r h o big isbig='' rows want=''
+  local zoom wh active on mark k r h o big isbig='' rows want=''
   # a todo corner counts as the sidebar does: taking the keyboard there never shrinks the bar
   local f='#{window_zoomed_flag} #{window_height} #{?@reader,reader,#{?#{@sidebar}#{@corner},sidebar,work}}'
-  { read -r zoom wh active on; read -r k r _ _ h o big; } < <(tmux display -p -t "$1" \
-    "$f #{!=:#{@tabrail_reader},}" \; list-panes -t "$1" -f '#{@reader}' -F "$PANE" \; \
+  { read -r zoom wh active on mark; read -r k r _ _ h o big; } < <(tmux display -p -t "$1" \
+    "$f #{!=:#{@tabrail_reader},} $MARK" \; list-panes -t "$1" -f '#{@reader}' -F "$PANE" \; \
     list-panes -t "$1" -f '#{@reader_slot}' -F "$PANE" 2>/dev/null)
   [[ $on == 1 && -n $r && $zoom == 0 ]] || return   # zoomed: resizing would unzoom the tab
+  restoring "$mark" && return
   [[ $k == r ]] && isbig=$big   # the bar if it is in WINDOW, else its slot
   rows=$(( wh * 2 / 3 ))
   if (( ${isbig:-0} > SMALL )) && [[ $active != work ]]; then (( isbig < rows )) && rows=$isbig

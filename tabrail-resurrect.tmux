@@ -1,0 +1,18 @@
+# What tabrail hands the hooks of tmux-resurrect, sourced by tabrail.tmux (before resurrect.tmux; the
+# hooks are read when a restore or a save runs, so any time before it does).
+# Each tab's group across a restart (tabrail-groups-keep): resurrect saves no user options, so it
+# writes them on every save of its own and puts them back when its restore is done, before ensure
+# gives the tabs without one the group of their folder. A hook set by hand is left alone; the paths
+# go in expanded, as resurrect reads these options as plain shell commands.
+if -F "#{!:#{@resurrect-hook-post-save-all}}" {
+  set -gF @resurrect-hook-post-save-all "#{@tabrail_dir}/tabrail-groups-keep save"
+}
+# A restore marks itself for tabrail-reader, which idles while one runs: the pre hook stores the
+# restore script's pid ($$ in the shell that evals the hook; single quotes keep tmux off it), the
+# post hook clears it after the groups. A mark whose process is gone counts as no restore.
+if -F "#{!:#{@resurrect-hook-pre-restore-all}}" {
+  set -g @resurrect-hook-pre-restore-all 'tmux set -g @tabrail_restore $$'
+}
+if -F "#{!:#{@resurrect-hook-post-restore-all}}" {
+  set -gF @resurrect-hook-post-restore-all "#{@tabrail_dir}/tabrail-groups-keep load; tmux set -gu @tabrail_restore"
+}

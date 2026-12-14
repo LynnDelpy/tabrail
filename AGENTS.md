@@ -125,6 +125,12 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   of "who writes" that reads `wchar` alone sees a sidebar that asks the hub every second as silent (it looked
   like a stalled sidebar until `strace` showed it ticking). `tabrail-shown-test` adds the context switches of
   the process's threads, which a blocked hidden sidebar does not move.
+- tmux-resurrect saves the first *child* of a pane's process, and restores a pane from the `@resurrect-processes`
+  entry that matches that child's command line. A pane whose program is its only process (a todo corner, whose
+  `tabrail-corner run` execs into the binary) is saved with no command and comes back as a bare shell that no
+  entry can reach: check what a save recorded (`tmux_resurrect_*.txt`, the last field of a `pane` line) before
+  trusting an entry. Same for the tests' `kill-server`: it returns before the server has gone, so a test started
+  at once on the same socket name met "server exited unexpectedly" (`tabrail-test-lib`'s cleanup waits now).
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

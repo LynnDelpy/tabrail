@@ -112,8 +112,11 @@ context:
   that text in it). Every run started from one showed no sidebar, slot or reader at its first check and
   looked like a broken build. It was not; the patterns went into a script file. Also added, as the spec
   session asked: a test isolates `CLAUDE_CONFIG_DIR` like `XDG_STATE_HOME`.
-- Sizes: `tabrail-reader` 97 to 99, `-size` 79 to 86, `-move` 37 to 39; `tabrail.tmux` 117 to 123, over the
-  convention before this story and not split here (that question is still open with Lynn).
+- Sizes: `tabrail-reader` 97 to 99, `-size` 79 to 86, `-move` 37 to 39. `tabrail.tmux` was 117 lines on main
+  (the story's Code Map said 77) and 123 with the hooks; at the spec session's request the three resurrect
+  hooks moved into `tabrail-resurrect.tmux` (18 lines), sourced the way `tabrail-mouse.tmux` is, which
+  leaves `tabrail.tmux` at 109. The hook values are unchanged (shown on a throwaway server), and the
+  restore tests pass on the split.
 
 ## Measured
 

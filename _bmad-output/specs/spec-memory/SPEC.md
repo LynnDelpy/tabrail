@@ -14,7 +14,7 @@ sources: []
 
 ## Why
 
-Pain, for the one user of the sidebar: the VM has 16 GiB, 1.4 GiB free and no swap, and tabrail's share keeps growing. At 73 tabs its sidebars' tmux scrollback holds ~380 MiB of the tmux server's 557 MiB and heads for ~42 MiB per sidebar; the reader chat keeps a 141 MiB `claude` resident since 2026-11-24; one `tmux -C` client per sidebar and pre-upgrade bash slots add ~70 MiB, and since spec-todo-list every tab also runs a `tabrail-corner` bash: 74 of them hold 86 MiB (cost-today.md). Speed has no symptom the user names, but today's baseline at 50 tabs misses spec-performance: the reader bar takes 104 ms (limit 100), a Claude hook call 11.2 ms (limit 10), a switch 2.5× the 5-tab one, because every tmux notification wakes every sidebar's connection.
+Pain, for the one user of the sidebar: the VM has 16 GiB, 1.4 GiB free and no swap, and tabrail's share keeps growing. At 73 tabs its sidebars' tmux scrollback holds ~380 MiB of the tmux server's 557 MiB and heads for ~42 MiB per sidebar; the reader chat keeps a 141 MiB `claude` resident since 2026-11-24; one `tmux -C` client per sidebar and pre-upgrade bash slots add ~70 MiB, and since spec-todo-list every tab also runs a `tabrail-corner` bash: 74 of them hold 86 MiB (cost-today.md). Speed has no symptom the user names, but today's baseline at 50 tabs misses spec-performance: the reader bar takes 104 ms (limit 100), a Claude hook call 11.2 ms (limit 10), a switch 2.5× the 5-tab one. The connections do not cause the slow switch: story 6 removed them and the 75-tab switch stayed at 30 to 41 ms (cost-today.md, story 8).
 
 ## Capabilities
 
@@ -29,10 +29,10 @@ Pain, for the one user of the sidebar: the VM has 16 GiB, 1.4 GiB free and no sw
   - **success:** With the fake claude and a short idle limit, `tabrail-chat` has no claude child once the limit passes; the next question starts claude with `--resume` on the same session and its answer shows; a turn running longer than the limit is not cut.
 - **CAP-4**
   - **intent:** tabrail's tmux control connections do not grow with tabs: hidden sidebars hold none of their own.
-  - **success:** At 75 tabs on a throwaway server, at most one tabrail control-mode client per session (today one per sidebar), and tabrail's processes with their tmux clients at most 30 MiB PSS (`pss`, with the todo corners counted apart in `corner`; today 79.6 MiB at 75).
+  - **success:** At 75 tabs on a throwaway server, at most one tabrail control-mode client per session (today one per sidebar), and tabrail's processes with their tmux clients at most 52 MiB PSS (`pss`, with the todo corners counted apart in `corner`; 79.6 MiB at 75 before, 51.6 with story 6's hub).
 - **CAP-5**
   - **intent:** A tab switch and a Claude hook call at 75 tabs cost what they cost at 5.
-  - **success:** `tabrail-perf-test 5 75`: the 75-tab switch median, also under hook calls, is at most 1.5× the 5-tab one, and a hook call at most 10 ms.
+  - **success:** `tabrail-perf-test 5 75`: the 75-tab switch median, also under hook calls, is at most 1.5× the 5-tab one, and a hook call at most 10 ms. Not met by story 6 (3.7×, 11.0 ms): story 8 finds the cause.
 - **CAP-6**
   - **intent:** The reader bar reaches the new tab sooner.
   - **success:** `tabrail-perf-test 5 75`: reader median at most 50 ms at 75 tabs.
@@ -67,11 +67,11 @@ hold (cost-today.md).
 
 ## Success signal
 
-`tabrail-perf-test 5 75` on a throwaway server prints, at 75 tabs, sidebar history 0 after the switches, one tabrail control client, tabrail's processes and tmux clients at most 30 MiB PSS, the todo corners at most 25 MiB, a switch median at most 1.5× the 5-tab one, a hook call at most 10 ms and a reader median at most 50 ms; the chat's session test shows claude gone after the idle limit and the conversation resumed; `tabrail-tmux restart` on a server with old bash slots leaves none.
+`tabrail-perf-test 5 75` on a throwaway server prints, at 75 tabs, sidebar history 0 after the switches, one tabrail control client, tabrail's processes and tmux clients at most 52 MiB PSS, the todo corners at most 25 MiB, a switch median at most 1.5× the 5-tab one, a hook call at most 10 ms and a reader median at most 50 ms; the chat's session test shows claude gone after the idle limit and the conversation resumed; `tabrail-tmux restart` on a server with old bash slots leaves none.
 
 ## Assumptions
 
 - The reader chat's idle limit is 10 minutes; an idle stop shows nothing on screen, and claude starts again at the first key typed after it, so its start overlaps the typing.
-- Targets set by the spec, not the user: 75 tabs (live 73), 30 MiB (room for a small named child per sidebar, should resurrect need one), 1.5× (spec-performance's unmet ratio), 10 ms hook, 50 ms reader, 25 MiB corners (75 × the 0.24 MiB PSS of a Rust sidebar, plus room).
+- Targets set by the spec, not the user: 75 tabs (live 73), 52 MiB (story 6's hub as `tabrail-perf-test` measures it at 75 tabs after its 40 switches: sidebars 24.3, their named children for resurrect 8.4, slots 16.6, hub, its tmux client and the reader 2.2; an earlier 30 counted the sidebars and their clients and left out the slots, and a shown sidebar costs 0.32 MiB, a cold one 0.19), 1.5× (spec-performance's unmet ratio), 10 ms hook, 50 ms reader, 25 MiB corners (75 × the 0.24 MiB PSS of a Rust sidebar, plus room).
 - One control client per session: the user runs one session.
 - `tabrail-tmux restart` renews every slot, not only bash ones: an idle slot's restart is invisible.

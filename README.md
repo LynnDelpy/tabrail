@@ -243,7 +243,7 @@ grouped by project, with what each one is doing.
   a change from anywhere still shows in every corner within a second. The pane asks tmux for mouse
   reporting, so a click picks the row it lands on.
 - Fast: only the sidebar shown works. The sidebars of a session share one tmux control-mode connection,
-  held by a hub process (`tabrail --hub`, started by the first sidebar that finds none and ended three
+  held by a hub process (`tabrail --hub`, which `ps` shows as `/proc/PID/exe --hub`; started by the first sidebar that finds none and ended three
   seconds after the last, one per session and build of the binary, its socket in the folder of the menu
   files, which tabrail makes private to you); the sidebar of the tab shown (current in its session, a
   terminal attached) redraws when tmux reports a change and every second, listing only the tabs' own

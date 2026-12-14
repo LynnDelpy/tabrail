@@ -26,10 +26,15 @@ check "the hub killed: tab 3 shows within 2 s, one new hub, one control client" 
   'within "[[ \$(screen) == *\"❯ after-term\"* ]]" 10 && n=$(hubs) && [[ $(wc -w <<< "$n") == 1 && $n != "$h" && $(ctl) == 1 ]]'
 kill -9 $(hubs); t rename-window -t :1 after-kill; t select-window -t :1
 check "and killed with -9: tab 1 shows within 2 s" 'within "[[ \$(screen) == *\"❯ after-kill\"* ]]" 10 && [[ $(wc -w <<< "$(hubs)") == 1 ]]'
-before=$(sidebars | sort | tr '\n' ' ')
+pids=$(sidebars | sort | tr '\n' ' ')
+c=$(pgrep -P $(hubs) -f attach-session); kill $c; t rename-window -t :3 after-client; t select-window -t :3
+check "only its tmux client killed (as detach-client -a does): the sidebars stay, dial anew, one hub, one client" \
+  '[[ -n $c ]] && within "[[ \$(screen) == *\"❯ after-client\"* ]]" 10 && [[ $(sidebars | sort | tr "\n" " ") == "$pids" && $(wc -w <<< "$(hubs)") == 1 && $(ctl) == 1 ]]'
+before=$pids
 t run-shell "$R/tabrail-tmux restart"; settle 3
-check "restart: every sidebar respawned (new pids), working, still one hub and one control client" \
-  '[[ $(sidebars | wc -l) == 3 && $(sidebars | sort | tr "\n" " ") != "$before" && $(ctl) == 1 && $(wc -w <<< "$(hubs)") == 1 ]]'
+check "restart: every sidebar respawned (new pids), working, one hub, one control client, no sleep of an old one left" \
+  '[[ $(sidebars | wc -l) == 3 && $(sidebars | sort | tr "\n" " ") != "$before" && $(ctl) == 1 && $(wc -w <<< "$(hubs)") == 1 &&
+     $(pgrep -fc "^$R/target/release/tabrail infinity") == 3 ]]'
 t rename-window -t :2 after-restart; t select-window -t :2
 check "restart: a switch shows" 'within "[[ \$(screen) == *\"❯ after-restart\"* ]]" 10'
 t new -d -s two -x 160 -y 46 -c "$T/work"; settle 3
@@ -40,5 +45,6 @@ t kill-session -t two; sleep 6
 check "its last sidebar gone: its hub ends within 6 s, the first session keeps its own" \
   '[[ $(wc -w <<< "$(hubs)") == 1 && $(ctl) == 1 ]]'
 t kill-server; sleep 1
-check "tmux gone: no hub left, no socket file" '[[ -z $(hubs) && -z $(ls "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-hub-"* 2>/dev/null) ]]'
+check "tmux gone: no hub, no sleep of a sidebar and no socket file left" \
+  '[[ -z $(hubs) && $(pgrep -fc "^$R/target/release/tabrail infinity") == 0 && -z $(ls "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-hub-"* 2>/dev/null) ]]'
 exit $((fails > 0))

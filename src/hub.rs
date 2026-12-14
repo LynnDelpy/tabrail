@@ -38,8 +38,8 @@ pub fn run(session: &str, sock: &Path) {
     let state: Shared = Arc::new(Mutex::new(State::new(stdin)));
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || out::read(stdout, tx));
-    let (s, path) = (state.clone(), sock.to_path_buf());
-    thread::spawn(move || tmux_side(rx, &s, &path));
+    let (s, path, session) = (state.clone(), sock.to_path_buf(), session.to_string());
+    thread::spawn(move || tmux_side(rx, &s, &path, &session));
     for stream in listener.incoming().flatten() {
         let s = state.clone();
         let path = sock.to_path_buf();
@@ -47,8 +47,10 @@ pub fn run(session: &str, sock: &Path) {
     }
 }
 
-/// What tmux says: replies and notifications on to the sidebars; its end is the hub's.
-fn tmux_side(rx: mpsc::Receiver<Event>, state: &Shared, sock: &Path) {
+/// What tmux says: replies and notifications on to the sidebars. When its client ends, the sidebars
+/// are told only if the session is gone too; a client killed or detached (`detach-client -a`) ends the
+/// hub alone, so that they dial a new one instead of every pane of the server losing its sidebar.
+fn tmux_side(rx: mpsc::Receiver<Event>, state: &Shared, sock: &Path, session: &str) {
     for event in rx {
         match event {
             Event::Reply(lines) => lock(state).reply(&lines),
@@ -57,7 +59,11 @@ fn tmux_side(rx: mpsc::Receiver<Event>, state: &Shared, sock: &Path) {
             _ => {}
         }
     }
-    lock(state).gone();
+    let alive = Command::new("tmux").args(["has-session", "-t", session]).stdout(Stdio::null()).stderr(Stdio::null())
+        .status().is_ok_and(|s| s.success());
+    if !alive {
+        lock(state).gone();
+    }
     leave(sock);
 }
 

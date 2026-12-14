@@ -59,6 +59,9 @@ impl Source<'_> {
     /// layout changed.
     pub fn ask(&mut self, t: &mut Tmux, wake: Wake) -> Option<Frame> {
         let head = t.ask(&format!("display -p -t {} '{HEAD}\t{}'", self.pane, width::FORMAT));
+        if head.is_empty() {
+            return None; // the hub was lost (control.rs): no frame of defaults, the next turn asks again
+        }
         let h: Vec<&str> = head.first().map(|l| l.split('\t').collect()).unwrap_or_default();
         let folded: HashSet<String> = h.get(1).unwrap_or(&"").split('|').map(str::to_string).collect();
         let size: (usize, usize) = (h.get(2).and_then(|v| v.parse().ok()).unwrap_or(26),

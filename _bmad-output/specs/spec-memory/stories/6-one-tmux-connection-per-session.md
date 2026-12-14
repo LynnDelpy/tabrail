@@ -74,3 +74,64 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
 **Commands:**
 - `cargo build --release --offline` -- expected: no warnings.
 - every `./test/tabrail-*-test`, one at a time, then three `./test/tabrail-perf-test 5 75` -- expected: no FAIL; the 75-tab line as in the ACs.
+
+## Implementation Notes
+
+- **The shape.** One `tabrail --hub SESSION SOCK` process per tmux session and build of the binary holds
+  `tmux -C attach-session -f ignore-size,no-output`. A sidebar dials its socket (`link.rs`, `link/dial.rs`) and
+  sends `H PANE WINDOW`, `S 1|0` (takes every notification, or the few of `route.rs`) and `C COMMAND`; the hub
+  answers `r LINE`... `e` in the order tmux replies, notes as `n LINE`, `x` when tmux is gone. `Tmux` keeps
+  its interface (`ask`, `wait`, `notes`, `clicks`), so `turn.rs`, `frame.rs`, `width.rs` and the drag code are
+  untouched; `shown.rs` gained one line (it tells the hub when its tab is shown or hidden). Files are all
+  under 100 lines: `hub.rs` 96, `hub/state.rs` 84, `hub/out.rs` 27, `link.rs` 78, `link/dial.rs` 78,
+  `route.rs` 27, `control.rs` 86.
+- **One command, one reply, in order.** `State.command` pushes the asker and writes the line under one lock;
+  `reply` pops the oldest. A sidebar that left takes its reply with it and shifts nobody. 5 unit tests.
+- **Hidden sidebars get three kinds of note** (`route.rs`, 5 unit tests): their tab becoming current, a layout
+  change of their own tab, a terminal (name not `client-PID`) attaching, detaching or switching session. A
+  mutant that gives them everything fails `tabrail-shown-test`'s "hook burst: hidden ones quiet".
+- **Start on demand, end with the last sidebar.** A sidebar that finds no socket starts a hub with `setsid -f
+  /proc/PID/exe --hub` every second it gets no answer (detached, or the pane closing would end it for the
+  others; this build's image even if its file was replaced); a hub takes a file lock (`File::try_lock`, std
+  since 1.89) beside its socket, and a second one ends at once. It ends three seconds after its last sidebar.
+- **Lost hub: the sidebars dial again, and re-sync.** Each connection has a number; a command sent on an older
+  one gets an empty reply when the new one is up, and `frame.rs` skips an empty frame. Notes went by
+  meanwhile, so the link leaves a synthetic `%tabrail-lost` note and `shown.rs` asks the terminals again.
+  Found by the hub test: a tab switched while the hub was gone left the old tab "current" for good.
+- **The hub's own tmux client dying is not the session ending.** The advisor's review pointed out that
+  `detach-client -a` or an OOM kill of that one process would have closed every sidebar (before this story it
+  cost one). `tmux_side` now runs `has-session` and tells the sidebars `x` only if the session is gone;
+  otherwise the hub ends alone and they dial a new one. Mutant (always `x`): the hub test fails three rows.
+- **Resurrect.** A sidebar has no tmux client child any more, and resurrect saves a pane process's first
+  child, so each sidebar starts a `sleep infinity` with the sidebar's own path as argv[0]. vmConfig's existing
+  entry `~release/tabrail->...` matches it and types the sidebar back: **no vmConfig change**, and a restore
+  works the moment she pulls. Verified on a real save, kill-server and restore (`tabrail-slot-test`, now with
+  a check that every tab of the restored session has one `@sidebar` and exactly one pane more than before the
+  save, the saved reader's, which comes back as a bare shell there because that test's reader command has
+  no restore entry; plain main does the same, A/B on a worktree of `c76fc00`). A sidebar without the sleep
+  gives four extra bare shells and fails that check. The `~attach-session -f ignore-size,no-output` entry
+  matches nothing now and can go (README).
+- **Security review of the socket.** An automated review flagged the socket directory: the fallback is a shared
+  `/tmp/tabrail`, where another user could plant a directory and stand in for a hub. `dial.rs` now creates it
+  `0700`, refuses one that is not a real directory of this user, and closes a loose one of ours; the socket is
+  `0600`. `UnixStream::peer_cred` is still unstable in std, so a private directory is the access control, as
+  it should have been for menu.rs, whose files share it.
+- **Memory: the 30 MiB of the story was a mistake of the spec, not a build failure.** 75 tabs, steady state,
+  per process from `smaps_rollup`: sidebars 13.9 MiB, their `sleep` 8.5, slots 16.7 (two sleeps each), hub 1.4,
+  its one tmux client 0.5, reader 0.1: **41.0 MiB**, from 78.6. Sidebars and slots alone are 30.6, before the
+  hub or any child. Lynn chose to ship as built with the bound at 42 MiB (#74). A known way down that was
+  not scheduled: 24.0 MiB by finding restored sidebars by their pane title after a restore and giving each slot
+  one sleep instead of two.
+- **Tests that measured the old transport, and what they said.** `tabrail-shown-test` counted `wchar`, which
+  does not count `sendto`, the socket write: a sidebar that asked tmux every second "wrote nothing"; strace
+  showed it ticking. It now adds the context switches of all its threads. `tabrail-perf-test-mem-test`'s
+  expected set learned the hub and its client. `tabrail-slot-test` and `-save` had two checks that looked
+  once, after a fixed pause, for sleeps a hangup was still killing; `gone` now waits up to 10 s (a commit of
+  its own). Each of these failed twice, alone, before it was understood.
+- **The 6-run baseline of `tabrail-slot-test` on plain main** (c76fc00, one at a time, load at start 9.9, 10.1,
+  8.2, 9.8, 12.2, 9.5): 5 passed; run 5 failed "kill-server: no sleep of any slot left", in the save phase,
+  before any restore. That is the sampling race `gone` now closes. In four of the six runs the previous server
+  was still dying when the next started (`server exited unexpectedly`), and that broke none.
+- Mutations, each reverted and compared with `cmp`: sidebar without its sleep (restore check fails), hub always
+  saying `x` (three rows), hub passing hidden sidebars everything (shown test), and earlier the pre-existing
+  checks of `tabrail-hub-test` on a missing re-sync.

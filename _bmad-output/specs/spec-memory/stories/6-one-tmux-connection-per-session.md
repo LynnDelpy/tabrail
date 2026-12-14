@@ -136,6 +136,11 @@ The notes a hidden sidebar needs carry its session or window id (`%session-windo
   8.2, 9.8, 12.2, 9.5): 5 passed; run 5 failed "kill-server: no sleep of any slot left", in the save phase,
   before any restore. That is the sampling race `gone` now closes. In four of the six runs the previous server
   was still dying when the next started (`server exited unexpectedly`), and that broke none.
+- **Mixed builds, run once by hand** (not in the repo's tests: it needs main's build): a throwaway server on a
+  fresh build of `c76fc00`, three sidebars with three control clients of their own; this branch's
+  `tabrail-tmux restart` over it left three working sidebars and one control client (the hub's), a switch
+  drew; then a new tab, whose sidebar main's own hook started next to the hub ones, gave four working
+  sidebars and two clients, and all of them drew.
 - Mutations, each reverted and compared with `cmp`: sidebar without its sleep (restore check fails), hub always
   saying `x` (three rows), hub passing hidden sidebars everything (shown test), and earlier the pre-existing
   checks of `tabrail-hub-test` on a missing re-sync.

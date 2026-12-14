@@ -3,7 +3,7 @@
 # called from tabrail.tmux hooks and by hand; what its menus do is in tabrail-act and tabrail-groups:
 #   ensure [WINDOW]  give every tab (or WINDOW) a sidebar pane on the left, and a group by its folder
 #   refresh          make every sidebar redraw now
-#   restart          restart every sidebar (after cargo build) and every corner's program
+#   restart          restart every sidebar (after cargo build), renew every slot, restart the corners
 #   reap             close tabs where only the sidebar (the reader pane or its slot, the corner) is left
 #   close WINDOW     close a tab; the reader pane moves on first (the menus' Close)
 #   group DIR        print the group of a folder: the one whose folder is the longest holding it
@@ -74,7 +74,7 @@ restart() {
   for id in $(tmux list-panes -a -F '#{pane_id} #{@sidebar}' | awk '$2 == 1 { print $1 }'); do
     tmux respawn-pane -k -t "$id" "$D/target/release/tabrail"
   done
-  corner restart
+  reader renew; corner restart   # the slots with the current tabrail-slot (no bash, no restored text)
 }
 
 reap() {

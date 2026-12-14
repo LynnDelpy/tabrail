@@ -1,0 +1,36 @@
+# shellcheck shell=bash
+# tabrail-tmux restart renewing the slots (tabrail-reader renew), sourced by tabrail-slot-test (its
+# servers and helpers): the slots of before spec-performance story 5, a bash that waits, replaced by
+# the plain sleeps resurrect saves; a slot already current respawned all the same under its own pane
+# id; the reader left with its pane id and its process; a slot that became the reader between the
+# listing and its respawn left alone; and nothing respawned while @tabrail_reader is unset.
+comms() { local p; p=$(allslots '#{pane_pid}' | xargs); ps -o comm= -p "${p// /,}" | sort -u | xargs; }
+git -C "$R" show 1a8f5b7:tabrail-slot > "$T/old-slot"   # the version that waited in a bash
+ids=$(allslots '#{pane_id}' | xargs)
+for p in $ids; do t respawn-pane -k -t "$p" "bash $T/old-slot"; done; settle 2
+check "the slots of before story 5: a bash waits in each, and badslots sees the shape" \
+  '[[ $(comms) == bash && -n $(badslots) ]]'
+t run-shell "$R/tabrail-tmux restart"; settle 3
+check "restart renews them: no bash left, the shape a resurrect save wants, the same pane ids" \
+  '[[ $(comms) == sleep && -z $(badslots) && $(allslots "#{pane_id}" | xargs) == "$ids" ]]'
+
+was=$(allslots '#{pane_pid}' | xargs) rid=$(rd) rpid=$(rd '#{pane_pid}')
+t run-shell "$R/tabrail-tmux restart"; settle 3
+check "slots already current: respawned all the same, same pane ids, a new process in each" \
+  '[[ $(allslots "#{pane_id}" | xargs) == "$ids" && $(allslots "#{pane_pid}" | xargs) != "$was" &&
+     -z $(badslots) ]]'
+check "and the reader is left alone: its pane id and its process both unchanged" \
+  '[[ $(rd) == "$rid" && $(rd "#{pane_pid}") == "$rpid" ]]'
+
+# the race the if -F guards: a pane listed as a slot that became the reader before its own respawn
+s2=$(slot :2) sp2=$(t display -p -t "$(slot :2)" '#{pane_pid}')
+t set -p -t "$s2" @reader 1 \; set -pu -t "$s2" @reader_slot   # as tabrail-reader start does
+t if -F -t "$s2" '#{@reader_slot}' "respawn-pane -k -t $s2 '$R/tabrail-slot'"; settle 1
+check "a slot that became the reader between the listing and its respawn: left alone" \
+  '[[ $(t display -p -t "$s2" "#{pane_pid}") == "$sp2" ]]'
+t set -p -t "$s2" @reader_slot 1 \; set -pu -t "$s2" @reader
+
+cmd=$(t show -gv @tabrail_reader) was=$(allslots '#{pane_pid}' | xargs)
+t set -gu @tabrail_reader; t run-shell "$R/tabrail-reader renew"; t set -g @tabrail_reader "$cmd"
+settle 1
+check "@tabrail_reader unset: renew respawns nothing" '[[ $(allslots "#{pane_pid}" | xargs) == "$was" ]]'

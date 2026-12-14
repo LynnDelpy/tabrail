@@ -58,6 +58,17 @@ start() {
     set -p -t "$id" scroll-on-clear off \; clear-history -t "$id"
 }
 
+# every slot respawned with the current tabrail-slot: before spec-performance story 5 they waited as a
+# bash (17 MiB over 52 tabs), and a restore writes a slot's saved text back into its pane. The if -F
+# sits in the same command as the respawn, so a pane that became the reader since the listing has no
+# @reader_slot any more and its chat is never respawned out from under it
+renew() {
+  local id
+  for id in $(tmux list-panes -a -f '#{@reader_slot}' -F '#{pane_id}'); do
+    tmux if -F -t "$id" '#{@reader_slot}' "respawn-pane -k -t $id '$D/tabrail-slot'"
+  done
+}
+
 follow() {
   state "$1"
   [[ -n $CMD && -n $side ]] || return   # no sidebar yet: tabrail-tmux ensure follows once it has one
@@ -80,7 +91,7 @@ away() {
 }
 
 case $1 in
-  follow | slots | fit | size | away | grow) "$@"; exit 0 ;;   # run-shell -b shows a failure in the pane
+  follow | slots | fit | size | away | grow | renew) "$@"; exit 0 ;;   # run-shell -b shows a failure in the pane
   *) echo "usage: tabrail-reader follow [SESSION] | slots [WINDOW] | fit WINDOW |" \
-          "size PANE ROWS|up|down | away WINDOW" >&2; exit 2 ;;
+          "size PANE ROWS|up|down | away WINDOW | renew" >&2; exit 2 ;;
 esac

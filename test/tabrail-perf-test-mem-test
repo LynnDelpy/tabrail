@@ -3,7 +3,8 @@
 # (tabrail-test-lib) with the todo list in a temp file so every tab has a corner: bash -n over the
 # helper (a file only ever sourced, where no run of the test catches a quoting break), a pid gone before
 # the read counting 0 with nothing on stderr and no server at all, then the set pset holds (the sidebar,
-# reader, slot and corner panes with their children, plus tabrail outside them, and never a tab's own
+# reader, slot and corner panes with their children, plus tabrail outside them (the corner watcher, the
+# hub and its tmux client), and never a tab's own
 # shell nor this test's own child with the server in its TMUX), its split into what pss sums and what
 # corner sums (the @corner panes with their children and the watcher, in neither figure twice), pss and
 # corner in MiB above 0, ctl against the server's control clients, hist and rss numeric, mem's five
@@ -22,9 +23,13 @@ outside() {   # tabrail outside the panes: this server's corner watcher, by its 
     grep -qFa "TMUX=$(sock)," "/proc/$p/environ" 2>/dev/null && echo "$p"
   done
 }
-want() {   # the set, worked out otherwise: the pane marks, pgrep -P, the watcher, the planted job
+hub() {   # the sessions' one tmux connection (src/hub.rs): this server's hubs, found by their socket, and their clients
+  local p
+  for p in $(pgrep -f -- "--hub .*/$spid-hub-"); do echo "$p"; pgrep -P "$p"; done
+}
+want() {   # the set, worked out otherwise: the pane marks, pgrep -P, the watcher, the hub, the planted job
   { t list-panes -a -f '#{@sidebar}#{@reader}#{@reader_slot}#{@corner}' -F '#{pane_pid}' | kids
-    outside; [[ -n $shared ]] && echo "$shared"; } | sort -u
+    outside; hub; [[ -n $shared ]] && echo "$shared"; } | sort -u
 }
 
 # A pid gone between the list and the read, with no server and no tmux call: the live one alone counts

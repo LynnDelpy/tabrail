@@ -225,10 +225,10 @@ grouped by project, with what each one is doing.
   stamps go beside the menus' files in `$XDG_RUNTIME_DIR/tabrail`; with no `XDG_RUNTIME_DIR` they go
   to `/tmp/tabrail-$UID`, which it makes at mode 700 and leaves alone — no corner at all, quietly — if
   that name is already a symlink, someone else's or open to anyone. With tmux-resurrect a corner
-  pane comes back tiled as a bare shell (its program is its pane's only process, so resurrect saves
-  no command for it, and no entry of `@resurrect-processes` can match it), and `tabrail-tmux ensure`
-  makes the corners again once the restore is done; the program itself closes any pane it finds is
-  not floating, as `tabrail-corner run` typed into that shell would.
+  pane is saved with no command (its program is its pane's only process), so no entry of
+  `@resurrect-processes` can match it; a restore sometimes leaves a bare tiled shell where it was (close
+  it) and `tabrail-tmux ensure` makes the corners again once the restore is done. The program closes
+  any pane it finds is not floating, as `tabrail-corner run` typed into that shell would.
 - Working the list in the corner (`src/corner/`): a click into a corner gives it the keyboard
   and grows it (`@corner_big`) to the whole open list — the selected item marked `❯`, the keys on the
   last row — as wide as it may be (at most 60 columns, and the room beside the sidebar; the third of
@@ -364,10 +364,10 @@ Optional inputs, shown when present:
   (`"~attach-session -f ignore-size,no-output->…"`) matches nothing a sidebar runs now, but the last save
   made before this build still names it: keep it until a save has run on this build.
 
-With tmux-resurrect, the todo corners need nothing of their own: resurrect saves a floating pane like
-any other and restores it tiled, but a corner pane has no child process, so it saves no command for it
-and the pane comes back as a bare shell (close it, or type `tabrail-corner run` into it, which closes it
-by itself); `tabrail-tmux ensure` makes the corners over once the restore is done.
+With tmux-resurrect, the todo corners need no entry: resurrect saves a floating pane like any other and
+restores it tiled, but a corner pane has no child process, so it saves no command for it and nothing can
+type one back (see the Todo corner bullet); `tabrail-tmux ensure` makes the corners over once the restore
+is done.
 
 What resurrect does not save is a user option, so a tab's group (`@group`) would die with the server:
 after a restart every tab that a folder in the groups file does not name would come back in Default,

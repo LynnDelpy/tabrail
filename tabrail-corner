@@ -4,33 +4,34 @@
 # holds nothing open. Its program is the binary's (`tabrail --corner`, src/corner.rs).
 # From tabrail.tmux hooks and bindings, from tabrail-tmux and by hand:
 #   ensure [WINDOW]  a corner in every tab (or WINDOW) that should have one, its program fitting it to
-#                    its block in the top-right (C-r pokes a corner to fit again); none while the list
-#                    is empty, prefix t hid them or the tab has no room. Without WINDOW it also starts
-#                    the watcher. What it does comes from one list-panes and one awk pass
+#                    its block in the top-right (C-r pokes one to fit again); none while the list is
+#                    empty, prefix t hid them or the tab has no room. Without WINDOW it also starts the
+#                    watcher. What it does comes from one list-panes and one awk pass
 #   toggle           prefix t: the corners gone in every tab, or back (the global @corner_hide)
 #   restart          every corner's program again, after an update of these scripts
-#   run              a corner pane's own program: the binary's, run in its place (exec) under this
-#                    name, which resurrect saves and the corner-restoring entry matches
+#   run              a corner pane's own program: the binary's, exec'd in place under this name
 #   watch            one per tmux server: the list's file once a second, corners back when it fills
 # The global @corner_on says a corner belongs in every tab (the list holds something and prefix t hid
-# nothing), so tabrail.tmux's hooks can leave us alone for the cost of a format. The corner pane
-# carries the pane option @corner, so every place that counts a tab's own panes skips it; nothing
-# here changes the active pane (new-pane -d).
+# nothing), so tabrail.tmux's hooks can leave us alone for the cost of a format. A corner pane carries
+# the pane option @corner, so every place that counts a tab's own panes skips it.
 D=$(dirname "$(readlink -f "$0")")
-[[ $1 == run ]] && exec -a "$D/tabrail-corner" "$D/target/release/tabrail" --corner   # no bash stays
+if [[ $1 == run ]]; then   # no bash stays; a binary older than its source (pulled, not built) would be a
+  [[ $D/target/release/tabrail -nt $D/src/corner.rs ]] || exit 0   # sidebar here: no corner mode
+  exec -a "$D/tabrail-corner" "$D/target/release/tabrail" --corner
+fi
 MIN=14 MAX=40                            # the columns a corner needs, and takes small
 export LC_ALL=C.UTF-8   # one locale for tabrail-todo list's columns
 source "$D/tabrail-corner-run"    # watch, watcher, file, changed, stamp, tick
 # What ensure decides on, in one tmux call: per pane its window, whether it is the corner or the
 # sidebar, and the widths a corner's size needs. PICK turns it into one line per action: f(it) a
-# corner, m(ake) one where its tab has none, k(ill) a second one
-FACTS=$'#{window_id}\t#{pane_id}\t#{?@corner,c,}#{?@sidebar,s,}\t#{pid}\t#{window_width}\t#{pane_width}'
+# corner that was fitted to other widths, m(ake) one where its tab has none, k(ill) a second one
+FACTS=$'#{window_id}\t#{pane_id}\t#{?@corner,c,}#{?@sidebar,s,}\t#{pid}\t#{window_width}\t#{pane_width}\t#{@corner_at}'
 PICK='function dash(s) { return s == "" ? "-" : s }
   BEGIN { FS = "\t"; OFS = " " }
-  { tab[$1]; pid[$1] = $4; wide[$1] = $5; if ($3 ~ /s/) side[$1] = $6 }
+  { tab[$1]; pid[$1] = $4; wide[$1] = $5; at[$1] = $7; if ($3 ~ /s/) side[$1] = $6 }
   $3 ~ /c/ { if ($1 in got) print "k", $2; else got[$1] = $0 }
-  END {
-    for (i in got) { split(got[i], f, "\t"); print "f", f[2] }
+  END {   # a corner is asked to fit only where it was fitted to another window or sidebar width
+    for (i in got) { split(got[i], f, "\t"); if (at[i] != wide[i] "-" side[i]) print "f", f[2] }
     for (i in tab) if (!(i in got)) print "m", "-", i, pid[i], wide[i], dash(side[i]) }'
 
 cap() {   # the most columns a corner may take in a window $1 wide beside a sidebar of $2 columns (26 if

@@ -31,7 +31,10 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   a throwaway server reuses the very pane ids that the user's live Claude session records
   (`$CLAUDE_CONFIG_DIR/sessions`) name, so the user's running Claudes would steer the test's sidebars.
 - Helper scripts called from a shell outside that server need `TMUX=<its socket>,0,0`, or they act on
-  the user's tmux. When a test server runs tabrail, kill its sidebars with it and never `pkill -f` by a
+  the user's tmux. That includes a socket that came out
+  empty: `TMUX=",$pid,0"` (a `$(sock)` that failed, a lib that did not source) makes tmux fall back to the
+  default socket, the user's server. A scratch script that drives a helper runs with `set -e` and checks
+  `[[ -S $(sock) ]]` first (a `tabrail-tmux restart` once respawned the user's sidebars from a build tree). When a test server runs tabrail, kill its sidebars with it and never `pkill -f` by a
   pattern that also matches your own command line.
 
 ## Conventions

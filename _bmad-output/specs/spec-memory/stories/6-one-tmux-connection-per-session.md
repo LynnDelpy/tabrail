@@ -164,7 +164,8 @@ ctl        1 / 1 / 1                            1 / 1 / 1
 - **The reader, 141 ms, is story 5's** (#72: 54 ms with it); this branch does not have it, and neither
   reaches the 50 ms of CAP-6.
 - Not met by this story: the 1.5x switch, the 10 ms hook, the 50 ms reader, the `pss` bound. Met: `ctl=1`,
-  the matrix, every test of the repo one at a time (26 of 26 after the three test fixes above).
+  the matrix, and every test of the repo one at a time: 24 of 26 passed at once, `tabrail-shown-test` and
+  `tabrail-perf-test-mem-test` after the test fixes above, each green alone (the sweep, 26 tests at load 1 to 12).
 
 ## Left for Lynn
 

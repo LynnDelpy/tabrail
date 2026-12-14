@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Tests for the wait of `tabrail-tmux ensure` during a resurrect restore (tabrail-tmux) on throwaway tmux
+# servers (tabrail-test-lib): a process that merely names restore.sh in its command line (an editor, a
+# pager, a harness) holds nothing, a `bash …/tmux-resurrect/scripts/restore.sh` (as ps shows a real
+# restore) holds the tab's sidebar back until it ends and a moment after. One line per check, exits 1
+# if one failed.
+L=en
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+S=$T/tmux-resurrect/scripts; mkdir -p "$S"; printf '%s\n' 'sleep 5' > "$S/restore.sh"
+serve
+tail -f "$S/restore.sh" > /dev/null & tp=$!   # names the file, runs nothing of resurrect's
+t new-window -d -c "$T/work"; settle 3
+check "a tail on restore.sh running: a new tab gets its sidebar at once" '[[ -n $(side :4) ]]'
+kill "$tp"
+t run-shell -b "bash $S/restore.sh"; settle 0.5
+t new-window -d -c "$T/work"; settle 1.5
+check "a restore running: the next new tab has no sidebar yet, the one before it still has its own" \
+  '[[ -z $(side :5) && -n $(side :4) ]]'
+settle 8
+check "the restore over: the tab has its sidebar, one" '[[ $(side :5 | wc -l) == 1 ]]'
+exit $((fails > 0))

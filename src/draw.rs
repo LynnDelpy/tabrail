@@ -97,3 +97,6 @@ pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: 
 }
 
 pub mod tree;
+
+#[cfg(test)]
+mod tests;

@@ -2,7 +2,8 @@
 title: 'A dashboard tab that opens and returns with one key'
 type: 'feature'
 created: '2026-12-16'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'f033c033c3246d500a3e4b5685ad7cc8ea443950'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -10,6 +11,14 @@ context:
   - '{project-root}/_bmad-output/specs/spec-dashboard/dashboard-layout.md'
   - '{project-root}/AGENTS.md'
 ---
+
+## Question for Lynn
+
+The keys are mine to pick and yours to change: **Alt+v** opens the dashboard and goes back, **Alt+e** moves the keyboard
+to the next panel (both root keys, in `tabrail-dash.tmux`). Your `prefix` is `None` (Ctrl+Space opens the menu), so a
+prefix-table key would not be reachable for you; Alt+v and Alt+e are two of the few Alt letters your zsh leaves
+alone (`bindkey -L`: a b c d f g h j k l m n p q s t u w x y z are bound). Do you want other keys, or a
+Ctrl+Space entry for the dashboard in `~/Dev/vmConfig/tmux-menu.conf` too (a vmConfig change, not made here)?
 
 <frozen-after-approval reason="human-owned intent -- do not modify unless human renegotiates">
 
@@ -61,11 +70,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tabrail-dash` (new) -- `toggle`, `focus`, `ensure`, `restart`; the keys and the hook in a new `tabrail-dash.tmux`, sourced by `tabrail.tmux`.
-- [ ] `tabrail-corner`, `tabrail.tmux` -- skip `@dash` windows.
-- [ ] `tabrail-tmux` -- `ensure` and `restart` call `tabrail-dash`.
-- [ ] `test/tabrail-dash-test` (new) -- the matrix rows on a throwaway server, keys only.
-- [ ] `README.md`, `AGENTS.md`, `CHANGELOG.md`.
+- [x] `tabrail-dash` (new) -- `toggle`, `focus`, `ensure`, `restart`; the keys and the hook in a new `tabrail-dash.tmux`, sourced by `tabrail.tmux`.
+- [x] `tabrail-corner`, `tabrail.tmux` -- skip `@dash` windows.
+- [x] `tabrail-tmux` -- `ensure` and `restart` call `tabrail-dash`.
+- [x] `test/tabrail-dash-test` (new) -- the matrix rows on a throwaway server, keys only.
+- [x] `README.md`, `AGENTS.md`, `CHANGELOG.md`.
 
 **Acceptance Criteria:**
 - Given three tabs and no mouse event, when the open key is pressed in tab 3 and again, then the dashboard shows with its three panels and the keyboard in the agents panel, and tab 3 shows again; ten presses leave one dashboard.
@@ -83,3 +92,58 @@ The open key can be one `if -F "#{@dash}" "last-window" "select-window -t dashbo
 **Commands:**
 - `cargo build --release --offline` -- expected: no warnings.
 - `./test/tabrail-dash-test`, `tabrail-ensure-test`, `tabrail-jump-test`, `tabrail-corner-test`, `tabrail-reader-test`, `tabrail-restore-test`, one at a time -- expected: no FAIL.
+
+## Implementation Notes
+
+- **Keys:** root `M-v` (open, back) and `M-e` (focus), both in `tabrail-dash.tmux`, not the prefix table the layout
+  sketch proposes: Lynn's `prefix` is `None`, so a prefix key is unreachable for her and a test on the lib's default
+  prefix would pass anyway (the test sets `prefix None`). Her zsh binds most Alt letters (`bindkey -L`); v and e are
+  free. The focus key's else branch is `send-keys M-e`, so a work tab gets the key as before. The question for her
+  is at the top.
+- **Open key:** the way back is tmux's (`last-window`, else `previous-window` when the last window is gone), the way
+  there one `run-shell` without `-b` (as Alt+0 does: quick presses queue in order) and a `flock`, so ten presses
+  make one dashboard. The dashboard is found by `list-windows -f '#{@dash}'`, never by name.
+- **`@dash` is set in the same command list as `new-window`** (a `;` list: `new-window` without `-d` makes the new window
+  the target of what follows), so the hooks it fires see it: `after-new-window`'s `tabrail-tmux ensure` and the corner's.
+  `tabrail-corner`'s `FACTS` gets a `d` flag and `PICK` makes no corner there and closes one that lands there.
+- **Restore:** decided against the title and the window name. Resurrect restores a pane's title, but the restored
+  shell's prompt overwrites it at once (a first try by title found nothing), and a tab in a folder called `dashboard`
+  has the name too. `tabrail-dash save` and `load` keep a file of session name, window index and pane index per panel
+  (as `tabrail-groups-keep` keeps groups), chained into the two resurrect hooks in `tabrail-resurrect.tmux`; `load`
+  respawns only plain panes in place. Resurrect hooks set by hand are left alone, then a restored page is an ordinary
+  tab and the key makes a fresh one.
+- **Told:** `window-pane-changed[51]` sends ESC [ I / ESC [ O (`send-keys -H`) to every pane with `@dash_told` in a
+  window with `@dash`; any other tab pays one format. btop (story 3) unsets `@dash_told`: it acts on every key.
+  The placeholders (`tabrail-dash-panel`) show `❯` and the last key they were told.
+- **Resurrect hooks:** `tabrail-resurrect.tmux` sets a hook only if it is empty, so a running server that loaded the old file keeps the old
+  save and restore hooks; exactly the values the file set before are replaced (a hand-set one, a chain naming groups-keep too, stays). The test sets the old
+  strings and sources the file again.
+- **When told:** only when the active pane changes inside the dashboard, not when its tab is entered or left (a panel reads "holds the keyboard"
+  as "is the window's active pane", and asks tmux once when it starts); story 2's panel should lean on that, not on a tab-switch hook.
+- **Left for the next stories:** panel content (2 to 5); a Ctrl+Space menu entry in `~/Dev/vmConfig/tmux-menu.conf`
+  (a vmConfig change, the question above); the three bash placeholders cost a bash each until stories 2 to 4
+  replace them.
+
+## Review Triage Log
+
+Three layers (blind, edge-case, verification-gap), 33 findings, grouped by root cause; "patch" is done in this branch.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| dash-test 104 lines, tabrail.tmux 112 | low | patch | test split into `-keys`, `-edge`, `-restore`; `tabrail.tmux` was 109 (the spec's own figure) |
+| resurrect hook replaced when it merely names groups-keep | medium | patch | now only the exact earlier values are replaced; a hand-set chain stays (test) |
+| `load` respawns by saved indices alone, kills a live pane on a restore into a running server or a stale file | high | patch | only while `@tabrail_restore` names a live restore.sh, and only a plain pane younger than it |
+| `set -wo @group` without `-q` | low | patch | `-woq` |
+| `tag` hard-codes `@dash_told` for system, undone by restart or restore | medium | patch | `TOLD` table in `tabrail-dash`, one place for story 3 |
+| panels told ESC [ O repeatedly | low | patch (doc) | documented as a state in README, AGENTS, `tabrail-dash.tmux` |
+| layout doc and SPEC.md say "prefix table" | low | reject | the fix edits the spec (orchestrator's files); the PR body says so |
+| `ensure` forks, locks and lists on every `tabrail-tmux ensure`; a lost lock gives no message | low | patch | lists first, locks only when there is a second dashboard; `toggle` says "busy" |
+| key claim unchecked, no override option | low | patch (comment), override rejected | comment says only what was checked; keys stay in `tabrail-dash.tmux` (a PR to change) |
+| test gaps: open from tab 1, `tabrail-tmux ensure` wiring, open with the list non-empty, two sessions, split failing | medium | patch | all five added (`-edge`, main test); fixed sleeps and the vmConfig read are the other tests' too, left |
+| comment on `exit 0` | low | patch | fixed; CHANGELOG Go-live and Migration lines are the orchestrator's: noted in the PR |
+| `focus` stops at a missing panel | low | patch | next panel that is still there |
+| `kill-window` of a dashboard the reader followed in kills the reader | medium | patch | `tabrail-tmux close` (reader away first) on the failure path and in `ensure` |
+| open on an existing dashboard keeps CI's keyboard | low | patch | selects the agents panel again (test) |
+| degraded dashboard (a panel quit) stays degraded | low | reject | not in the spec: the tab closes with its last panel |
+| Alt+v swallowed from less/emacs | low | reject | the open key must work in any tab (spec); in the question for Lynn |
+| agents panel shows `❯` while hidden | low | reject | not visible; told on pane changes only (noted above) |

@@ -73,7 +73,7 @@ set-hook -g window-pane-changed[50] {
 # another window or sidebar width (@corner_at, tabrail-corner-draw's fit): a terminal resize or a
 # sidebar border dragged wider. A tab switch, the reader bar swapping places and every other layout
 # change leave both widths alone and cost this format and nothing else.
-%hidden CORNER="#{&&:#{@corner_on},#{||:#{!:#{P:#{@corner}}},#{!=:#{@corner_at},#{window_width}-#{P:#{?@sidebar,#{pane_width},}}}}}"
+%hidden CORNER="#{&&:#{@corner_on},#{&&:#{!:#{@dash}},#{||:#{!:#{P:#{@corner}}},#{!=:#{@corner_at},#{window_width}-#{P:#{?@sidebar,#{pane_width},}}}}}}"
 # The bar's height and a slot's is tabrail-reader's (@reader_big, else 4 rows, tabrail-reader-size):
 # any other (its border dragged, rows spread by tmux) is put back before tmux draws it; a hook's own
 # resize fires no hook
@@ -102,6 +102,9 @@ bind t run-shell -b "#{@tabrail_dir}/tabrail-corner toggle"
 bind & confirm-before -p "kill-window #W? (y/n)" {
   run-shell -b "#{@tabrail_dir}/tabrail-tmux close '#{window_id}'"
 }
+
+# The dashboard tab (tabrail-dash): Alt+v opens it and goes back, Alt+e moves its keyboard between panels
+source-file -F "#{@tabrail_dir}/tabrail-dash.tmux"
 
 # The hooks tmux-resurrect calls: each tab's group across a restart, the restore's mark for the reader
 source-file -F "#{@tabrail_dir}/tabrail-resurrect.tmux"

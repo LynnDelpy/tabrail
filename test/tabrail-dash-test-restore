@@ -1,0 +1,29 @@
+# shellcheck shell=bash
+# A real tmux-resurrect save and restore of a dashboard, sourced by tabrail-dash-test (its servers, helpers and
+# $T): resurrect brings the window back with its panels as plain shells and no option, and the hooks tabrail.tmux
+# gave it (tabrail-dash save, load) put the window's mark and each panel back, respawned in place: none made
+# twice, none a stray, the work tab called dashboard untouched. The list is emptied first, so no corner pane is
+# saved (a saved floating pane comes back tiled), and the dashboard is left for another tab, so the reader bar,
+# whose command this test has no @resurrect-processes entry for, is not in it when the save is taken.
+RES=$HOME/.tmux/plugins/tmux-resurrect/scripts
+td delete "$(td list | awk '/check the board/ { print $1 }')"; settle 3
+{ echo "set -g @resurrect-dir $T/resurrect"
+  grep -E '^set -g @resurrect-(processes|capture-pane-contents)' "$HOME/Dev/vmConfig/tmux.conf" |
+    sed "s|~/Dev/tabrail/|$R/./|g"; } >> "$T/conf"   # ./ tells restored slots; the sidebar entry is hers as is
+t set -g @resurrect-dir "$T/resurrect"
+KS=2.5 key M-v; key M-v; settle 2; n=$(tabs); k=$(t list-panes -a -F '#{pane_pid}' | xargs)
+t run-shell "$RES/save.sh quiet"; t kill-server; gone "$k"
+inner boot; o respawn-pane -k -t o "TMUX= tmux -L tabrail-$L attach -t boot; sleep 60"; settle 2
+t run-shell "$RES/restore.sh"
+for i in {1..60}; do [[ $(tabs 2>/dev/null) == "$n" ]] && break; sleep 0.5; done
+settle 9; export TMUX=$(sock),0,0
+panels() { t list-panes -t "$(dw)" -f '#{@dash_panel}' -F "$1" | sort | tr '\n' ' '; }
+strays() { t list-panes -t "$(dw)" -f '#{!:#{||:#{@sidebar},#{||:#{@reader_slot},#{@dash_panel}}}}' -F '#{pane_id}'; }
+check "restore: one dashboard again, three panels tagged, each respawned as the panel program, none a plain shell" \
+  '[[ $(nd) == 1 && $(panels "#{@dash_panel}") == "agents ci system " &&
+     $(t list-panes -t "$(dw)" -f "#{m:*tabrail-dash-panel*,#{pane_start_command}}" | wc -l) == 3 ]]'
+check "restore: no stray pane in the dashboard, the work tab called dashboard untouched and no dashboard" \
+  '[[ -z $(strays) && $(t list-panes -t main:2 -f "#{!:#{||:#{@sidebar},#{@reader_slot}}}" | wc -l) == 1 &&
+     -z $(t show -wqv -t main:2 @dash) ]]'
+p1=$(panels '#{pane_pid}'); "$R/tabrail-tmux" ensure; settle 3
+check "restore: another ensure leaves the panels as they are (the page is rebuilt once)" '[[ $(panels "#{pane_pid}") == "$p1" ]]'

@@ -1,0 +1,36 @@
+# shellcheck shell=bash
+# The dashboard across a restore and a second one, sourced by tabrail-dash (D, LOCK, prog, tag). tmux-resurrect
+# saves no option, and what it does restore of a panel is a plain shell in the saved folder whose title the
+# shell's prompt soon overwrites: nothing there says which pane was a panel. So, as tabrail-groups-keep does for
+# a tab's group, every save of resurrect (tabrail-resurrect.tmux) writes one line per panel, its session name,
+# window index and pane index, which a restore keeps, and the end of the restore reads them back: the window is
+# marked again and each panel respawned in place. $XDG_STATE_HOME/tabrail/dash, renamed into place.
+FILE=${XDG_STATE_HOME:-$HOME/.local/state}/tabrail/dash
+
+save() {
+  local tmp=$FILE.new.$$
+  mkdir -p "${FILE%/*}" || return 0
+  if tmux list-panes -a -f '#{@dash_panel}' -F $'#{session_name}\t#{window_index}\t#{pane_index}\t#{@dash_panel}' > "$tmp" 2>/dev/null
+  then mv "$tmp" "$FILE"; else rm -f "$tmp"; fi
+}
+
+load() {
+  local session index pane panel id flags
+  [[ -r $FILE ]] || return 0
+  while IFS=$'\t' read -r session index pane panel; do
+    [[ -n $panel ]] || continue
+    # only a pane that is plain: not a sidebar, reader or slot that came back as itself, nor a panel already
+    read -r id flags < <(tmux display -p -t "$session:$index.$pane" '#{pane_id} #{@sidebar}#{@reader}#{@reader_slot}#{@corner}#{@dash_panel}' 2>/dev/null)
+    [[ -n $id && -z $flags ]] || continue
+    tmux set -w -t "$session:$index" @dash 1 \; set -wo -t "$session:$index" @group Default
+    tmux respawn-pane -k -t "$id" "$(prog "$panel")" \; clear-history -t "$id"
+    tag "$id" "$panel"
+  done < "$FILE"
+}
+
+ensure() {   # a session's second dashboard (a key pressed while a restore was still going) closes; the lowest index stays
+  local w
+  exec 7>> "$LOCK"; flock -w 5 7 || return
+  for w in $(tmux list-windows -a -f '#{@dash}' -F '#{session_id} #{window_index} #{window_id}' 2>/dev/null |
+    sort -k1,1 -k2,2n | awk 'seen[$1]++ { print $3 }'); do tmux kill-window -t "$w"; done
+}

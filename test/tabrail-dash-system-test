@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Tests for the dashboard's system panel (tabrail-dash-system, tabrail-dash, tabrail-dash.tmux's hook) on throwaway tmux
+# servers (tabrail-test-lib) with prefix None, every key a real one sent to the outer server (no mouse event), and a
+# stand-in btop first on PATH (tabrail-btop-stub, which logs every key it reads), one real btop at the end: btop in the
+# pane within 2 s of the page shown and none of that server's while another tab is, again when shown, again within 2 s
+# of its own q, the focus key still leaving it, nothing respawned by a switch between other tabs, a missing btop one
+# line, a restart and a killed server leaving none; then (sourced) tabrail-dash-system-test-edge. One line per check,
+# exits 1 if one failed.
+L=dy; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+echo 'set -g prefix None' >> "$T/conf"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { local f='#{pane_id}'; t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F "${2:-$f}"; }
+at() { t display -p -t "$(dw)" '#{@dash_panel}'; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+btops() {   # the btop processes of the test server (its pane processes' descendants), pids
+  ps -eo pid=,ppid=,comm= | awk -v r="$spid" '{ pp[$1] = $2; c[$1] = $3 }
+    END { for (p in pp) for (q = p; q > 1; q = pp[q]) if (q == r) { if (c[p] == "btop") print p; break } }' | sort -n | xargs
+}
+alive() { ps -p "${1// /,}" > /dev/null 2>&1; }   # a btop of ours still runs, wherever tmux's tree has put it
+until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
+ms() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }
+serve; export TMUX=$(sock),0,0; P0=$PATH
+check "no btop of the server before the dashboard exists" '[[ -z $(btops) ]]'
+t select-window -t main:3; settle; KS=2 key M-v
+check "Alt+v: one btop of the server in the system pane (a child of the pane's program), at once" \
+  'until_ "[[ \$(btops | wc -w) == 1 ]]" 2 && [[ $(ps -o comm= --ppid "$(pn system "#{pane_pid}")") == btop ]]'
+b1=$(btops); sh=$(pn system '#{pane_height}')
+check "the system pane has $sh rows, 24 at least (btop's least, more than 45% of this 46-row window), the others $(pn ci '#{pane_height}') at least 8" \
+  '[[ $sh -ge 24 && $sh -le 28 && $(pn agents "#{pane_height}") -ge 8 && $(pn ci "#{pane_height}") -ge 8 ]]'
+check "told nothing: no @dash_told, no scrollback kept (scroll-on-clear off, no history lines)" \
+  '[[ -z $(t show -pqv -t "$(pn system)" @dash_told) && $(t show -pv -t "$(pn system)" scroll-on-clear) == off && $(pn system "#{history_size}") == 0 ]]'
+key M-e; key M-e; o send-keys -t o x; settle 0.5; key M-e
+check "the focus key leaves btop (the keyboard in agents): the same btop runs on, it read the x and never the key, never told" \
+  '[[ $(at) == agents && -n $b1 && $(btops) == "$b1" && $(grep -c "^78$" "$XDG_STATE_HOME/btop-keys") == 1 && $(grep -cE "^(1b|5b)$" "$XDG_STATE_HOME/btop-keys") == 0 ]]'
+key M-v
+check "another tab shown: the btop gone within 2 s (no process of it left), the pane a plain sleep with no child and no history" \
+  'until_ "! alive $b1" 2 && [[ -z $(btops) ]] && [[ $(t display -p -t "$(pn system)" "#{pane_start_command}") == *"sleep infinity"* &&
+     $(ps -o comm= -p "$(pn system "#{pane_pid}")") == sleep && -z $(pgrep -P "$(pn system "#{pane_pid}")") && $(pn system "#{history_size}") == 0 ]]'
+sp=$(pn system '#{pane_pid}')
+for i in 1 2 3; do t select-window -t main:1; t select-window -t main:2; t select-window -t main:3; done; settle
+check "nine switches between other tabs: the system pane's process is the one it was (nothing respawned); the hook is a format guard, its only run-shell a tmux command" \
+  '[[ $(pn system "#{pane_pid}") == "$sp" && -z $(btops) ]] && h=$(t show-hooks -g "session-window-changed[51]") &&
+     [[ $h == "session-window-changed[51] if-shell -F "* ]] && (( $(grep -o run-shell <<< "$h" | wc -l) == $(grep -o "run-shell -C" <<< "$h" | wc -l) ))'
+key M-v
+check "the dashboard shown again: btop again, a new process, in the same pane" \
+  'until_ "[[ \$(btops | wc -w) == 1 ]]" 2 && [[ $(btops) != "$b1" && $(at) == agents ]]'
+b2=$(btops); sp=$(pn system '#{pane_pid}'); key M-e; key M-e; o send-keys -t o q; t0=$(date +%s%N)
+until_ '[[ -n $(btops) && $(btops) != $b2 ]]' 2; took=$(ms "$t0")
+check "q in btop: btop runs again within 2 s ($took ms), a new one, the pane the same" \
+  '(( took < 2000 )) && [[ $(btops | wc -w) == 1 && $(pn system "#{pane_pid}") == "$sp" ]]'
+"$R/tabrail-tmux" restart; settle 3
+check "tabrail-tmux restart with the page shown: one btop, the pane still told nothing" \
+  '[[ $(btops | wc -w) == 1 && -z $(t show -pqv -t "$(pn system)" @dash_told) && $(t show -pv -t "$(pn system)" scroll-on-clear) == off ]]'
+b3=$(btops); key M-v; "$R/tabrail-tmux" restart; settle 3
+check "tabrail-tmux restart with the page hidden: no btop, the pane a wait" \
+  '[[ -z $(btops) && -n $b3 ]] && ! alive "$b3" && [[ $(t display -p -t "$(pn system)" "#{pane_start_command}") == *"sleep infinity"* ]]'
+mkdir "$T/nobin"; ln -s "$(command -v sleep)" "$T/nobin/sleep"; ln -s "$(command -v bash)" "$T/nobin/bash"
+mkdir "$T/config"   # the real btop's config and log: not hers (XDG_CONFIG_HOME for the whole test would also move her shell's)
+sys() { t respawn-pane -k -t "$(pn system)" "env XDG_CONFIG_HOME=$T/config PATH=$1 $R/tabrail-dash-system"; settle "${2:-1.5}"; }   # PATH $1
+key M-v; sys "$T/nobin"
+check "no btop on PATH: one line saying so, no btop process, a pane that stays" \
+  '[[ -z $(btops) && $(t capture-pane -p -t "$(pn system)") == *"btop is not installed"* && $(ps -o comm= -p "$(pn system "#{pane_pid}")") != "" ]]'
+real=$(PATH=/usr/sbin:/usr/bin command -v btop)
+if [[ -n $real ]]; then
+  key M-v; key M-v; sys "${real%/*}:\$PATH" 4; rb=$(btops); a=$(t capture-pane -p -t "$(pn system)"); settle 3
+  check "the real btop (isolated config), 80x24 or more: its cpu, mem and proc boxes, changing between two captures" \
+    '[[ $(btops | wc -w) == 1 && $a == *cpu* && $a == *mem* && $a == *proc* && $a != "$(t capture-pane -p -t "$(pn system)")" ]]'
+  key M-v
+  check "the real btop is gone within 2 s of another tab shown (killed, not left running unseen)" 'until_ "! alive $rb" 2'
+  key M-v; sys "${real%/*}:\$PATH" 3
+else echo "skip the real btop's checks: none on this host"; fi
+source "$D/tabrail-dash-system-test-edge"
+key M-v; k=$(btops); t kill-server
+check "kill-server: no btop of that server left" '[[ -n $k ]] && gone "$k"'
+exit $((fails > 0))

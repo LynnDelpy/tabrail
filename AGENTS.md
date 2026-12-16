@@ -52,7 +52,10 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   dashboard tab, `tabrail-dash`) with its panels' pane options `@dash_panel` (`agents`, `ci` or `system`) and
   `@dash_told` (the panel is sent ESC [ I and ESC [ O as it gains and loses the keyboard, ESC [ O on every
   change of the active pane it did not take: keep a program that acts on every key, btop, out of `TOLD` in `tabrail-dash`).
-  The agents panel is `tabrail --agents` (`src/agents.rs`): never `@sidebar`, never a `sleep` named as the binary. The buffer
+  The agents panel is `tabrail --agents` (`src/agents.rs`): never `@sidebar`, never a `sleep` named as the binary. The system
+  panel runs btop only while its page is shown (`tabrail-dash-system`, else `exec sleep infinity`, swapped by
+  `session-window-changed[51]` in `tabrail-dash.tmux`); the pane's own `pane_start_command` is what says which, so no option
+  holds that state and it cannot go stale. Its program names no `TOLD` entry. The buffer
   `sidebar-refresh` is the "redraw now" signal. Keep these names: running sidebars find each other
   by them.
 

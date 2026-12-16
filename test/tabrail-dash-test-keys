@@ -6,8 +6,8 @@
 key M-v; seen=
 for i in 1 2 3 4; do key M-e; seen+="$(at) "; done
 check "Alt+e four times: ci system agents ci ($seen)" '[[ $seen == "ci system agents ci " ]]'
-check "each panel was told: ci holds ❯ and was told in, system was told out (the agents panel's ❯ is its own test's)" \
-  '[[ $(scr ci | head -1) == "❯ ci" && $(told ci) == in && $(told system) == out && $(scr system | head -1) == "  system" ]]'
+check "each panel was told: ci holds ❯ and was told in; the system panel (btop) has no @dash_told, so is told nothing" \
+  '[[ $(scr ci | head -1) == "❯ ci" && $(told ci) == in && -z $(t show -pqv -t "$(pn system)" @dash_told) ]]'
 key M-e   # system has the keyboard now: a program that reads every key takes its place
 t respawn-pane -k -t "$(pn system)" 'stty raw -echo -isig; exec cat -v'; settle
 key M-e

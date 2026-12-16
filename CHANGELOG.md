@@ -13,6 +13,11 @@ Dashboard page: agents, running CI and btop on one tab, keyboard-only (spec-dash
   for you first (Alt+0's order); `j`/`k` or the arrows move, Enter or a click goes to the tab.
 - **Check (agents panel):** with a few Claude tabs running, open the dashboard (Alt+v) and compare its rows with the
   sidebar's, press `j`, `k`, Enter, and Alt+e away and back (`❯` only while it holds the keyboard).
+- Dashboard system panel: btop runs in it while the dashboard is shown and is gone in every other tab (a `q` brings it
+  back); it needs 80x24, so the panel is at least 24 rows tall.
+- **Check (system panel):** on your real terminal open the dashboard: btop should fill its panel (it gets 45% of the
+  page, at least 24 rows; on a terminal under about 37 rows or 106 columns it prints "Terminal size too small"), Alt+e
+  leaves it (btop shows no `❯`), `q` brings it back, and `pgrep -a btop` shows none of tmux's in another tab.
 - **Check:** reload the config first (Ctrl+Space r: `tabrail-tmux restart` alone does not bind new keys), then press Alt+v and
   Alt+e in a tab and in the dashboard; the keys are set in `tabrail-dash.tmux`.
 - **Go-live:** `git -C ~/Dev/tabrail pull --ff-only && cargo build --release --offline`, then Ctrl+Space `r` (it sources

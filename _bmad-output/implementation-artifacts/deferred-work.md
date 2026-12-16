@@ -407,3 +407,13 @@ status: open
 - source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
   summary: A tab's name is drawn with whatever control characters `name::label` returns (the branch comes from a `.git/HEAD` read as is), in the sidebar and in the tab's menus.
   evidence: git forbids control characters in a ref name, but `name::branch` reads the file, not git. The agents panel drops control characters from what it draws (`rows::clean`); the sidebar's `row.rs` does not.
+
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/3-system-panel-btop.md`
+  summary: A session whose terminal is detached with the dashboard as its current tab keeps its btop running (about 9 MiB RSS and 1% of a core) until the next switch away; the agents panel's `Shown` counts that as hidden, the system panel's hook counts only the session's current window.
+  evidence: `session-window-changed[51]` compares `window_active` with the system pane's program; `client-detached` and `client-session-changed` fire no swap, and `session_attached` counts the control clients of the sidebars, so a format cannot tell a terminal from a hub.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/3-system-panel-btop.md`
+  summary: A terminal resize or a layout change can take the system panel below btop's 24 rows (the panels scale proportionally); btop then prints its own "Terminal size too small" until the page is grown or rebuilt.
+  evidence: `tabrail-dash build` sizes the pane once, 45% of the page or more, and counts 4 rows for the reader bar (a grown reader, `@reader_big`, takes more); story 5's grown panel is the way to a bigger one.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/3-system-panel-btop.md`
+  summary: The system panel shows no focus mark: btop swallows every key and is never told the keyboard moved, so after Alt+e nothing on the page says whether btop or another panel holds it.
+  evidence: the agents and CI panels draw `❯` from ESC [ I and ESC [ O; sending those to btop would act as keys. A pane border style on the active pane (tmux's, not ours) is the way, and Lynn's tmux.conf decides it.

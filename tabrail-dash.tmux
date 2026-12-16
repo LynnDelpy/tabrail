@@ -10,6 +10,10 @@
 # with @dash, so any other tab pays one format. Every such panel is told on every change of the active pane, the
 # ones that did not move ESC [ O again: a panel treats it as what it is, a state, not an event. [51] is the slot:
 # window-pane-changed[50] is tabrail.tmux's.
+# The system panel's btop exists only while the page is shown (session-window-changed[51]): a dashboard whose system
+# pane's program (pane_start_command) is not the one its window's state asks for, btop tabrail-dash-system when shown,
+# `sleep infinity` when not, has that pane respawned. The state is the program, so nothing goes stale across a restart
+# or a restore, and a switch that touches no dashboard pays this format and nothing else, no run-shell.
 bind -n M-v if -F "#{@dash}" {
   if -F "#{W:#{?#{m:*-*,#{window_flags}},y,}}" { last-window } { previous-window }
 } {
@@ -22,4 +26,10 @@ bind -n M-e if -F "#{@dash}" {
 }
 set-hook -g window-pane-changed[51] {
   if -F "#{@dash}" { run -C "#{P:#{?#{@dash_told},send-keys -t #{pane_id} -H 1b 5b #{?pane_active,49,4f} ;,}}" }
+}
+%hidden WRONG="#{&&:#{==:#{@dash_panel},system},#{!=:#{window_active},#{m:*tabrail-dash-system*,#{pane_start_command}}}}"
+set-hook -g session-window-changed[51] {
+  if -F "#{W:#{?#{@dash},#{P:#{?$WRONG,y,}},}}" {
+    run -C "#{W:#{?#{@dash},#{P:#{?$WRONG,respawn-pane -k -t #{pane_id} '#{?window_active,#{@tabrail_dir}/tabrail-dash-system,exec sleep infinity}' ; clear-history -t #{pane_id} ; set -pu -t #{pane_id} @dash_told ;,}},}}"
+  }
 }

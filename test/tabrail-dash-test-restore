@@ -19,9 +19,10 @@ for i in {1..60}; do [[ $(tabs 2>/dev/null) == "$n" ]] && break; sleep 0.5; done
 settle 9; export TMUX=$(sock),0,0
 panels() { t list-panes -t "$(dw)" -f '#{@dash_panel}' -F "$1" | sort | tr '\n' ' '; }
 strays() { t list-panes -t "$(dw)" -f '#{!:#{||:#{@sidebar},#{||:#{@reader_slot},#{@dash_panel}}}}' -F '#{pane_id}'; }
-check "restore: one dashboard again, three panels tagged, each respawned as its program (agents: tabrail --agents), none a plain shell" \
+check "restore: one dashboard again, three panels tagged, each respawned as its program (tabrail --agents, the CI placeholder, the system panel's wait while hidden), none a plain shell" \
   '[[ $(nd) == 1 && $(panels "#{@dash_panel}") == "agents ci system " &&
-     $(t list-panes -t "$(dw)" -f "#{m:*tabrail-dash-panel*,#{pane_start_command}}" | wc -l) == 2 &&
+     $(t list-panes -t "$(dw)" -f "#{m:*tabrail-dash-panel*,#{pane_start_command}}" | wc -l) == 1 &&
+     $(t list-panes -t "$(dw)" -f "#{&&:#{==:#{@dash_panel},system},#{m:*sleep infinity*,#{pane_start_command}}}" | wc -l) == 1 &&
      $(t list-panes -t "$(dw)" -f "#{&&:#{==:#{@dash_panel},agents},#{m:*tabrail --agents*,#{pane_start_command}}}" | wc -l) == 1 ]]'
 check "restore: exactly one sidebar in the dashboard, the agents panel none (no @sidebar, no child named as the binary)" \
   '[[ -n $(pn agents) && $(side "$(dw)" | wc -l) == 1 && -z $(t show -pqv -t "$(pn agents)" @sidebar) &&
@@ -31,3 +32,6 @@ check "restore: no stray pane in the dashboard, the work tab called dashboard un
      -z $(t show -wqv -t main:2 @dash) ]]'
 p1=$(panels '#{pane_pid}'); "$R/tabrail-tmux" ensure; settle 3
 check "restore: another ensure leaves the panels as they are (the page is rebuilt once)" '[[ $(panels "#{pane_pid}") == "$p1" ]]'
+t select-window -t "$(dw)"; settle 2
+check "restore: the page shown, the system panel runs btop's program (the hook sees it as any other)" \
+  '[[ $(t list-panes -t "$(dw)" -f "#{&&:#{==:#{@dash_panel},system},#{m:*tabrail-dash-system*,#{pane_start_command}}}" | wc -l) == 1 ]]'

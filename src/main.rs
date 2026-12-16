@@ -11,13 +11,16 @@ mod frame;
 mod ghost;
 mod groups;
 mod head;
+mod hub;
 mod input;
+mod link;
 mod menu;
 mod model;
 mod name;
 mod program;
 mod row;
 mod record;
+mod route;
 mod status;
 mod shown;
 mod ssh;
@@ -26,9 +29,16 @@ mod turn;
 mod width;
 
 use control::Tmux;
-use std::{env, io::Write, process::{Command, Stdio}, thread};
+use std::os::unix::process::CommandExt;
+use std::{env, io::Write, path::Path, process::{Command, Stdio}, thread};
 
 fn main() {
+    let args: Vec<String> = env::args().collect();
+    if let [_, flag, session, sock] = &args[..] {
+        if flag == "--hub" {
+            return hub::run(session, Path::new(sock)); // the session's one control connection (hub.rs)
+        }
+    }
     let pane = env::var("TMUX_PANE").expect("runs inside a tmux pane");
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))
         .expect("binary lives in tabrail/target/release");
@@ -45,7 +55,11 @@ fn main() {
     // stdout holds a line without one, and a hidden sidebar never draws
     let mut out = std::io::stdout();
     let _ = write!(out, "\x1b[H\x1b]2;sidebar\x1b\\\x1b[?25l\x1b[?1002h\x1b[?1006h").and_then(|_| out.flush());
-    let mut t = Tmux::attach(session).expect("tmux -C attach");
+    // resurrect saves the first child of a pane's process, and restores a sidebar from the entry that
+    // matches it: a sleep in the sidebar's name stands in for the control client that used to be there
+    let _ = Command::new("sleep").arg0(args[0].as_str()).arg("infinity").stdin(Stdio::null()).stdout(Stdio::null())
+        .stderr(Stdio::null()).spawn();
+    let mut t = Tmux::attach(ids[1], session, &pane, ids[2]).expect("the hub of tmux's control connection");
     let tx = t.tx.clone();
     thread::spawn(move || input::read_clicks(tx));
     t.ask(&format!("set -p -t {pane} @sidebar 1"));

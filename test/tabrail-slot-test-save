@@ -10,7 +10,7 @@ check "only sidebar and slot left: the tab closes (kill-window), no sleep of its
 check "@sidebar_width never written" '[[ -z $(t show -gv @sidebar_width 2>/dev/null) ]]'
 check "no failure shown in any pane" '[[ -z $(t list-panes -a -F "#{pane_in_mode}" | grep 1) ]]'
 
-n=$(tabs) saved=$(allslots '#{pane_id}' | wc -w) k=$(pids -a) big=$(over)
+n=$(tabs) saved=$(allslots '#{pane_id}' | wc -w) k=$(pids -a) big=$(over) panes=$(t list-panes -s -t main | wc -l)
 rows=$(t list-panes -a -f '#{||:#{@sidebar},#{@reader_slot}}' -F '#{session_name}:#{window_index}.#{pane_index} #{pane_height}')
 t run-shell "$RES/save.sh quiet"; t kill-server; settle 1
 check "kill-server: no sleep of any slot left; the save took one screen at most" 'gone "$k" && [[ -z $big ]]'
@@ -30,3 +30,7 @@ check "restore: no sidebar, slot or reader pane holds history" '[[ $(hsize) == 0
 read -r pid mid < "$T/mid"
 check "restore: mid-restore the mark held restore.sh's own pid, and is cleared at its end" \
   '[[ -n $pid && $pid == "$mid" && -z $(t show -gqv @tabrail_restore) ]]'
+# the saved reader's pane comes back as a bare shell here (this test's reader command has no
+# @resurrect-processes entry), the one pane more; a sidebar that resurrect did not know again would be one more
+check "restore: every tab one working sidebar (it has asked the hub: @sidebar is set), and no pane more than the reader's" \
+  '[[ $(t list-panes -s -t main -f "#{@sidebar}" -F 1 | wc -l) == "$n" && $(t list-panes -s -t main | wc -l) == $((panes + 1)) ]]'

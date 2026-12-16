@@ -7,7 +7,7 @@
 # server's CPU over IDLE (60) s in % of a core, ms per HOOK call (~/Dev/vmConfig/tmux-claude-state;
 # missing: n/a), then hist, grow, pss, ctl, corner (tabrail-perf-test-mem: corner the todo corners, pss
 # the rest; checked there, one pass with no HOOK, so hist and grow span one). DASH=1: the dashboard opened first,
-# its page hidden, panel= its agents panel's PSS (pss leaves it out: a tab's own pane). Waits timed out (10 s)
+# its page hidden, panel= its agents panel's PSS and ci= its CI panel's (pss leaves both out: a tab's own pane). Waits timed out (10 s)
 # and idle halves over 25% and 5 ticks apart go to stderr; exit 1 if setup times out or a check failed, 2 on a
 # bad count or an unsourceable helper.
 (( $# )) || set -- 5 50
@@ -93,7 +93,7 @@ for N; do
     wait "$loop"; loop='' busy=$(med 1 "$T/busy")ms
   fi
   line="tabs=$N switch=$(med 1 "$T/pass")ms max=$(((max + 500) / 1000))ms switch@hooks=$busy hooks=$rate"
-  line+=" reader=$(med 2 "$T/pass")ms idle=$idle% hook=$hk${DASH:+ panel=$(t list-panes -a -f '#{==:#{@dash_panel},agents}' -F 'p #{pane_pid}' | psum p)MiB} $(mem "$r0")"; echo "$line"; memok "$line"
+  line+=" reader=$(med 2 "$T/pass")ms idle=$idle% hook=$hk${DASH:+ panel=$(t list-panes -a -f '#{==:#{@dash_panel},agents}' -F 'p #{pane_pid}' | psum p)MiB ci=$(t list-panes -a -f '#{==:#{@dash_panel},ci}' -F 'p #{pane_pid}' | psum p)MiB} $(mem "$r0")"; echo "$line"; memok "$line"
   (( miss )) && echo "tabs=$N: $miss waits timed out (10 s after the switch)" >&2
   t kill-server; o kill-server; settle 1
 done

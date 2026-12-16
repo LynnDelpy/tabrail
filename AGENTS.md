@@ -43,7 +43,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   grown, and whether its detail rows are open), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
   its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
-  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command),
+  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30),
   `@tabrail_reader_started`, `@tabrail_restore` (the pid of a running resurrect `restore.sh`, set by
   tabrail.tmux's pre-restore hook and cleared by its post hook: `tabrail-reader` idles while it names
   a live one), `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
@@ -52,7 +52,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   dashboard tab, `tabrail-dash`) with its panels' pane options `@dash_panel` (`agents`, `ci` or `system`) and
   `@dash_told` (the panel is sent ESC [ I and ESC [ O as it gains and loses the keyboard, ESC [ O on every
   change of the active pane it did not take: keep a program that acts on every key, btop, out of `TOLD` in `tabrail-dash`).
-  The agents panel is `tabrail --agents` (`src/agents.rs`): never `@sidebar`, never a `sleep` named as the binary. The system
+  The agents panel is `tabrail --agents` (`src/agents.rs`) and the CI panel `tabrail --ci` (`src/ci.rs`): never `@sidebar`, never a `sleep` named as the binary. The CI command runs only while the page is shown (a hidden panel kills a running one with its children), and a panel loop that waits on a timer first looks whether a key came in during its own asks (`t.keys`), or the key waits the whole tick. The system
   panel runs btop only while its page is shown (`tabrail-dash-system`, else `exec sleep infinity`, swapped by
   `session-window-changed[51]` in `tabrail-dash.tmux`); the pane's own `pane_start_command` is what says which, so no option
   holds that state and it cannot go stale. Its program names no `TOLD` entry. The buffer

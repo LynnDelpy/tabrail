@@ -58,6 +58,9 @@ impl Shown {
         self.is()
     }
 
+    /// Whether it is shown, the notes that came in followed first: what a panel with work of its own asks before `wait`.
+    pub fn look(&mut self, t: &mut Tmux) -> bool { self.follow(t) }
+
     /// Shown, as far as the notes tell: `wait` also returns for clicks while it seems hidden.
     pub fn is(&self) -> bool { self.current && self.seen == Some(true) }
 

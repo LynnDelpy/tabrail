@@ -19,9 +19,10 @@ for i in {1..60}; do [[ $(tabs 2>/dev/null) == "$n" ]] && break; sleep 0.5; done
 settle 9; export TMUX=$(sock),0,0
 panels() { t list-panes -t "$(dw)" -f '#{@dash_panel}' -F "$1" | sort | tr '\n' ' '; }
 strays() { t list-panes -t "$(dw)" -f '#{!:#{||:#{@sidebar},#{||:#{@reader_slot},#{@dash_panel}}}}' -F '#{pane_id}'; }
-check "restore: one dashboard again, three panels tagged, each respawned as its program (tabrail --agents, the CI placeholder, the system panel's wait while hidden), none a plain shell" \
+check "restore: one dashboard again, three panels tagged, each respawned as its program (tabrail --agents, tabrail --ci, the system panel's wait while hidden), none a plain shell" \
   '[[ $(nd) == 1 && $(panels "#{@dash_panel}") == "agents ci system " &&
-     $(t list-panes -t "$(dw)" -f "#{m:*tabrail-dash-panel*,#{pane_start_command}}" | wc -l) == 1 &&
+     $(t list-panes -t "$(dw)" -f "#{m:*tabrail-dash-panel*,#{pane_start_command}}" | wc -l) == 0 &&
+     $(t list-panes -t "$(dw)" -f "#{&&:#{==:#{@dash_panel},ci},#{m:*tabrail --ci*,#{pane_start_command}}}" | wc -l) == 1 &&
      $(t list-panes -t "$(dw)" -f "#{&&:#{==:#{@dash_panel},system},#{m:*sleep infinity*,#{pane_start_command}}}" | wc -l) == 1 &&
      $(t list-panes -t "$(dw)" -f "#{&&:#{==:#{@dash_panel},agents},#{m:*tabrail --agents*,#{pane_start_command}}}" | wc -l) == 1 ]]'
 check "restore: exactly one sidebar in the dashboard, the agents panel none (no @sidebar, no child named as the binary)" \

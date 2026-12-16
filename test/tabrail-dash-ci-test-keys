@@ -1,0 +1,30 @@
+# shellcheck shell=bash
+# The CI panel's keyboard, sourced by tabrail-dash-ci-test (its servers, helpers, fake and the four runs shown): ❯ only
+# while the keyboard is in the panel, j, k and the arrows moving it with no mouse event, Enter showing the run's URL on the
+# last row, the URL gone with the next move, the mark kept on its run while the rows reorder, the focus key passing it on.
+KS=0.6 key M-e   # told by a hook and seen on the very next turn: well under the second a pending key used to wait
+check "Alt+e takes the keyboard to CI: ❯ on the first row within 0.6 s ($(mark))" '[[ $(mark) == 1 ]]'
+key j j; l=$(mark); key k; f=$(mark)
+check "j, j: ❯ on the third row ($l), k: the second ($f)" '[[ $l == 3 && $f == 2 ]]'
+key Down Down Down; l=$(mark); key Up Up Up Up Up; f=$(mark)
+check "the arrows too, and the ends hold: ❯ on the last row ($l), on the first ($f)" '[[ $l == 4 && $f == 1 ]]'
+KS=0.6 key j Enter; h=$(pn ci '#{pane_height}'); u=$(scr | grep -n 'https://ci.example/r2' | cut -d: -f1)
+check "Enter on the second row: its URL on the panel's last row (line $u of $h), the rows as they were" '[[ $u == "$h" && $(rows) == 4 && $(mark) == 2 ]]'
+key j
+check "the next move takes the URL off the last row, ❯ on the third ($(mark))" '[[ $(scr | grep -c "https://ci.example") == 0 && $(mark) == 3 ]]'
+key k
+sed -i 's/|running|\(https:\/\/ci.example\/r2\)$/|passed|\1/' "$ci/runs"
+until_ '[[ $(mark) == 4 ]]' 7
+check "the second run passing moves it to the last row: ❯ went with it (line $(mark)), not left on the second" '[[ $(mark) == 4 && $(row 4) == *repo-b*passed ]]'
+runs; until_ '[[ $(mark) == 2 ]]' 7
+check "and running again, back to the second row, ❯ with it ($(mark))" '[[ $(mark) == 2 && $(row 2) == *repo-b*1m* ]]'
+key M-e; key j
+check "Alt+e to the system panel: no ❯ in the CI panel, and j there moves nothing" '[[ -z $(mark) ]]'
+key M-e; KS=0.6 key M-e
+check "Alt+e twice more: the keyboard back in CI, ❯ on the row it left ($(mark))" '[[ $(mark) == 2 ]]'
+key M-e; key M-e
+for i in $(seq 1 20); do echo "$((100 + i))|repo-s$i|main||$((i * 10))|running|https://ci.example/s$i"; done > "$ci/runs"
+until_ '[[ $(scr | grep -c repo-s) -ge 5 ]]' 7; key M-e; key j j j j j j j j j j j j j j j j j j j j j j j j j; h=$(pn ci '#{pane_height}')
+check "20 runs in a panel of $h lines: j past the end leaves ❯ on the last body line ($(mark)), the rows above it counted ($(scr | grep -o '+[0-9]* more'))" \
+  '[[ $(mark) == $((h - 1)) && $(scr | grep -o "+[0-9]* more") == "+$((20 - h + 1)) more" && $(scr | sed -n "$((h - 1))p") == *"repo-s1 "* ]]'
+runs; until_ '[[ $(rows) == 4 ]]' 7

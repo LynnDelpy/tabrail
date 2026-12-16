@@ -9,6 +9,10 @@ Dashboard page: agents, running CI and btop on one tab, keyboard-only (spec-dash
 
 - Dashboard tab: Alt+v opens it from any tab and goes back to the tab you left, Alt+e moves the keyboard through its
   agents, CI and system panels (placeholders until the next stories fill them), no mouse needed.
+- Dashboard agents panel: every Claude tab of the session with its sidebar status, group and topic, the ones that wait
+  for you first (Alt+0's order); `j`/`k` or the arrows move, Enter or a click goes to the tab.
+- **Check (agents panel):** with a few Claude tabs running, open the dashboard (Alt+v) and compare its rows with the
+  sidebar's, press `j`, `k`, Enter, and Alt+e away and back (`❯` only while it holds the keyboard).
 - **Check:** reload the config first (Ctrl+Space r: `tabrail-tmux restart` alone does not bind new keys), then press Alt+v and
   Alt+e in a tab and in the dashboard; the keys are set in `tabrail-dash.tmux`.
 - **Go-live:** `git -C ~/Dev/tabrail pull --ff-only && cargo build --release --offline`, then Ctrl+Space `r` (it sources

@@ -39,8 +39,8 @@ check "agents and CI side by side over the system panel, the sidebar and the rea
      $(t display -p -t "$(pn agents)" "#{pane_left}") -lt $(t display -p -t "$(pn ci)" "#{pane_left}") &&
      $(t display -p -t "$(pn system)" "#{pane_width}") == $(( $(t display -p -t "$(pn agents)" "#{pane_width}") + $(t display -p -t "$(pn ci)" "#{pane_width}") + 1 )) &&
      -n $(side "$d") && $(t list-panes -t "$d" -f "#{||:#{@reader},#{@reader_slot}}" | wc -l) == 1 ]]'
-check "the keyboard is in the agents panel, which shows ❯ and was not told anything yet" \
-  '[[ $(at) == agents && $(scr agents | head -1) == "❯ agents" && $(told agents) == nothing && $(scr ci | head -1) == "  ci" ]]'
+check "the keyboard is in the agents panel (tabrail --agents, whose ❯ is its own test's); CI, without it, was told nothing" \
+  '[[ $(at) == agents && $(told ci) == nothing && $(scr ci | head -1) == "  ci" ]]'
 check "the sidebar of the dashboard lists it and the work tab of that name: two rows called dashboard" \
   '[[ $(t capture-pane -p -t "$(side "$d")" | grep -c " dashboard") == 2 ]]'
 key M-v

@@ -6,9 +6,10 @@
 # matches), the same under hook calls (one per 100 ms unless 4 run) and their rate, reader median, the
 # server's CPU over IDLE (60) s in % of a core, ms per HOOK call (~/Dev/vmConfig/tmux-claude-state;
 # missing: n/a), then hist, grow, pss, ctl, corner (tabrail-perf-test-mem: corner the todo corners, pss
-# the rest; checked there, one pass with no HOOK, so hist and grow span one). Waits timed out (10 s) and
-# idle halves over 25% and 5 ticks apart go to stderr; exit 1 if setup times out or a check failed, 2 on
-# a bad count or an unsourceable helper.
+# the rest; checked there, one pass with no HOOK, so hist and grow span one). DASH=1: the dashboard opened first,
+# its page hidden, panel= its agents panel's PSS (pss leaves it out: a tab's own pane). Waits timed out (10 s)
+# and idle halves over 25% and 5 ticks apart go to stderr; exit 1 if setup times out or a check failed, 2 on a
+# bad count or an unsourceable helper.
 (( $# )) || set -- 5 50
 for n; do [[ $n =~ ^[1-9][0-9]{0,3}$ ]] && (( n >= 2 )) || { echo "usage: tabrail-perf-test [N…] (2-9999)" >&2; exit 2; }; done
 L=pt; source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
@@ -29,7 +30,7 @@ setup() {   # fresh servers with N tabs; 1 if not ready within 60 s + 2 s per ta
   o -f /dev/null new -d -s o -x 160 -y $((N + 10 > 46 ? N + 10 : 46)) \
     "TMUX= tmux -L tabrail-$L attach -t main; sleep 60"; o set -g status off
   for ((k = 2; k <= N; k++)); do t new-window -d -t ":$k" -c "$T/work"; t rename-window -t ":$k" "tab$k"; done
-  until ready; do (( EPOCHSECONDS < end )) || return 1; sleep 0.5; done
+  until ready; do (( EPOCHSECONDS < end )) || return 1; sleep 0.5; done; [[ -z $DASH ]] || { TMUX=$(sock),0,0 "$R/tabrail-dash" toggle "$(t display -p -t main '#{session_id}')"; sleep 3; t select-window -t :1; }
 }
 
 us() { printf -v "$1" %s "${EPOCHREALTIME/[.,]/}"; }   # now in µs into variable $1, no fork
@@ -92,7 +93,7 @@ for N; do
     wait "$loop"; loop='' busy=$(med 1 "$T/busy")ms
   fi
   line="tabs=$N switch=$(med 1 "$T/pass")ms max=$(((max + 500) / 1000))ms switch@hooks=$busy hooks=$rate"
-  line+=" reader=$(med 2 "$T/pass")ms idle=$idle% hook=$hk $(mem "$r0")"; echo "$line"; memok "$line"
+  line+=" reader=$(med 2 "$T/pass")ms idle=$idle% hook=$hk${DASH:+ panel=$(t list-panes -a -f '#{==:#{@dash_panel},agents}' -F 'p #{pane_pid}' | psum p)MiB} $(mem "$r0")"; echo "$line"; memok "$line"
   (( miss )) && echo "tabs=$N: $miss waits timed out (10 s after the switch)" >&2
   t kill-server; o kill-server; settle 1
 done

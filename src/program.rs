@@ -8,7 +8,8 @@ pub fn mark(name: &str, command: &str) -> String {
     // tmux takes the basename of an absolute argv0 only: `./target/release/x` stays whole
     let command = command.rsplit('/').next().unwrap_or(command);
     let first = name.split_whitespace().next().unwrap_or("");
-    if command.is_empty() || shell(command) || first.rsplit('/').next() == Some(command) {
+    // `tabrail` is the dashboard's agents panel (agents.rs), whose tab is named for what it is: no mark for it
+    if command.is_empty() || shell(command) || command == "tabrail" || first.rsplit('/').next() == Some(command) {
         String::new()
     } else if command == "claude" {
         "✳".into()

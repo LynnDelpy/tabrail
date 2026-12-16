@@ -17,7 +17,7 @@ one PR per story into it, one release PR into main that Lynn merges.
 
 ## Order
 
-1, 2, 3, 4, 5 (`stories.yaml`). All `ready-for-dev`. Run `/bmad-build _bmad-output/specs/spec-dashboard <id>`,
+1, 2, 3, 4, 5, 6 (`stories.yaml`). All `ready-for-dev`. Stories 1 to 5 build three panels (agents, CI, system); story 6 adds the connections panel and the focus order of four. Run `/bmad-build _bmad-output/specs/spec-dashboard <id>`,
 one story at a time, the full process (planning is done; implement, review, patch round).
 
 ## Per story
@@ -50,6 +50,7 @@ one story at a time, the full process (planning is done; implement, review, patc
   Expect a conflict if it lands first; the orchestrator tells you.
 - `~/Dev/vmConfig` (story 4) is her live config: branch `lde/tabrail-ci`, commit, push, `gh pr create`,
   `gh pr merge --merge`, then `git switch main && git pull --ff-only`; end on main, never switch it back.
+- The repo is public: no real host, customer, internal address or repo name in any file, fixture, CHANGELOG line or PR text; synthetic ones (`tun-a`, `hop-1`, `10.9.0.1`, `repo-a`). Real names exist only on her screen at runtime.
 - Nothing in a build or test contacts GitHub, `gh`, a CI, a server or a company service: stubs and fakes only.
 - A decision only Lynn can make: a question at the top of the story file and in the PR body, build what is
   decidable, go on. If your usage limit stops you: commit, push, one line in the PR where you stopped.

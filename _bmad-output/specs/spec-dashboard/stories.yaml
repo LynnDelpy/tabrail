@@ -57,3 +57,16 @@
   invoke_dev_with: >-
     tmux zoom hides the sidebar, so the page resizes panes. The grow key is a
     tmux binding guarded by #{@dash}, so it also works from btop.
+- id: "6"
+  title: The connections panel
+  description: >-
+    A fourth panel listing the egress pair, the ssh config's tunnels (up,
+    degraded or down), VPN interfaces and ssh sessions, read from /proc and
+    the config only, with details on Enter, keys, and the focus order of four
+    (SPEC.md CAP-7, CAP-6).
+  invoke_dev_with: >-
+    Comes after story 5 and reuses story 2's and 4's panel patterns. Reads
+    /proc, /sys/class/net and the ssh config as text itself: never runs ssh
+    (not ssh -G), never connects, no ps or ss fork. The repo is public: only
+    synthetic names in tests and docs. Stand-in ssh processes need a helper
+    that sets its own cmdline.

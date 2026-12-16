@@ -2,7 +2,7 @@
 title: 'The agents panel'
 type: 'feature'
 created: '2026-12-16'
-status: 'in-review'
+status: 'done'
 baseline_commit: 45d6521af48de8e2c1162848cc294353f9153896
 route: 'dispatch'
 review_loop_iteration: 0

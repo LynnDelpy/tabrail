@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Tests for the dashboard's agents panel (`tabrail --agents`, src/agents.rs, started by tabrail-dash) on throwaway
+# tmux servers (tabrail-test-lib) with prefix None, stand-in Claudes (exec -a claude sleep 1d) whose @claude and
+# @claude_waits are set by hand, no record, and every key a real one sent to the outer server. Here: the rows in
+# Alt+0's order (and Alt+0 walking the same tabs), each state text the sidebar's, a change and an exited claude
+# within a second, a session record correcting a row, a click on a row and a click below them; then tabrail-dash-agents-test-keys (j, k, the arrows,
+# Enter, the ❯ only with the keyboard, the selection kept, a hidden page, one control client, no sidebar mark).
+# One line per check, exits 1 if one failed.
+L=ag
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+export LC_ALL=C.UTF-8
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }                  # the dashboard
+pn() { local f='#{pane_id}'; t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F "${2:-$f}"; }   # a panel's pane
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+cur() { t display -p -t main: '#{window_name}'; }
+scr() { t capture-pane -p -t "$(pn agents)"; }                                 # the agents panel's screen
+rows() { scr | sed 's/ *$//; s/  */ /g' | grep .; }                            # its rows, spaces squeezed
+names() { rows | awk '{ print $NF }' | xargs; }                                # their topics
+mark() { scr | grep -n '^❯' | cut -d: -f1; }                                   # the line ❯ is on
+state() {   # tab $1: @claude $2 as its hook leaves it, waiting since $3 seconds ago (empty: no time)
+  local w="main:=$1"
+  t set -w -t "$w" @claude "$2"; t set -w -t "$w" @claude_at "$EPOCHSECONDS"
+  t set -w -t "$w" @claude_since "$((EPOCHSECONDS - 300))"; t set -w -t "$w" @claude_took 2m
+  if [[ -n $3 ]]; then t set -w -t "$w" @claude_waits "$((EPOCHSECONDS - $3))"; else t set -wu -t "$w" @claude_waits; fi
+}
+stand() { t new-window -d -n "$1" -c "$T/work" 'exec -a claude sleep 1d'; state "$@"; }
+until_names() {   # up to 3 s for the topics to read $1; the ms it took on stdout, 9999 if never
+  local a=${EPOCHREALTIME/[.,]/} i
+  for i in {1..60}; do [[ $(names) == "$1" ]] && { echo $(( (${EPOCHREALTIME/[.,]/} - a) / 1000 )); return; }; sleep 0.05; done
+  echo 9999
+}
+at() { local f='#{pane_left} #{pane_top}'; read -r x y < <(t display -p -t "$(pn agents)" "$f"); }   # its corner
+serve
+stand wA waiting 300; stand wB waiting 120; stand wC waiting ''; stand dn done 60; stand wk thinking ''
+KS=3 key M-v; settle 2
+check "Alt+v: the dashboard shown, its agents panel the binary's mode with the keyboard" \
+  '[[ $(t display -p -t main: "#{@dash}") == 1 && $(t display -p -t "$(pn agents)" "#{pane_current_command}#{pane_active}") == tabrail1 ]]'
+check "the dashboard's own row in the sidebar has no program mark for the panel (· tabrail)" \
+  '[[ -n $(t capture-pane -p -t "$(side "$(dw)")" | grep " dashboard") && $(t capture-pane -p -t "$(side "$(dw)")" | grep -c tabrail) == 0 ]]'
+check "the rows in Alt+0's order: waiting 5 min, 2 min, none, then done, then working ($(names))" '[[ $(names) == "wA wB wC dn wk" ]]'
+same() {   # tab $1's state text in the panel is the one at the right edge of its sidebar row; digits alike if $2
+  local a b; a=$(rows | grep " $1\$" | sed -E "s/^(❯ | )//; s/ Default $1\$//")
+  b=$(t capture-pane -p -t "$(side "$(dw)")" | sed -E 's/  +/ /g' | grep " $1 " | sed -E "s/^.* $1 (✳ )?//")
+  [[ -n $2 ]] && { a=${a//[0-9]/N}; b=${b//[0-9]/N}; }
+  [[ -n $a && $a == "$b" ]] || { echo "  $1: panel '$a', sidebar '$b'"; return 1; }
+}
+ok=1; for n in wA wB wC dn wk; do same "$n" || ok=''; done
+check "each state text is that tab's sidebar status (● waits, ✓ 2m, … 5m)" '[[ -n $ok ]]'
+w=$(for i in 1 2 3 4; do key M-0; cur; done | xargs)
+check "Alt+0 from the dashboard walks the same first four tabs ($w)" '[[ $w == "wA wB wC dn" ]]'
+key M-v
+check "Alt+v back: the dashboard, no second one" '[[ $(cur) == dashboard && $(t list-windows -t main -f "#{@dash}" | wc -l) == 1 ]]'
+state wk waiting 400; ms=$(until_names "wk wA wB wC dn")
+check "a state written to the tab shows in the panel within a second (${ms} ms): the longest waiting first" '(( ms < 1000 ))'
+t new-window -d -n gone -c "$T/work"; t send-keys -t main:=gone "bash -c 'exec -a claude sleep 1d'" Enter; state gone idle ''
+ms=$(until_names "wk wA wB wC dn gone")
+check "a Claude started in a shell tab gets a row at the end, the idle one (${ms} ms)" '(( ms < 2000 ))'
+t send-keys -t main:=gone C-c; ms=$(until_names "wk wA wB wC dn")
+check "that claude exiting takes its row within a second (${ms} ms), the tab itself staying" '(( ms < 1000 )) && t list-windows -t main -F "#{window_name}" | grep -qx gone'
+at; click $((x + 8)) $((y + 2))
+check "a click on the second row shows that tab ($(cur)), no key sent" '[[ $(cur) == wA ]]'
+key M-v; at; was=$(mark); click $((x + 8)) $((y + 9))
+check "a click below the rows does nothing: the dashboard stays shown, ❯ where it was ($was)" '[[ $(cur) == dashboard && $(mark) == "$was" && $was == 2 ]]'
+mkdir -p "$CLAUDE_CONFIG_DIR/sessions"; t set -w -t main:=wC @claude_at "$((EPOCHSECONDS - 30))"
+printf '{"tmux":"8:@1.%s","status":"busy","statusUpdatedAt":%s}' "$(own main:=wC)" "$(( (EPOCHSECONDS - 10) * 1000 ))" \
+  > "$CLAUDE_CONFIG_DIR/sessions/1.json"
+ms=$(until_names "wk wA wB dn wC"); settle 1.5; same wC norm && ok=1 || ok=''   # the sidebar ticks once a second
+check "a session record newer than the state corrects the row as in the sidebar (… Ns, busy): same text, in the working tier ($(names))" \
+  '[[ -n $ok && $(names) == "wk wA wB dn wC" ]]'
+rm "$CLAUDE_CONFIG_DIR/sessions/1.json"; ms=$(until_names "wk wA wB wC dn")
+source "$D/tabrail-dash-agents-test-keys"
+exit $((fails > 0))

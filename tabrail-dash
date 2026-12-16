@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The dashboard tab (spec-dashboard): one per session, a window with the sidebar and the reader bar's slot
-# as any tab and three panels, agents and CI side by side over the system panel (dashboard-layout.md),
-# each running tabrail-dash-panel NAME for now. From the keys and the hook of tabrail-dash.tmux, from
-# tabrail-tmux and by hand:
+# as any tab and three panels, agents and CI side by side over the system panel (dashboard-layout.md), the
+# agents panel running `tabrail --agents` (src/agents.rs), the others tabrail-dash-panel NAME for now. From the
+# keys and the hook of tabrail-dash.tmux, from tabrail-tmux and by hand:
 #   toggle SESSION   the open key where no dashboard is shown: show the session's, making it first
 #   focus WINDOW     the focus key: the keyboard to the next panel, agents, CI, system, agents
 #   ensure           a session's second dashboard closed
@@ -17,7 +17,11 @@ D=$(dirname "$(readlink -f "$0")")
 PANELS=(agents ci system)
 LOCK=${XDG_RUNTIME_DIR:-/tmp}/tabrail-$UID.dash.lock   # one toggle or ensure at a time, or two presses make two
 # dashboards; opened for appending, never truncated, as a link planted in /tmp must not cost a file its content
-prog() { echo "$D/tabrail-dash-panel $1"; }
+prog() {   # the program of panel $1: the agents panel is a mode of the binary, the others the placeholder. A binary
+  # built before src/agents.rs came (pulled, not built yet) would run there as a second sidebar: the placeholder then
+  if [[ $1 == agents && $D/target/release/tabrail -nt $D/src/agents.rs ]]; then echo "$D/target/release/tabrail --agents"
+  else echo "$D/tabrail-dash-panel $1"; fi
+}
 declare -A TOLD=([agents]=1 [ci]=1 [system]=1)   # the panels sent ESC [ I and ESC [ O (@dash_told); btop's will not be
 tag() {   # pane $1 is the panel $2
   tmux set -p -t "$1" @dash_panel "$2"

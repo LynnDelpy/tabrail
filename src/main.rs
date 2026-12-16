@@ -4,6 +4,7 @@
 //! While its tab is shown (shown.rs) it redraws when tmux reports a change over its control connection,
 //! and every second for the timers and the clock; hidden, it draws nothing and asks tmux only what
 //! shown.rs needs. Each turn of its loop: turn.rs.
+mod agents;
 mod control;
 mod drag;
 mod draw;
@@ -39,6 +40,9 @@ fn main() {
             return hub::run(session, Path::new(sock)); // the session's one control connection (hub.rs)
         }
     }
+    if args.get(1).is_some_and(|flag| flag == "--agents") {
+        return agents::run(); // the dashboard's agents panel: a mode of its own (agents.rs)
+    }
     let pane = env::var("TMUX_PANE").expect("runs inside a tmux pane");
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))
         .expect("binary lives in tabrail/target/release");
@@ -70,10 +74,7 @@ fn main() {
     t.ask(&format!("set -p -t {pane} scroll-on-clear off"));
     t.ask(&format!("clear-history -t {pane}"));
     let place = menu::Place { pane: &pane, helper, mover, nester, namer, timer, colourer, grouper };
-    // the tabs' own panes only: tmux reads /proc (current command and path) for these alone
-    let list = format!("list-panes -s -t {session} -f '#{{!:#{{@sidebar}}#{{@reader}}#{{@reader_slot}}#{{@corner}}}}' -F '{}'",
-                       model::FIELDS.map(|f| format!("#{{{f}}}")).join("\t"));
-    let source = frame::Source { pane: &pane, list, conf: dir.join("groups.conf"), place, menus, keep: Default::default() };
+    let source = frame::Source { pane: &pane, list: model::list(session), conf: dir.join("groups.conf"), place, menus, keep: Default::default() };
     let mut sidebar = turn::Loop { source, view, drag: None, frame: None, shown: Vec::new(), drawn: (0, 0), menu_open: None,
                                    ghost: false };
     loop {

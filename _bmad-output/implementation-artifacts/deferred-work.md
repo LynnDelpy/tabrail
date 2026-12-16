@@ -393,3 +393,17 @@ status: open
 - source_spec: `_bmad-output/specs/spec-memory/stories/3-restart-renews-the-slots.md`
   summary: The `if -F` guard inside `tabrail-reader renew` is tested by running the same command by hand, not through `renew`, because a pane without `@reader_slot` is never in `renew`'s own listing.
   evidence: The race the guard exists for is a mark vanishing between the shell's `list-panes` and that pane's own `tmux if -F`, which no test can interpose on without a logging or blocking shim between the two. What is covered: the exact command shape skips a pane whose `@reader_slot` was just removed (the race row), and the reader -- the one pane that really does lose the mark -- is never listed and never respawned (`test/tabrail-reader-test`'s "restart keeps the reader's pid", plus the "reader is left alone" check). The story's own error-handling cell asks only that "the `if -F` body skips it", so this is a gap in how strongly the guard is pinned, not an unmet acceptance criterion. Closing it means a tmux shim first in PATH that logs the commands `renew` emits, which `~/Dev/vmConfig/tmux-claude-state-test-lib` already does for the hook and `test/tabrail-move-test` does for call counts; that shim in `test/tabrail-test-lib` would also let a test assert the guard is present in the emitted command rather than inferred.
+
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: The agents panel has no Page keys, Home or End; a list taller than the pane scrolls by `j`/`k` and the wheel only.
+  evidence: the spec's keys are `j`, `k`, arrows and Enter; with more Claude tabs than lines a row far away costs one key per row.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: A dashboard panel whose process exits (the agents panel on a hub crash, a placeholder) is not respawned; `tabrail-tmux restart` renews only those that live.
+  evidence: `tabrail-dash toggle` shows an existing dashboard as it is and `ensure` only closes a second one; story 1's triage rejected rebuilding a degraded page.
+
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: The sidebar parses `list-panes` text without checking that a tab's window id and pane id are `@N` and `%N`, and puts the id into `select-window -t` and other commands.
+  evidence: `model::tabs` splits on tabs and trusts field 0; a folder name holding a newline and tabs (`pane_current_path`) could stand in for a line whose first field is a command. The agents panel checks the id before it sends; the sidebar's `drag.rs` and menus do not. A shared check in `tabrail`'s `tabs()` breaks the unit-test fixtures that leave `@id` empty, so it is its own change.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: A tab's name is drawn with whatever control characters `name::label` returns (the branch comes from a `.git/HEAD` read as is), in the sidebar and in the tab's menus.
+  evidence: git forbids control characters in a ref name, but `name::branch` reads the file, not git. The agents panel drops control characters from what it draws (`rows::clean`); the sidebar's `row.rs` does not.

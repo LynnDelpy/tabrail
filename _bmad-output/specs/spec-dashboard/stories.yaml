@@ -2,20 +2,22 @@
   title: A dashboard tab that opens and returns with one key
   description: >-
     One dashboard tab per session with three placeholder panels, reached and
-    left with one key, kept apart from the close-empty-tab rule, Alt+0 and the
-    todo corner, and rebuilt after a restart or restore (SPEC.md CAP-1).
+    left with one key, a focus key between panels, kept apart from the
+    close-empty-tab rule, Alt+0 and the todo corner, rebuilt after a restart
+    or restore (SPEC.md CAP-1, CAP-6).
   invoke_dev_with: >-
     The tmux side is a new bash file (tabrail-tmux is at 100 lines) and a new
-    sourced tabrail-dash.tmux for the key; pick a prefix key your tmux.conf
-    does not bind. Resurrect saves no user options: decide how the window is
-    found again after a restore (tabrail-groups-keep carries @group the same
-    way). Open questions 4 and 5 stay open: a tab, no sidebar change.
+    sourced tabrail-dash.tmux for the keys. Real config is
+    ~/Dev/vmConfig/tmux.conf. Resurrect saves no user options: decide how the
+    window is found again after a restore. PR #76 (corner binary) overlaps
+    tabrail-corner and tabrail.tmux. See release-queue.md for the branch,
+    test and report rules.
 - id: "2"
   title: The agents panel
   description: >-
     A panel listing every Claude Code tab of the session, waiting longest
-    first, with the sidebar's own state text, a click going to the tab
-    (SPEC.md CAP-2).
+    first, with the sidebar's own state text, a click or j/k and Enter going
+    to the tab (SPEC.md CAP-2, CAP-6).
   invoke_dev_with: >-
     Reuse model::tabs, status::status and the record correction so the state
     text cannot differ from the sidebar's; a new mode of the binary in new
@@ -27,26 +29,31 @@
   title: The system panel runs btop only while the page is shown
   description: >-
     btop in the system panel, started when the dashboard is shown, gone when
-    it is left, back when quit with its own key (SPEC.md CAP-4).
+    it is left, back when quit with its own key, left by the tmux focus key
+    (SPEC.md CAP-4, CAP-6).
   invoke_dev_with: >-
-    Assumes btop itself (open question 3 unanswered: an own /proc panel would
-    replace this story). A tab switch between other tabs adds no tmux call
-    beyond a format; guard any run-shell as AGENTS.md says.
+    btop itself. A tab switch between other tabs adds no tmux call beyond a
+    format; guard any run-shell as AGENTS.md says. btop swallows every key:
+    test with a stand-in that reads all keys.
 - id: "4"
   title: The CI panel from a configured command
   description: >-
-    A panel listing running and just finished CI runs from a command the user
-    configures, with stale marks and a fake source for tests (SPEC.md CAP-3).
+    A panel listing running and just finished CI runs from a command named by
+    @tabrail_ci in a source-agnostic line format, with stale marks, j/k and
+    Enter for the URL, a fake source for tests and the default gh script in
+    vmConfig (SPEC.md CAP-3, CAP-6).
   invoke_dev_with: >-
-    DRAFT: open questions 1 and 2 (which CI, which runs are mine, the proxy
-    env of the tmux server, where the token lives) decide the real command
-    and its output. The panel, the line format, stale and elapsed time can be
-    built against the fake; do not start before question 1 is answered.
+    Two repos: tabrail (panel, fake, tests) and ~/Dev/vmConfig (tabrail-ci/,
+    its own lde/tabrail-ci branch, commit, push, merge, end on main). Nothing
+    in a build or test contacts GitHub, a CI or a company service: the stub gh
+    and the fake command only. Take the gh JSON fields from gh run list
+    --help.
 - id: "5"
   title: A panel takes the whole page
   description: >-
-    Any panel grows to the whole page next to the sidebar and gives it back;
-    the CI panel grown is the one page for all running CI (SPEC.md CAP-5).
+    Any panel grows to the whole page next to the sidebar by a key or a click
+    and gives it back by the key, Esc or the back mark; the grown CI panel is
+    the one page for all running CI (SPEC.md CAP-5, CAP-6).
   invoke_dev_with: >-
-    DRAFT: waits for story 4 and open question 4 (separate CI page or the
-    grown panel). tmux zoom hides the sidebar, so the page resizes panes.
+    tmux zoom hides the sidebar, so the page resizes panes. The grow key is a
+    tmux binding guarded by #{@dash}, so it also works from btop.

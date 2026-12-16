@@ -29,3 +29,19 @@ along the bottom as in every tab, and there is no todo corner (it would cover th
   until it gives the page back.
 - **Hidden page:** no panel's command runs and no btop exists; showing the page starts them, and rows
   appear with their first refresh.
+
+## Keyboard (CAP-6)
+
+A proposal; the keys that ship are free ones the stories pick, and README lists them.
+
+| Where | Key | Does |
+|-------|-----|------|
+| any tab | open key (prefix table) | opens the dashboard with the keyboard in the agents panel; in the dashboard, goes back to the tab left |
+| dashboard, any panel (btop too) | focus key (prefix table or an unbound `M-` key, guarded by `#{@dash}`) | next panel: agents, CI, system, agents |
+| agents, CI | `j` `k` or `↓` `↑` | moves the `❯` row |
+| agents | `Enter` | shows that row's tab |
+| CI | `Enter` | shows the run's URL on the panel's last row |
+| agents, CI | grow key, or the same tmux key from btop | the panel fills the page; again, or `Esc`, gives it back |
+
+Only tmux can move the keyboard out of btop (it swallows every key), so the focus and grow keys are tmux
+bindings. A panel is told it holds the keyboard by a hook and `send-keys`, as a corner is.

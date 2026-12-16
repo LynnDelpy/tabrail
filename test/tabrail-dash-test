@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Tests for the dashboard tab (tabrail-dash, tabrail-dash-panel, tabrail-dash.tmux; tabrail-corner's skip) on
 # throwaway tmux servers (tabrail-test-lib) with prefix None, as hers is, and every key a real one sent to the
-# outer server (`o send-keys`, no mouse event): Alt+v from tab 3 and again, ten presses and four at once, Alt+0
-# never counting a panel, the layout and the keyboard in the agents panel, Alt+e through the panels and out of
-# a program that reads every key, what each panel is told, the key in a work tab reaching its pane, a tab
-# called dashboard left alone, the sidebar row in Default, no corner in the dashboard while the others have
-# one, a second dashboard closed, a restart, a failing new-window leaving nothing and the panels exiting; then
-# tabrail-dash-test-restore: a real resurrect save and restore. One line per check, exits 1 if one failed.
+# outer server (`o send-keys`, no mouse event). Here: the resurrect hooks of an earlier version replaced and a
+# hand-set one kept, Alt+v from tab 3 and again, from tab 1, ten presses and four at once, the layout, the keyboard
+# in the agents panel, the sidebar row, Alt+0 never counting a panel, a tab called dashboard left alone; then
+# tabrail-dash-test-keys (Alt+e, what each panel is told), -edge (corners, restart, a second dashboard, a second
+# session, the tab left gone, the failures, the panels exiting) and -restore (a real resurrect save and restore).
+# One line per check, exits 1 if one failed.
 L=da
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 { echo 'set -g prefix None'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
@@ -19,13 +19,21 @@ key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
 scr() { t capture-pane -p -t "$(pn "$1")"; }                                # a panel's screen
 told() { scr "$1" | sed -n 's/^  told: //p'; }
 serve; export TMUX=$(sock),0,0
+h=$R/tabrail-groups-keep
+t set -g @resurrect-hook-post-save-all "$h save"; t set -g @resurrect-hook-post-restore-all "$h load; tmux set -gu @tabrail_restore"
+t source-file "$R/tabrail-resurrect.tmux"   # a server that loaded the version before this one: its hooks are ours, replaced
+a=$(t show -gv @resurrect-hook-post-save-all) b=$(t show -gv @resurrect-hook-post-restore-all)
+t set -g @resurrect-hook-post-save-all "$h save; mine"; t source-file "$R/tabrail-resurrect.tmux"
+check "an earlier version's resurrect hooks are replaced by ones that also call tabrail-dash; a hand-set one is left alone" \
+  '[[ $a == *"tabrail-dash save" && $b == *"tabrail-dash load"* && $(t show -gv @resurrect-hook-post-save-all) == "$h save; mine" ]]'
+t set -gu @resurrect-hook-post-save-all; t source-file "$R/tabrail-resurrect.tmux"
 t rename-window -t main:3 tab3; t rename-window -t main:2 dashboard   # tab 2: a work tab in a folder of that name
 t select-window -t main:3; settle
 KS=2.5 key M-v
 d=$(dw)
-check "Alt+v in tab 3: one dashboard, shown, in Default, @dash set before anything else could look" \
+check "Alt+v in tab 3: one dashboard, shown, in Default, three panels" \
   '[[ $(nd) == 1 && $(cur) == 4 && $(t show -wv -t "$d" @group) == Default && $(t list-panes -t "$d" -f "#{@dash_panel}" | wc -l) == 3 ]]'
-check "three panels: agents and CI side by side over the system panel, the sidebar and the reader bar or a slot as in any tab" \
+check "agents and CI side by side over the system panel, the sidebar and the reader bar or a slot as in any tab" \
   '[[ $(t display -p -t "$(pn agents)" "#{pane_top}") == $(t display -p -t "$(pn ci)" "#{pane_top}") &&
      $(t display -p -t "$(pn system)" "#{pane_top}") -gt $(t display -p -t "$(pn ci)" "#{pane_top}") &&
      $(t display -p -t "$(pn agents)" "#{pane_left}") -lt $(t display -p -t "$(pn ci)" "#{pane_left}") &&
@@ -33,7 +41,7 @@ check "three panels: agents and CI side by side over the system panel, the sideb
      -n $(side "$d") && $(t list-panes -t "$d" -f "#{||:#{@reader},#{@reader_slot}}" | wc -l) == 1 ]]'
 check "the keyboard is in the agents panel, which shows ❯ and was not told anything yet" \
   '[[ $(at) == agents && $(scr agents | head -1) == "❯ agents" && $(told agents) == nothing && $(scr ci | head -1) == "  ci" ]]'
-check "the sidebar row reads dashboard (the work tab of that name is the other one)" \
+check "the sidebar of the dashboard lists it and the work tab of that name: two rows called dashboard" \
   '[[ $(t capture-pane -p -t "$(side "$d")" | grep -c " dashboard") == 2 ]]'
 key M-v
 check "Alt+v again: tab 3 is shown, the dashboard still there" '[[ $(cur) == 3 && $(nd) == 1 && $(tabs) == 4 ]]'
@@ -41,51 +49,14 @@ max=1; for i in 1 2 3 4 5 6 7 8 9 10; do KS=0.6 key M-v; (( $(nd) > max )) && ma
 check "ten more presses: never a second dashboard, tab 3 shown ($(cur))" '[[ $max == 1 && $(nd) == 1 && $(cur) == 3 ]]'
 KS=2 key M-v M-v M-v M-v
 check "four presses at once: still one dashboard, tab 3 shown ($(cur))" '[[ $(nd) == 1 && $(cur) == 3 ]]'
+t select-window -t main:1; settle; key M-v; key M-v
+check "from tab 1 and back: tab 1, the tab left, not the one before the dashboard ($(cur))" '[[ $(cur) == 1 ]]'
 t set -w -t "$(dw)" @claude waiting; t set -w -t "$(dw)" @claude_waits 1; key M-0
-check "Alt+0 with the dashboard marked as waiting: its panels run no claude, nothing is counted, tab 3 stays" \
-  '[[ $(cur) == 3 ]]'
+check "Alt+0 with the dashboard marked as waiting: its panels run no claude, nothing is counted, tab 1 stays" '[[ $(cur) == 1 ]]'
 t set -wu -t "$(dw)" @claude; t set -wu -t "$(dw)" @claude_waits
 check "a work tab called dashboard is left alone: not a dashboard, its own pane still the one it had" \
   '[[ $(t show -wqv -t main:2 @dash) == "" && $(t list-panes -t main:2 -f "#{!:#{@sidebar}#{@reader}#{@reader_slot}}" | wc -l) == 1 ]]'
-
-key M-v; seen=
-for i in 1 2 3 4; do key M-e; seen+="$(at) "; done
-check "Alt+e four times: ci system agents ci ($seen)" '[[ $seen == "ci system agents ci " ]]'
-check "each panel was told: ci holds ❯ and was told in, system and agents were told out" \
-  '[[ $(scr ci | head -1) == "❯ ci" && $(told ci) == in && $(told agents) == out && $(told system) == out && $(scr system | head -1) == "  system" ]]'
-key M-e   # system has the keyboard now: a program that reads every key takes its place
-t respawn-pane -k -t "$(pn system)" 'stty raw -echo -isig; exec cat -v'; settle
-key M-e
-check "Alt+e out of a program that reads every key: the keyboard leaves it, it saw nothing of the key" \
-  '[[ $(at) == agents && $(scr system | grep -c "\^\[e") == 0 ]]'
-key M-v
-w3=$(own :3); t respawn-pane -k -t "$w3" 'stty raw -echo -isig; exec cat -v'; settle; key M-e
-check "Alt+e in a work tab: the key goes on to its pane as before (^[e), no panel moved" \
-  '[[ $(t capture-pane -p -t "$w3" | grep -c "\^\[e") == 1 && $(cur) == 3 ]]'
-
-td() { (cd "$T/work" && CLAUDE_CODE_SESSION_ID='' "$R/tabrail-todo" "$@"); }   # the list is hers, in a temp file
-td add --me "check the board" --tag dash; settle 3
-check "an open todo item: tabs 1 to 3 have a corner, the dashboard none" \
-  '[[ $(t list-panes -a -f "#{@corner}" -F "#{window_index}" | sort | tr "\n" " ") == "1 2 3 " ]]'
-c=$(t new-pane -d -B none -t "$(dw)" -P -F '#{pane_id}' 'sleep 999'); t set -p -t "$c" @corner 1
-"$R/tabrail-corner" ensure "$(dw)"; settle
-check "a corner that lands in the dashboard anyway is closed by the next ensure" '[[ -z $(t list-panes -t "$(dw)" -f "#{@corner}") ]]'
-
-before=$(t list-panes -t "$(dw)" -f '#{@dash_panel}' -F '#{pane_pid}' | sort | xargs)
-"$R/tabrail-tmux" restart; settle 3
-after=$(t list-panes -t "$(dw)" -f '#{@dash_panel}' -F '#{pane_pid}' | sort | xargs)
-check "tabrail-tmux restart: one dashboard, its three panels renewed (new processes, still tagged and told)" \
-  '[[ $(nd) == 1 && $before != "$after" && $(t list-panes -t "$(dw)" -f "#{&&:#{@dash_told},#{@dash_panel}}" | wc -l) == 3 ]]'
-x=$(t new-window -d -P -F '#{window_id}'); t set -w -t "$x" @dash 1
-"$R/tabrail-dash" ensure; settle
-check "a second window marked as a dashboard: the extra closes, the first stays" \
-  '[[ $(nd) == 1 && $(dw) == "$d" && -z $(t list-windows -t main -f "#{==:#{window_id},$x}") ]]'
-
-for p in $(t list-panes -t "$(dw)" -f '#{@dash_panel}' -F '#{pane_id}'); do t kill-pane -t "$p"; done; settle 2
-check "all three panels closed: reap closes the tab, the others stay" '[[ $(nd) == 0 && $(tabs) == 3 ]]'
-mkdir "$T/fail"; printf '#!/bin/sh\n[ "$1" = new-window ] && { echo "create window failed: no space"; exit 1; }\nexec %s "$@"\n' "$(command -v tmux)" > "$T/fail/tmux"
-chmod +x "$T/fail/tmux"; n=$(tabs); PATH=$T/fail:$PATH "$R/tabrail-dash" toggle "$(t display -p -t main: '#{session_id}')"
-check "new-window failing: a message, and no window, no half-made dashboard" \
-  '[[ $(nd) == 0 && $(tabs) == "$n" && $(t show-messages -t "$(t list-clients -f "#{!:#{client_control_mode}}" -F "#{client_name}")" | grep -c "dashboard: create window failed") -ge 1 ]]'
+source "$D/tabrail-dash-test-keys"
+source "$D/tabrail-dash-test-edge"
 source "$D/tabrail-dash-test-restore"
 exit $((fails > 0))

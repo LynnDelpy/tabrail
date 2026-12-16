@@ -1,0 +1,25 @@
+# shellcheck shell=bash
+# Alt+e and what a panel is told, sourced by tabrail-dash-test (its servers, helpers and $T): through the panels
+# agents, ci, system, agents; out of a program that reads every key; a panel without @dash_told moved into and out
+# of and sent nothing; the dashboard opened again with the keyboard in the agents panel; the key in a work tab
+# going on to its pane.
+key M-v; seen=
+for i in 1 2 3 4; do key M-e; seen+="$(at) "; done
+check "Alt+e four times: ci system agents ci ($seen)" '[[ $seen == "ci system agents ci " ]]'
+check "each panel was told: ci holds ❯ and was told in, system and agents were told out" \
+  '[[ $(scr ci | head -1) == "❯ ci" && $(told ci) == in && $(told agents) == out && $(told system) == out && $(scr system | head -1) == "  system" ]]'
+key M-e   # system has the keyboard now: a program that reads every key takes its place
+t respawn-pane -k -t "$(pn system)" 'stty raw -echo -isig; exec cat -v'; settle
+key M-e
+check "Alt+e out of a program that reads every key: the keyboard leaves it, it saw nothing of the key" \
+  '[[ $(at) == agents && $(scr system | grep -c "\^\[e") == 0 ]]'
+t respawn-pane -k -t "$(pn system)" 'stty raw -echo -isig; exec cat -v'; t set -pu -t "$(pn system)" @dash_told; settle
+key M-e; key M-e; key M-e   # agents -> ci -> system -> agents, the system panel not told (@dash_told unset)
+check "a panel without @dash_told is moved into and out of and sent nothing (the others still are)" \
+  '[[ $(at) == agents && $(scr system | grep -c "\^\[\[[IO]") == 0 && $(told ci) == out ]]'
+key M-e; key M-v; key M-v
+check "the dashboard opened again, the keyboard was in ci: back in the agents panel ($(at))" '[[ $(at) == agents ]]'
+key M-v; t select-window -t main:3; settle
+w3=$(own :3); t respawn-pane -k -t "$w3" 'stty raw -echo -isig; exec cat -v'; settle; key M-e
+check "Alt+e in a work tab: the key goes on to its pane as before (^[e), no panel moved" \
+  '[[ $(t capture-pane -p -t "$w3" | grep -c "\^\[e") == 1 && $(cur) == 3 ]]'

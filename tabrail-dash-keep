@@ -14,23 +14,28 @@ save() {
   then mv "$tmp" "$FILE"; else rm -f "$tmp"; fi
 }
 
-load() {
-  local session index pane panel id flags
+age() { ps -o etimes= -p "$1" 2>/dev/null | tr -d ' '; }   # seconds the process has run
+
+load() {   # only while a restore runs, and only a pane that restore made: one that is older is the user's own
+  local session index pane panel id pid flags rp
   [[ -r $FILE ]] || return 0
+  rp=$(tmux show -gqv @tabrail_restore); [[ -d /proc/${rp:-x} ]] || return 0
   while IFS=$'\t' read -r session index pane panel; do
     [[ -n $panel ]] || continue
-    # only a pane that is plain: not a sidebar, reader or slot that came back as itself, nor a panel already
-    read -r id flags < <(tmux display -p -t "$session:$index.$pane" '#{pane_id} #{@sidebar}#{@reader}#{@reader_slot}#{@corner}#{@dash_panel}' 2>/dev/null)
-    [[ -n $id && -z $flags ]] || continue
-    tmux set -w -t "$session:$index" @dash 1 \; set -wo -t "$session:$index" @group Default
+    # and a plain one: not a sidebar, reader or slot that came back as itself, nor a panel already
+    read -r id pid flags < <(tmux display -p -t "$session:$index.$pane" '#{pane_id} #{pane_pid} #{@sidebar}#{@reader}#{@reader_slot}#{@corner}#{@dash_panel}' 2>/dev/null)
+    [[ -n $id && -z $flags && -n $(age "$pid") && -n $(age "$rp") ]] && (( $(age "$pid") <= $(age "$rp") )) || continue
+    tmux set -w -t "$session:$index" @dash 1 \; set -woq -t "$session:$index" @group Default
     tmux respawn-pane -k -t "$id" "$(prog "$panel")" \; clear-history -t "$id"
     tag "$id" "$panel"
   done < "$FILE"
 }
 
 ensure() {   # a session's second dashboard (a key pressed while a restore was still going) closes; the lowest index stays
-  local w
+  local w extra   # the reader bar moves out of it first (tabrail-tmux close); no lock, no fork while there is none
+  extra=$(tmux list-windows -a -f '#{@dash}' -F '#{session_id} #{window_index} #{window_id}' 2>/dev/null |
+    sort -k1,1 -k2,2n | awk 'seen[$1]++ { print $3 }')
+  [[ -n $extra ]] || return 0
   exec 7>> "$LOCK"; flock -w 5 7 || return
-  for w in $(tmux list-windows -a -f '#{@dash}' -F '#{session_id} #{window_index} #{window_id}' 2>/dev/null |
-    sort -k1,1 -k2,2n | awk 'seen[$1]++ { print $3 }'); do tmux kill-window -t "$w"; done
+  for w in $extra; do "$D/tabrail-tmux" close "$w"; done
 }

@@ -2,7 +2,7 @@
 title: 'A dashboard tab that opens and returns with one key'
 type: 'feature'
 created: '2026-12-16'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'f033c033c3246d500a3e4b5685ad7cc8ea443950'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -115,7 +115,35 @@ The open key can be one `if -F "#{@dash}" "last-window" "select-window -t dashbo
 - **Told:** `window-pane-changed[51]` sends ESC [ I / ESC [ O (`send-keys -H`) to every pane with `@dash_told` in a
   window with `@dash`; any other tab pays one format. btop (story 3) unsets `@dash_told`: it acts on every key.
   The placeholders (`tabrail-dash-panel`) show `❯` and the last key they were told.
-- **No subagent:** implemented inline: tests run one at a time, and an implementer in this worktree had already been reverted.
+- **Resurrect hooks:** `tabrail-resurrect.tmux` sets a hook only if it is empty, so a running server that loaded the old file keeps the old
+  save and restore hooks; exactly the values the file set before are replaced (a hand-set one, a chain naming groups-keep too, stays). The test sets the old
+  strings and sources the file again.
+- **When told:** only when the active pane changes inside the dashboard, not when its tab is entered or left (a panel reads "holds the keyboard"
+  as "is the window's active pane", and asks tmux once when it starts); story 2's panel should lean on that, not on a tab-switch hook.
 - **Left for the next stories:** panel content (2 to 5); a Ctrl+Space menu entry in `~/Dev/vmConfig/tmux-menu.conf`
   (a vmConfig change, the question above); the three bash placeholders cost a bash each until stories 2 to 4
   replace them.
+
+## Review Triage Log
+
+Three layers (blind, edge-case, verification-gap), 33 findings, grouped by root cause; "patch" is done in this branch.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| dash-test 104 lines, tabrail.tmux 112 | low | patch | test split into `-keys`, `-edge`, `-restore`; `tabrail.tmux` was 109 (the spec's own figure) |
+| resurrect hook replaced when it merely names groups-keep | medium | patch | now only the exact earlier values are replaced; a hand-set chain stays (test) |
+| `load` respawns by saved indices alone, kills a live pane on a restore into a running server or a stale file | high | patch | only while `@tabrail_restore` names a live restore.sh, and only a plain pane younger than it |
+| `set -wo @group` without `-q` | low | patch | `-woq` |
+| `tag` hard-codes `@dash_told` for system, undone by restart or restore | medium | patch | `TOLD` table in `tabrail-dash`, one place for story 3 |
+| panels told ESC [ O repeatedly | low | patch (doc) | documented as a state in README, AGENTS, `tabrail-dash.tmux` |
+| layout doc and SPEC.md say "prefix table" | low | reject | the fix edits the spec (orchestrator's files); the PR body says so |
+| `ensure` forks, locks and lists on every `tabrail-tmux ensure`; a lost lock gives no message | low | patch | lists first, locks only when there is a second dashboard; `toggle` says "busy" |
+| key claim unchecked, no override option | low | patch (comment), override rejected | comment says only what was checked; keys stay in `tabrail-dash.tmux` (a PR to change) |
+| test gaps: open from tab 1, `tabrail-tmux ensure` wiring, open with the list non-empty, two sessions, split failing | medium | patch | all five added (`-edge`, main test); fixed sleeps and the vmConfig read are the other tests' too, left |
+| comment on `exit 0` | low | patch | fixed; CHANGELOG Go-live and Migration lines are the orchestrator's: noted in the PR |
+| `focus` stops at a missing panel | low | patch | next panel that is still there |
+| `kill-window` of a dashboard the reader followed in kills the reader | medium | patch | `tabrail-tmux close` (reader away first) on the failure path and in `ensure` |
+| open on an existing dashboard keeps CI's keyboard | low | patch | selects the agents panel again (test) |
+| degraded dashboard (a panel quit) stays degraded | low | reject | not in the spec: the tab closes with its last panel |
+| Alt+v swallowed from less/emacs | low | reject | the open key must work in any tab (spec); in the question for Lynn |
+| agents panel shows `❯` while hidden | low | reject | not visible; told on pane changes only (noted above) |

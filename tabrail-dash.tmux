@@ -1,12 +1,15 @@
 # The dashboard tab's keys and hook (tabrail-dash), sourced by tabrail.tmux. Root keys, not prefix ones: the
 # user's prefix may be None, and only a root key reaches the panel that swallows every key (btop). Both are
-# Alt+letters that zsh, readline, vim and Claude Code leave alone; change them here.
+# Alt+letters that zsh binds nothing to (`bindkey -L`); Alt+v is taken from the panes that use it (less and emacs
+# page up with it), Alt+e only in the dashboard. Change them here.
 #   Alt+v   open the dashboard, from the dashboard back to the tab left (last-window, else previous-window)
 #   Alt+e   in the dashboard the keyboard moves to the next panel (agents, CI, system, agents); elsewhere
 #           the key goes on to the pane, as it did before
 # The panel that gains or loses the keyboard is told with send-keys, the focus-in (ESC [ I) or focus-out
 # (ESC [ O) sequence of a terminal, as `focus-events` is not ours: only a panel with @dash_told, in a tab
-# with @dash, so any other tab pays one format. window-pane-changed[51]: [50] is tabrail.tmux's.
+# with @dash, so any other tab pays one format. Every such panel is told on every change of the active pane, the
+# ones that did not move ESC [ O again: a panel treats it as what it is, a state, not an event. [51] is the slot:
+# window-pane-changed[50] is tabrail.tmux's.
 bind -n M-v if -F "#{@dash}" {
   if -F "#{W:#{?#{m:*-*,#{window_flags}},y,}}" { last-window } { previous-window }
 } {

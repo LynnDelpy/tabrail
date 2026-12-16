@@ -18,8 +18,10 @@ PANELS=(agents ci system)
 LOCK=${XDG_RUNTIME_DIR:-/tmp}/tabrail-$UID.dash.lock   # one toggle or ensure at a time, or two presses make two
 # dashboards; opened for appending, never truncated, as a link planted in /tmp must not cost a file its content
 prog() { echo "$D/tabrail-dash-panel $1"; }
+declare -A TOLD=([agents]=1 [ci]=1 [system]=1)   # the panels sent ESC [ I and ESC [ O (@dash_told); btop's will not be
 tag() {   # pane $1 is the panel $2
-  tmux set -p -t "$1" @dash_panel "$2" \; set -p -t "$1" @dash_told 1
+  tmux set -p -t "$1" @dash_panel "$2"
+  if [[ -n ${TOLD[$2]} ]]; then tmux set -p -t "$1" @dash_told 1; else tmux set -pu -t "$1" @dash_told; fi
 }
 source "$D/tabrail-dash-keep"   # save, load, ensure
 
@@ -32,24 +34,32 @@ build() {   # the panels of window $1, whose one pane $2 is the agents panel: sy
 
 toggle() {
   local w p out
-  exec 7>> "$LOCK"; flock -w 5 7 || return
+  exec 7>> "$LOCK"; flock -w 5 7 || { tmux display-message "dashboard: busy"; return; }
   w=$(tmux list-windows -t "$1" -f '#{@dash}' -F '#{window_id}' | head -n 1)
-  [[ -z $w ]] || { tmux select-window -t "$w"; return; }
+  if [[ -n $w ]]; then   # opened again: the keyboard in the agents panel, as the first time
+    tmux select-window -t "$w"
+    p=$(tmux list-panes -t "$w" -f '#{==:#{@dash_panel},agents}' -F '#{pane_id}' | head -n 1)
+    [[ -z $p ]] || tmux select-pane -t "$p"
+    return
+  fi
   # @dash in the same command list as the window: the hooks it fires (tabrail-tmux ensure, the corner's) see it
   out=$(tmux new-window -t "$1:" -n dashboard -c / -P -F '#{window_id} #{pane_id}' "$(prog agents)" \; \
     set -w @dash 1 \; set -w @group Default 2>&1)
   read -r w p <<< "$out"
   [[ $w == @* ]] || { tmux display-message "dashboard: $out"; return; }   # nothing was made
   tag "$p" agents
-  build "$w" "$p" || { tmux kill-window -t "$w"; tmux display-message "dashboard: no room for its panels"; }
+  build "$w" "$p" || { "$D/tabrail-tmux" close "$w"; tmux display-message "dashboard: no room for its panels"; }
 }
 
 focus() {
-  local n id act cur='' next=${PANELS[0]} i; local -A pane
+  local n id act cur='' i=-1 k next; local -A pane   # i: where the keyboard is, none of the three: before the first
   while read -r n id act; do pane[$n]=$id; [[ $act == 1 ]] && cur=$n; done \
     < <(tmux list-panes -t "$1" -f '#{@dash_panel}' -F '#{@dash_panel} #{pane_id} #{pane_active}')
-  for i in 0 1 2; do [[ ${PANELS[i]} == "$cur" ]] && next=${PANELS[(i + 1) % 3]}; done
-  [[ -z ${pane[$next]} ]] || tmux select-pane -t "${pane[$next]}"
+  for k in 0 1 2; do [[ ${PANELS[k]} == "$cur" ]] && i=$k; done
+  for k in 1 2 3; do   # the next panel that is still there
+    next=${PANELS[(i + k) % 3]}
+    [[ -z ${pane[$next]} ]] || { tmux select-pane -t "${pane[$next]}"; return; }
+  done
 }
 
 restart() {
@@ -63,4 +73,4 @@ case $1 in
   ensure | restart | save | load) "$1" ;;
   *) echo "usage: tabrail-dash toggle SESSION | focus WINDOW | ensure | restart | save | load" >&2; exit 2 ;;
 esac
-exit 0   # run-shell -b shows a failure in the pane
+exit 0   # a failure would show in the pane (run-shell shows a script's output)

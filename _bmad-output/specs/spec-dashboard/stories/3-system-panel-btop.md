@@ -38,7 +38,7 @@ context:
 | Shown | the dashboard opened | btop in the system pane within 2 s | missing: one dim line |
 | Hidden | another tab shown | no btop process of that server | N/A |
 | Back | dashboard shown again | btop starts again | N/A |
-| Quit | `q` in btop, page shown | btop comes back | pane gone: `tabrail-dash ensure` rebuilds it |
+| Quit | `q` in btop, page shown | btop comes back | pane gone (killed): not rebuilt, as story 1 and 2 decided; `tabrail-tmux restart` renews the page |
 | Keyboard in btop | story 1's focus key | the keyboard leaves it, btop keeps running | N/A |
 | Switch elsewhere | tab 1 to tab 2 | no added tmux call | N/A |
 

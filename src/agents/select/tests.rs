@@ -1,5 +1,5 @@
 //! agents/select.rs: which rows are in view, where a click lands, and the selection staying on its tab.
-use super::Select;
+use super::{is_id, Select};
 use crate::agents::rows::Entry;
 
 fn rows(windows: &[&str]) -> Vec<Entry> {
@@ -69,4 +69,12 @@ fn a_tab_gone_leaves_the_selection_on_its_place_and_no_rows_on_none() {
     assert_eq!(s.at, 0); // kept in range
     s.follow(&[], 5);
     assert_eq!((s.at, s.top), (0, 0));
+}
+
+#[test]
+fn only_a_window_id_goes_into_a_command() {
+    assert!(is_id("@0") && is_id("@123"));
+    for w in ["", "@", "12", "%3", "@1;run-shell x", "@1 -t @2", "@1\n", "@@1", " @1"] {
+        assert!(!is_id(w), "{w:?}");
+    }
 }

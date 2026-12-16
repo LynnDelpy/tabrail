@@ -80,3 +80,12 @@ fn a_row_is_marked_cut_and_coloured_by_its_state() {
 fn the_fields_it_reads_by_number_are_where_it_expects() {
     assert_eq!((FIELDS[WAITS], FIELDS[17]), ("@claude_waits", "pane_current_command"));
 }
+
+#[test]
+fn control_characters_never_reach_the_screen() {
+    let mut t = tab(1, "x\x1b]52;c;AAAA\x07y\u{9b}z", "claude", "waiting", "1");
+    t.group = "g\x1b[2Jh".into();
+    let rows = list(&[t], 1000);
+    assert_eq!((rows[0].topic.as_str(), rows[0].group.as_str()), ("x]52;c;AAAAyz", "g[2Jh"));
+    assert!(!screen(&rows, (0, 0, true), (60, 2)).concat().replace("\x1b[", "").contains('\x07'));
+}

@@ -400,3 +400,10 @@ status: open
 - source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
   summary: A dashboard panel whose process exits (the agents panel on a hub crash, a placeholder) is not respawned; `tabrail-tmux restart` renews only those that live.
   evidence: `tabrail-dash toggle` shows an existing dashboard as it is and `ensure` only closes a second one; story 1's triage rejected rebuilding a degraded page.
+
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: The sidebar parses `list-panes` text without checking that a tab's window id and pane id are `@N` and `%N`, and puts the id into `select-window -t` and other commands.
+  evidence: `model::tabs` splits on tabs and trusts field 0; a folder name holding a newline and tabs (`pane_current_path`) could stand in for a line whose first field is a command. The agents panel checks the id before it sends; the sidebar's `drag.rs` and menus do not. A shared check in `tabrail`'s `tabs()` breaks the unit-test fixtures that leave `@id` empty, so it is its own change.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: A tab's name is drawn with whatever control characters `name::label` returns (the branch comes from a `.git/HEAD` read as is), in the sidebar and in the tab's menus.
+  evidence: git forbids control characters in a ref name, but `name::branch` reads the file, not git. The agents panel drops control characters from what it draws (`rows::clean`); the sidebar's `row.rs` does not.

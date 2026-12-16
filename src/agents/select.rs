@@ -47,7 +47,7 @@ impl Select {
     }
 
     fn go(&self, t: &mut Tmux, rows: &[Entry], row: usize) {
-        if let Some(r) = rows.get(row) {
+        if let Some(r) = rows.get(row).filter(|r| is_id(&r.window)) {
             t.ask(&format!("select-window -t {}", r.window));
         }
     }
@@ -58,6 +58,12 @@ impl Select {
         self.top = self.top.min(self.at).min(rows.len().saturating_sub(height));
         self.top = self.top.max((self.at + 1).saturating_sub(height));
     }
+}
+
+/// A window id as tmux names them, `@` and digits: the rows come from tab-separated text in which a folder's name
+/// (pane_current_path) is not ours, and this goes into a command line of tmux's.
+fn is_id(w: &str) -> bool {
+    w.strip_prefix('@').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 #[cfg(test)]

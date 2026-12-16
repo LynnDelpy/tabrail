@@ -121,7 +121,7 @@ replaces it. btop (story 3) is the one panel kept out of TOLD.
 
 ## Review Triage Log
 
-Three layers (blind, edge-case, verification-gap), 36 findings, grouped by root cause; "patch" is done in this branch.
+Three layers (blind, edge-case, verification-gap) and the plugin security review, 38 findings, grouped by root cause; "patch" is done in this branch.
 
 | Finding | Verdict | Route | Evidence / what was done |
 |---|---|---|---|
@@ -147,3 +147,5 @@ Three layers (blind, edge-case, verification-gap), 36 findings, grouped by root 
 | wide characters counted as one column | low | rejected | the sidebar counts characters too (`draw::fit`); no new surface |
 | `perf-test` DASH line crammed, fixed `sleep 3` | low | rejected | file held to 100 lines; the figures show a missing panel as a missing `panel=` |
 | nothing asserts a fresh panel got no focus sequence | low | rejected | the tests assert the `❯` it shows, which is what a stray sequence would change |
+| window id from tab-separated text (a folder name with newline and tabs) into `select-window -t` | medium | patch | `Select::go` sends only `@` and digits (unit test); the same line parsing and `select-window -t {id}` are the sidebar's (`model::tabs`, `drag.rs`): deferred |
+| escape sequences in a topic, group or state (a branch name read from `.git/HEAD`) reach the terminal | medium | patch | `rows::clean` drops control characters (unit test); `name::label`/`branch` feed the sidebar the same way: deferred |

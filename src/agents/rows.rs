@@ -22,10 +22,16 @@ pub fn list(tabs: &[Tab], now: i64) -> Vec<Entry> {
         let (state, kind) = status::status(t, now);
         let tier = match kind { "wait" => 0, "done" | "fail" => 1, "busy" => 2, _ => 3 };
         let waits = t.field(WAITS).parse().unwrap_or(u64::MAX);
-        ((tier, waits), Entry { window: t.id.clone(), state, kind, group: t.group.clone(), topic: t.name.clone() })
+        ((tier, waits), Entry { window: t.id.clone(), state: clean(&state), kind, group: clean(&t.group), topic: clean(&t.name) })
     }).collect();
     rows.sort_by_key(|(key, _)| *key);
     rows.into_iter().map(|(_, e)| e).collect()
+}
+
+/// `text` without control characters (a branch name read from a file can hold an escape sequence): nothing the
+/// panel draws can steer its terminal.
+fn clean(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).collect()
 }
 
 /// The widths the state and the group share over all rows, at most a third and a quarter of `width`.

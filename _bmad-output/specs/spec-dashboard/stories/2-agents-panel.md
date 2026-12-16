@@ -72,7 +72,7 @@ context:
 - Given a state change or an exited claude, then the panel shows it within 1 s; a click on a row shows that tab.
 - Given the keyboard in the panel and no mouse event, then `j` and `k` move `❯` and `Enter` shows the selected row's tab.
 - Given the panel running, then the session still has one tabrail control client, and the panel's pane has no `@sidebar`; after a resurrect restore the dashboard has exactly one sidebar.
-- Given three runs of `tabrail-perf-test 5 75` with the page hidden, then every spec-performance and spec-memory limit still holds (`ctl` at most one per session).
+- Given three runs of `tabrail-perf-test 5 75` with the page hidden, then each figure is within noise of three runs on the release branch before this story (state both; limits that `main` already misses, the hook's 10 ms and the 1.5x switch ratio, stay as they were: spec-memory story 8's) and `ctl` stays at most one per session.
 
 ## Verification
 

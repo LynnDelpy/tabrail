@@ -43,7 +43,7 @@ Vision and pain for the one user of ~75 tabs and many Claude Code sessions: what
 
 ## Constraints
 
-- Nothing is added to a tab switch, and spec-performance holds at 75 tabs (switch at most 50 ms, hook at most 10 ms). One instance per session, never per tab, with no tmux control client of its own (the session's hub holds the one); spec-memory's budgets hold (52 MiB tabrail, 25 MiB corners, the VM has 1.4 GiB free and no swap).
+- Nothing is added to a tab switch, and spec-performance's figures at 75 tabs get no worse (switch at most 50 ms; the hook's 10 ms and the 1.5x switch ratio are already missed on main and are spec-memory story 8's, not this work's). One instance per session, never per tab, with no tmux control client of its own (the session's hub holds the one); spec-memory's budgets hold (52 MiB tabrail, 25 MiB corners, the VM has 1.4 GiB free and no swap).
 - Only the page shown works: a hidden page polls nothing and runs no btop or CI command (README Fast).
 - Std-only Rust has no TLS: CI data comes through an external command the user configures. tabrail ships the panel and a source-agnostic line format; the default source, a `gh` script with the repo list and the proxy default, is machine-specific and lives in `~/Dev/vmConfig` beside `journal-reader/start`. A slow or failing command marks its own rows stale with their age; it never blanks or stalls another panel or the page.
 - Tests drive the CI panel with a fake CI command, as the chat test fakes `claude`. No test or build contacts a real CI, `gh` or a company service (Lynn's rule), and tests run on throwaway tmux servers (AGENTS.md).

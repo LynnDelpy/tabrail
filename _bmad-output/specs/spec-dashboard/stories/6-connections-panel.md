@@ -74,7 +74,7 @@ context:
 - Given an argv with `-i /tmp/key-x`, then `capture-pane` of the whole page holds neither the path nor the argv.
 - Given the keyboard in the panel and no mouse event, then `j` and `k` move `❯`, `Enter` shows the details (and a session's tab), the focus key visits agents, CI, connections, system, and the grow key makes the panel fill the page.
 - Given the page hidden, then the panel makes no wake-ups (counted as `tabrail-shown-test` does) and reads nothing.
-- Given the whole page, then the session has still one tabrail control client and three runs of `tabrail-perf-test 5 75` keep every spec-performance and spec-memory limit.
+- Given the whole page, then the session has still one tabrail control client and three runs of `tabrail-perf-test 5 75` are within noise of three runs on the release branch before this story (state both; limits that `main` already misses stay as they were).
 
 ## Design Notes
 

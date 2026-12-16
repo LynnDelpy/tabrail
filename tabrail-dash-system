@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The system panel's program while the dashboard is shown (tabrail-dash wake, tabrail-dash.tmux): btop, again a second
+# after its own q. Hidden, the pane is a plain `sleep infinity` instead, so no btop exists then. btop from PATH, its keys
+# never changed; missing, or quitting at once five times in a row (no UTF-8 locale, a bad config: a fork a second and
+# error lines in the scrollback otherwise), one dim line on the alternate screen, which keeps no history, then the wait.
+say() { printf '\e[?1049h\e[?25l\e[2m  %s\e[0m\n' "$1"; exec sleep infinity; }
+command -v btop > /dev/null || say 'btop is not installed'
+while :; do
+  s=$SECONDS; btop
+  (( SECONDS - s > 3 )) && n=0 || (( ++n < 5 )) || say 'btop keeps quitting: hide the page and show it again'
+  sleep 1
+done

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What a dashboard panel runs until its story fills it in (agents, ci, system: tabrail-dash NAME): the
+# What a dashboard panel runs until its story fills it in (ci: tabrail-dash NAME): the
 # panel's name, with ❯ in front of it while the panel holds the keyboard, and the last thing tabrail told it.
 # tabrail-dash.tmux tells a panel with send-keys when it gains or loses the keyboard (it is the window's
 # active pane): ESC [ I when it gains it, ESC [ O when it loses it, the focus-in and focus-out sequences of

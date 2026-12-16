@@ -27,7 +27,7 @@ load() {   # only while a restore runs, and only a pane that restore made: one t
     [[ -n $id && -z $flags && -n $(age "$pid") && -n $(age "$rp") ]] && (( $(age "$pid") <= $(age "$rp") )) || continue
     tmux set -w -t "$session:$index" @dash 1 \; set -woq -t "$session:$index" @group Default
     tmux respawn-pane -k -t "$id" "$(prog "$panel")" \; clear-history -t "$id"
-    tag "$id" "$panel"
+    tag "$id" "$panel"; [[ $panel != system ]] || wake "$id"
   done < "$FILE"
 }
 

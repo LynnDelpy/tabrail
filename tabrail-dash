@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The dashboard tab (spec-dashboard): one per session, a window with the sidebar and the reader bar's slot
 # as any tab and three panels, agents and CI side by side over the system panel (dashboard-layout.md), the
-# agents panel running `tabrail --agents` (src/agents.rs), the others tabrail-dash-panel NAME for now. From the
+# agents panel running `tabrail --agents` (src/agents.rs), the system panel tabrail-dash-system (btop) while the page
+# is shown and a plain sleep while it is not, the CI panel tabrail-dash-panel ci for now. From the
 # keys and the hook of tabrail-dash.tmux, from tabrail-tmux and by hand:
 #   toggle SESSION   the open key where no dashboard is shown: show the session's, making it first
 #   focus WINDOW     the focus key: the keyboard to the next panel, agents, CI, system, agents
@@ -17,23 +18,32 @@ D=$(dirname "$(readlink -f "$0")")
 PANELS=(agents ci system)
 LOCK=${XDG_RUNTIME_DIR:-/tmp}/tabrail-$UID.dash.lock   # one toggle or ensure at a time, or two presses make two
 # dashboards; opened for appending, never truncated, as a link planted in /tmp must not cost a file its content
-prog() {   # the program of panel $1: the agents panel is a mode of the binary, the others the placeholder. A binary
-  # built before src/agents.rs came (pulled, not built yet) would run there as a second sidebar: the placeholder then
+prog() {   # the program of panel $1: the agents panel is a mode of the binary (one built before src/agents.rs came,
+  # pulled and not built yet, would run there as a second sidebar: the placeholder then), the system panel a plain wait
+  # that `wake` swaps for btop while its page is shown, the CI panel the placeholder
   if [[ $1 == agents && $D/target/release/tabrail -nt $D/src/agents.rs ]]; then echo "$D/target/release/tabrail --agents"
+  elif [[ $1 == system ]]; then echo "exec sleep infinity"
   else echo "$D/tabrail-dash-panel $1"; fi
 }
-declare -A TOLD=([agents]=1 [ci]=1 [system]=1)   # the panels sent ESC [ I and ESC [ O (@dash_told); btop's will not be
-tag() {   # pane $1 is the panel $2
+wake() {   # the system panel, pane $1, runs btop if its page is shown, looked at and swapped in one tmux step: no
+  tmux if -F -t "$1" '#{window_active}' "respawn-pane -k -t $1 '$D/tabrail-dash-system'"   # switch lands between
+}
+declare -A TOLD=([agents]=1 [ci]=1)   # the panels sent ESC [ I and ESC [ O (@dash_told); btop acts on every key: not told
+tag() {   # pane $1 is the panel $2: the system panel keeps no scrollback (spec-memory, as a slot)
   tmux set -p -t "$1" @dash_panel "$2"
   if [[ -n ${TOLD[$2]} ]]; then tmux set -p -t "$1" @dash_told 1; else tmux set -pu -t "$1" @dash_told; fi
+  [[ $2 != system ]] || tmux set -p -t "$1" scroll-on-clear off \; clear-history -t "$1"
 }
 source "$D/tabrail-dash-keep"   # save, load, ensure
 
-build() {   # the panels of window $1, whose one pane $2 is the agents panel: system under it, CI beside it
-  local ci sys
-  sys=$(tmux split-window -vd -t "$2" -l 45% -c / -P -F '#{pane_id}' "$(prog system)") &&
+build() {   # the panels of window $1, whose one pane $2 is the agents panel: system under it, CI beside it. btop wants
+  local ci sys h rows cap   # 24 rows (80x24): the system panel has 45% of them or what keeps 24 once the reader's 4 rows
+  h=$(tmux display -p -t "$2" '#{pane_height}'); (( h >= 10 )) || return 1   # come out of the page later, but leaves the
+  rows=$((h * 45 / 100)); cap=$((h - 9)); (( cap >= rows )) || cap=$rows   # others 8 (never less than 45%); no room: the
+  (( rows >= 24 * h / (h - 4) + 1 )) || rows=$((24 * h / (h - 4) + 1)); (( rows <= cap )) || rows=$cap   # caller closes it
+  sys=$(tmux split-window -vd -t "$2" -l "$rows" -c / -P -F '#{pane_id}' "$(prog system)") &&
     ci=$(tmux split-window -hd -t "$2" -l 55% -c / -P -F '#{pane_id}' "$(prog ci)") || return
-  tag "$2" agents; tag "$ci" ci; tag "$sys" system
+  tag "$2" agents; tag "$ci" ci; tag "$sys" system; wake "$sys"
 }
 
 toggle() {
@@ -68,8 +78,9 @@ focus() {
 
 restart() {
   local p n
-  while read -r p n; do tmux respawn-pane -k -t "$p" "$(prog "$n")"; tag "$p" "$n"; done \
-    < <(tmux list-panes -a -f '#{@dash_panel}' -F '#{pane_id} #{@dash_panel}')
+  while read -r p n; do
+    tmux respawn-pane -k -t "$p" "$(prog "$n")"; tag "$p" "$n"; [[ $n != system ]] || wake "$p"
+  done < <(tmux list-panes -a -f '#{@dash_panel}' -F '#{pane_id} #{@dash_panel}')
 }
 
 case $1 in

@@ -74,6 +74,14 @@ context:
 - Given the panel running, then the session still has one tabrail control client, and the panel's pane has no `@sidebar`; after a resurrect restore the dashboard has exactly one sidebar.
 - Given three runs of `tabrail-perf-test 5 75` with the page hidden, then each figure is within noise of three runs on the release branch before this story (state both; limits that `main` already misses, the hook's 10 ms and the 1.5x switch ratio, stay as they were: spec-memory story 8's) and `ctl` stays at most one per session.
 
+## Design Notes
+
+From story 1 (tabrail-dash-panel, TOLD in tabrail-dash): a panel is told it holds the keyboard by `ESC [ I` and
+that it lost it by `ESC [ O`, read whole as a pair. It is told on every change of the active pane, not on a tab
+enter or leave, and a panel that did not move gets `ESC [ O` again: treat both as a state to set, never as an
+event to count. The placeholder panel names itself and shows `❯` while it holds the keyboard; the agents panel
+replaces it. btop (story 3) is the one panel kept out of TOLD.
+
 ## Verification
 
 **Commands:**

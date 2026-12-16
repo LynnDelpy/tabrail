@@ -32,12 +32,13 @@ along the bottom as in every tab, and there is no todo corner (it would cover th
 
 ## Keyboard (CAP-6)
 
-A proposal; the keys that ship are free ones the stories pick, and README lists them.
+Story 1 ships Alt+v (open and back) and Alt+e (focus): root Alt keys guarded by `#{@dash}`, since Lynn's prefix is `None`;
+the grow key comes with story 5, and README lists the keys that ship.
 
 | Where | Key | Does |
 |-------|-----|------|
-| any tab | open key (prefix table) | opens the dashboard with the keyboard in the agents panel; in the dashboard, goes back to the tab left |
-| dashboard, any panel (btop too) | focus key (prefix table or an unbound `M-` key, guarded by `#{@dash}`) | next panel: agents, CI, system, agents |
+| any tab | open key (Alt+v) | opens the dashboard with the keyboard in the agents panel; in the dashboard, goes back to the tab left |
+| dashboard, any panel (btop too) | focus key (Alt+e, guarded by `#{@dash}`) | next panel: agents, CI, system, agents |
 | agents, CI | `j` `k` or `↓` `↑` | moves the `❯` row |
 | agents | `Enter` | shows that row's tab |
 | CI | `Enter` | shows the run's URL on the panel's last row |

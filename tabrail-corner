@@ -1,47 +1,47 @@
 #!/usr/bin/env bash
 # The todo list (tabrail-todo) small in the top-right corner of every tab: a borderless tmux 3.8
 # floating pane on the terminal's background (new-pane -B none -A -s bg=default), gone while the list
-# holds nothing open. What it draws is tabrail-corner-draw, what keeps it current tabrail-corner-run.
+# holds nothing open. Its program is the binary's (`tabrail --corner`, src/corner.rs).
 # From tabrail.tmux hooks and bindings, from tabrail-tmux and by hand:
-#   ensure [WINDOW]  a corner in every tab (or WINDOW) that should have one, each at the size its
-#                    block needs in the top-right; none while the list is empty, prefix t hid them or
-#                    the tab has no room for one. Without WINDOW it also starts the watcher. What it
-#                    does comes from one list-panes and one awk pass, as tabrail-reader slots does
+#   ensure [WINDOW]  a corner in every tab (or WINDOW) that should have one, its program fitting it to
+#                    its block in the top-right (C-r pokes one to fit again); none while the list is
+#                    empty, prefix t hid them or the tab has no room. Without WINDOW it also starts the
+#                    watcher. What it does comes from one list-panes and one awk pass
 #   toggle           prefix t: the corners gone in every tab, or back (the global @corner_hide)
 #   restart          every corner's program again, after an update of these scripts
-#   run              a corner pane's own program: its block, and again within a second of a change
+#   run              a corner pane's own program: the binary's, exec'd in place under this name
 #   watch            one per tmux server: the list's file once a second, corners back when it fills
 # The global @corner_on says a corner belongs in every tab (the list holds something and prefix t hid
-# nothing), so tabrail.tmux's hooks can leave us alone for the cost of a format. The corner pane
-# carries the pane option @corner, so every place that counts a tab's own panes skips it, and nothing
-# here changes the active pane (new-pane -d, resize-pane, move-pane).
+# nothing), so tabrail.tmux's hooks can leave us alone for the cost of a format. A corner pane carries
+# the pane option @corner, so every place that counts a tab's own panes skips it.
 D=$(dirname "$(readlink -f "$0")")
-MIN=14 MAX=40 MAXBIG=60                  # the columns a corner needs, and takes small and grown
-RUN=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/tabrail}   # our locks, stamps and fifo: beside the menus
-STRICT=; [[ -n $RUN ]] || { RUN=/tmp/tabrail-$UID; STRICT=1; }   # (src/menu.rs), else a name in /tmp
-runok() {   # that /tmp name is one anyone could have made first, so nothing is written there unless
-            # the folder is a real directory, no symlink, ours and 700 — made so here, left alone (no
-            # other path tried) when it is not. The menus' folder is only made 700: src/menu.rs may
-            # have made it 0755 already, inside an $XDG_RUNTIME_DIR nobody else enters
-  [[ -d $RUN ]] || mkdir -m 700 "$RUN" 2>/dev/null || return 1
-  [[ -z $STRICT ]] || [[ -d $RUN && ! -L $RUN && -O $RUN && $(stat -c %a "$RUN" 2>/dev/null) == 700 ]]
-}
-export LC_ALL=C.UTF-8   # one locale for tabrail-todo list's columns and the awk measuring them
-source "$D/tabrail-corner-draw"   # cap, block, fit, draw; they use MIN, MAX, ITEMS, FITF
-source "$D/tabrail-corner-run"    # run, watch, watcher, file, changed, stamp, tick
+if [[ $1 == run ]]; then   # no bash stays; a binary older than its source (pulled, not built) would be a
+  [[ $D/target/release/tabrail -nt $D/src/corner.rs ]] || exit 0   # sidebar here: no corner mode
+  exec -a "$D/tabrail-corner" "$D/target/release/tabrail" --corner
+fi
+MIN=14 MAX=40                            # the columns a corner needs, and takes small
+export LC_ALL=C.UTF-8   # one locale for tabrail-todo list's columns
+source "$D/tabrail-corner-run"    # watch, watcher, file, changed, stamp, tick
 # What ensure decides on, in one tmux call: per pane its window, whether it is the corner or the
-# sidebar, and the numbers a corner's size and place need. PICK turns it into one line per action:
-# f(it) a corner, m(ake) one where its tab has none, k(ill) a second one
-FACTS=$'#{window_id}\t#{pane_id}\t#{?@corner,c,}#{?@sidebar,s,}\t#{pid}\t#{window_width}'
-FACTS+=$'\t#{pane_width}\t#{pane_height}\t#{pane_left}\t#{pane_top}\t#{@corner_at}\t#{@corner_big}\t#{window_height}'
+# sidebar, and the widths a corner's size needs. PICK turns it into one line per action: f(it) a
+# corner that was fitted to other widths, m(ake) one where its tab has none, k(ill) a second one
+FACTS=$'#{window_id}\t#{pane_id}\t#{?@corner,c,}#{?@sidebar,s,}\t#{pid}\t#{window_width}\t#{pane_width}\t#{@corner_at}'
 PICK='function dash(s) { return s == "" ? "-" : s }
   BEGIN { FS = "\t"; OFS = " " }
-  { tab[$1]; pid[$1] = $4; wide[$1] = $5; at[$1] = $10; tall[$1] = $12; if ($3 ~ /s/) side[$1] = $6 }
+  { tab[$1]; pid[$1] = $4; wide[$1] = $5; at[$1] = $7; if ($3 ~ /s/) side[$1] = $6 }
   $3 ~ /c/ { if ($1 in got) print "k", $2; else got[$1] = $0 }
-  END {
-    for (i in got) { split(got[i], f, "\t")
-      print "f", f[2], i, "-", f[5], dash(side[i]), f[6], f[7], f[8], f[9], dash(at[i]), dash(f[11]), tall[i] }
+  END {   # a corner is asked to fit only where it was fitted to another window or sidebar width
+    for (i in got) { split(got[i], f, "\t"); if (at[i] != wide[i] "-" side[i]) print "f", f[2] }
     for (i in tab) if (!(i in got)) print "m", "-", i, pid[i], wide[i], dash(side[i]) }'
+
+cap() {   # the most columns a corner may take in a window $1 wide beside a sidebar of $2 columns (26 if
+          # not a number): a third of it, at most MAX and the room beside the sidebar (corner/block.rs)
+  local c room w=$2
+  [[ $w =~ ^[0-9]+$ ]] || w=26
+  c=$(( $1 / 3 )); (( c > MAX )) && c=$MAX
+  room=$(( $1 - w - 2 )); (( c > room )) && c=$room
+  echo "$c"
+}
 
 items() {   # the open list, most important first; 1 and ITEMS left alone when it cannot be read, so
   local out  # that an unreadable list never passes for an empty one and takes every corner away
@@ -50,29 +50,30 @@ items() {   # the open list, most important first; 1 and ITEMS left alone when i
 }
 panes() { tmux list-panes ${1:+-t} "${1:--a}" -f '#{@corner}' -F '#{pane_id}' 2>/dev/null; }
 
-make() {   # a corner in the top-right of window $1 (server pid $2, $3 columns wide, its sidebar $4)
+make() {   # a corner in the top-right of window $1 (server pid $2, $3 wide, its sidebar $4): as wide as it
+          # may be and one row, its program fits it to its block as it starts
   local c id
-  BIG=; c=$(cap "$3" "$4"); (( c >= MIN )) && block "$c" || return   # BIG: a fit of a grown one
+  c=$(cap "$3" "$4"); (( c >= MIN )) || return
   (   # the lock is let go with this subshell: an ensure beside us must not sit out its timeout
     exec 6>>"$RUN/$2-corner.lock" 2>/dev/null && flock -w 5 6 || exit
     [[ -z $(panes "$1") ]] || exit         # one that started between the look and the lock
     id=$(tmux new-pane -d -B none -A -s bg=default -t "$1" -P -F '#{pane_id}' \
-      -X "$(( $3 - WIDE ))" -Y 0 -x "$WIDE" -y "${#BLOCK[@]}" "$D/tabrail-corner run" 2>/dev/null)
+      -X "$(( $3 - c ))" -Y 0 -x "$c" -y 1 "$D/tabrail-corner run" 2>/dev/null)
     [[ -n $id ]] && tmux set -p -t "$id" @corner 1 2>/dev/null   # the program marks it too
   )
 }
 
 ensure() {
-  local act p win pid wide side pw ph pl pt at big wh
+  local act p win pid wide side
   items || return                          # unreadable: never take a corner away over that
   if [[ -n $(tmux show -gv @corner_hide 2>/dev/null) || -z $ITEMS ]]; then
     tmux set -gu @corner_on 2>/dev/null    # the hooks leave us alone until the list fills again
     panes "$1" | xargs -rn1 tmux kill-pane -t 2>/dev/null; return
   fi
   runok || return
-  while read -r act p win pid wide side pw ph pl pt at big wh; do
+  while read -r act p win pid wide side; do
     case $act in
-      f) fit "$p" "$pw" "$ph" "$pl" "$pt" "$wide" "$side" "$at" "$big" "$wh" ;;
+      f) tmux send-keys -t "$p" C-r 2>/dev/null ;;   # C-r: the program fits itself again
       m) make "$win" "$pid" "$wide" "$side" ;;
       k) tmux kill-pane -t "$p" 2>/dev/null ;;
     esac

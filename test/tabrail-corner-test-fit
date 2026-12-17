@@ -38,3 +38,13 @@ check "a corner's program in a tiled pane (resurrect restored it so): it closes 
   '[[ $(t list-panes -t res:1 | wc -l) == "$p" && -n $(cnr res:1) ]]'
 n=$(tabs); t kill-pane -t "$(own main:4)"; settle 2
 check "a tab left with its sidebar, its slot and its corner: it closes as before" '[[ $(tabs) == $((n - 1)) ]]'
+
+# a binary older than its source (pulled, not built) has no corner mode and would be a sidebar there: run
+# execs nothing then. A fake install, so that no file of ours is touched; the second run is its control
+f=$T/fake; mkdir -p "$f/target/release" "$f/src"; cp "$R/tabrail-corner" "$f/"
+printf '#!/bin/sh\ntouch "%s/ran"\n' "$f" > "$f/target/release/tabrail"; chmod +x "$f/target/release/tabrail"
+touch -d '1 hour ago' "$f/target/release/tabrail"; touch "$f/src/corner.rs"
+"$f/tabrail-corner" run; e=$?; [[ -e $f/ran ]] && old=ran || old=none
+touch "$f/target/release/tabrail"; "$f/tabrail-corner" run; [[ -e $f/ran ]] && new=ran || new=none
+check "a binary older than src/corner.rs: run starts nothing ($old, exit $e); built after it: the binary ($new)" \
+  '[[ $old == none && $e == 0 && $new == ran ]]'

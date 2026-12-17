@@ -2,7 +2,7 @@
 title: 'The todo corner without a bash per tab'
 type: 'refactor'
 created: '2026-12-10'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -80,3 +80,92 @@ Two routes, both inside the AC. A corner mode of the binary: ~530 lines of bash 
 **Commands:**
 - `cargo build --release --offline` -- expected: no warnings.
 - every corner and todo test, one at a time, then three `./test/tabrail-perf-test 5 75` -- expected: no FAIL; `corner` as in the ACs.
+
+## Implementation Notes
+
+- **Route: a corner mode of the binary (A), decided before porting.** A corner needs tmux only when something
+  changes (start, a fit after a resize, grow and shrink, a refusal), and `tabrail-chat` already asks tmux
+  with a one-shot `tmux` run for that. So the corner needs no `tmux -C` and **no hub**: it does not depend
+  on story 6 (#75) and branches off main. What the corner does while nothing changes is a second's wait
+  on its keys, the list file's mtime and an `ioctl` for its terminal's size (the chat's own approach:
+  a resize needs no signal handler), no fork and no tmux call. Route B (one drawer per server writing to
+  each pane's tty) was not tried: the measured cost of route A made it unnecessary.
+- **The route's own cost, measured:** a corner is 0.20 MiB of PSS (15.1 MiB for 75 against 85.4 of the bash
+  ones, 1.7 against 7.0 at 5 tabs), the same binary as a sidebar with two threads and no connection.
+- **What moved into Rust** (`src/corner.rs` 73 lines, `src/corner/` eleven files of 34 to 94): the list as
+  `tabrail-todo list` prints it and the selection (`state.rs`), the Small block and `cap` (`block.rs`),
+  the Grown block with its scroll, detail, field and refusal (`big.rs`), the fit (`tmux.rs`), the keys and
+  mouse reports (`keys.rs`), what they do (`act.rs`, `field.rs`), the row menus (`menus.rs`), the list file
+  and the detail (`list.rs`), the terminal (`term.rs`). Every write still goes through `tabrail-todo`.
+  21 unit tests pin the layouts to the rows the shell tests expect (the 35-wide block, the cuts at 33
+  and 20, a multibyte tag), the scrolling and the key decoder. Mutation: the keys row text changed,
+  `tabrail-corner-test` fails three checks.
+- **What stayed bash, and how its interface held.** `tabrail-corner run` is a line at the top of the script:
+  `exec -a $D/tabrail-corner target/release/tabrail --corner`, so no bash stays in the pane and the
+  process keeps a command line that names `tabrail-corner` (the test shims, the README's restore entry and
+  `pane_current_command` all see it, and it does not match a sidebar's `~release/tabrail` entry).
+  `ensure`, `toggle`, `restart`, `watch` and the hooks are untouched in behaviour. Two changes inside:
+  `ensure` no longer fits a corner itself (that needed the block, in awk, a second time) but pokes it with
+  C-r, and the program fits itself; `make` creates the pane as wide as it may be and one row, and the
+  program fits it as it starts. `-draw`, `-big`, `-keys` and `-item` (about 330 lines of bash) are gone;
+  `cap` and the folder rules stayed where bash needs them.
+- **One thing is slower: a resize is noticed within a second.** The bash corner redrew at once on SIGWINCH.
+  The binary asks its terminal's size once a second; a window resize or a sidebar border drag still reaches
+  it at once, through `ensure`'s poke.
+- **Resurrect: the matrix's two claims hold; the Boundary "a corner restored tiled still closes its pane" never
+  reached a real restore, on main either.** Read from real saves: resurrect records a corner pane with an
+  **empty command** (`pane_command` `tabrail-corner` here, `bash` on main, the command field empty on both),
+  because the program is the pane's only process; so no `@resurrect-processes` entry can match it, the
+  README's `~tabrail-corner->` included, and nothing types `tabrail-corner run` into the restored shell.
+  The program does close a pane it finds tiled (`tabrail-corner-test-fit` runs it in one). What a restore
+  leaves varies: main's bash corner left a tab without a corner and a bare tiled shell in 2 of 2 valid runs
+  (a third died at its start, see below); this branch in 1 of 6 runs of the same test, and `ensure` ran after
+  every one of them. `test/tabrail-corner-restore-test` asserts the matrix's two claims only (every tab
+  one floating corner, none tiled) and passes 3 of 3 back to back. It does not assert a pane count: with
+  the saved reader's shell as the one allowed extra, that check passed 1 of 6 back to back, so it
+  would be a flake. The README says what resurrect really saves. A child `sleep` named like the corner would
+  let the entry work, as the sidebar's does (story 6), for about 0.11 MiB a tab (about 8 MiB at 75,
+  unmeasured here) and a corner entry in vmConfig, which has none today: Lynn's to ask for.
+- **The "failure from the first check" was found, and fixed twice.** A test started right after another on
+  the same socket name met the previous server still exiting ("server exited unexpectedly"): `kill-server`
+  returns before the server has gone. Reproduced with back-to-back runs of the new test. The lib's cleanup
+  first waited for the sockets to go, which AGENTS.md says is no liveness check (a killed server leaves its
+  file); it now waits for the two servers' pids (a commit of its own).
+- **A pull without a build.** The old binary has no `--corner`, and `exec`ing it would make a sidebar of the
+  corner pane. `tabrail-corner run` starts nothing if the binary is older than `src/corner.rs`
+  (no fork); tested with a fake install and a control. `tabrail-tmux restart` still replaces the live
+  bash corners, as it does for every update.
+- **`ensure` asks a corner to fit only where it was fitted to other widths** (`@corner_at` against the
+  window and sidebar widths, as the hooks decide), so the watcher's run on a list change does not poke 75
+  corners that have already redrawn from the file's time.
+
+## Measured
+
+Three runs of `tabrail-perf-test 5 75` on this branch (off main, so without story 6), 563, 569 and 565 s,
+exit 0, nothing on stderr (no idle-halves warning), one-minute load at start 4.71, 6.19 and 1.18:
+
+```
+                  5 tabs                            75 tabs
+corner MiB        1.7 / 1.7 / 1.7                   15.1 / 15.1 / 15.2     (85.4 before; the AC: 25)
+pss MiB           6.0 / 6.0 / 6.0                   79.1 / 79.1 / 79.2     (78.6 before)
+switch ms         13 / 11 / 9                       34 / 37 / 35
+hook ms           14.7 / 11.3 / 10.2                13.5 / 13.9 / 13.3
+reader ms         114 / 105 / 93                    149 / 146 / 143        (main without story 5)
+```
+
+- **`corner` is 15.1 MiB at 75 tabs, 0.20 a corner, against 85.4.** The speed figures are main's, not
+  this story's: the corner did not move them.
+- **`pss` stays within 2 MiB of story 6's figure.** On this branch alone it is 79.1 against main's 78.6.
+  On a throwaway merge of this branch with story 6 (scratch worktree, conflicts in `src/main.rs` and
+  `AGENTS.md` resolved by keeping both; one run, load at start 2.32, nothing on stderr): `pss` 53.2 MiB
+  against story 6's 51.6, so +1.6 (the cause of the 1.6 is not measured), `corner` 14.8, `ctl=1`.
+- Tests, one at a time on the final build: `tabrail-corner-test` 55 (its `-fit` part now 56 with the
+  guard), `tabrail-todo-test` 32, `tabrail-bar-test` 26, `tabrail-hist-test` 12, `tabrail-corner-restore-test` 3.
+
+## Left for Lynn
+
+`git pull --ff-only && cargo build --release --offline && ./tabrail-tmux restart` in `~/Dev/tabrail`, in
+that order: restart is what replaces the 74 bash corners with the binary's (`pgrep -fc 'bash .*tabrail-corner'`
+should print 0 afterwards). This branch and story 6 (#75) change the top of `main()` in `src/main.rs`
+and the pitfall list of `AGENTS.md` at the same places: whichever merges second resolves both by keeping
+both sides (the `--corner` check reads `args`, which #75 collects first).

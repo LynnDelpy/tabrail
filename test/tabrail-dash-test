@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Tests for the dashboard tab (tabrail-dash, tabrail-dash-panel as the CI panel's stand-in, tabrail-dash.tmux; tabrail-corner's skip) on
+# Tests for the dashboard tab (tabrail-dash, tabrail-dash-panel as the CI and connections panels' stand-in, tabrail-dash.tmux; tabrail-corner's skip) on
 # throwaway tmux servers (tabrail-test-lib) with prefix None, as hers is, and every key a real one sent to the
 # outer server (`o send-keys`, no mouse event). Here: the resurrect hooks of an earlier version replaced and a
-# hand-set one kept, Alt+v from tab 3 and again, from tab 1, ten presses and four at once, the layout, the keyboard
+# hand-set one kept, Alt+v from tab 3 and again, from tab 1, ten presses and four at once, the layout (agents and CI over
+# connections and btop's system panel, btop at its 80 columns), the keyboard
 # in the agents panel, the sidebar row, Alt+0 never counting a panel, a tab called dashboard left alone; then
 # tabrail-dash-test-keys (Alt+e, what each panel is told), -edge (corners, restart, a second dashboard, a second
 # session, the tab left gone, the failures, the panels exiting) and -restore (a real resurrect save and restore).
@@ -31,17 +32,19 @@ t rename-window -t main:3 tab3; t rename-window -t main:2 dashboard   # tab 2: a
 t select-window -t main:3; settle
 KS=2.5 key M-v
 d=$(dw)
-check "Alt+v in tab 3: one dashboard, shown, in Default, three panels" \
-  '[[ $(nd) == 1 && $(cur) == 4 && $(t show -wv -t "$d" @group) == Default && $(t list-panes -t "$d" -f "#{@dash_panel}" | wc -l) == 3 ]]'
-check "agents and CI side by side over the system panel, the sidebar and the reader bar or a slot as in any tab" \
-  '[[ $(t display -p -t "$(pn agents)" "#{pane_top}") == $(t display -p -t "$(pn ci)" "#{pane_top}") &&
-     $(t display -p -t "$(pn system)" "#{pane_top}") -gt $(t display -p -t "$(pn ci)" "#{pane_top}") &&
-     $(t display -p -t "$(pn agents)" "#{pane_left}") -lt $(t display -p -t "$(pn ci)" "#{pane_left}") &&
-     $(t display -p -t "$(pn system)" "#{pane_width}") == $(( $(t display -p -t "$(pn agents)" "#{pane_width}") + $(t display -p -t "$(pn ci)" "#{pane_width}") + 1 )) &&
+check "Alt+v in tab 3: one dashboard, shown, in Default, four panels" \
+  '[[ $(nd) == 1 && $(cur) == 4 && $(t show -wv -t "$d" @group) == Default && $(t list-panes -t "$d" -f "#{@dash_panel}" | wc -l) == 4 ]]'
+g() { t display -p -t "$(pn "$1")" "#{pane_$2}"; }   # a panel's pane_top, pane_left or pane_width
+check "agents and CI side by side over connections and system, in the page's width with the sidebar and the reader bar or a slot as in any tab" \
+  '[[ $(g agents top) == $(g ci top) && $(g conn top) == $(g system top) && $(g conn top) -gt $(g ci top) &&
+     $(g agents left) == $(g conn left) && $(g agents left) -lt $(g ci left) && $(g conn left) -lt $(g system left) &&
+     $(( $(g conn width) + $(g system width) )) == $(( $(g agents width) + $(g ci width) )) &&
      -n $(side "$d") && $(t list-panes -t "$d" -f "#{||:#{@reader},#{@reader_slot}}" | wc -l) == 1 ]]'
-t respawn-pane -k -t "$(pn ci)" "$R/tabrail-dash-panel ci"; settle 1   # the CI panel's stand-in: it shows what it was told (its own test: tabrail-dash-ci-test)
-check "the keyboard is in the agents panel (tabrail --agents, whose ❯ is its own test's); the CI stand-in, without it, was told nothing" \
-  '[[ $(at) == agents && $(told ci) == nothing && $(scr ci | head -1) == "  ci" ]]'
+check "btop's panel keeps its 80 columns (a column or two over: tmux scaled it for the sidebar) and 24 rows ($(g system width) x $(g system height)), connections what is left ($(g conn width))" \
+  '[[ $(g system width) -ge 80 && $(g system width) -le 82 && $(g system height) -ge 24 && $(g conn width) -ge 24 && $(g agents height) -ge 8 ]]'
+for p in ci conn; do t respawn-pane -k -t "$(pn $p)" "$R/tabrail-dash-panel $p"; done; settle 1   # their stand-ins: they show what they were told (their own tests: tabrail-dash-ci-test, -conn-test)
+check "the keyboard is in the agents panel (tabrail --agents, whose ❯ is its own test's); the CI and connections stand-ins, without it, were told nothing" \
+  '[[ $(at) == agents && $(told ci) == nothing && $(scr ci | head -1) == "  ci" && $(told conn) == nothing && $(scr conn | head -1) == "  conn" ]]'
 check "the sidebar of the dashboard lists it and the work tab of that name: two rows called dashboard" \
   '[[ $(t capture-pane -p -t "$(side "$d")" | grep -c " dashboard") == 2 ]]'
 key M-v

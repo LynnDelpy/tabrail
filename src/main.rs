@@ -6,6 +6,7 @@
 //! shown.rs needs. Each turn of its loop: turn.rs.
 mod agents;
 mod ci;
+mod conn;
 mod control;
 mod drag;
 mod draw;
@@ -47,6 +48,9 @@ fn main() {
     }
     if args.get(1).is_some_and(|flag| flag == "--ci") {
         return ci::run(); // and its CI panel (ci.rs)
+    }
+    if args.get(1).is_some_and(|flag| flag == "--conn") {
+        return conn::run(); // and its connections panel (conn.rs)
     }
     let pane = env::var("TMUX_PANE").expect("runs inside a tmux pane");
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))

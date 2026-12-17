@@ -43,18 +43,18 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   grown, and whether its detail rows are open), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
   its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
-  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30),
+  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30), `@tabrail_egress` (the connections panel's pair, `name:port` words, default `jump:5050 privoxy:8118`, `src/conn.rs`),
   `@tabrail_reader_started`, `@tabrail_restore` (the pid of a running resurrect `restore.sh`, set by
   tabrail.tmux's pre-restore hook and cleared by its post hook: `tabrail-reader` idles while it names
   a live one), `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
   (prefix t hid the corners) and `@corner_on` (a corner belongs in every tab: what the resize and
   layout hooks check, with `@corner_at`, before they spawn anything), window `@dash` (the session's
-  dashboard tab, `tabrail-dash`) with its panels' pane options `@dash_panel` (`agents`, `ci` or `system`), `@dash_big` (this panel has the whole
-  page: `PWxPH CW SH`, the layout's numbers for the way back, `tabrail-dash-grow`; panels are resized, never zoomed, and a pane
+  dashboard tab, `tabrail-dash`) with its panels' pane options `@dash_panel` (`agents`, `ci`, `conn` or `system`), `@dash_big` (this panel has the whole
+  page: `PWxPH CW SH SW`, the layout's numbers for the way back, `tabrail-dash-grow`; panels are resized, never zoomed, and a pane
   outside the dashboard tab or `@sidebar_width` is never touched) and
   `@dash_told` (the panel is sent ESC [ I and ESC [ O as it gains and loses the keyboard, ESC [ O on every
   change of the active pane it did not take: keep a program that acts on every key, btop, out of `TOLD` in `tabrail-dash`).
-  The agents panel is `tabrail --agents` (`src/agents.rs`) and the CI panel `tabrail --ci` (`src/ci.rs`): never `@sidebar`, never a `sleep` named as the binary. The CI command runs only while the page is shown (a hidden panel kills a running one with its children), and a panel loop that waits on a timer first looks whether a key came in during its own asks (`t.keys`), or the key waits the whole tick. The system
+  The agents panel is `tabrail --agents` (`src/agents.rs`), the CI panel `tabrail --ci` (`src/ci.rs`) and the connections panel `tabrail --conn` (`src/conn.rs`, which reads `/proc` and `/sys` only: never runs `ssh`, not even `ssh -G`, which runs `Match exec`; `TABRAIL_SSH_CONFIG` and `TABRAIL_NET_DIR` move the config and the interfaces for a test): never `@sidebar`, never a `sleep` named as the binary. The CI command runs only while the page is shown (a hidden panel kills a running one with its children), and a panel loop that waits on a timer first looks whether a key came in during its own asks (`t.keys`), or the key waits the whole tick. The system
   panel runs btop only while its page is shown (`tabrail-dash-system`, else `exec sleep infinity`, swapped by
   `session-window-changed[51]` in `tabrail-dash.tmux`); the pane's own `pane_start_command` is what says which, so no option
   holds that state and it cannot go stale. Its program names no `TOLD` entry. The buffer
@@ -147,11 +147,16 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.
-- `resize-pane -x` on a pane that is as wide as its whole split (the dashboard's system panel spans the page) goes up to
-  the next horizontal split and resizes the sidebar's: grow such a pane with `-y` alone. And `resize-pane -x 999 -y 999` is
+- `resize-pane -x` on a pane that is as wide as its whole split (a dashboard panel whose row mate is closed spans the page)
+  goes up to the next horizontal split and resizes the sidebar's: grow such a pane with `-y` alone, and `-y` likewise where the
+  other row is closed (`fill` in `tabrail-dash-grow`: a row mate for `-x`, a panel in the other row for `-y`). And `resize-pane -x 999 -y 999` is
   how a pane takes all the room its siblings leave (they keep one cell), `window_layout` before and after being the exact
   check that a layout came back. `select-layout` with a saved string resizes the *window* to the string's size: scale
   sizes by hand when the window may have changed.
 - A key reader that waits for whole escape sequences (`input/keys.rs`) never reads a lone Esc unless a timeout turns
   an ESC that nothing follows into the key (`input/pump.rs`, 50 ms): the old "clear it on the next read" kept the Esc
   unseen for ever. tmux itself holds an Esc `escape-time` (500 ms by default) before it sends it to a pane.
+- The dashboard's panes are split before its window has a sidebar (`toggle` makes the window, then the sidebar's full-window
+  `split-window -hbf` comes), and tmux scales every pane beside it by the ratio: a panel sized by a percent of the window
+  that is not there yet comes out smaller (btop's 80 columns came out 73). `size` in `tabrail-dash-build` sizes it for the page
+  it will have, the way the reader bar's rows are allowed for.

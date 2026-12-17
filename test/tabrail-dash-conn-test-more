@@ -1,0 +1,52 @@
+# shellcheck shell=bash
+# The connections panel's changes and edges, sourced by tabrail-dash-conn-test (its servers, helpers, stand-ins and $T): the
+# pair's port not held (red, down), a tunnel's process ending and another starting (the rows move), 40 hosts (the count, `+N
+# more`, all of them grown, the back mark, Esc), a press into the panel without the keyboard growing it, a press on a row
+# showing its details, no ssh config (the pair, VPNs and sessions still show), and no child process ever forked per tick.
+lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g'; }
+xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
+forks() { awk '{ print $11, $16, $17 }' "/proc/$(pn conn '#{pane_pid}')/stat"; }   # what waited-for children cost: a forked ps or ss moves it
+key j; key k; f0=$(forks); sleep 5
+check "no child process was ever forked per tick: the children's counters ($f0) did not move in 5 s of scans" '[[ $(forks) == "$f0" ]]'
+kill "$kp"; until_ '[[ $(row proxy-a) == *down* ]]' 9
+check "the pair's port no longer held: its row reads ▼ down, still the second row" '[[ $(scr | sed -n 2p) == *"▼  proxy-a"*"down" ]]'
+check "and red (the failure colour), the pair's up row not" \
+  '[[ $(t capture-pane -p -e -t "$(pn conn)" | grep -c "38;2;243;139;168m▼") == 1 ]]'
+check "a down tunnel is dimmed (the dim colour, none of the up one's green): tun-c" \
+  '[[ $(t capture-pane -p -e -t "$(pn conn)" | grep " tun-c " | grep -c "38;2;108;112;134m▼") == 1 && $(t capture-pane -p -e -t "$(pn conn)" | grep " tun-c " | grep -c "38;2;166;227;161m") == 0 ]]'
+kill "$ka"; until_ '[[ $(row " tun-a ") == *down* ]]' 9
+check "tun-a's process ended: it reads down, dimmed, after the up ones, no age" '[[ $(row " tun-a ") == *▼*"down" && $(scr | grep -n " tun-a " | cut -d: -f1) -gt $(scr | grep -n " tun-b " | cut -d: -f1) ]]'
+fake "ssh -N tun-a" "$pa"; until_ '[[ $(row " tun-a ") == *"up "* ]]' 9
+check "a new tun-a process: up again with a fresh age, ahead of the down ones" '[[ $(row " tun-a ") =~ ▲.*" up "[0-9]+s$ ]]'
+sleep 3
+check "its age counts: after 3 s more it reads at least 3 s" '[[ $(row " tun-a ") =~ " up "([0-9]+)s$ && ${BASH_REMATCH[1]} -ge 3 ]]'
+for i in $(seq 1 40); do printf 'Host many-%02d\n  DynamicForward %d\n' "$i" $((30000 + i)); done >> "$T/ssh-config"; until_ '[[ $(scr | grep -c "many-") -ge 3 ]]' 9
+h=$(pn conn '#{pane_height}'); L0=$(lay)
+check "40 more hosts: the small panel of $h lines shows its rows and +N more on the last row beside the count" '[[ $(last) =~ up.*"+"[0-9]+" more"$ ]]'
+key M-o; sleep 1.5; g=$(scr | grep -c "many-"); key j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
+check "Alt+o: the panel has the page, the back mark first, more of the 40 hosts in view ($g, not the $(( h - 1 )) rows or fewer of the small one); j to the end lists the last, ❯ on the last line" \
+  '[[ $(scr | head -1) == "◂ back   Esc" && $g -gt $h && $(scr | grep -c "many-40") == 1 && $(scr | tail -1) == *"+"* && $(scr | grep -c "wg-b") == 1 ]]'
+KS=1.5 key Escape
+check "Esc: the layout is back to the cell, to the cell exactly, the keyboard still in the panel" '[[ $(lay) == "$L0" && $(at) == conn ]]'
+key k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k
+click $(xy conn 6 1)
+check "a press on the pair's first row of the small panel while it holds the keyboard: not grown, ❯ and its details on it, the page as it was" \
+  '[[ -z $(t display -p -t "$(pn conn)" "#{@dash_big}") && $(sel) == *jump* && $(last) == ":$pj bound · pid "* && $(lay) == "$L0" && $(at) == conn ]]'
+key M-e; click $(xy conn 6 3)
+check "a press into the panel without the keyboard: it has the keyboard ($(at)) and the page, and nothing was selected" \
+  '[[ $(at) == conn && -n $(t display -p -t "$(pn conn)" "#{@dash_big}") ]]'
+key k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k
+ln=$(scr | grep -n " tun-a " | cut -d: -f1); click $(xy conn 6 "$ln")
+check "a press on tun-a's row (line $ln) of the grown panel: ❯ and its details (its port bound) on that row, the page still its own" \
+  '[[ $(sel) == *" tun-a "* && $(last) == *"pid "* && $(scr | tail -2 | tr "\n" " ") == *":$pa"*" bound"* && -n $(t display -p -t "$(pn conn)" "#{@dash_big}") ]]'
+click $(xy conn 4 1)
+check "a press on the back mark: the layout back" 'until_ "[[ \$(lay) == \"\$L0\" ]]" 3'
+t select-window -t "$(dw)"; settle
+t set-environment -g TABRAIL_SSH_CONFIG "$T/missing"; export TMUX=$(sock),0,0; "$R/tabrail-dash" restart; settle 4
+check "no ssh config: the pair, the VPNs and the sessions still show, no tunnel" \
+  '[[ $(scr | sed -n 1p) == *jump* && -n $(row wg-a) && -n $(row "ssh host-x") && -z $(scr | grep -E "^..[▲◐▼]  tun-") && $(last) == *"up"* ]]'
+t set-environment -g TABRAIL_NET_DIR "$T/missing-net"; "$R/tabrail-dash" restart; settle 4
+check "no interface dir either: no VPN row at all, the pair and the sessions still there" \
+  '[[ $(scr | sed -n 1p) == *jump* && -z $(row wg-a) && -z $(row wg-b) && -n $(row "ssh host-x") ]]'
+t set -gu @tabrail_egress; settle 4
+check "@tabrail_egress unset: the default pair, jump and privoxy, are the first two rows" '[[ $(scr | sed -n 1p) == *"jump"* && $(scr | sed -n 2p) == *"privoxy"* ]]'

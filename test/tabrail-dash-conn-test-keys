@@ -1,0 +1,34 @@
+# shellcheck shell=bash
+# Enter in the connections panel, sourced by tabrail-dash-conn-test (its servers, helpers, stand-ins and $T): the details of
+# a tunnel on the last row (its hop, each forward bound or not, pid, age), a session's tab shown and named, a session under no
+# pane with details only, ❯ gone with the keyboard, and a hidden page doing no work at all.
+sel() { local r; r=$(scr | grep -n '^❯' | cut -d: -f1); scr | sed -n "${r}p"; }     # the selected row's text
+goto() { local i; key k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k; for i in $(seq 1 40); do [[ $(sel) == *"$1"* ]] && return 0; key j; done; return 1; }
+last() { scr | tail -1; }
+work() { local p; p=$(pn conn '#{pane_pid}'); cat "/proc/$p/io" "/proc/$p/task/"*/status 2>/dev/null | awk '/^(wchar|syscr)/ || /ctxt_switches/ { s += $2 } END { print s }'; }
+check "the last row counts what is there before any Enter: N up (and degraded, down)" '[[ $(last) =~ ^[0-9]+" up  1 degraded  "[0-9]+" down" ]]'
+goto " tun-b "; key Enter
+check "Enter on the degraded tun-b: its hop and held port, then the unheld one, pid and age, wrapped into the two rows the narrow panel has for it" \
+  '[[ $(scr | tail -2 | head -1) == "via hop-1 · :$pb1 → db-1:3389 bound" && $(last) =~ ^":$pb2 → db-1:5432 not bound · pid "[0-9]+" · "[0-9]+[sm]$ && $(cur) != $s ]]'
+key j
+check "a move takes the details off the last row" '[[ $(last) =~ ^[0-9]+" up" ]]'
+goto " tun-c "; key Enter
+check "Enter on the down tun-c: its forward as not bound, no pid, no age" '[[ $(last) == ":$pc → socks not bound" ]]'
+goto "ssh host-y"; key Enter
+check "Enter on a session under no pane: pid and age only, no tab, the dashboard still shown" '[[ $(last) == "pid "[0-9]*" · "[0-9]*[sm] && $(cur) != $s ]]'
+goto "ssh host-x"; key Enter
+check "Enter on the session in tab $s (its pane's own process): that tab is shown" '[[ $(cur) == "$s" ]]'
+key M-v; to conn; goto "ssh host-z"; key Enter
+check "Enter on the session in tab $s2 (its ssh a child of the pane's shell): that tab is shown" '[[ $(cur) == "$s2" ]]'
+key M-v; to conn; goto "ssh host-x"; key Enter; key M-v
+check "back in the dashboard its details name the tab: tab $s sess" '[[ $(last) == "pid "[0-9]*" · "[0-9]*[sm]" · tab $s sess" ]]'
+to conn; key M-e
+check "the keyboard moved on to system: no ❯ in the connections panel" '[[ $(at) == system && -z $(scr | grep "^❯") ]]'
+to conn; a=$(work); sleep 4; b=$(work)
+check "the page shown: the panel works (reads, wakes) in 4 s ($a -> $b)" '[[ $b -gt $a ]]'
+t select-window -t main:3; settle 3; a=$(work); sleep 4; b=$(work)
+check "the page hidden: no read, no write, no wake-up in 4 s ($a -> $b)" '[[ $b == "$a" ]]'
+key M-v; to conn
+cpu() { awk '{ print $14 + $15 }' "/proc/$(pn conn '#{pane_pid}')/stat"; }   # the panel's own CPU, clock ticks (100 a second)
+c0=$(cpu); sleep 10; c1=$(cpu)
+check "the page shown and nothing changing: the panel takes $((c1 - c0)) ticks in 10 s (a scan every 2 s, a draw every second), under 1% of a core" '(( c1 - c0 <= 10 ))'

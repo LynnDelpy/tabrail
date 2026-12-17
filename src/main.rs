@@ -8,6 +8,7 @@ mod agents;
 mod ci;
 mod conn;
 mod control;
+mod corner;
 mod drag;
 mod draw;
 mod frame;
@@ -52,9 +53,12 @@ fn main() {
     if args.get(1).is_some_and(|flag| flag == "--conn") {
         return conn::run(); // and its connections panel (conn.rs)
     }
-    let pane = env::var("TMUX_PANE").expect("runs inside a tmux pane");
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))
         .expect("binary lives in tabrail/target/release");
+    if args.get(1).map(String::as_str) == Some("--corner") {
+        return corner::run(dir); // a todo corner's own program (tabrail-corner run execs it)
+    }
+    let pane = env::var("TMUX_PANE").expect("runs inside a tmux pane");
     let paths = ["act", "move", "nest", "name", "timer", "colour", "groups"].map(|f| format!("{}/tabrail-{f}", dir.display()));
     let [helper, mover, nester, namer, timer, colourer, grouper] = paths.each_ref().map(String::as_str);
     let ids = Command::new("tmux").args(["display", "-p", "-t", &pane, "#{session_id} #{pid} #{window_id}"])

@@ -1,13 +1,18 @@
 # shellcheck shell=bash
-# What keeps a corner current, sourced by tabrail-corner (D, RUN, FILE, ITEMS, items, tick's fd 8):
-# the program a corner pane runs, and the one watcher a tmux server has while no corner pane is left
-# to see a change. Neither makes a tmux call or forks while nothing changes: the watcher waits a
-# second on a fifo nobody writes to, a corner pane that second on its own terminal (its keys while it
-# is grown: tabrail-corner-keys), and both compare the list with a stamp file (bash -nt, no fork
-# either). The stamp says whether the list was there, so a list removed under a corner reads as the
-# empty list it is.
-source "${BASH_SOURCE[0]%-run}-keys"   # keyed, waitkey, grow, shrink, press: the grown corner's keys
-source "${BASH_SOURCE[0]%-run}-item"   # rows, pick, detail, todo: what its keys do to one item
+# The folder of our locks and stamps (RUN, runok) and the one watcher a tmux server has, sourced by
+# tabrail-corner (D, FILE, ITEMS, items, tick's fd 8). A corner pane keeps itself current: its program is
+# the binary's (src/corner.rs). The watcher waits a second on a fifo nobody writes to and compares the
+# list with a stamp file (bash -nt), no tmux call and no fork while nothing changes. The stamp says
+# whether the list was there, so a list removed under a corner reads as the empty list it is.
+
+RUN=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/tabrail}   # our locks, stamps and fifo: beside the menus
+STRICT=; [[ -n $RUN ]] || { RUN=/tmp/tabrail-$UID; STRICT=1; }   # (src/menu.rs), else a name in /tmp
+runok() {   # that /tmp name is one anyone could have made first, so nothing is written there unless
+            # the folder is a real directory, no symlink, ours and 700; src/menu.rs may have made the
+            # menus' folder 0755 already, inside an $XDG_RUNTIME_DIR nobody else enters
+  [[ -d $RUN ]] || mkdir -m 700 "$RUN" 2>/dev/null || return 1
+  [[ -z $STRICT ]] || [[ -d $RUN && ! -L $RUN && -O $RUN && $(stat -c %a "$RUN" 2>/dev/null) == 700 ]]
+}
 
 file() {   # FILE: the list, as tabrail-todo resolves it
   FILE=$(tmux show -gv @tabrail_todo 2>/dev/null); FILE=${FILE/#\~/$HOME}
@@ -19,29 +24,6 @@ stamp() { runok && { [[ -e $FILE ]] && echo 1 || :; } > "$seen" 2>/dev/null; }
 # fd 8 on a fifo nobody writes to: read -t 1 waits a second there without a fork
 tick() { local f=$RUN/$$.tick
   runok && rm -f "$f" && mkfifo -m 600 "$f" && exec 8<>"$f" && rm -f "$f"; }
-
-run() {   # the corner pane's program. Restored tiled by resurrect, it closes its pane instead
-  local float act seen
-  P=$TMUX_PANE
-  [[ -n $P ]] || return                    # no pane of our own: never touch the one in front of us
-  read -r PID float act < <(tmux display -p -t "$P" '#{pid} #{pane_floating_flag} #{pane_active}')
-  [[ $float == 0 ]] && { tmux kill-pane -t "$P" 2>/dev/null; return; }   # restored into the layout
-  [[ $float == 1 ]] || return              # no answer at all: leave every pane alone
-  tmux set -p -t "$P" @corner 1 \; set -pu -t "$P" @corner_big 2>/dev/null   # small, whatever it was
-  tick || return
-  keyed && TTY=1
-  file; seen=$RUN/$PID-$P.seen; AGAIN=1
-  [[ $act == 1 ]] && grow                  # respawned (restart) in the pane that has the keyboard
-  trap 'AGAIN=1' WINCH                     # its pane resized: the block is cut to the new width
-  while :; do
-    if [[ -n $AGAIN ]] || changed; then
-      AGAIN=; stamp || return              # stamped first: a write during the draw is seen next tick
-      items && { rows; pick; detail        # unreadable: the block it has stays until it is back
-                 fit "$P" && { draw; menus; } || return; }
-    fi
-    waitkey
-  done
-}
 
 watch() {   # one per tmux server: it brings the corners back once the list stops being empty
   local pid seen

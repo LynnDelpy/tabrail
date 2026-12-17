@@ -294,7 +294,7 @@ grouped by project, with what each one is doing.
   git top-level's name, else the folder's name. Agents only add: `~/.claude/CLAUDE.md` tells every
   session to read `tabrail-todo list` and add what it noticed outside its task, and never to change
   or remove an item.
-- Todo corner (`tabrail-corner`): every tab shows the open list small in its top-right corner, over
+- Todo corner (`tabrail-corner`, its program the binary's own: `tabrail --corner`): every tab shows the open list small in its top-right corner, over
   the tab's own panes and above a zoomed one. A borderless tmux 3.8 floating pane (`@corner`) on the
   terminal's own background, dim but for the level marker (`!` high, blank normal, `↓` low) and the
   tag: the three most important items — level first, then oldest first, as `tabrail-todo list` prints
@@ -311,16 +311,20 @@ grouped by project, with what each one is doing.
   it back in the corner at the width that is left; a tab switch, the reader bar swapping places and
   every other layout change cost it a tmux format and nothing more (`@corner_on`, `@corner_at`).
   Nothing is added to a tab switch; an idle corner makes no
-  tmux call and forks nothing, and reads the list's file at most once a second. While no corner is left
+  tmux call and forks nothing, and reads the list's file and its terminal's size at most once a second.
+  A corner pane holds no bash: `tabrail-corner run` execs the binary in its place (0.2 MiB a corner, where
+  a bash with its five sourced files was 1.2), and `tabrail-corner ensure` asks a corner to fit itself
+  again with C-r, as the hooks ask it to grow with C-g and shrink with C-n. While no corner is left
   to see a change, one small process per tmux server watches the file the same way
   (`tabrail-corner watch`, one through a lock) and goes within a second of its server. Its locks and
   stamps go beside the menus' files in `$XDG_RUNTIME_DIR/tabrail`; with no `XDG_RUNTIME_DIR` they go
   to `/tmp/tabrail-$UID`, which it makes at mode 700 and leaves alone — no corner at all, quietly — if
-  that name is already a symlink, someone else's or open to anyone. With tmux-resurrect,
-  add `"~tabrail-corner->/path/to/tabrail/tabrail-corner run"` to `@resurrect-processes`: a corner
-  pane comes back tiled, and the program closes that pane as soon as it sees it is not floating, while
-  `tabrail-tmux ensure` makes the corners again once the restore is done.
-- Working the list in the corner (`tabrail-corner-keys`): a click into a corner gives it the keyboard
+  that name is already a symlink, someone else's or open to anyone. With tmux-resurrect a corner
+  pane is saved with no command (its program is its pane's only process), so no entry of
+  `@resurrect-processes` can match it; a restore sometimes leaves a bare tiled shell where it was (close
+  it) and `tabrail-tmux ensure` makes the corners again once the restore is done. The program closes
+  any pane it finds is not floating, as `tabrail-corner run` typed into that shell would.
+- Working the list in the corner (`src/corner/`): a click into a corner gives it the keyboard
   and grows it (`@corner_big`) to the whole open list — the selected item marked `❯`, the keys on the
   last row — as wide as it may be (at most 60 columns, and the room beside the sidebar; the third of
   the window is the small form's, and would cut the keys row) and at most half the window high,
@@ -461,15 +465,10 @@ Optional inputs, shown when present:
   (`"~attach-session -f ignore-size,no-output->…"`) matches nothing a sidebar runs now, but the last save
   made before this build still names it: keep it until a save has run on this build.
 
-With tmux-resurrect, the todo corners need an entry of their own as well:
-
-```tmux
-set -g @resurrect-processes '… "~tabrail-corner->/path/to/tabrail/tabrail-corner run"'
-```
-
-resurrect saves a floating pane like any other and restores it tiled; with that entry the restored
-pane runs the corner's program again, which closes a pane that is not floating, and
-`tabrail-tmux ensure` makes the corners over once the restore is done.
+With tmux-resurrect, the todo corners need no entry: resurrect saves a floating pane like any other and
+restores it tiled, but a corner pane has no child process, so it saves no command for it and nothing can
+type one back (see the Todo corner bullet); `tabrail-tmux ensure` makes the corners over once the restore
+is done.
 
 What resurrect does not save is a user option, so a tab's group (`@group`) would die with the server:
 after a restart every tab that a folder in the groups file does not name would come back in Default,
@@ -502,7 +501,9 @@ repo root, one at a time: `./test/tabrail-reader-test`. A test reaches the scrip
 | `tabrail-resurrect.tmux` | The hooks tmux-resurrect calls, set unless a command of yours holds one: post-save and post-restore for each tab's group (`tabrail-groups-keep`), pre-restore for the reader bar's restore mark (`@tabrail_restore`, post-restore clears it) |
 | `tabrail-mouse.tmux`, `tabrail-mouse-mod.tmux` | The mouse bindings: clicks and drags passed to the sidebars without moving the keyboard there, a press into a dashboard panel that grows it (`MouseDown1Pane` only), their right-click menus, the drag mark `@sidebar_drag` (1 from a press, second or third click in a sidebar; out once that drag is seen outside it or let go outside it, kept until the next press; unset by every other press and by a release over a sidebar; while set, a drag or release outside a sidebar neither resizes, copies nor reaches a pane), `@tabrail_out` the command that marks it out and `@tabrail_no` the one that clears it and redraws, for configs that rebind these keys; `-mod`: the same keys with shift, meta or ctrl held, which tmux leaves unbound or hands to its move-pane and new-pane overlays |
 | `tabrail-tmux` | Housekeeping from the hooks: a sidebar (and a reader slot, and a todo corner) for every tab, a new tab's group (the longest folder holding it), restart (sidebars, then every slot renewed and the corners' and the dashboard panels' programs), a second dashboard closed, close tabs with only a sidebar (and the reader pane or its slot, and the corner), the menus' Close |
-| `tabrail-corner`, `tabrail-corner-draw`, `tabrail-corner-run` | The todo list in every tab's top-right corner: a borderless floating pane (`@corner`) made, fitted, hidden (`@corner_hide`, prefix t) and shown with the active pane left alone, `ensure` deciding it all from one `list-panes` and one awk pass and keeping `@corner_on` for the hooks; `-draw` (sourced): the Small block of corner-layout.md from `tabrail-todo list` in a pinned UTF-8 locale (a column is a character), the columns it needs and the resize and `move-pane -P top-right` around it; `-run` (sourced): a corner pane's program, redrawing within a second of a change to the list without a tmux call or a fork while nothing changes, and the one watcher per tmux server that makes the corners again once the list stops being empty; `-big` (sourced): its Grown block — the whole list, the selected item, its origin and detail, the keys row or the field, scrolled — and the row menus the right button opens (one file per row, as `src/menu.rs` writes the sidebar's); `-keys` (sourced): what the grown corner's keys do, and how it grows and shrinks as its pane takes and loses the keyboard; `-item` (sourced): the selected item kept while the list changes under it, where it came from, the field and every write through `tabrail-todo` |
+| `tabrail-corner`, `tabrail-corner-run` | The todo list in every tab's top-right corner, the bash side: a borderless floating pane (`@corner`) made (as wide as it may be and one row: its program fits it), hidden (`@corner_hide`, prefix t) and shown with the active pane left alone, `ensure` deciding it all from one `list-panes` and one awk pass, asking each corner to fit again (C-r) and keeping `@corner_on` for the hooks; `run` execs `tabrail --corner` in place; `-run` (sourced): the folder of the locks and stamps and the one watcher per tmux server that makes the corners again once the list stops being empty |
+| `src/corner.rs`, `src/corner/` | A corner's own program (`tabrail --corner`): `corner.rs` its loop (the list's file once a second, the terminal's size, a key), `state.rs` the list as `tabrail-todo list` prints it and the selection, `block.rs` the Small block and `cap`, `big.rs` the Grown block (scrolled, with the detail, the field or a refusal on the keys row), `tmux.rs` the fit (resize, `move-pane -P top-right`, `@corner_at`), `keys.rs` the keys and mouse reports it reads, `act.rs` and `field.rs` what they do (every write through `tabrail-todo`), `menus.rs` the row menus (one file per row, as `src/menu.rs` writes the sidebar's), `list.rs` and `term.rs` the list and the terminal; unit tests beside each |
+| `test/tabrail-corner-restore-test` | The todo corners across a real resurrect save, kill-server and restore, with the entry the README names for them: every tab one floating corner before and after, none left tiled, no pane more than before but the saved reader's |
 | `test/tabrail-corner-test`, `test/tabrail-corner-test-fit`, `test/tabrail-corner-test-big`, `test/tabrail-corner-test-edit` | The todo corner on throwaway tmux servers with the list in a temp file and every tmux call of `tabrail-corner` and `tabrail-todo` logged: no corner while the list is empty and one per tab of both sessions within a second of the first add, the Small block, a multibyte tag measured in characters, an add and a hand edit of the file, a new tab, prefix t (hidden, an add and a restart while hidden, shown current), what it leaves alone (a tab's own panes, Duplicate with the corner active) and the calls an idle corner and a tab switch cost it (none), and the watcher letting go of its lock with its server; `-fit` (sourced): a zoomed pane, a third session resized 160 → 100 → 60 → 41 → 160 columns with the block it cuts to at 33 and 20, a corner's program in a tiled pane, a tab left with only its sidebar, slot and corner; `-big` (sourced): a real click into tab 1's corner and the keys, the field, the row menus and the detail in it, a hand-typed line's level refused, an agent adding underneath, 40 items scrolling, and the small form back after a click into the work pane, a tab switch and Esc; `-edit` (sourced): the states the matrix does not name, over a list written whole so every row is at a known index — the arrows, `e` writing the item its field was opened on and not the one an arrow moved to, `e` on a hand-typed line refused, a click selecting the row it lands on, the detail line of an item that has one, a text starting with a dash, a row menu for an item whose text carries a quote and a brace, and a corner with its field still open made small by a tab switch and by a click into the work pane |
 | `tabrail-dash`, `tabrail-dash-keep`, `tabrail-dash-grow`, `tabrail-dash-build`, `tabrail-dash-panel`, `tabrail-dash-system` | The dashboard tab: `toggle` (show the session's one, or make it under a lock: one `new-window` that also sets `@dash`, then agents and CI side by side over connections and the system panel (`-build`, sourced: the panes and their sizes, btop's 80x24), each tagged `@dash_panel` and, but the system panel, `@dash_told`), `focus` (the next panel, a grown one back first), `restart`; `-grow` (sourced): `grow` (a panel takes the page by `resize-pane`, `@dash_big` on it, the axes where the panel in its row or the other row is), `shrink` (the layout back, scaled to the window's size now) and `regrow`; `-keep` (sourced): `save` and `load`, which resurrect's hooks call (the panels' session, window and pane indices in a file, as `tabrail-groups-keep` does for groups; a restored panel is a plain shell with no option and a title its prompt overwrites), and `ensure` (a session's second dashboard closes); `-panel`: the stand-in a panel runs where the binary is older than its mode (the agents panel is `tabrail --agents`, the CI panel `tabrail --ci`, the connections panel `tabrail --conn`, the system panel `-system`), its name, ❯ while it holds the keyboard and what it was told; `-system`: btop looped a second apart while the page is shown, one dim line when there is none |
 | `tabrail-dash.tmux` | The dashboard's keys, Alt+v, Alt+e and Alt+o as root bindings, the `window-pane-changed[51]` hook that tells a panel it gained or lost the keyboard, the `session-window-changed[51]` one that swaps the system panel between btop and a wait and gives a grown page back, and `window-resized[51]` that grows it again |

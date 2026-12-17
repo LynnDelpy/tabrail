@@ -5,10 +5,10 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-16 (in progress)
 
-Dashboard page: agents, running CI and btop on one tab, keyboard-only (spec-dashboard). Merged: story 1 (the tab and its keys), story 2 (the agents panel), story 3 (the system panel).
+Dashboard page: agents, running CI and btop on one tab, keyboard-only (spec-dashboard). Merged: story 1 (the tab and its keys), story 2 (the agents panel), story 3 (the system panel), story 4 (the CI panel).
 
 - Dashboard tab: Alt+v opens it from any tab and goes back to the tab you left, Alt+e moves the keyboard through its
-  agents, CI and system panels (placeholders until the next stories fill them), no mouse needed.
+  agents, CI and system panels, no mouse needed.
 - Dashboard agents panel: every Claude tab of the session with its sidebar status, group and topic, the ones that wait
   for you first (Alt+0's order); `j`/`k` or the arrows move, Enter or a click goes to the tab.
 - **Check (agents panel):** with a few Claude tabs running, open the dashboard (Alt+v) and compare its rows with the
@@ -21,9 +21,9 @@ Dashboard page: agents, running CI and btop on one tab, keyboard-only (spec-dash
 - Dashboard CI panel: the runs running now and those finished in the last 15 minutes (repo, branch, stage, time counted each
   second, result), from the command in `@tabrail_ci` while the dashboard is shown; `stale` with its age when the command fails
   or hangs; `j`/`k` and Enter (the run's URL on the last row). The default source is `~/Dev/vmConfig/tabrail-ci/source`
-  (gh, every run of the repos in its `repos` file, through privoxy), off until `@tabrail_ci` points at it.
-- **Check (CI panel):** add `set -g @tabrail_ci "$HOME/Dev/vmConfig/tabrail-ci/source"` to tmux.conf, reload (Ctrl+Space r),
-  open the dashboard (Alt+v): runs appear within seconds; Alt+e to CI, `j`/`k` move `❯`, Enter shows a URL on the last row;
+  (gh, every run of the repos in its `repos` file, through privoxy), off until `@tabrail_ci` points at it (vmConfig's tmux.conf sets it already).
+- **Check (CI panel):** `~/Dev/vmConfig/tabrail-ci/source | head` shows your runs (it is the panel's own command), then open the
+  dashboard (Alt+v): runs appear within seconds; Alt+e to CI, `j`/`k` move `❯`, Enter shows a URL on the last row;
   with no network the rows read `stale`; `TABRAIL_CI_PROXY=` (empty) in the source's environment leaves the proxy alone.
 - **Check:** reload the config first (Ctrl+Space r: `tabrail-tmux restart` alone does not bind new keys), then press Alt+v and
   Alt+e in a tab and in the dashboard; the keys are set in `tabrail-dash.tmux`.

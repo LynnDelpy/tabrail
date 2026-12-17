@@ -7,7 +7,7 @@
 use crate::name::bare;
 
 /// ssh's options that take a value, attached (`-p2222`) or as the next word.
-const VALUED: &str = "BbcDEeFIiJLlmOoPpQRSWw";
+pub(crate) const VALUED: &str = "BbcDEeFIiJLlmOoPpQRSWw";
 
 pub fn label(title: &str, local_host: &str) -> String {
     // Claude's spinner (braille) or ✳ in front of its topic; any other first character stays ([No Name])
@@ -80,14 +80,19 @@ fn destination<'a>(mut args: impl Iterator<Item = &'a str>) -> Option<&'a str> {
 
 /// The host of `ssh://lde@app01.example.ch:2222`: no user, scheme, port or domain (`app01`); an IP
 /// address stays whole.
-fn host(dest: &str) -> String {
+pub(crate) fn host(dest: &str) -> String {
+    let d = address(dest);
+    let ip = d.contains(':') || d.chars().all(|c| c.is_ascii_digit() || c == '.');
+    if ip { d.to_string() } else { d.split('.').next().unwrap_or(d).to_string() }
+}
+
+/// The same with its domain (`host-q.example`): what a config's `Host` is compared with.
+pub(crate) fn address(dest: &str) -> &str {
     let d = dest.strip_prefix("ssh://").unwrap_or(dest);
     let d = d.rsplit_once('@').map_or(d, |(_, h)| h);
-    let d = match d.strip_prefix('[') {
+    match d.strip_prefix('[') {
         Some(v6) => v6.split(']').next().unwrap_or(v6), // [::1]:2222
         None if d.matches(':').count() > 1 => d,         // ::1
         None => d.split(':').next().unwrap_or(d),
-    };
-    let ip = d.contains(':') || d.chars().all(|c| c.is_ascii_digit() || c == '.');
-    if ip { d.to_string() } else { d.split('.').next().unwrap_or(d).to_string() }
+    }
 }

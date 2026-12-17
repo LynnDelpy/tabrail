@@ -393,3 +393,66 @@ status: open
 - source_spec: `_bmad-output/specs/spec-memory/stories/3-restart-renews-the-slots.md`
   summary: The `if -F` guard inside `tabrail-reader renew` is tested by running the same command by hand, not through `renew`, because a pane without `@reader_slot` is never in `renew`'s own listing.
   evidence: The race the guard exists for is a mark vanishing between the shell's `list-panes` and that pane's own `tmux if -F`, which no test can interpose on without a logging or blocking shim between the two. What is covered: the exact command shape skips a pane whose `@reader_slot` was just removed (the race row), and the reader -- the one pane that really does lose the mark -- is never listed and never respawned (`test/tabrail-reader-test`'s "restart keeps the reader's pid", plus the "reader is left alone" check). The story's own error-handling cell asks only that "the `if -F` body skips it", so this is a gap in how strongly the guard is pinned, not an unmet acceptance criterion. Closing it means a tmux shim first in PATH that logs the commands `renew` emits, which `~/Dev/vmConfig/tmux-claude-state-test-lib` already does for the hook and `test/tabrail-move-test` does for call counts; that shim in `test/tabrail-test-lib` would also let a test assert the guard is present in the emitted command rather than inferred.
+
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: The agents panel has no Page keys, Home or End; a list taller than the pane scrolls by `j`/`k` and the wheel only.
+  evidence: the spec's keys are `j`, `k`, arrows and Enter; with more Claude tabs than lines a row far away costs one key per row.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: A dashboard panel whose process exits (the agents panel on a hub crash, a placeholder) is not respawned; `tabrail-tmux restart` renews only those that live.
+  evidence: `tabrail-dash toggle` shows an existing dashboard as it is and `ensure` only closes a second one; story 1's triage rejected rebuilding a degraded page.
+
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: The sidebar parses `list-panes` text without checking that a tab's window id and pane id are `@N` and `%N`, and puts the id into `select-window -t` and other commands.
+  evidence: `model::tabs` splits on tabs and trusts field 0; a folder name holding a newline and tabs (`pane_current_path`) could stand in for a line whose first field is a command. The agents panel checks the id before it sends; the sidebar's `drag.rs` and menus do not. A shared check in `tabrail`'s `tabs()` breaks the unit-test fixtures that leave `@id` empty, so it is its own change.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/2-agents-panel.md`
+  summary: A tab's name is drawn with whatever control characters `name::label` returns (the branch comes from a `.git/HEAD` read as is), in the sidebar and in the tab's menus.
+  evidence: git forbids control characters in a ref name, but `name::branch` reads the file, not git. The agents panel drops control characters from what it draws (`rows::clean`); the sidebar's `row.rs` does not.
+
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/3-system-panel-btop.md`
+  summary: A session whose terminal is detached with the dashboard as its current tab keeps its btop running (about 9 MiB RSS and 1% of a core) until the next switch away; the agents panel's `Shown` counts that as hidden, the system panel's hook counts only the session's current window.
+  evidence: `session-window-changed[51]` compares `window_active` with the system pane's program; `client-detached` and `client-session-changed` fire no swap, and `session_attached` counts the control clients of the sidebars, so a format cannot tell a terminal from a hub.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/3-system-panel-btop.md`
+  summary: A terminal resize or a layout change can take the system panel below btop's 24 rows (the panels scale proportionally); btop then prints its own "Terminal size too small" until the page is grown or rebuilt.
+  evidence: `tabrail-dash build` sizes the pane once, 45% of the page or more, and counts 4 rows for the reader bar (a grown reader, `@reader_big`, takes more); story 5's grown panel is the way to a bigger one.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/3-system-panel-btop.md`
+  summary: The system panel shows no focus mark: btop swallows every key and is never told the keyboard moved, so after Alt+e nothing on the page says whether btop or another panel holds it.
+  evidence: the agents and CI panels draw `❯` from ESC [ I and ESC [ O; sending those to btop would act as keys. A pane border style on the active pane (tmux's, not ours) is the way, and Lynn's tmux.conf decides it.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: The CI panel shows why a command failed only as "the command failed" or "timed out": its stderr is dropped, so a proxy outage, a missing gh and one repo without access read alike.
+  evidence: `ci/job.rs` runs the command with stderr to null; the default source writes `tabrail-ci: o/repo: no answer` there. Showing its last line on the last row needs a bounded read and a decision about what a command may put on screen (never a token).
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: Every shown dashboard runs its own refresh of the default source: 13 gh calls every 30 s is ~1500 an hour per dashboard, and each session's dashboard counts alone against GitHub's 5000 an hour.
+  evidence: the panel and the source share nothing across sessions; a rate-limit 403 reads as any other failure. A cache file or a lock in tabrail-ci/source, or `@tabrail_ci_every` raised, would do; she has one session at a time today.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: `gh run list` returns the 20 latest runs of a repo: a run still running behind 20 newer ones is not listed, and an old running row of a repo that keeps failing stays as `running` (stale) until the repo answers.
+  evidence: `tabrail-ci/source` passes no `--limit`; the story names the command as is. Separate `--status in_progress` and `queued` calls would list every live run.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: The CI panel's wheel and mouse reporting are untested (the CI tests send no mouse event, as CAP-6 asks); a page hidden in the instant between `Shown::look` and `Shown::wait` leaves a command to its limit (at most the panel's limit plus 3 s: `timeout`'s fuse).
+  evidence: `input/tests.rs` parses the wheel; no tmux test sends one. The window is microseconds wide, and `Shown::wait` has no hook to call before it blocks.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: The agents panel waits 500 ms after its turn even when a key came in during its asks (`t.keys` pending), so `❯` after Alt+e can show up to half a second late; the CI panel's loop waits only when nothing is pending.
+  evidence: found in the CI panel (the key waited the whole 1 s tick: `❯` a second late); `agents.rs` has the same shape at `t.wait(Some(500 ms))`.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
+  summary: A page saved by resurrect while a panel had it comes back as one-cell panels with no `@dash_big` (and a grown pane that closes takes its way-back numbers with it), until the grow key is pressed twice.
+  evidence: resurrect saves `window_layout`; `tabrail-dash save` runs after that save and `load` only tags and respawns. `grow` now saves the default layout's sizes when the cells it sees are one or two wide, so Alt+o twice repairs it; `load` or a `pane-exited` hook calling `shrink` on such a layout would repair it unasked.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
+  summary: A quick second press into a panel (tmux's SecondClick1Pane and TripleClick1Pane, still the bare `send-keys -M`) is replayed into the layout the first press grew: in the agents panel it lands one row off, on the top row it is the back mark.
+  evidence: only MouseDown1Pane has the grow branch (`tabrail-mouse.tmux`); the first press is swallowed, the second, classified a double click by tmux, goes to the pane under the pointer. The same branch on the other two bindings, or a format on `@dash_big` swallowing a press within a double click's time, would do.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
+  summary: btop grown has no back mark and Esc stays btop's (the story's own Never: no change to btop's keys), so its ways back are the grow key, the focus key, a press into the one-row strip of another panel and a tab switch.
+  evidence: a mark over btop would need a pane of its own above it, one more row off btop's 24, a pane that is no panel; the agents and CI panels, which are ours, draw theirs. The matrix row "Back: Esc, the grow key, or the back mark" reads for btop as the grow key and the strip.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
+  summary: A page left grown and come back to is given back by a `run-shell -b` once the tab is shown, so its first frame (about 50 ms) is the grown layout; and the one-cell panels of a grown page still run their work (a 1x1 CI panel its command every `@tabrail_ci_every`, the agents sliver its asks).
+  evidence: the hook cannot do the resizing itself (it needs the saved sizes scaled to the page); the panels treat a page as shown whatever their size. Treating a panel of two cells or fewer as hidden (`Shown`) would stop the work.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
+  summary: The connections panel does not follow `Include` in the ssh config, and a tunnel kept by a ControlPersist master (its process is retitled `ssh: PATH [mux]`) is not matched by name, so it reads down while it is up.
+  evidence: `conn/config.rs` reads one file as text (`ssh -G` is never run); `conn/procs.rs` matches an argv[0] of `ssh`. Her tunnels run as plain `ssh -N HOST` today; an include glob needs a directory walk, a mux master a match on the `[mux]` title plus the config's `ControlPath`.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
+  summary: A page narrower than about 105 columns (a window under about 132) cannot hold btop's 80 columns and a connections panel of 24: btop gets what is left and prints its own "too small" line.
+  evidence: `tabrail-dash-build` `size` gives btop 80 columns or 55% but keeps connections 24; below a page of 10 no dashboard is made. A stacked layout for a narrow page would need a third shape for grow and shrink to restore.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
+  summary: Ages assume 100 clock ticks a second, rows list only the user's own processes (a system privoxy shows `up` with no age) and a `LocalForward` to a unix socket or a `RemoteForward`-only Host has no bound port to show.
+  evidence: `conn/procs.rs` has USER_HZ 100 (Linux's fixed value, no libc crate for `sysconf`) and filters `/proc/PID` by the owner of `/proc/self`; `conn/config.rs` keeps `DynamicForward` and `LocalForward` with a port.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
+  summary: Enter's details that outgrow half the connections panel (a long chain and several forwards in the narrow panel) are cut, with no mark; the grown panel has room for all.
+  evidence: `conn/detail.rs` `tail` wraps at ` · ` into at most half the room and `fit` cuts a part wider than the pane; a `…` on the last row, or scrolling the block, would show that something is left.

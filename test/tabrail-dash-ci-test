@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Tests for the dashboard's CI panel (`tabrail --ci`, src/ci.rs, started by tabrail-dash) on throwaway tmux servers
+# (tabrail-test-lib) with prefix None, every key a real one sent to the outer server (no mouse event) and a fake CI
+# command (tabrail-dash-ci-fake, @tabrail_ci_every 4 so that a refresh takes seconds, not 30): no option (one line, no
+# command), three running runs and a failed one with the times counting each second, a run finishing within a refresh,
+# a hanging command and a failing one (the rows stay, `stale` and an age, the agents panel updating meanwhile, the
+# command killed at its limit, a good answer clearing it), a hidden page running nothing and killing what runs, the
+# default 30 s; then tabrail-dash-ci-test-keys (j, k, the arrows, Enter, ❯ only with the keyboard). One line per
+# check, exits 1 if one failed. No test contacts a CI, gh or GitHub.
+L=dc; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
+ci=$T/ci; mkdir "$ci"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { local f='#{pane_id}'; t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F "${2:-$f}"; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+scr() { t capture-pane -p -t "$(pn ci)" | sed 's/ *$//'; }                  # the CI panel's screen
+rows() { scr | grep -c '[⟳◌✓✗⊘]'; }                                          # its run rows
+row() { scr | sed -n "$1p"; }
+mark() { scr | grep -n '^❯' | cut -d: -f1; }                                 # the line ❯ is on
+secs() { local n; n=$(row "$1" | sed -E 's/.*[ m]0*([0-9]+)s$/\1/'); echo "${n:-x}"; }   # the seconds a row's time ends in, no leading 0
+fakes() {   # the pids of the fake command's processes under the test server (sh, the script, its sleep)
+  ps -eo pid=,ppid=,args= | awk -v r="$spid" '{ pid[NR] = $1; pp[$1] = $2; $1 = $2 = ""; sub(/^ +/, ""); args[NR] = $0 }
+    END { for (i = 1; i <= NR; i++) if (args[i] ~ /tabrail-dash-ci-fake/ || args[i] == "sleep 600")
+            for (q = pid[i]; q > 1; q = pp[q]) if (q == r) { print pid[i]; break } }' | xargs
+}
+until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
+runs() {   # the four runs: three running (3m12s, 1m, 5s) and one failed; $1 is the third's state
+  printf '%s\n' '1|repo-a|PR #412|plan|192|running|https://ci.example/r1' '2|repo-b|main||60|running|https://ci.example/r2' \
+    "3|repo-c|PR #88|audit|5|${1:-running}|https://ci.example/r3" '4|repo-d|main||120|failed|https://ci.example/r4' > "$ci/runs"
+}
+serve; t select-window -t main:3; settle
+KS=3 key M-v; settle 2
+check "no @tabrail_ci: the panel is the binary's mode, one line saying so, no command ever started" \
+  '[[ $(t display -p -t "$(pn ci)" "#{pane_current_command}") == tabrail && $(scr | grep -c "no CI source: set @tabrail_ci") == 1 && ! -e $ci/log ]]'
+cp=$(pn ci '#{pane_pid}')
+check "the panel is no sidebar: no @sidebar, no child of its own, one control client, one sidebar in the dashboard" \
+  '[[ -z $(t show -pqv -t "$(pn ci)" @sidebar) && -z $(pgrep -P "$cp") && $(t list-clients -F "#{client_control_mode}" | grep -c 1) == 1 &&
+     $(side "$(dw)" | wc -l) == 1 ]]'
+key M-e; b=$(scr); key j k Down Up Enter
+check "no rows: j, k, the arrows and Enter do nothing ($(mark) is no mark)" '[[ $(scr) == "$b" && -z $(mark) ]]'
+key M-e; key M-e; key M-v
+t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4; runs; : > "$ci/log"
+key M-v; until_ '[[ $(rows) == 4 ]]' 4
+check "shown with the option set: 4 rows within a refresh, the running ones first (the longest), the failed one last, its result a word" \
+  '[[ $(rows) == 4 && $(row 1) == *repo-a*"PR #412"*plan*3m* && $(row 2) == *repo-b*main*1m* && $(row 3) == *repo-c*audit* && $(row 4) == *repo-d*failed ]]'
+a=$(secs 3); sleep 2.2; b=$(secs 3)
+check "the times count each second, not each refresh (a row's $a s, 2 s later $b s)" '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ ]] && (( (b - a + 60) % 60 >= 2 && (b - a + 60) % 60 <= 4 ))'
+source "$D/tabrail-dash-ci-test-keys"
+runs passed; t0=$(date +%s%N); until_ '[[ $(row 4) == *repo-c*passed ]]' 7; ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+check "a run turned passed shows its result within one refresh (${ms} ms), after the failed one: $(row 3 | tr -s ' ')" \
+  '(( ms < 6500 )) && [[ $(row 3) == *repo-d*failed && $(row 4) == *repo-c*passed && $(rows) == 4 ]]'
+touch "$ci/hang"; until_ '[[ -n $(fakes) ]]' 5; sl=$(fakes); a=$(secs 1)
+until_ '[[ $(scr | grep -cE "stale [0-9]+[sm]") == 1 ]]' 12; sleep 1.2; b=$(secs 1)
+check "a command that hangs: the rows stay (4), the last row reads stale with an age ($(scr | grep -oE 'stale [0-9]+[sm]')), the times still count" \
+  '[[ $(rows) == 4 && $(scr | grep -nE "stale [0-9]+[sm]" | cut -d: -f1) == $(pn ci "#{pane_height}") ]] && (( (b - a + 60) % 60 >= 1 ))'
+check "and it was killed at its limit, with its sleep: no process of it left" '[[ -n $sl ]] && gone "$sl"'
+t new-window -d -n wA -c "$T/work" 'exec -a claude sleep 1d'
+for o in "@claude waiting" "@claude_at $EPOCHSECONDS" "@claude_since $((EPOCHSECONDS - 300))" "@claude_took 2m" "@claude_waits $((EPOCHSECONDS - 60))"; do
+  t set -w -t main:=wA ${o%% *} "${o#* }"
+done
+check "the agents panel still updates while the command hangs: the new Claude tab has its row within 2 s" \
+  'until_ "[[ \$(t capture-pane -p -t \"\$(pn agents)\" | grep -c wA) == 1 ]]" 2'
+rm "$ci/hang"
+check "the command answering again clears the mark within a refresh" 'until_ "[[ \$(scr | grep -c stale) == 0 ]]" 9 && [[ $(rows) == 4 ]]'
+: > "$ci/fail"
+check "a command that fails: the rows stay, stale again with an age" \
+  'until_ "[[ \$(scr | grep -cE \"stale [0-9]+[sm]\") == 1 ]]" 9 && [[ $(rows) == 4 ]]'
+echo partial > "$ci/fail"; echo '5|repo-e|main||30|running|https://ci.example/r5' >> "$ci/runs"
+check "a command that fails after printing: its runs show (5 rows), the others stay, still stale" \
+  'until_ "[[ \$(rows) == 5 ]]" 9 && [[ $(scr | grep -c stale) == 1 && $(row 3) == *repo-e* ]]'
+rm "$ci/fail"; runs passed
+check "answering well again: the run it no longer lists is gone, nothing stale" 'until_ "[[ \$(rows) == 4 && \$(scr | grep -c stale) == 0 ]]" 9'
+touch "$ci/hang"; until_ '[[ -n $(fakes) ]]' 6; sl=$(fakes); key M-v
+check "the page hidden: the command that was running is killed within 2 s, with its sleep" '[[ -n $sl ]] && until_ "[[ -z \$(fakes) ]]" 2 && gone "$sl"'
+n=$(wc -l < "$ci/log"); settle 6
+check "hidden for longer than a refresh: no command started ($n starts before, $(wc -l < "$ci/log") after), none running" '[[ $(wc -l < "$ci/log") == "$n" && -z $(fakes) ]]'
+rm "$ci/hang"; key M-v
+check "shown again: a command at once (within 2 s) and the rows back" 'until_ "[[ \$(wc -l < \"\$ci/log\") == \$((n + 1)) && \$(rows) == 4 ]]" 2'
+ci2=$T/ci2; mkdir "$ci2"; echo '7|repo-x|main||30|running|https://ci.example/x7' > "$ci2/runs"; : > "$ci2/fail"
+t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci2"
+check "another @tabrail_ci that fails: the old command's rows are gone (not kept as stale ones), why on the last row" \
+  'until_ "[[ \$(rows) == 0 && \$(scr | grep -c \"the command failed\") == 1 && \$(scr | grep -c repo-) == 0 ]]" 7'
+rm "$ci2/fail"
+check "and answering: only its rows, the mark gone" 'until_ "[[ \$(rows) == 1 && \$(scr | grep -c repo-x) == 1 && \$(scr | grep -c \"failed\|stale\") == 0 ]]" 7'
+t set -gu @tabrail_ci; n=$(wc -l < "$ci2/log")
+check "@tabrail_ci unset while shown: the one line saying so, no rows, no command run any more" \
+  'until_ "[[ \$(rows) == 0 && \$(scr | grep -c \"no CI source\") == 1 ]]" 7 && settle 6 && [[ $(wc -l < "$ci2/log") == "$n" ]]'
+t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 0; key M-v; key M-v; n=$(wc -l < "$ci/log"); settle 12
+check "@tabrail_ci_every 0 is no interval: one start in 12 s ($(( $(wc -l < "$ci/log") - n ))), not one a second" '(( $(wc -l < "$ci/log") - n <= 1 ))'
+t set -gu @tabrail_ci_every; key M-v; key M-v; settle 1.5; n=$(wc -l < "$ci/log"); a=$(tail -1 "$ci/log" | cut -d' ' -f1); settle 32
+b=$(tail -1 "$ci/log" | cut -d' ' -f1)
+check "no @tabrail_ci_every: every 30 s ($n starts, the next ${b}-${a} = $((b - a)) s after) while shown" \
+  '[[ $(wc -l < "$ci/log") == $((n + 1)) ]] && (( b - a >= 29 && b - a <= 32 ))'
+exit $((fails > 0))

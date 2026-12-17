@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# A fake CI source for tabrail-dash-ci-test (@tabrail_ci is `tabrail-dash-ci-fake DIR`). It logs its start (epoch seconds,
+# pid) to DIR/log, then prints the runs of DIR/runs in the panel's format, tab-separated: the lines there are
+# `id|name|ref|stage|SECONDS AGO|state|url`, the start printed is that long before the file was written (so that
+# a run's time grows between two refreshes, as a real one's). The file DIR/hang makes it
+# sleep ten minutes instead, DIR/fail makes it exit 1 (printing nothing, or the runs if the file says `partial`).
+dir=$1
+base=$(stat -c %Y "$dir/runs" 2>/dev/null || echo "$EPOCHSECONDS")
+echo "$EPOCHSECONDS $$" >> "$dir/log"
+[[ -e $dir/hang ]] && exec sleep 600
+if [[ ! -e $dir/fail || $(< "$dir/fail") == partial ]]; then
+  while IFS='|' read -r id name ref stage ago state url; do
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$name" "$ref" "$stage" "$((base - ago))" "$state" "$url"
+  done < "$dir/runs"
+fi
+[[ ! -e $dir/fail ]]

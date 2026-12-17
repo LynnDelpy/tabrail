@@ -1,0 +1,40 @@
+# shellcheck shell=bash
+# The system panel's edges, sourced by tabrail-dash-system-test (its servers, helpers and $T): the scrollback a program
+# left cleared by the swap, ten quick presses leaking or doubling no btop, a second session's dashboard and the first
+# one's btop apart, a restore's load with the page shown, the panel's size in a short, a tall and a too short window.
+key M-v; key M-v   # hidden, then shown: the stand-in again (the real one's checks are over)
+key M-v; t respawn-pane -k -t "$(pn system)" 'seq 1 300; exec sleep infinity'; settle; h1=$(pn system '#{history_size}')
+key M-v
+check "the swap clears what the pane's old program left in its history ($h1 lines before, $(pn system '#{history_size}') after)" \
+  '[[ $h1 -gt 0 && $(pn system "#{history_size}") == 0 ]] && until_ "[[ \$(btops | wc -w) == 1 ]]" 2'
+for i in {1..10}; do KS=0.3 key M-v; done; settle 1.5; shown=$(t display -p -t "$(dw)" '#{window_active}')
+check "ten quick presses of Alt+v: as many btops as there are pages shown ($shown), none leaked or doubled" '[[ $(btops | wc -w) == "$shown" ]]'
+(( shown )) || key M-v
+t new-session -d -s two -x 160 -y 46 -c "$T/work"; settle 2; "$R/tabrail-dash" toggle "$(t display -p -t two: '#{session_id}')"; settle 3
+check "a second session's dashboard shown: its btop and the first session's, two" '[[ $(btops | wc -w) == 2 ]]'
+t new-window -t two: -c "$T/work"; settle 2
+check "its own tab shown again: its btop is gone, the first session's page and btop stay" '[[ $(btops | wc -w) == 1 && $(at) == agents ]]'
+t kill-session -t two; settle
+key M-v; settle 1; t select-window -t main:3; settle 1
+"$R/tabrail-dash" save   # the panels' places in a file, as a restore reads them
+for p in $(t list-panes -t "$(dw)" -f '#{@dash_panel}' -F '#{pane_id}'); do t set -pu -t "$p" @dash_panel; done
+t select-window -t "$(dw)"; settle 1; t set -g @tabrail_restore $$; "$R/tabrail-dash" load; t set -gu @tabrail_restore
+check "load with the page shown (a restore ending on it): the system panel is btop's program at once, tagged again" \
+  '[[ $(pn system "#{pane_start_command}") == *tabrail-dash-system* && $(pn system "#{@dash_panel}") == system ]]'
+w=$(t display -p -t "$(dw)" '#{window_id}'); "$R/tabrail-tmux" close "$w"; settle 2
+mk() {   # session $1 of $2 rows (and $3 columns, 160) with a dashboard of its own
+  t new-session -d -s "$1" -x "${3:-160}" -y "$2" -c "$T/work"; settle 2; "$R/tabrail-dash" toggle "$(t display -p -t "$1:" '#{session_id}')"; settle 3
+}
+mk tall 80; mk short 30; mk tiny 9; mk narrow 46 136; mk wide 46 200; mk thin 46 70
+dh() { t list-panes -t "$1:" -f "#{==:#{@dash_panel},$2}" -F '#{pane_height}'; }
+check "an 80-row window: the system panel $(dh tall system) rows, about 45% of the page" '[[ $(dh tall system) -ge 30 && $(dh tall system) -le 38 ]]'
+check "a 30-row window: four panels, the system panel $(dh short system) rows (not past the page less 9), agents $(dh short agents)" \
+  '[[ $(t list-panes -t short: -f "#{@dash_panel}" | wc -l) == 4 && $(dh short system) -le 21 && $(dh short agents) -ge 5 ]]'
+check "a 9-row window: no room, no dashboard left" '[[ -z $(t list-windows -t tiny -f "#{@dash}") ]]'
+dc() { t list-panes -t "$1:" -f "#{==:#{@dash_panel},$2}" -F '#{pane_width}'; }
+check "a 136-column window (btop's 80 and connections' 24 just fit): system $(dc narrow system) columns, connections $(dc narrow conn)" \
+  '[[ $(dc narrow system) -ge 80 && $(dc narrow system) -le 82 && $(dc narrow conn) -ge 24 ]]'
+check "a 200-column window: system $(dc wide system), the share of 55% of the page, connections $(dc wide conn)" \
+  '[[ $(dc wide system) -ge 90 && $(dc wide system) -le 98 && $(dc wide conn) -ge 60 ]]'
+check "a 70-column window, too narrow for btop's 80: still four panels, the system panel $(dc thin system) and connections $(dc thin conn) columns (btop says so itself)" \
+  '[[ $(t list-panes -t thin: -f "#{@dash_panel}" | wc -l) == 4 && $(dc thin conn) -ge 20 ]]'

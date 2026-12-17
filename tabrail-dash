@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# The dashboard tab (spec-dashboard): one per session, a window with the sidebar and the reader bar's slot
+# as any tab and four panels, agents and CI side by side over connections and system (dashboard-layout.md), the
+# agents panel running `tabrail --agents` (src/agents.rs), the CI panel `tabrail --ci` (src/ci.rs), the connections panel
+# `tabrail --conn` (src/conn.rs), the system panel tabrail-dash-system (btop) while the page is shown and a plain sleep while it is not. From the
+# keys and the hook of tabrail-dash.tmux, from tabrail-tmux and by hand:
+#   toggle SESSION   the open key where no dashboard is shown: show the session's, making it first
+#   focus WINDOW     the focus key: the keyboard to the next panel, agents, CI, connections, system, agents
+#   grow PANE        the grow key, a click into a panel: it takes the whole page, or gives it back if it has it
+#   shrink WINDOW    the page back in layout (Esc and the back mark of a grown panel, the return to its tab)
+#   regrow WINDOW    a window resized while a panel is grown: it has the whole page again
+#   ensure           a session's second dashboard closed
+#   restart          every panel's program again, after an update of these scripts
+#   save, load       what a restore keeps of the dashboards (tabrail-resurrect.tmux's hooks call them)
+# The window option @dash marks the tab and the pane options @dash_panel (agents, ci, conn, system), @dash_told (the panel is
+# told when it gains or loses the keyboard, tabrail-dash.tmux) and @dash_big (it has the whole page, tabrail-dash-grow)
+# its panels, which carry none of the sidebar's, reader's or corner's flags: they are the tab's own panes, so reap keeps
+# the tab while one lives and Alt+0 never counts them. Never found by the window's name, which any tab in a folder called
+# dashboard has too: a file of session, window and pane indices is what a restore goes by (tabrail-dash-keep).
+D=$(dirname "$(readlink -f "$0")")
+PANELS=(agents ci conn system)
+LOCK=${XDG_RUNTIME_DIR:-/tmp}/tabrail-$UID.dash.lock   # one toggle or ensure at a time, or two presses make two
+# dashboards; opened for appending, never truncated, as a link planted in /tmp must not cost a file its content
+prog() {   # the program of panel $1: the agents, CI and connections panels are modes of the binary (one built before its
+  # source came, pulled and not built yet, would run there as a second sidebar: the placeholder then), the system
+  # panel a plain wait that `wake` swaps for btop while its page is shown
+  if [[ $1 == agents && $D/target/release/tabrail -nt $D/src/agents.rs ]]; then echo "$D/target/release/tabrail --agents"
+  elif [[ $1 == ci && $D/target/release/tabrail -nt $D/src/ci.rs ]]; then echo "$D/target/release/tabrail --ci"
+  elif [[ $1 == conn && $D/target/release/tabrail -nt $D/src/conn.rs ]]; then echo "$D/target/release/tabrail --conn"
+  elif [[ $1 == system ]]; then echo "exec sleep infinity"
+  else echo "$D/tabrail-dash-panel $1"; fi
+}
+wake() {   # the system panel, pane $1, runs btop if its page is shown, looked at and swapped in one tmux step: no
+  tmux if -F -t "$1" '#{window_active}' "respawn-pane -k -t $1 '$D/tabrail-dash-system'"   # switch lands between
+}
+declare -A TOLD=([agents]=1 [ci]=1 [conn]=1)   # the panels sent ESC [ I and ESC [ O (@dash_told); btop acts on every key: not told
+tag() {   # pane $1 is the panel $2: the system panel keeps no scrollback (spec-memory, as a slot)
+  tmux set -p -t "$1" @dash_panel "$2"
+  if [[ -n ${TOLD[$2]} ]]; then tmux set -p -t "$1" @dash_told 1; else tmux set -pu -t "$1" @dash_told; fi
+  [[ $2 != system ]] || tmux set -p -t "$1" scroll-on-clear off \; clear-history -t "$1"
+}
+lock() { exec 7>> "$LOCK"; flock -w 5 7 || { tmux display-message "dashboard: busy"; exit 0; }; }
+source "$D/tabrail-dash-keep"   # save, load, ensure
+source "$D/tabrail-dash-grow"   # grow, shrink, regrow
+source "$D/tabrail-dash-build"  # build
+
+toggle() {
+  local w p out
+  exec 7>> "$LOCK"; flock -w 5 7 || { tmux display-message "dashboard: busy"; return; }
+  w=$(tmux list-windows -t "$1" -f '#{@dash}' -F '#{window_id}' | head -n 1)
+  if [[ -n $w ]]; then   # opened again: the keyboard in the agents panel, as the first time
+    tmux select-window -t "$w"
+    p=$(tmux list-panes -t "$w" -f '#{==:#{@dash_panel},agents}' -F '#{pane_id}' | head -n 1)
+    [[ -z $p ]] || tmux select-pane -t "$p"
+    return
+  fi
+  # @dash in the same command list as the window: the hooks it fires (tabrail-tmux ensure, the corner's) see it
+  out=$(tmux new-window -t "$1:" -n dashboard -c / -P -F '#{window_id} #{pane_id}' "$(prog agents)" \; \
+    set -w @dash 1 \; set -w @group Default 2>&1)
+  read -r w p <<< "$out"
+  [[ $w == @* ]] || { tmux display-message "dashboard: $out"; return; }   # nothing was made
+  tag "$p" agents
+  build "$w" "$p" || { "$D/tabrail-tmux" close "$w"; tmux display-message "dashboard: no room for its panels"; }
+}
+
+focus() {
+  local n id act cur='' i=-1 k next c=${#PANELS[@]}; local -A pane   # i: where the keyboard is, none of the panels: before the first
+  shrink "$1"   # a grown panel goes back, the next one has the keyboard
+  while read -r n id act; do pane[$n]=$id; [[ $act == 1 ]] && cur=$n; done \
+    < <(tmux list-panes -t "$1" -f '#{@dash_panel}' -F '#{@dash_panel} #{pane_id} #{pane_active}')
+  for ((k = 0; k < c; k++)); do [[ ${PANELS[k]} == "$cur" ]] && i=$k; done
+  for ((k = 1; k <= c; k++)); do   # the next panel that is still there
+    next=${PANELS[(i + k) % c]}
+    [[ -z ${pane[$next]} ]] || { tmux select-pane -t "${pane[$next]}"; return; }
+  done
+}
+
+restart() {
+  local p n
+  while read -r p n; do
+    tmux respawn-pane -k -t "$p" "$(prog "$n")"; tag "$p" "$n"; [[ $n != system ]] || wake "$p"
+  done < <(tmux list-panes -a -f '#{@dash_panel}' -F '#{pane_id} #{@dash_panel}')
+}
+
+case $1 in
+  toggle) "$@" ;;
+  focus | grow | shrink | regrow) lock; "$@" ;;   # a shrink from a hook or a panel meets a key's grow
+  ensure | restart | save | load) "$1" ;;
+  *) echo "usage: tabrail-dash toggle SESSION | focus WINDOW | grow PANE | shrink WINDOW | regrow WINDOW | ensure | restart | save | load" >&2; exit 2 ;;
+esac
+exit 0   # a failure would show in the pane (run-shell shows a script's output)

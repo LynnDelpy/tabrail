@@ -1,0 +1,47 @@
+# shellcheck shell=bash
+# The agents panel's keyboard and the rest of it, sourced by tabrail-dash-agents-test (its servers, helpers and
+# stand-in tabs wk wA wB wC dn): j, k, the arrows and Enter with no mouse event, ❯ only while the keyboard is in
+# the panel, the selection kept on its tab while the rows reorder, a hidden page drawing and ticking nothing, the
+# panel being no sidebar and no second control client, a right click doing nothing, a panel of three lines scrolling
+# with ❯ in view and a click on its second line, the line of a session with no claude.
+l=$(mark); key M-v; key M-v
+check "the keyboard in the panel again after leaving and opening: ❯ on the row it was ($l)" '[[ $(cur) == dashboard && $(mark) == "$l" ]]'
+key k k k k k; key j; key j; key Down; l=$(mark)
+check "j, j and the arrow: ❯ on the fourth row ($l)" '[[ $l == 4 ]]'
+key k; key Up; l=$(mark)
+check "k and the arrow up: back on the second ($l)" '[[ $l == 2 ]]'
+key j j j j j j j; l=$(mark); key k k k k k k k k k; f=$(mark)
+check "seven more j stop at the last row ($l), nine k at the first ($f)" '[[ $l == 5 && $f == 1 ]]'
+key j j; key Enter
+check "Enter shows the selected row's tab ($(cur)), nothing else sent" '[[ $(cur) == wB ]]'
+key M-v; key j; before=$(mark); state dn waiting 500; ms=$(until_names "dn wk wA wB wC"); l=$(mark)
+check "the rows reorder (${ms} ms): ❯ stays on the tab it was on, now on line $l, not line $before" \
+  '[[ $before == 4 && $l == 5 && $(rows | grep "^❯") == *wC ]]'
+key M-e
+check "Alt+e takes the keyboard to CI: no ❯ in the agents panel, and j there moves nothing" '[[ -z $(mark) ]]'
+key j; key M-e; key M-e; key M-e
+check "Alt+e three times more (connections, system, agents): the keyboard back, ❯ on the row it left (line $(mark))" '[[ $(mark) == 5 ]]'
+t kill-window -t main:=wC \; send-keys -t "$(pn agents)" Enter; settle 1.5
+check "Enter on a row whose tab was killed that instant: tmux's error answered, the panel alive; the dashboard stays, or the neighbour row's tab ($(cur)) shows if the redraw came first" \
+  '[[ $(t display -p -t "$(pn agents)" "#{pane_current_command}") == tabrail && ( $(cur) == dashboard || $(cur) == wB ) ]]'
+[[ $(cur) == dashboard ]] || key M-v
+key k; l=$(mark)
+check "and the panel still answers keys: k moves ❯ from the last row of the four left ($l)" '[[ $l == 3 && $(names) == "dn wk wA wB" ]]'
+at; was=$(mark); o send-keys -t o -l $'\e[<2;'"$((x + 8));$((y + 2))M"; o send-keys -t o -l $'\e[<2;'"$((x + 8));$((y + 2))m"; settle
+check "a right click on a row is no click: the dashboard stays shown, ❯ where it was ($was)" '[[ $(cur) == dashboard && $(mark) == "$was" ]]'
+ap=$(pn agents '#{pane_pid}')
+check "the panel is no sidebar: no @sidebar, no child of its own, not the sidebar's name, one control client" \
+  '[[ -n $ap && -z $(t show -pqv -t "$(pn agents)" @sidebar) && -z $(pgrep -P "$ap") && $(ps -o comm= -p "$ap") == tabrail &&
+     $(t list-clients -F "#{client_control_mode}" | grep -c 1) == 1 && $(side "$(dw)" | wc -l) == 1 ]]'
+sw() { cat /proc/"$ap"/task/*/status | awk '/ctxt_switches/ { s += $2 } END { print s + 0 }'; }
+key M-v; before=$(scr); a=$(sw); state wk idle ''; settle 3; b=$(sw)
+check "hidden: nothing drawn for a state change, not one tick in 3 s ($((b - a)) switches)" '[[ $(scr) == "$before" && $a == $b ]]'
+key M-v; ms=$(until_names "dn wA wB wk")
+check "shown again: the rows are the current ones (${ms} ms)" '(( ms < 1000 ))'
+t resize-pane -t "$(pn agents)" -y 3; settle 1.5; key k k k k k k; key j j j
+check "a panel of three lines and four rows: j scrolls it, ❯ stays in view ($(names), line $(mark))" '[[ $(names) == "wA wB wk" && $(mark) == 3 ]]'
+at; click $((x + 8)) $((y + 2))
+check "a click on the second line of the scrolled panel shows that row's tab, not the second row's ($(cur))" '[[ $(cur) == wB ]]'
+key M-v
+for n in wA wB dn wk; do t kill-window -t "main:=$n"; done; settle 2
+check "no claude left: the one dim line saying so" '[[ $(rows | sed "s/^ //") == "no claude runs in this session" ]]'

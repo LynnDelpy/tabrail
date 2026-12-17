@@ -1,0 +1,27 @@
+# shellcheck shell=bash
+# The dashboard's panels made (tabrail-dash toggle), sourced by tabrail-dash (prog, tag, wake): the window $1's one pane $2 is the agents
+# panel, CI beside it, connections under it and btop beside that. btop wants 80x24 (the "too small" screen otherwise): the system
+# panel has 45% of the rows or what keeps 24 once the reader's 4 rows come out of the page later, but leaves the top row 8 (never
+# less than 45%), and 80 columns or 55% of the width, but leaves connections 24, the same once the sidebar takes its columns (tmux
+# scales the panes beside it by the ratio). A page too narrow for both gives btop what is left, and it says "too small" itself;
+# no room at all: the caller closes the window. The sizes `dflt` (tabrail-dash-grow) falls back to, for a page that is settled,
+# are the same rule.
+size() {   # PH PW SIDEBAR: the system panel's rows and columns now, SIDEBAR (anything) if the window has one already, else
+  local rows cap cols f=$2 e=0   # the sidebar is yet to come and takes its width and one border from the page
+  if [[ -z $3 ]]; then e=$(tmux show -gv @sidebar_width 2>/dev/null); [[ $e =~ ^[0-9]+$ ]] || e=26; e=$((e + 1)); fi
+  f=$(($2 - e)); (( f >= 10 )) || return 1
+  rows=$(($1 * 45 / 100)); cap=$(($1 - 9)); (( cap >= rows )) || cap=$rows
+  (( rows >= 24 * $1 / ($1 - 4) + 1 )) || rows=$((24 * $1 / ($1 - 4) + 1)); (( rows <= cap )) || rows=$cap
+  cols=$((f * 55 / 100)); (( cols >= 80 )) || cols=80; (( cols <= f - 25 )) || cols=$((f - 25)); (( cols >= 1 )) || cols=$((f / 2))
+  (( e == 0 )) || cols=$((cols * $2 / f + 1))
+  echo "$rows $cols"
+}
+build() {
+  local ci conn sys h w sb rows cols   # sb: the window's sidebar, if any (read with the size: one look, so no sidebar arrives between)
+  read -r h w sb < <(tmux display -p -t "$2" '#{pane_height} #{pane_width} #{P:#{?@sidebar,s,}}'); (( h >= 10 )) || return 1
+  read -r rows cols < <(size "$h" "$w" "$sb"); [[ -n $cols ]] || return 1
+  conn=$(tmux split-window -vd -t "$2" -l "$rows" -c / -P -F '#{pane_id}' "$(prog conn)") &&
+    sys=$(tmux split-window -hd -t "$conn" -l "$cols" -c / -P -F '#{pane_id}' "$(prog system)") &&
+    ci=$(tmux split-window -hd -t "$2" -l 55% -c / -P -F '#{pane_id}' "$(prog ci)") || return
+  tag "$2" agents; tag "$ci" ci; tag "$conn" conn; tag "$sys" system; wake "$sys"
+}

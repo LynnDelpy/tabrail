@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Tests for the dashboard's connections panel (`tabrail --conn`, src/conn.rs, started by tabrail-dash) on throwaway tmux
+# servers (tabrail-test-lib) with prefix None and every key a real one sent to the outer server (a mouse report only where a
+# press is the thing under test). The machine is a stand-in: processes that rewrite their own command line to `ssh -o
+# BatchMode=yes tun-a` and hold loopback listeners (tabrail-conn-fake, no ssh is run and nothing connects), a fake ssh
+# config ($TABRAIL_SSH_CONFIG), a fake interface dir ($TABRAIL_NET_DIR) and @tabrail_egress on test ports; names are
+# synthetic, and the rows of the real machine's own ssh processes may sit among them, so no check counts rows. Here: the
+# panel's mode, the egress pair first, up, degraded and down tunnels with their order, a `-W` helper without a row, a
+# session (its tab, none), VPNs, what never reaches the screen (`-i`, a token), j, k, Enter's details and tab, no work done
+# while the page is hidden; then tabrail-dash-conn-test-more. One line per check, exits 1 if one failed.
+L=dn; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
+kids=(); trap 'kill "${kids[@]}" 2>/dev/null; cleanup' EXIT
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { local f='#{pane_id}'; t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F "${2:-$f}"; }
+at() { t display -p -t "$(dw)" '#{@dash_panel}'; }                              # the panel with the keyboard
+cur() { t display -p -t main: '#{window_index}'; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+scr() { t capture-pane -p -t "$(pn conn)" | sed 's/ *$//'; }                     # the connections panel's screen
+row() { scr | grep -m1 -- "$1"; }
+until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
+to() { local i; for i in 1 2 3 4; do [[ $(at) == "$1" ]] || key M-e; done; }     # the keyboard to panel $1
+fake() { "$D/tabrail-conn-fake" "$@" & kid=$!; kids+=($kid); }                  # TITLE [PORT...]: one stand-in, its pid in $kid
+free() { perl -MIO::Socket::INET -e 'print IO::Socket::INET->new(Listen => 1, LocalAddr => "127.0.0.1", LocalPort => 0)->sockport'; }
+used=; for n in pj pp pa pb1 pb2 pc; do until p=$(free); [[ $used != *" $p "* ]]; do :; done; used+=" $p "; eval "$n=$p"; done   # six ports, each its own
+printf '%s\n' 'Host tun-a' "  DynamicForward $pa" 'Host tun-b' "  LocalForward $pb1 db-1:3389" "  LocalForward $pb2 db-1:5432" '  ProxyJump hop-1' \
+  'Host tun-c' "  DynamicForward $pc" 'Host hop-1' '  HostName 10.9.0.1' 'Host jump' "  DynamicForward $pj" > "$T/ssh-config"
+mkdir -p "$T/net"/{wg-a,wg-b,tun9,eth0}; echo 0x80d1 > "$T/net/wg-a/flags"; echo 0x1002 > "$T/net/wg-b/flags"; echo 0x1091 > "$T/net/tun9/flags"; echo 0x1003 > "$T/net/eth0/flags"
+export TABRAIL_SSH_CONFIG=$T/ssh-config TABRAIL_NET_DIR=$T/net
+serve; t select-window -t main:3; settle
+t set -g @tabrail_egress "jump:$pj proxy-a:$pp"
+fake "ssh -N jump" "$pj"; fake "proxy-a" "$pp"; kp=$kid; fake "ssh -o BatchMode=yes tun-a" "$pa"; ka=$kid; fake "ssh -N tun-b" "$pb1"   # tun-b holds one of its two ports
+fake "ssh -W 10.9.0.1:22 hop-1"; fake "ssh -i /tmp/key-x -o SetEnv=TOKEN=s3cr3t-tok-1 host-y"                       # a helper; a session under no pane
+t new-window -d -n sess "'$D/tabrail-conn-fake' 'ssh -i /tmp/key-x -o SetEnv=TOKEN=s3cr3t-tok-1 host-x'"; s=$(t list-windows -f '#{==:#{window_name},sess}' -F '#{window_index}')
+t new-window -d -n sess2 "bash -c '\"$D/tabrail-conn-fake\" \"ssh host-z\"; true'"; s2=$(t list-windows -f '#{==:#{window_name},sess2}' -F '#{window_index}')   # its ssh a child of the pane's shell
+KS=3 key M-v; until_ '[[ $(row "tun-c") == *down* ]]' 9
+check "the panel is the binary's mode, no sidebar, no child of its own, one control client, one sidebar in the dashboard" \
+  '[[ $(t display -p -t "$(pn conn)" "#{pane_current_command}") == tabrail && -z $(t show -pqv -t "$(pn conn)" @sidebar) &&
+     -z $(pgrep -P "$(pn conn "#{pane_pid}")") && $(t list-clients -F "#{client_control_mode}" | grep -c 1) == 1 && $(side "$(dw)" | wc -l) == 1 ]]'
+check "the egress pair is the first two rows, both up, the SOCKS tunnel with its process's age: ▲ jump :$pj up 0s, ▲ proxy-a :$pp up" \
+  '[[ $(scr | sed -n 1p) =~ ^"  ▲  jump  "*":$pj  up "[0-9]+[sm]$ && $(scr | sed -n 2p) =~ ^"  ▲  proxy-a  "*":$pp  up"* ]]'
+check "tun-a up with its age, tun-b degraded (one port held), tun-c down, none of them the pair" \
+  '[[ $(row " tun-a ") =~ ▲.*":$pa  up "[0-9]+s$ && $(row " tun-b ") =~ ◐.*degraded && $(row " tun-c ") =~ ▼.*":$pc  down"$ ]]'
+check "the order: the pair, then up and degraded by name (the sessions, tun-a, tun-b, wg-a), then the down ones (tun-c, tun9, wg-b)" \
+  '[[ $(scr | sed -n -E "s/^..[▲◐▼]  (jump|proxy-a|ssh host-[xyz]|tun-[abc]|tun9|wg-[ab]) .*/\1/p" | xargs) == "jump proxy-a ssh host-x ssh host-y ssh host-z tun-a tun-b wg-a tun-c tun9 wg-b" ]]'
+check "a -W helper has no row: hop-1 is nowhere on the page" '[[ $(scr | grep -c "hop-1") == 0 ]]'
+check "VPNs: wg-a up, wg-b down, tun9 (up, no carrier) down, eth0 none" '[[ $(row wg-a) == *"▲"*"vpn up" && $(row wg-b) == *"▼"*down && $(row tun9) == *"▼"*down && -z $(row eth0) ]]'
+sc() { local p; for p in $(t list-panes -t "$(dw)" -F '#{pane_id}'); do t capture-pane -p -t "$p"; done; o capture-pane -p -t o; }
+check "no command line reaches the screen: no -i, no key path, no token, no option, on any pane of the page or the whole screen" \
+  '[[ $(sc | grep -c -e "/tmp/key-x" -e "s3cr3t" -e "BatchMode" -e " -i " -e "SetEnv") == 0 ]]'
+to conn; key j j
+check "the keyboard in the connections panel: ❯ on the third row after j j (the panel was told, it holds it)" '[[ $(at) == conn && $(scr | grep -n "^❯" | cut -d: -f1) == 3 ]]'
+key k
+check "k moves it up" '[[ $(scr | grep -n "^❯" | cut -d: -f1) == 2 ]]'
+source "$D/tabrail-dash-conn-test-keys"
+source "$D/tabrail-dash-conn-test-more"
+exit $((fails > 0))

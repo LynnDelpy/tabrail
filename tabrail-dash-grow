@@ -1,0 +1,63 @@
+# shellcheck shell=bash
+# A panel takes the whole page (spec-dashboard CAP-5), sourced by tabrail-dash. By resizing, never by zoom, which hides the
+# sidebar: the grown pane gets every row and column of the page and the others keep the one tmux leaves them, so no pane
+# outside the dashboard tab changes, the sidebar and the reader bar included. The grown pane's option @dash_big holds what
+# the way back needs, "PWxPH CW SH SW": the page's size then (the window less the sidebar, the sidebar's rows), the CI pane's
+# width, the bottom row's height and the system pane's width. The page is two rows of two, agents and CI over connections and
+# system, any of them closed. What gives it back: the grow key and a press into another panel (grow), Esc or the
+# back mark (shrink, from the panel), the focus key (tabrail-dash focus), a switch to the tab (shrink, from the hook of
+# tabrail-dash.tmux). A resized window grows it again (regrow, the hook).
+look() {   # window $1's panes by panel name (side: the sidebar): pane P, size W x H, @dash_big B; the page's size PW x PH
+  local n id w h ww big; declare -gA P=() W=() H=() B=()   # (the read that finds the end empties its variables: not WW)
+  while read -r n id w h ww big; do P[$n]=$id; W[$n]=$w; H[$n]=$h; B[$n]=$big; WW=$ww; done \
+    < <(tmux list-panes -t "$1" -f '#{||:#{@dash_panel},#{@sidebar}}' -F '#{?@sidebar,side,#{@dash_panel}} #{pane_id} #{pane_width} #{pane_height} #{window_width} #{@dash_big}')
+  PW=$((WW - ${W[side]:-0} - 1)); PH=${H[side]:-0}
+}
+
+dflt() {   # the sizes of a layout never grown (tabrail-dash build's): the CI pane 55% of the page's width, the bottom row 45% of
+  local sh=$((PH * 45 / 100)) m=$((PH - 9 < 24 ? PH - 9 : 24)) sw=$((PW * 55 / 100))   # its rows, 24 for btop where the others
+  (( sw >= 80 )) || sw=80; (( sw <= PW - 25 )) || sw=$((PW - 25)); (( sw >= 1 )) || sw=$((PW / 2))   # keep 8; the system pane 55%, 80 for btop where
+  echo $((PW * 55 / 100)) $((sh > m ? sh : m)) $sw   # connections keeps 24
+}
+
+fill() {   # pane $1 of panel $2 gets the whole page, on the axes another panel shares: -x or -y with no neighbour goes up to the
+  local x=-x y=-y mate other   # sidebar's split or the reader bar's (the mate in its row, a panel in the other row)
+  case $2 in
+    agents) mate=ci other=${P[conn]}${P[system]} ;;
+    ci) mate=agents other=${P[conn]}${P[system]} ;;
+    conn) mate=system other=${P[agents]}${P[ci]} ;;
+    *) mate=conn other=${P[agents]}${P[ci]} ;;
+  esac
+  [[ -n ${P[$mate]} ]] || x=; [[ -n $other ]] || y=
+  [[ -z $x$y ]] || tmux resize-pane -t "$1" ${x:+-x 999} ${y:+-y 999}
+}
+
+shrink() {   # window $1: the layout as it was, scaled to the page's size now; 1 when no panel had the page
+  local n w0 h0 cw sh sw dc ds dw none=1 low; look "$1"; read -r dc ds dw < <(dflt)
+  low=${P[conn]:-${P[system]}}   # a pane of the bottom row
+  for n in "${!P[@]}"; do
+    [[ -n ${B[$n]} ]] || continue
+    none=0; cw=0 sh=0 sw=0; read -r w0 h0 cw sh sw <<< "${B[$n]/x/ }"
+    if (( w0 > 0 && h0 > 0 )); then cw=$((cw * PW / w0)); sh=$((sh * PH / h0)); sw=$((sw * PW / w0)); fi
+    (( cw > 2 )) || cw=$dc; (( sh > 2 )) || sh=$ds; (( sw > 2 )) || sw=$dw   # a size left from a layout saved grown (a restore): the default
+    [[ -z $low || -z ${P[agents]}${P[ci]} ]] || tmux resize-pane -t "$low" -y "$sh"
+    [[ -z ${P[ci]} || -z ${P[agents]} ]] || tmux resize-pane -t "${P[ci]}" -x "$cw"
+    [[ -z ${P[system]} || -z ${P[conn]} ]] || tmux resize-pane -t "${P[system]}" -x "$sw"
+    tmux set -pu -t "${P[$n]}" @dash_big
+  done
+  return $none
+}
+
+regrow() {   # window $1 was resized: the grown panel has the whole page again
+  local n; look "$1"
+  for n in "${!P[@]}"; do [[ -z ${B[$n]} ]] || fill "${P[$n]}" "$n"; done
+}
+
+grow() {   # pane $1: its panel takes the page; while a panel has it, any panel's key or press gives it back instead
+  local w n cw sh sw; IFS='|' read -r w n < <(tmux display -p -t "$1" '#{window_id}|#{@dash_panel}')
+  shrink "$w" && return
+  [[ -n $n ]] || return   # the sidebar, the reader bar: no panel
+  cw=${W[ci]:-0}; sh=${H[system]:-${H[conn]:-0}}; sw=${W[system]:-0}   # (under 3: a layout saved grown, no way back: shrink's default)
+  tmux set -p -t "$1" @dash_big "${PW}x$PH $cw $sh $sw"
+  fill "$1" "$n"
+}

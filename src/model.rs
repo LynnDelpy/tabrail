@@ -3,13 +3,20 @@
 use crate::{name, program};
 use std::collections::BTreeMap;
 
-pub const FIELDS: [&str; 25] = [
+pub const FIELDS: [&str; 26] = [
     "window_id", "window_index", "window_name", "window_active", "@group", "@sidebar",
     "pane_active", "@claude", "@claude_since", "@claude_took", "@finished",
     "pane_command_running", "pane_command_start_time", "pane_command_end_time",
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
-    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at",
+    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits",
 ];   // new names go at the end: the indexes above are read by number (status.rs, name.rs)
+
+/// The command that lists the tabs' own panes of `session` with FIELDS, the sidebar's and the agents panel's: those
+/// panes only, as tmux reads /proc (current command and path) for these alone.
+pub fn list(session: &str) -> String {
+    format!("list-panes -s -t {session} -f '#{{!:#{{@sidebar}}#{{@reader}}#{{@reader_slot}}#{{@corner}}}}' -F '{}'",
+            FIELDS.map(|f| format!("#{{{f}}}")).join("\t"))
+}
 
 pub struct Tab {
     pub id: String,

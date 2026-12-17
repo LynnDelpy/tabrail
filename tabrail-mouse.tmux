@@ -3,7 +3,7 @@
 # drags tabs and groups with it). Right button up over a sidebar, or over a grown todo corner
 # (@corner_big): tmux opens the menu that pane keeps for that row (a menu takes clicks only when
 # opened from a mouse binding like that one). A press into a todo corner (@corner, tabrail-corner)
-# gives it the keyboard, as a press into any pane but a sidebar does, which grows it.
+# gives it the keyboard, as a press into any pane but a sidebar does, which grows it; so does one into a dashboard panel.
 %hidden MENUS="$XDG_RUNTIME_DIR/tabrail"
 bind -n MouseUp3Pane if -F -t = "#{||:#{@sidebar},#{@corner_big}}" "source-file -q -F '$MENUS/#{pid}-#{pane_id}-#{mouse_y}.conf'" "send-keys -M -t ="
 
@@ -30,7 +30,16 @@ bind -n MouseUp3Pane if -F -t = "#{||:#{@sidebar},#{@corner_big}}" "source-file 
 %hidden OFF="if -F '#{@sidebar_drag}' 'set -gu @sidebar_drag ; set-buffer -b sidebar-refresh x'"
 set -g @tabrail_out "$OUT" ; set -g @tabrail_no "$OFF"   # for configs that rebind these keys
 source-file -F "#{@tabrail_dir}/tabrail-mouse-mod.tmux"  # the same keys with shift, meta or ctrl held
-bind -n MouseDown1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; select-pane -t = ; send-keys -M -t ="
+# A press into a dashboard panel gives it the keyboard and the whole page (tabrail-dash grow), and goes no further: the panel
+# is another size by the time it could act on it; while another panel has the page it gives it back instead. Not a press into
+# a grown one, nor into the agents or connections panel while it holds the keyboard: those go on to the program (the back
+# mark, a row's tab or details).
+%hidden ROWS="#{||:#{==:#{@dash_panel},agents},#{==:#{@dash_panel},conn}}"
+%hidden GROW="#{&&:#{@dash_panel},#{&&:#{!:#{@dash_big}},#{!:#{&&:#{pane_active},$ROWS}}}}"
+bind -n MouseDown1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" {
+  run -C "#{@tabrail_no}"
+  if -F -t = "$GROW" { select-pane -t = ; run-shell -t = "#{@tabrail_dir}/tabrail-dash grow '#{pane_id}'" } { select-pane -t = ; send-keys -M -t = }
+}
 bind -n SecondClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; send-keys -M -t ="
 # the third press: tmux's own TripleClick1Pane copies the line, which a sidebar has no use for. A todo
 # corner needs no branch of its own: it asks for mouse reporting, so mouse_any_flag sends it the press

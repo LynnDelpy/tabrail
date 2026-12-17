@@ -2,7 +2,7 @@
 //! what tmux pushes (tab switched, added, renamed, closed, resized, and %paste-buffer-changed from
 //! `tabrail-tmux refresh`), so nothing is spawned while the sidebar runs. One tmux control connection
 //! serves all the sidebars of a session (hub.rs, reached by link.rs).
-use crate::input::Click;
+use crate::input::{keys::Key, Click};
 use crate::link::Link;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
@@ -13,6 +13,7 @@ pub const LOST: &str = "%tabrail-lost";
 
 pub enum Event {
     Click(Click),
+    Key(Key), // only the dashboard's panels read any (input/keys.rs)
     Note(String), // a notification line (`%session-window-changed $1 @4`)
     Reply(Vec<String>),
     Lost(u64), // the hub was lost and dialled again: this connection's number
@@ -24,6 +25,7 @@ pub struct Tmux {
     pub rx: Receiver<Event>,
     pub tx: Sender<Event>,
     pub clicks: Vec<Click>,
+    pub keys: Vec<Key>,
     pub notes: Vec<String>,
 }
 
@@ -34,7 +36,7 @@ impl Tmux {
         let (tx, rx) = channel();
         let (reader, events) = (link.clone(), tx.clone());
         thread::spawn(move || reader.read(events));
-        Some(Tmux { link, rx, tx, clicks: vec![], notes: vec![] })
+        Some(Tmux { link, rx, tx, clicks: vec![], keys: vec![], notes: vec![] })
     }
 
     /// Whether this sidebar's tab is shown: a hidden one is sent only what it follows (route.rs).
@@ -77,6 +79,7 @@ impl Tmux {
     fn keep(&mut self, event: Event) {
         match event {
             Event::Click(c) => self.clicks.push(c),
+            Event::Key(k) => self.keys.push(k),
             Event::Note(line) => self.notes.push(line),
             Event::Lost(_) => self.notes.push(LOST.into()), // what it missed meanwhile: shown.rs asks again
             Event::Reply(_) => {}

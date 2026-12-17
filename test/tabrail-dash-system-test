@@ -26,11 +26,12 @@ t select-window -t main:3; settle; KS=2 key M-v
 check "Alt+v: one btop of the server in the system pane (a child of the pane's program), at once" \
   'until_ "[[ \$(btops | wc -w) == 1 ]]" 2 && [[ $(ps -o comm= --ppid "$(pn system "#{pane_pid}")") == btop ]]'
 b1=$(btops); sh=$(pn system '#{pane_height}')
-check "the system pane has $sh rows, 24 at least (btop's least, more than 45% of this 46-row window), the others $(pn ci '#{pane_height}') at least 8" \
-  '[[ $sh -ge 24 && $sh -le 28 && $(pn agents "#{pane_height}") -ge 8 && $(pn ci "#{pane_height}") -ge 8 ]]'
+check "the system pane has $sh rows and $(pn system '#{pane_width}') columns, 24 and 80 at least (btop's least; more than 45% of this 46-row window), the others $(pn ci '#{pane_height}') rows at least 8, connections beside it" \
+  '[[ $sh -ge 24 && $sh -le 28 && $(pn system "#{pane_width}") -ge 80 && $(pn agents "#{pane_height}") -ge 8 && $(pn ci "#{pane_height}") -ge 8 &&
+     $(pn conn "#{pane_height}") == $sh ]]'
 check "told nothing: no @dash_told, no scrollback kept (scroll-on-clear off, no history lines)" \
   '[[ -z $(t show -pqv -t "$(pn system)" @dash_told) && $(t show -pv -t "$(pn system)" scroll-on-clear) == off && $(pn system "#{history_size}") == 0 ]]'
-key M-e; key M-e; o send-keys -t o x; settle 0.5; key M-e
+key M-e; key M-e; key M-e; o send-keys -t o x; settle 0.5; key M-e
 check "the focus key leaves btop (the keyboard in agents): the same btop runs on, it read the x and never the key, never told" \
   '[[ $(at) == agents && -n $b1 && $(btops) == "$b1" && $(grep -c "^78$" "$XDG_STATE_HOME/btop-keys") == 1 && $(grep -cE "^(1b|5b)$" "$XDG_STATE_HOME/btop-keys") == 0 ]]'
 key M-v
@@ -46,7 +47,7 @@ check "nine switches between other tabs: the system pane's process is the one it
 key M-v
 check "the dashboard shown again: btop again, a new process, in the same pane" \
   'until_ "[[ \$(btops | wc -w) == 1 ]]" 2 && [[ $(btops) != "$b1" && $(at) == agents ]]'
-b2=$(btops); sp=$(pn system '#{pane_pid}'); key M-e; key M-e; o send-keys -t o q; t0=$(date +%s%N)
+b2=$(btops); sp=$(pn system '#{pane_pid}'); key M-e; key M-e; key M-e; o send-keys -t o q; t0=$(date +%s%N)
 until_ '[[ -n $(btops) && $(btops) != $b2 ]]' 2; took=$(ms "$t0")
 check "q in btop: btop runs again within 2 s ($took ms), a new one, the pane the same" \
   '(( took < 2000 )) && [[ $(btops | wc -w) == 1 && $(pn system "#{pane_pid}") == "$sp" ]]'

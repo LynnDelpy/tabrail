@@ -6,7 +6,7 @@
 //! arrows move the selection, Enter shows its URL on the last row (screen.rs). Hidden, nothing runs. Grown (grown.rs) it
 //! has the whole page and scrolls every run. Like the agents panel it reaches tmux through the session's hub, and it is
 //! no sidebar.
-mod age;
+pub(crate) mod age;
 mod job;
 mod parse;
 mod runs;

@@ -444,3 +444,15 @@ status: open
 - source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
   summary: A page left grown and come back to is given back by a `run-shell -b` once the tab is shown, so its first frame (about 50 ms) is the grown layout; and the one-cell panels of a grown page still run their work (a 1x1 CI panel its command every `@tabrail_ci_every`, the agents sliver its asks).
   evidence: the hook cannot do the resizing itself (it needs the saved sizes scaled to the page); the panels treat a page as shown whatever their size. Treating a panel of two cells or fewer as hidden (`Shown`) would stop the work.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
+  summary: The connections panel does not follow `Include` in the ssh config, and a tunnel kept by a ControlPersist master (its process is retitled `ssh: PATH [mux]`) is not matched by name, so it reads down while it is up.
+  evidence: `conn/config.rs` reads one file as text (`ssh -G` is never run); `conn/procs.rs` matches an argv[0] of `ssh`. Her tunnels run as plain `ssh -N HOST` today; an include glob needs a directory walk, a mux master a match on the `[mux]` title plus the config's `ControlPath`.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
+  summary: A page narrower than about 105 columns (a window under about 132) cannot hold btop's 80 columns and a connections panel of 24: btop gets what is left and prints its own "too small" line.
+  evidence: `tabrail-dash-build` `size` gives btop 80 columns or 55% but keeps connections 24; below a page of 10 no dashboard is made. A stacked layout for a narrow page would need a third shape for grow and shrink to restore.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
+  summary: Ages assume 100 clock ticks a second, rows list only the user's own processes (a system privoxy shows `up` with no age) and a `LocalForward` to a unix socket or a `RemoteForward`-only Host has no bound port to show.
+  evidence: `conn/procs.rs` has USER_HZ 100 (Linux's fixed value, no libc crate for `sysconf`) and filters `/proc/PID` by the owner of `/proc/self`; `conn/config.rs` keeps `DynamicForward` and `LocalForward` with a port.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
+  summary: Enter's details that outgrow half the connections panel (a long chain and several forwards in the narrow panel) are cut, with no mark; the grown panel has room for all.
+  evidence: `conn/detail.rs` `tail` wraps at ` · ` into at most half the room and `fit` cuts a part wider than the pane; a `…` on the last row, or scrolling the block, would show that something is left.

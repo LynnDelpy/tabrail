@@ -19,10 +19,10 @@ check "the second run passing moves it to the last row: ❯ went with it (line $
 runs; until_ '[[ $(mark) == 2 ]]' 7
 check "and running again, back to the second row, ❯ with it ($(mark))" '[[ $(mark) == 2 && $(row 2) == *repo-b*1m* ]]'
 key M-e; key j
-check "Alt+e to the system panel: no ❯ in the CI panel, and j there moves nothing" '[[ -z $(mark) ]]'
-key M-e; KS=0.6 key M-e
-check "Alt+e twice more: the keyboard back in CI, ❯ on the row it left ($(mark))" '[[ $(mark) == 2 ]]'
-key M-e; key M-e
+check "Alt+e to the connections panel: no ❯ in the CI panel, and j there moves nothing" '[[ -z $(mark) ]]'
+key M-e; key M-e; KS=0.6 key M-e
+check "Alt+e three times more (system, agents, CI): the keyboard back in CI, ❯ on the row it left ($(mark))" '[[ $(mark) == 2 ]]'
+key M-e; key M-e; key M-e
 for i in $(seq 1 20); do echo "$((100 + i))|repo-s$i|main||$((i * 10))|running|https://ci.example/s$i"; done > "$ci/runs"
 until_ '[[ $(scr | grep -c repo-s) -ge 5 ]]' 7; key M-e; key j j j j j j j j j j j j j j j j j j j j j j j j j; h=$(pn ci '#{pane_height}')
 check "20 runs in a panel of $h lines: j past the end leaves ❯ on the last body line ($(mark)), the rows above it counted ($(scr | grep -o '+[0-9]* more'))" \

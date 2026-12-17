@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for a dashboard panel taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
+# Tests for a dashboard panel (agents and CI over connections and system) taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
 # Alt+o and the hooks of tabrail-dash.tmux, the press into a panel in tabrail-mouse.tmux) on throwaway tmux servers
 # (tabrail-test-lib) with prefix None, every key a real one sent to the outer server, a mouse report only where a click is
 # the thing (a press into a panel, the back mark), and 40 fake CI runs (tabrail-dash-ci-fake): the small panel's `+N more`;
@@ -21,12 +21,13 @@ key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
 scr() { t capture-pane -p -t "$(pn "${1:-ci}")" | sed 's/ *$//'; }
 rows() { scr | grep -c '[⟳◌✓✗⊘]'; }
 mark() { scr | grep -n '^❯' | cut -d: -f1; }
-lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g'; }   # the page's layout to the cell, minus which pane was used last
+lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g; s/,"I":"%[0-9]+"//g'; }   # the page's layout to the cell, minus which pane was used last and the pane ids (the reader bar's is renewed by a second session)
 others() { local w; for w in $(t list-windows -a -F '#{window_id}'); do [[ $w == "$(dw)" ]] || echo "$w $(sizes "$w")"; done; }
 ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }
 big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }   # the panel that has the page
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
 to() { local i; for i in 1 2 3; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+pw() { echo $(( $(t display -p -t "$(dw)" '#{window_width}') - $(side "$(dw)" '#{pane_width}') - 1 )); }   # the page's width
 xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
 for i in $(seq 1 40); do echo "$i|repo-$i|main||$((i * 10))|running|https://ci.example/r$i"; done > "$ci/runs"
 serve; t select-window -t main:3; settle
@@ -37,8 +38,8 @@ check "40 runs, the keyboard in CI ($(at)): the small panel of $h lines shows $(
   '[[ $(at) == ci && $(rows) == $((h - 1)) && $(scr | grep -o "+[0-9]* more") == "+$((40 - h + 1)) more" ]]'
 key M-o; g=$(pn ci '#{pane_height}')
 check "Alt+o: CI has the page ($(pn ci '#{pane_width}')x$g), the others a cell, @dash_big on it alone ($(big)), the keyboard still in it" \
-  '[[ $(big) == ci && $(at) == ci && $g == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pn system "#{pane_width}") - 2 )) &&
-     $(pn agents "#{pane_width}") == 1 && $(pn system "#{pane_height}") == 1 ]]'
+  '[[ $(big) == ci && $(at) == ci && $g == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 2 )) &&
+     $(pn agents "#{pane_width}") == 1 && $(pn system "#{pane_height}") == 1 && $(pn conn "#{pane_height}") == 1 ]]'
 check "the sidebar, the reader bar and the other tabs: the same sizes, @sidebar_width untouched, no zoom, no second control client" \
   '[[ $(side "$(dw)" "#{pane_width}x#{pane_height}") == "$S0" && $(rd "#{pane_width}x#{pane_height}") == "$B0" && $(others) == "$O0" &&
      $(t show -gqv @sidebar_width) == "$W0" && $(t display -p -t "$(dw)" "#{window_zoomed_flag}") == 0 && $(ctl) == "$n0" ]]'
@@ -71,5 +72,7 @@ check "Alt+o gives it back: the layout as it was" '[[ $(lay) == "$L0" && -z $(bi
 t new-window -d -n wcat -c "$T/work" 'stty raw -echo -isig; exec cat -v'; t select-window -t main:=wcat; settle; key M-o
 check "Alt+o in a work tab goes on to its pane (^[o), the dashboard not grown" '[[ $(t capture-pane -p -t main:=wcat | grep -c "\^\[o") == 1 && -z $(big) ]]'
 t select-window -t main:3; settle
+source "$D/tabrail-dash-grow-test-conn"
+source "$D/tabrail-dash-grow-test-edge"
 source "$D/tabrail-dash-grow-test-more"
 exit $((fails > 0))

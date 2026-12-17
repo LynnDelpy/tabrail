@@ -116,8 +116,9 @@ A stand-in ssh needs `/proc/<pid>/cmdline` to read `ssh -o BatchMode=yes tun-a`:
   characters; on a wide (grown) panel it is the one last row the spec names. (4) An egress row's age comes from a process named as the row (an ssh whose destination is it, or
   one called so, privoxy) that holds its port; a listener of another user shows `up` with no age. (5) `Include` is not followed (README says so).
 - **Public repo:** every name in code, tests, docs and this text is synthetic (`tun-a`, `hop-1`, `10.9.0.1`, `jump`, `privoxy` as the option's default). `tabrail-test-lib` points
-  `TABRAIL_SSH_CONFIG` and `TABRAIL_NET_DIR` at nothing for every test, so none reads her config or interfaces; the real processes of the machine can still appear as session rows on a
-  test's screen, so no check counts rows.
+  `TABRAIL_SSH_CONFIG` and `TABRAIL_NET_DIR` at nothing for every test, so none reads her config or interfaces, and `TABRAIL_CONN_MARK` (a word the stand-ins add after their destination) limits the
+  panel to processes that carry it, so the machine's own ssh sessions are no rows of a test. (The first version let them show and said no check counts rows;
+  four checks did, and failed with her 36 sessions running: fixed in `lde/dash-6-test-isolation`.)
 - **Tests:** `tabrail-dash-conn-test` (+ `-keys`, `-more`, `tabrail-conn-fake`: one perl process per stand-in that rewrites its own command line and holds the listeners): 38 checks;
   `tabrail-dash-grow-test` (+ `-conn`, `-edge`, `-more`: 52 checks) for four cells (resize-while-grown scales all three sizes to the cell, for CI and for connections; connections alone in its row; the default sizes; a dashboard
   with no connections pane); the existing dashboard tests for four panels (btop at 80 columns at 132, 160 and 200). Unit tests: `conn/config`, `procs`, `net`, `rows`, `screen`, `select`, `scan`.

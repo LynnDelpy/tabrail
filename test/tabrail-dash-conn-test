@@ -4,7 +4,7 @@
 # press is the thing under test). The machine is a stand-in: processes that rewrite their own command line to `ssh -o
 # BatchMode=yes tun-a` and hold loopback listeners (tabrail-conn-fake, no ssh is run and nothing connects), a fake ssh
 # config ($TABRAIL_SSH_CONFIG), a fake interface dir ($TABRAIL_NET_DIR) and @tabrail_egress on test ports; names are
-# synthetic, and the rows of the real machine's own ssh processes may sit among them, so no check counts rows. Here: the
+# synthetic, the machine's own ssh processes are no rows (TABRAIL_CONN_MARK, tabrail-test-lib). Here: the
 # panel's mode, the egress pair first, up, degraded and down tunnels with their order, a `-W` helper without a row, a
 # session (its tab, none), VPNs, what never reaches the screen (`-i`, a token), j, k, Enter's details and tab, no work done
 # while the page is hidden; then tabrail-dash-conn-test-more. One line per check, exits 1 if one failed.

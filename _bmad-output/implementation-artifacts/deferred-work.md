@@ -417,3 +417,18 @@ status: open
 - source_spec: `_bmad-output/specs/spec-dashboard/stories/3-system-panel-btop.md`
   summary: The system panel shows no focus mark: btop swallows every key and is never told the keyboard moved, so after Alt+e nothing on the page says whether btop or another panel holds it.
   evidence: the agents and CI panels draw `❯` from ESC [ I and ESC [ O; sending those to btop would act as keys. A pane border style on the active pane (tmux's, not ours) is the way, and Lynn's tmux.conf decides it.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: The CI panel shows why a command failed only as "the command failed" or "timed out": its stderr is dropped, so a proxy outage, a missing gh and one repo without access read alike.
+  evidence: `ci/job.rs` runs the command with stderr to null; the default source writes `tabrail-ci: o/repo: no answer` there. Showing its last line on the last row needs a bounded read and a decision about what a command may put on screen (never a token).
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: Every shown dashboard runs its own refresh of the default source: 13 gh calls every 30 s is ~1500 an hour per dashboard, and each session's dashboard counts alone against GitHub's 5000 an hour.
+  evidence: the panel and the source share nothing across sessions; a rate-limit 403 reads as any other failure. A cache file or a lock in tabrail-ci/source, or `@tabrail_ci_every` raised, would do; she has one session at a time today.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: `gh run list` returns the 20 latest runs of a repo: a run still running behind 20 newer ones is not listed, and an old running row of a repo that keeps failing stays as `running` (stale) until the repo answers.
+  evidence: `tabrail-ci/source` passes no `--limit`; the story names the command as is. Separate `--status in_progress` and `queued` calls would list every live run.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: The CI panel's wheel and mouse reporting are untested (the CI tests send no mouse event, as CAP-6 asks); a page hidden in the instant between `Shown::look` and `Shown::wait` leaves a command to its limit (at most the panel's limit plus 3 s: `timeout`'s fuse).
+  evidence: `input/tests.rs` parses the wheel; no tmux test sends one. The window is microseconds wide, and `Shown::wait` has no hook to call before it blocks.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
+  summary: The agents panel waits 500 ms after its turn even when a key came in during its asks (`t.keys` pending), so `❯` after Alt+e can show up to half a second late; the CI panel's loop waits only when nothing is pending.
+  evidence: found in the CI panel (the key waited the whole 1 s tick: `❯` a second late); `agents.rs` has the same shape at `t.wait(Some(500 ms))`.

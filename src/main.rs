@@ -5,6 +5,7 @@
 //! and every second for the timers and the clock; hidden, it draws nothing and asks tmux only what
 //! shown.rs needs. Each turn of its loop: turn.rs.
 mod agents;
+mod ci;
 mod control;
 mod drag;
 mod draw;
@@ -42,6 +43,9 @@ fn main() {
     }
     if args.get(1).is_some_and(|flag| flag == "--agents") {
         return agents::run(); // the dashboard's agents panel: a mode of its own (agents.rs)
+    }
+    if args.get(1).is_some_and(|flag| flag == "--ci") {
+        return ci::run(); // and its CI panel (ci.rs)
     }
     let pane = env::var("TMUX_PANE").expect("runs inside a tmux pane");
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))

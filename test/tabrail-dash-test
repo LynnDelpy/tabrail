@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the dashboard tab (tabrail-dash, tabrail-dash-panel, tabrail-dash.tmux; tabrail-corner's skip) on
+# Tests for the dashboard tab (tabrail-dash, tabrail-dash-panel as the CI panel's stand-in, tabrail-dash.tmux; tabrail-corner's skip) on
 # throwaway tmux servers (tabrail-test-lib) with prefix None, as hers is, and every key a real one sent to the
 # outer server (`o send-keys`, no mouse event). Here: the resurrect hooks of an earlier version replaced and a
 # hand-set one kept, Alt+v from tab 3 and again, from tab 1, ten presses and four at once, the layout, the keyboard
@@ -39,7 +39,8 @@ check "agents and CI side by side over the system panel, the sidebar and the rea
      $(t display -p -t "$(pn agents)" "#{pane_left}") -lt $(t display -p -t "$(pn ci)" "#{pane_left}") &&
      $(t display -p -t "$(pn system)" "#{pane_width}") == $(( $(t display -p -t "$(pn agents)" "#{pane_width}") + $(t display -p -t "$(pn ci)" "#{pane_width}") + 1 )) &&
      -n $(side "$d") && $(t list-panes -t "$d" -f "#{||:#{@reader},#{@reader_slot}}" | wc -l) == 1 ]]'
-check "the keyboard is in the agents panel (tabrail --agents, whose ❯ is its own test's); CI, without it, was told nothing" \
+t respawn-pane -k -t "$(pn ci)" "$R/tabrail-dash-panel ci"; settle 1   # the CI panel's stand-in: it shows what it was told (its own test: tabrail-dash-ci-test)
+check "the keyboard is in the agents panel (tabrail --agents, whose ❯ is its own test's); the CI stand-in, without it, was told nothing" \
   '[[ $(at) == agents && $(told ci) == nothing && $(scr ci | head -1) == "  ci" ]]'
 check "the sidebar of the dashboard lists it and the work tab of that name: two rows called dashboard" \
   '[[ $(t capture-pane -p -t "$(side "$d")" | grep -c " dashboard") == 2 ]]'

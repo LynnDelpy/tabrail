@@ -18,6 +18,13 @@ Dashboard page: agents, running CI and btop on one tab, keyboard-only (spec-dash
 - **Check (system panel):** on your real terminal open the dashboard: btop should fill its panel (it gets 45% of the
   page, at least 24 rows; on a terminal under about 37 rows or 106 columns it prints "Terminal size too small"), Alt+e
   leaves it (btop shows no `❯`), `q` brings it back, and `pgrep -a btop` shows none of tmux's in another tab.
+- Dashboard CI panel: the runs running now and those finished in the last 15 minutes (repo, branch, stage, time counted each
+  second, result), from the command in `@tabrail_ci` while the dashboard is shown; `stale` with its age when the command fails
+  or hangs; `j`/`k` and Enter (the run's URL on the last row). The default source is `~/Dev/vmConfig/tabrail-ci/source`
+  (gh, every run of the repos in its `repos` file, through privoxy), off until `@tabrail_ci` points at it.
+- **Check (CI panel):** add `set -g @tabrail_ci "$HOME/Dev/vmConfig/tabrail-ci/source"` to tmux.conf, reload (Ctrl+Space r),
+  open the dashboard (Alt+v): runs appear within seconds; Alt+e to CI, `j`/`k` move `❯`, Enter shows a URL on the last row;
+  with no network the rows read `stale`; `TABRAIL_CI_PROXY=` (empty) in the source's environment leaves the proxy alone.
 - **Check:** reload the config first (Ctrl+Space r: `tabrail-tmux restart` alone does not bind new keys), then press Alt+v and
   Alt+e in a tab and in the dashboard; the keys are set in `tabrail-dash.tmux`.
 - **Go-live:** `git -C ~/Dev/tabrail pull --ff-only && cargo build --release --offline`, then Ctrl+Space `r` (it sources

@@ -39,20 +39,22 @@ since Lynn's prefix is `None`; README lists the keys that ship.
 | Where | Key | Does |
 |-------|-----|------|
 | any tab | open key (Alt+v) | opens the dashboard with the keyboard in the agents panel; in the dashboard, goes back to the tab left |
-| dashboard, any panel (btop too) | focus key (Alt+e, guarded by `#{@dash}`) | next panel: agents, CI, system, agents |
-| agents, CI | `j` `k` or `↓` `↑` | moves the `❯` row |
+| dashboard, any panel (btop too) | focus key (Alt+e, guarded by `#{@dash}`) | next panel: agents, CI, connections, system, agents |
+| agents, CI, connections | `j` `k` or `↓` `↑` | moves the `❯` row |
 | agents | `Enter` | shows that row's tab |
 | CI | `Enter` | shows the run's URL on the panel's last row |
+| connections | `Enter` | shows the row's details on the panel's last row(s), and a session's tab |
 | any panel (btop too) | grow key (Alt+o) | the panel fills the page; again gives it back |
-| agents, CI, grown | `Esc`, or a click on the top row | gives the page back (btop keeps Esc; its ways back are Alt+o, Alt+e, a press into another panel's strip, a tab switch) |
+| agents, CI, connections, grown | `Esc`, or a click on the top row | gives the page back (btop keeps Esc; its ways back are Alt+o, Alt+e, a press into another panel's strip, a tab switch) |
 
 Only tmux can move the keyboard out of btop (it swallows every key), so the focus and grow keys are tmux
 bindings. A panel is told it holds the keyboard by a hook and `send-keys`, as a corner is.
 
 ## Connections panel (CAP-7, added by story 6)
 
-Stories 1 to 5 build the three panels above; story 6 adds the fourth and extends the focus order to agents,
-CI, connections, system. Names below are synthetic; the panel shows the real ones read at runtime.
+Story 6 adds the fourth panel and extends the focus order to agents, CI, connections, system. btop gets 80
+columns or 55% of the page, connections keeps 24; a page under about 105 columns (a window of about 132) gives btop
+what is left and it prints its own "too small" line. Names below are synthetic; the panel shows the real ones read at runtime.
 
 ```
 ┌ agents ──────────────┐┌ CI ────────────────────┐
@@ -73,5 +75,5 @@ CI, connections, system. Names below are synthetic; the panel shows the real one
   tunnel or jump host of the ssh config, VPN interface, interactive session (its tab when a tmux pane is an
   ancestor). Marks and columns are the build's choice.
 - **Details (Enter):** hop chain from `ProxyJump`, each forward with its port bound or not, pid, age, and the
-  tab; on the panel's last row. For a session Enter goes to its tab, as in the agents panel.
+  tab; on the panel's last row, or the rows above it when the panel is too narrow for one (wrapped at the dots). For a session Enter goes to its tab, as in the agents panel.
 - **Order:** the egress pair, then up and degraded by name, then down, dimmed; the count line in the title.

@@ -5,7 +5,7 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-16 (in progress)
 
-Dashboard page: agents, running CI and btop on one tab, keyboard-only (spec-dashboard). Merged: story 1 (the tab and its keys), story 2 (the agents panel), story 3 (the system panel), story 4 (the CI panel), story 5 (a panel takes the whole page).
+Dashboard page: agents, running CI, connections and btop on one tab, keyboard-only (spec-dashboard). Merged: story 1 (the tab and its keys), story 2 (the agents panel), story 3 (the system panel), story 4 (the CI panel), story 5 (a panel takes the whole page), story 6 (the connections panel).
 
 - Dashboard tab: Alt+v opens it from any tab and goes back to the tab you left, Alt+e moves the keyboard through its
   agents, CI, connections and system panels, no mouse needed.

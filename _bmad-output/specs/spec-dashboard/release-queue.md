@@ -17,7 +17,7 @@ one PR per story into it, one release PR into main that Lynn merges.
 
 ## Order
 
-1, 2, 3, 4, 5, 6 (`stories.yaml`). All `ready-for-dev`. Stories 1 to 5 build three panels (agents, CI, system); story 6 adds the connections panel and the focus order of four. Run `/bmad-build _bmad-output/specs/spec-dashboard <id>`,
+1, 2, 3, 4, 5, 6 (`stories.yaml`). All six are built, reviewed and merged (2026-12-17). Stories 1 to 5 build three panels (agents, CI, system); story 6 adds the connections panel and the focus order of four. Run `/bmad-build _bmad-output/specs/spec-dashboard <id>`,
 one story at a time, the full process (planning is done; implement, review, patch round).
 
 ## Per story

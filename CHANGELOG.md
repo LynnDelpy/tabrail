@@ -25,8 +25,15 @@ Dashboard page: agents, running CI and btop on one tab, keyboard-only (spec-dash
 - **Check (CI panel):** `~/Dev/vmConfig/tabrail-ci/source | head` shows your runs (it is the panel's own command), then open the
   dashboard (Alt+v): runs appear within seconds; Alt+e to CI, `j`/`k` move `❯`, Enter shows a URL on the last row;
   with no network the rows read `stale`; `TABRAIL_CI_PROXY=` (empty) in the source's environment leaves the proxy alone.
-- **Check:** reload the config first (Ctrl+Space r: `tabrail-tmux restart` alone does not bind new keys), then press Alt+v and
-  Alt+e in a tab and in the dashboard; the keys are set in `tabrail-dash.tmux`.
+- Dashboard panel with the whole page: Alt+o gives the panel that holds the keyboard (btop too) the page next to the sidebar,
+  Alt+o again, Esc or a click on its top row (`◂ back`) gives the layout back (btop keeps Esc: its way back is the key or a
+  click on another panel's strip); the CI panel grown scrolls every run, the one page for all running CI. A click into a
+  panel grows it as well (not the agents panel while it has the keyboard, where it still shows the row's tab).
+- **Check (grown panel):** in the dashboard, Alt+e to CI and Alt+o: it fills the page and `j` scrolls through every run, Esc
+  gives it back (Esc answers after about half a second: tmux's `escape-time`); Alt+e to btop and Alt+o: btop fills the page (its
+  own keys unchanged), the same key gives it back; another tab and back leaves the layout as it was.
+- **Check:** reload the config first (Ctrl+Space r: `tabrail-tmux restart` alone does not bind new keys), then press Alt+v,
+  Alt+e and Alt+o in a tab (the key reaches the pane) and in the dashboard; the keys are set in `tabrail-dash.tmux`.
 - **Go-live:** `git -C ~/Dev/tabrail pull --ff-only && cargo build --release --offline`, then Ctrl+Space `r` (it sources
   tmux.conf and runs `tabrail-tmux restart`; the restart alone binds no new keys), and `git -C ~/Dev/vmConfig pull --ff-only`
   for the CI source script.

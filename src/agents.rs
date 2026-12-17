@@ -4,11 +4,13 @@
 //! its tab. `❯` marks the selection only while the panel holds the keyboard, which tabrail-dash.tmux tells it
 //! (ESC [ I and ESC [ O, input/keys.rs). It reaches tmux through its session's hub as a sidebar does (no
 //! control client of its own), and while its tab is hidden (shown.rs) draws and asks nothing. Not a sidebar: it
-//! sets no @sidebar and starts no sleep named as this binary, which a restore would bring back as a second one.
+//! sets no @sidebar and starts no sleep named as this binary, which a restore would bring back as a second one. Grown
+//! (grown.rs) it has the whole page, its top row the back mark.
 mod rows;
 mod select;
 
 use crate::control::Tmux;
+use crate::grown;
 use crate::input::keys;
 use crate::shown::{Shown, Wake};
 use crate::{draw, model, record};
@@ -20,6 +22,7 @@ use std::{env, thread};
 struct Panel {
     view: Shown,
     pane: String,
+    bar: usize,             // the rows the back mark takes: 1 while the page is its own (as last asked)
     list: String,           // the command for the tabs
     rows: Vec<rows::Entry>, // the rows as last drawn
     select: select::Select,
@@ -40,7 +43,7 @@ pub fn run() {
     let mut t = Tmux::attach(ids[1], ids[0], &pane, ids[2]).expect("the hub of tmux's control connection");
     let tx = t.tx.clone();
     thread::spawn(move || keys::read(tx));
-    let mut panel = Panel { view: Shown::new(ids[0], ids[2]), list: model::list(ids[0]), pane, rows: Vec::new(),
+    let mut panel = Panel { view: Shown::new(ids[0], ids[2]), list: model::list(ids[0]), pane, bar: 0, rows: Vec::new(),
                             select: select::Select::new(ids[3] == "1"), shown: Vec::new(), drawn: (0, 0) };
     loop {
         panel.turn(&mut t);
@@ -54,11 +57,11 @@ impl Panel {
             Wake::Again => self.drawn = (0, 0), // shown again: every line anew
             Wake::Shown => {}
         }
-        self.select.input(t, &self.rows);
-        let size = t.ask(&format!("display -p -t {} '#{{pane_width}} #{{pane_height}}'", self.pane));
-        let size: Vec<usize> = size.first().map(|l| l.split(' ').filter_map(|v| v.parse().ok()).collect()).unwrap_or_default();
+        grown::leave(t, &self.pane, self.bar > 0);
+        self.select.input(t, &self.rows, self.bar);
+        let size = grown::ask(t, &self.pane);
         let lines = t.ask(&self.list);
-        let [width, height] = size[..] else { return }; // the hub was lost: the next turn asks again
+        let Some((width, height, big)) = size else { return }; // the hub was lost: the next turn asks again
         if lines.is_empty() {
             return;
         }
@@ -67,8 +70,13 @@ impl Panel {
         let records = record::read(); // on every draw: no hook fires when a record changes
         tabs.iter_mut().for_each(|tab| tab.record = records.get(tab.pane()).cloned());
         self.rows = rows::list(&tabs, now);
-        self.select.follow(&self.rows, height);
-        let lines = rows::screen(&self.rows, (self.select.at, self.select.top, self.select.has), (width, height));
+        let bar = grown::bar(big, height);
+        self.bar = bar;
+        self.select.follow(&self.rows, height - bar);
+        let mut lines = rows::screen(&self.rows, (self.select.at, self.select.top, self.select.has), (width, height - bar));
+        if bar == 1 {
+            lines.insert(0, grown::top(width));
+        }
         if self.drawn != (width, height) {
             (self.shown, self.drawn) = (Vec::new(), (width, height)); // reflowed, or hidden meanwhile: all anew
         }

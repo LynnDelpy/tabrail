@@ -432,3 +432,15 @@ status: open
 - source_spec: `_bmad-output/specs/spec-dashboard/stories/4-ci-panel-configured-command.md`
   summary: The agents panel waits 500 ms after its turn even when a key came in during its asks (`t.keys` pending), so `❯` after Alt+e can show up to half a second late; the CI panel's loop waits only when nothing is pending.
   evidence: found in the CI panel (the key waited the whole 1 s tick: `❯` a second late); `agents.rs` has the same shape at `t.wait(Some(500 ms))`.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
+  summary: A page saved by resurrect while a panel had it comes back as one-cell panels with no `@dash_big` (and a grown pane that closes takes its way-back numbers with it), until the grow key is pressed twice.
+  evidence: resurrect saves `window_layout`; `tabrail-dash save` runs after that save and `load` only tags and respawns. `grow` now saves the default layout's sizes when the cells it sees are one or two wide, so Alt+o twice repairs it; `load` or a `pane-exited` hook calling `shrink` on such a layout would repair it unasked.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
+  summary: A quick second press into a panel (tmux's SecondClick1Pane and TripleClick1Pane, still the bare `send-keys -M`) is replayed into the layout the first press grew: in the agents panel it lands one row off, on the top row it is the back mark.
+  evidence: only MouseDown1Pane has the grow branch (`tabrail-mouse.tmux`); the first press is swallowed, the second, classified a double click by tmux, goes to the pane under the pointer. The same branch on the other two bindings, or a format on `@dash_big` swallowing a press within a double click's time, would do.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
+  summary: btop grown has no back mark and Esc stays btop's (the story's own Never: no change to btop's keys), so its ways back are the grow key, the focus key, a press into the one-row strip of another panel and a tab switch.
+  evidence: a mark over btop would need a pane of its own above it, one more row off btop's 24, a pane that is no panel; the agents and CI panels, which are ours, draw theirs. The matrix row "Back: Esc, the grow key, or the back mark" reads for btop as the grow key and the strip.
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/5-panel-takes-the-whole-page.md`
+  summary: A page left grown and come back to is given back by a `run-shell -b` once the tab is shown, so its first frame (about 50 ms) is the grown layout; and the one-cell panels of a grown page still run their work (a 1x1 CI panel its command every `@tabrail_ci_every`, the agents sliver its asks).
+  evidence: the hook cannot do the resizing itself (it needs the saved sizes scaled to the page); the panels treat a page as shown whatever their size. Treating a panel of two cells or fewer as hidden (`Shown`) would stop the work.

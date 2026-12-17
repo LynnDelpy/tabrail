@@ -39,9 +39,10 @@ check "another tab shown: the btop gone within 2 s (no process of it left), the 
      $(ps -o comm= -p "$(pn system "#{pane_pid}")") == sleep && -z $(pgrep -P "$(pn system "#{pane_pid}")") && $(pn system "#{history_size}") == 0 ]]'
 sp=$(pn system '#{pane_pid}')
 for i in 1 2 3; do t select-window -t main:1; t select-window -t main:2; t select-window -t main:3; done; settle
-check "nine switches between other tabs: the system pane's process is the one it was (nothing respawned); the hook is a format guard, its only run-shell a tmux command" \
+check "nine switches between other tabs: the system pane's process is the one it was (nothing respawned); the hook is a format guard, its run-shells tmux commands and the one -b run a grown page's shrink, behind its own @dash_big format" \
   '[[ $(pn system "#{pane_pid}") == "$sp" && -z $(btops) ]] && h=$(t show-hooks -g "session-window-changed[51]") &&
-     [[ $h == "session-window-changed[51] if-shell -F "* ]] && (( $(grep -o run-shell <<< "$h" | wc -l) == $(grep -o "run-shell -C" <<< "$h" | wc -l) ))'
+     [[ $h == "session-window-changed[51] if-shell -F "* ]] && (( $(grep -o run-shell <<< "$h" | wc -l) == $(grep -o "run-shell -C" <<< "$h" | wc -l) + 1 &&
+     $(grep -o "run-shell -b" <<< "$h" | wc -l) == 1 )) && [[ $h == *"@dash_big"*"run-shell -b"*"tabrail-dash shrink"* ]]'
 key M-v
 check "the dashboard shown again: btop again, a new process, in the same pane" \
   'until_ "[[ \$(btops | wc -w) == 1 ]]" 2 && [[ $(btops) != "$b1" && $(at) == agents ]]'

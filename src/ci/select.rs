@@ -23,6 +23,7 @@ impl Select {
             match key {
                 Key::In => self.has = true,
                 Key::Out => self.has = false,
+                Key::Esc => {} // the panel's own (grown.rs)
                 Key::Up => self.pick(rows, self.at.saturating_sub(1), true),
                 Key::Down => self.pick(rows, self.at + 1, true),
                 Key::Enter => self.url = rows.get(self.at).map(|r| if r.url.is_empty() { "no URL".into() } else { r.url.clone() }),

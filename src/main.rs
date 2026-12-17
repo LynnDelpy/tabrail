@@ -12,6 +12,7 @@ mod draw;
 mod frame;
 mod ghost;
 mod groups;
+mod grown;
 mod head;
 mod hub;
 mod input;

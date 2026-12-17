@@ -6,7 +6,7 @@ use crate::control::Event;
 fn words(buf: &mut Vec<u8>) -> Vec<String> {
     parse(buf).iter().map(|e| match e {
         Event::Key(k) => match k { Key::Up => "up", Key::Down => "down", Key::Enter => "enter", Key::In => "in",
-                                   Key::Out => "out" }.to_string(),
+                                   Key::Out => "out", Key::Esc => "esc" }.to_string(),
         Event::Click(c) => format!("{} {}", if c.right { "right" } else if c.release { "release" } else { "click" }, c.row),
         _ => "other".into(),
     }).collect()

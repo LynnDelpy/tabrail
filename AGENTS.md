@@ -49,7 +49,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   a live one), `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
   (prefix t hid the corners) and `@corner_on` (a corner belongs in every tab: what the resize and
   layout hooks check, with `@corner_at`, before they spawn anything), window `@dash` (the session's
-  dashboard tab, `tabrail-dash`) with its panels' pane options `@dash_panel` (`agents`, `ci` or `system`) and
+  dashboard tab, `tabrail-dash`) with its panels' pane options `@dash_panel` (`agents`, `ci` or `system`), `@dash_big` (this panel has the whole
+  page: `PWxPH CW SH`, the layout's numbers for the way back, `tabrail-dash-grow`; panels are resized, never zoomed, and a pane
+  outside the dashboard tab or `@sidebar_width` is never touched) and
   `@dash_told` (the panel is sent ESC [ I and ESC [ O as it gains and loses the keyboard, ESC [ O on every
   change of the active pane it did not take: keep a program that acts on every key, btop, out of `TOLD` in `tabrail-dash`).
   The agents panel is `tabrail --agents` (`src/agents.rs`) and the CI panel `tabrail --ci` (`src/ci.rs`): never `@sidebar`, never a `sleep` named as the binary. The CI command runs only while the page is shown (a hidden panel kills a running one with its children), and a panel loop that waits on a timer first looks whether a key came in during its own asks (`t.keys`), or the key waits the whole tick. The system
@@ -145,3 +147,11 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.
+- `resize-pane -x` on a pane that is as wide as its whole split (the dashboard's system panel spans the page) goes up to
+  the next horizontal split and resizes the sidebar's: grow such a pane with `-y` alone. And `resize-pane -x 999 -y 999` is
+  how a pane takes all the room its siblings leave (they keep one cell), `window_layout` before and after being the exact
+  check that a layout came back. `select-layout` with a saved string resizes the *window* to the string's size: scale
+  sizes by hand when the window may have changed.
+- A key reader that waits for whole escape sequences (`input/keys.rs`) never reads a lone Esc unless a timeout turns
+  an ESC that nothing follows into the key (`input/pump.rs`, 50 ms): the old "clear it on the next read" kept the Esc
+  unseen for ever. tmux itself holds an Esc `escape-time` (500 ms by default) before it sends it to a pane.

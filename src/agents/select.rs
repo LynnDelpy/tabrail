@@ -16,20 +16,21 @@ impl Select {
         Select { sel: String::new(), at: 0, top: 0, has }
     }
 
-    /// The keys and clicks that came in, on the rows as last drawn. Enter or a left press shows a tab; one
-    /// gone since is no error here, tmux tells the hub.
-    pub fn input(&mut self, t: &mut Tmux, rows: &[Entry]) {
+    /// The keys and clicks that came in, on the rows as last drawn, `bar` rows (grown.rs) under the panel's top. Enter
+    /// or a left press shows a tab; one gone since is no error here, tmux tells the hub.
+    pub fn input(&mut self, t: &mut Tmux, rows: &[Entry], bar: usize) {
         for key in std::mem::take(&mut t.keys) {
             match key {
                 Key::In => self.has = true,
                 Key::Out => self.has = false,
+                Key::Esc => {} // the panel's own (grown.rs)
                 Key::Up => self.pick(rows, self.at.saturating_sub(1)),
                 Key::Down => self.pick(rows, self.at + 1),
                 Key::Enter => self.go(t, rows, self.at),
             }
         }
         for click in std::mem::take(&mut t.clicks).iter().filter(|c| !c.right && !c.release && !c.motion) {
-            if let Some(row) = self.row_at(click.row, rows.len()) {
+            if let Some(row) = self.row_at(click.row.saturating_sub(bar), rows.len()) {
                 self.pick(rows, row);
                 self.go(t, rows, row);
             }

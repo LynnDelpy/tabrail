@@ -1,19 +1,19 @@
-//! The agents panel's keys (agents.rs), read whole from its terminal: `j` and `k` or the arrows move, Enter
-//! acts, and the focus-in and focus-out of tabrail-dash.tmux (ESC [ I, ESC [ O) say whether the panel holds
-//! the keyboard. A mouse report in the same stream is a click (`click`), a left press acts; the wheel is a step.
-//! Anything else, an Alt+key (ESC and one byte) or a longer sequence, is dropped as a whole: its tail never
-//! reads as a key, as the `3` of `;3M` would.
+//! The dashboard panels' keys (agents.rs, ci.rs), read whole from their terminal: `j` and `k` or the arrows move,
+//! Enter acts, Esc gives a grown page back, and the focus-in and focus-out of tabrail-dash.tmux (ESC [ I, ESC [ O) say
+//! whether the panel holds the keyboard. A mouse report in the same stream is a click (`click`), a left press acts;
+//! the wheel is a step. Anything else, an Alt+key (ESC and one byte) or a longer sequence, is dropped as a whole: its
+//! tail never reads as a key, as the `3` of `;3M` would. An ESC that nothing follows within 50 ms is the Esc key.
 use super::click;
 use crate::control::Event;
 use std::io::Read;
-use std::sync::mpsc::Sender;
-use std::time::{Duration, Instant};
+use std::sync::mpsc::{channel, Sender};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Key {
     Up,
     Down,
     Enter,
+    Esc,
     In,  // the panel gained the keyboard
     Out, // and lost it
 }
@@ -61,18 +61,14 @@ pub fn parse(buf: &mut Vec<u8>) -> Vec<Event> {
 
 /// Keys and clicks from the terminal until it closes, as events.
 pub fn read(tx: Sender<Event>) {
-    let (mut buf, mut chunk, mut last) = (Vec::new(), [0u8; 256], Instant::now());
-    while let Ok(n @ 1..) = std::io::stdin().read(&mut chunk) {
-        // what a read left unfinished is a lone Esc, not the head of a sequence, once 50 ms have gone by
-        if last.elapsed() > Duration::from_millis(50) {
-            buf.clear();
-        }
-        buf.extend_from_slice(&chunk[..n]);
-        for event in parse(&mut buf) {
-            if tx.send(event).is_err() {
+    let (bytes, chunks) = channel();
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 256];
+        while let Ok(n @ 1..) = std::io::stdin().read(&mut chunk) {
+            if bytes.send(chunk[..n].to_vec()).is_err() {
                 return;
             }
         }
-        last = Instant::now();
-    }
+    });
+    super::pump::run(&chunks, &tx, std::time::Duration::from_millis(50));
 }

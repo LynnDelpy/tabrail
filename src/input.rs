@@ -50,6 +50,7 @@ pub fn read_clicks(tx: Sender<Event>) {
 }
 
 pub mod keys;
+mod pump;
 
 #[cfg(test)]
 mod tests;

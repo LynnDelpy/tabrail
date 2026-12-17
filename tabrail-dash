@@ -6,13 +6,16 @@
 # keys and the hook of tabrail-dash.tmux, from tabrail-tmux and by hand:
 #   toggle SESSION   the open key where no dashboard is shown: show the session's, making it first
 #   focus WINDOW     the focus key: the keyboard to the next panel, agents, CI, system, agents
+#   grow PANE        the grow key, a click into a panel: it takes the whole page, or gives it back if it has it
+#   shrink WINDOW    the page back in layout (Esc and the back mark of a grown panel, the return to its tab)
+#   regrow WINDOW    a window resized while a panel is grown: it has the whole page again
 #   ensure           a session's second dashboard closed
 #   restart          every panel's program again, after an update of these scripts
 #   save, load       what a restore keeps of the dashboards (tabrail-resurrect.tmux's hooks call them)
-# The window option @dash marks the tab and the pane options @dash_panel (agents, ci, system) and @dash_told
-# (the panel is told when it gains or loses the keyboard, tabrail-dash.tmux) its panels, which carry none of
-# the sidebar's, reader's or corner's flags: they are the tab's own panes, so reap keeps the tab while one
-# lives and Alt+0 never counts them. Never found by the window's name, which any tab in a folder called
+# The window option @dash marks the tab and the pane options @dash_panel (agents, ci, system), @dash_told (the panel is
+# told when it gains or loses the keyboard, tabrail-dash.tmux) and @dash_big (it has the whole page, tabrail-dash-grow)
+# its panels, which carry none of the sidebar's, reader's or corner's flags: they are the tab's own panes, so reap keeps
+# the tab while one lives and Alt+0 never counts them. Never found by the window's name, which any tab in a folder called
 # dashboard has too: a file of session, window and pane indices is what a restore goes by (tabrail-dash-keep).
 D=$(dirname "$(readlink -f "$0")")
 PANELS=(agents ci system)
@@ -35,7 +38,9 @@ tag() {   # pane $1 is the panel $2: the system panel keeps no scrollback (spec-
   if [[ -n ${TOLD[$2]} ]]; then tmux set -p -t "$1" @dash_told 1; else tmux set -pu -t "$1" @dash_told; fi
   [[ $2 != system ]] || tmux set -p -t "$1" scroll-on-clear off \; clear-history -t "$1"
 }
+lock() { exec 7>> "$LOCK"; flock -w 5 7 || { tmux display-message "dashboard: busy"; exit 0; }; }
 source "$D/tabrail-dash-keep"   # save, load, ensure
+source "$D/tabrail-dash-grow"   # grow, shrink, regrow
 
 build() {   # the panels of window $1, whose one pane $2 is the agents panel: system under it, CI beside it. btop wants
   local ci sys h rows cap   # 24 rows (80x24): the system panel has 45% of them or what keeps 24 once the reader's 4 rows
@@ -68,6 +73,7 @@ toggle() {
 
 focus() {
   local n id act cur='' i=-1 k next; local -A pane   # i: where the keyboard is, none of the three: before the first
+  shrink "$1"   # a grown panel goes back, the next one has the keyboard
   while read -r n id act; do pane[$n]=$id; [[ $act == 1 ]] && cur=$n; done \
     < <(tmux list-panes -t "$1" -f '#{@dash_panel}' -F '#{@dash_panel} #{pane_id} #{pane_active}')
   for k in 0 1 2; do [[ ${PANELS[k]} == "$cur" ]] && i=$k; done
@@ -85,8 +91,9 @@ restart() {
 }
 
 case $1 in
-  toggle | focus) "$@" ;;
+  toggle) "$@" ;;
+  focus | grow | shrink | regrow) lock; "$@" ;;   # a shrink from a hook or a panel meets a key's grow
   ensure | restart | save | load) "$1" ;;
-  *) echo "usage: tabrail-dash toggle SESSION | focus WINDOW | ensure | restart | save | load" >&2; exit 2 ;;
+  *) echo "usage: tabrail-dash toggle SESSION | focus WINDOW | grow PANE | shrink WINDOW | regrow WINDOW | ensure | restart | save | load" >&2; exit 2 ;;
 esac
 exit 0   # a failure would show in the pane (run-shell shows a script's output)

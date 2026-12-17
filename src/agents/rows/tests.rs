@@ -89,3 +89,12 @@ fn control_characters_never_reach_the_screen() {
     assert_eq!((rows[0].topic.as_str(), rows[0].group.as_str()), ("x]52;c;AAAAyz", "g[2Jh"));
     assert!(!screen(&rows, (0, 0, true), (60, 2)).concat().replace("\x1b[", "").contains('\x07'));
 }
+
+#[test]
+fn a_sliver_of_a_pane_draws_without_panicking_and_keeps_its_height() {
+    let rows = list(&[tab(1, "topic", "claude", "waiting", "1"), tab(2, "other", "claude", "done", "2")], 1000);
+    for (w, h) in [(0, 0), (1, 0), (0, 1), (1, 1), (1, 2), (2, 33), (3, 1), (9, 2)] {
+        assert_eq!(screen(&rows, (1, 0, true), (w, h)).len(), h, "{w}x{h}");
+        assert_eq!(screen(&[], (0, 0, false), (w, h)).len(), h, "{w}x{h}");
+    }
+}

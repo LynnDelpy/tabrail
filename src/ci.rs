@@ -3,8 +3,9 @@
 //! and lists the runs it prints (runs.rs, one per line: id, name, ref, stage, start, state, url, tab-separated): running
 //! ones with the time they have run, counted each second, and finished ones for 15 minutes. A command that fails or hangs
 //! (at two thirds of the interval it is killed) leaves the rows and marks them `stale` with their age. `j` and `k` or the
-//! arrows move the selection, Enter shows its URL on the last row (screen.rs). Hidden, nothing runs. Like the agents
-//! panel it reaches tmux through the session's hub, and it is no sidebar.
+//! arrows move the selection, Enter shows its URL on the last row (screen.rs). Hidden, nothing runs. Grown (grown.rs) it
+//! has the whole page and scrolls every run. Like the agents panel it reaches tmux through the session's hub, and it is
+//! no sidebar.
 mod age;
 mod job;
 mod parse;
@@ -14,6 +15,7 @@ mod select;
 mod source;
 
 use crate::control::Tmux;
+use crate::grown;
 use crate::input::keys;
 use crate::shown::{Shown, Wake};
 use std::io::Write;
@@ -24,6 +26,7 @@ use std::{env, thread};
 struct Panel {
     view: Shown,
     pane: String,
+    bar: usize,            // the rows the back mark takes: 1 while the page is its own (as last asked)
     source: source::Source,
     select: select::Select,
     shown: Vec<String>,    // the lines on screen
@@ -43,7 +46,7 @@ pub fn run() {
     let mut t = Tmux::attach(ids[1], ids[0], &pane, ids[2]).expect("the hub of tmux's control connection");
     let tx = t.tx.clone();
     thread::spawn(move || keys::read(tx));
-    let mut panel = Panel { view: Shown::new(ids[0], ids[2]), pane, source: source::Source::new(),
+    let mut panel = Panel { view: Shown::new(ids[0], ids[2]), pane, bar: 0, source: source::Source::new(),
                             select: select::Select::new(ids[3] == "1"), shown: Vec::new(), drawn: (0, 0) };
     loop {
         panel.turn(&mut t);
@@ -61,16 +64,19 @@ impl Panel {
             Wake::Shown => {}
         }
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        grown::leave(t, &self.pane, self.bar > 0);
         self.select.input(std::mem::take(&mut t.keys), &self.source.table.view(now));
         t.clicks.clear();
         self.source.refresh(t, now);
-        let size = t.ask(&format!("display -p -t {} '#{{pane_width}} #{{pane_height}}'", self.pane));
-        let size: Vec<usize> = size.first().map(|l| l.split(' ').filter_map(|v| v.parse().ok()).collect()).unwrap_or_default();
-        let [width, height] = size[..] else { return }; // the hub was lost: the next turn asks again
-        let rows = self.source.table.view(now);
-        self.select.follow(&rows, height.saturating_sub(1));
-        let lines = screen::screen(&rows, (self.select.at, self.select.top, self.select.has), self.select.url.as_deref(),
-                                   &self.source.note(now), (width, height), now);
+        let Some((width, height, big)) = grown::ask(t, &self.pane) else { return }; // the hub was lost: the next turn asks again
+        let (bar, rows) = (grown::bar(big, height), self.source.table.view(now));
+        self.bar = bar;
+        self.select.follow(&rows, (height - bar).saturating_sub(1));
+        let mut lines = screen::screen(&rows, (self.select.at, self.select.top, self.select.has), self.select.url.as_deref(),
+                                       &self.source.note(now), (width, height - bar), now);
+        if bar == 1 {
+            lines.insert(0, grown::top(width));
+        }
         if self.drawn != (width, height) {
             (self.shown, self.drawn) = (Vec::new(), (width, height)); // reflowed, or hidden meanwhile: all anew
         }

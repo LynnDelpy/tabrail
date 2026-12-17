@@ -13,7 +13,7 @@ pub const LOST: &str = "%tabrail-lost";
 
 pub enum Event {
     Click(Click),
-    Key(Key), // only the agents panel reads any (input/keys.rs)
+    Key(Key), // only the dashboard's panels read any (input/keys.rs)
     Note(String), // a notification line (`%session-window-changed $1 @4`)
     Reply(Vec<String>),
     Lost(u64), // the hub was lost and dialled again: this connection's number

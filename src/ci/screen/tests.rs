@@ -90,3 +90,14 @@ fn no_line_is_wider_than_the_pane_less_its_last_column() {
         }
     }
 }
+
+#[test]
+fn a_sliver_of_a_pane_draws_without_panicking_and_keeps_its_height() {
+    let r = runs(THREE);
+    for (w, h) in [(0, 0), (1, 0), (0, 1), (1, 1), (1, 2), (2, 33), (3, 1), (9, 2)] {
+        for sel in [(0, 0, true), (2, 1, false)] {
+            assert_eq!(lines(&r, sel, Some("https://ci.example/1"), &Note::Stale(90), (w, h)).len(), h, "{w}x{h}");
+            assert_eq!(lines(&[], sel, None, &Note::Down("the command failed"), (w, h)).len(), h, "{w}x{h}");
+        }
+    }
+}

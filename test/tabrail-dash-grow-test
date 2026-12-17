@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Tests for a dashboard panel taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
+# Alt+o and the hooks of tabrail-dash.tmux, the press into a panel in tabrail-mouse.tmux) on throwaway tmux servers
+# (tabrail-test-lib) with prefix None, every key a real one sent to the outer server, a mouse report only where a click is
+# the thing (a press into a panel, the back mark), and 40 fake CI runs (tabrail-dash-ci-fake): the small panel's `+N more`;
+# Alt+o filling the page, scrolling all 40 with j; Esc, Alt+o again and a click on the back mark each giving the layout
+# back exactly (window_layout, but for which pane was used last), no other tab, no sidebar and no reader bar another size, @sidebar_width never written, a
+# press into a panel (not the agents panel while it holds the keyboard) growing it; the key in a work tab going on to its
+# pane. Then tabrail-dash-grow-test-more (the agents panel, btop's stand-in, a press into another panel's cell, the sidebar
+# active, the focus key, a tab switch, a resize with the layout back to the cell, a panel gone). One line per
+# check, exits 1 if one failed. No test contacts a CI, gh or GitHub.
+L=dg; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
+ci=$T/ci; mkdir "$ci"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { local f='#{pane_id}'; t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F "${2:-$f}"; }
+at() { t display -p -t "$(dw)" '#{@dash_panel}'; }                           # the panel with the keyboard
+cur() { t display -p -t main: '#{window_index}'; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+scr() { t capture-pane -p -t "$(pn "${1:-ci}")" | sed 's/ *$//'; }
+rows() { scr | grep -c '[⟳◌✓✗⊘]'; }
+mark() { scr | grep -n '^❯' | cut -d: -f1; }
+lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g'; }   # the page's layout to the cell, minus which pane was used last
+others() { local w; for w in $(t list-windows -a -F '#{window_id}'); do [[ $w == "$(dw)" ]] || echo "$w $(sizes "$w")"; done; }
+ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }
+big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }   # the panel that has the page
+until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
+to() { local i; for i in 1 2 3; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
+for i in $(seq 1 40); do echo "$i|repo-$i|main||$((i * 10))|running|https://ci.example/r$i"; done > "$ci/runs"
+serve; t select-window -t main:3; settle
+t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4
+KS=3 key M-v; key M-e; until_ '[[ $(rows) -ge 5 ]]' 9; h=$(pn ci '#{pane_height}')
+L0=$(lay); O0=$(others); S0=$(side "$(dw)" '#{pane_width}x#{pane_height}'); B0=$(rd '#{pane_width}x#{pane_height}'); W0=$(t show -gqv @sidebar_width); n0=$(ctl)
+check "40 runs, the keyboard in CI ($(at)): the small panel of $h lines shows $((h - 1)) rows and +$((40 - h + 1)) more" \
+  '[[ $(at) == ci && $(rows) == $((h - 1)) && $(scr | grep -o "+[0-9]* more") == "+$((40 - h + 1)) more" ]]'
+key M-o; g=$(pn ci '#{pane_height}')
+check "Alt+o: CI has the page ($(pn ci '#{pane_width}')x$g), the others a cell, @dash_big on it alone ($(big)), the keyboard still in it" \
+  '[[ $(big) == ci && $(at) == ci && $g == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pn system "#{pane_width}") - 2 )) &&
+     $(pn agents "#{pane_width}") == 1 && $(pn system "#{pane_height}") == 1 ]]'
+check "the sidebar, the reader bar and the other tabs: the same sizes, @sidebar_width untouched, no zoom, no second control client" \
+  '[[ $(side "$(dw)" "#{pane_width}x#{pane_height}") == "$S0" && $(rd "#{pane_width}x#{pane_height}") == "$B0" && $(others) == "$O0" &&
+     $(t show -gqv @sidebar_width) == "$W0" && $(t display -p -t "$(dw)" "#{window_zoomed_flag}") == 0 && $(ctl) == "$n0" ]]'
+check "its top row is the back mark, then $((g - 2)) rows and the last row's +$((40 - g + 2)) more" \
+  '[[ $(scr | head -1) == "◂ back   Esc" && $(rows) == $((g - 2)) && $(scr | grep -o "+[0-9]* more") == "+$((40 - g + 2)) more" ]]'
+KS=1 key j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
+check "j 39 times scrolls through all 40: ❯ on the last body line ($(mark) of $g), on the 40th (repo-1), nothing else moved" \
+  '[[ $(mark) == $((g - 1)) && $(scr | sed -n "$((g - 1))p") == *"repo-1 "* && $(big) == ci ]]'
+KS=1.5 key Escape
+check "Esc: the layout is back to the cell, nothing grown, the keyboard still in CI, ❯ on the run it was on" \
+  '[[ $(lay) == "$L0" && -z $(big) && $(at) == ci && $(others) == "$O0" && $(rows) == $((h - 1)) && -n $(mark) ]]'
+KS=1.5 key Escape
+check "Esc in the small panel does nothing" '[[ $(lay) == "$L0" && -z $(big) ]]'
+key M-o; key M-o
+check "Alt+o again: the layout back, the same key" '[[ $(lay) == "$L0" && -z $(big) && $(at) == ci ]]'
+key M-o; click $(xy ci 4 1)
+check "a click on the back mark: the layout back" 'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 3'
+key M-e; click $(xy ci 8 3)
+check "a press into the CI panel without the keyboard: it has the keyboard ($(at)) and the page ($(big))" '[[ $(at) == ci && $(big) == ci && $(rows) -ge $((g - 3)) ]]'
+click $(xy ci 8 5)
+check "a press into it while it has the page: nothing moves, nothing grown or given back ($(big), $(at))" \
+  '[[ $(big) == ci && $(at) == ci && $(rows) == $((g - 2)) && $(scr | head -1) == "◂ back   Esc" ]]'
+click $(xy ci 4 1)
+check "the back mark again: the layout back, the other tabs and the sidebar as before ($(big))" \
+  'until_ "[[ \$(lay) == \"\$L0\" ]]" 3 && [[ -z $(big) && $(others) == "$O0" && $(t show -gqv @sidebar_width) == "$W0" ]]'
+click $(xy ci 8 3)
+check "a press into the CI panel that holds the keyboard grows it too ($(big)), the keyboard where it was ($(at))" '[[ $(big) == ci && $(at) == ci ]]'
+key M-o
+check "Alt+o gives it back: the layout as it was" '[[ $(lay) == "$L0" && -z $(big) ]]'
+t new-window -d -n wcat -c "$T/work" 'stty raw -echo -isig; exec cat -v'; t select-window -t main:=wcat; settle; key M-o
+check "Alt+o in a work tab goes on to its pane (^[o), the dashboard not grown" '[[ $(t capture-pane -p -t main:=wcat | grep -c "\^\[o") == 1 && -z $(big) ]]'
+t select-window -t main:3; settle
+source "$D/tabrail-dash-grow-test-more"
+exit $((fails > 0))

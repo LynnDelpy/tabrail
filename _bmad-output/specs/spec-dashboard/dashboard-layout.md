@@ -24,16 +24,17 @@ along the bottom as in every tab, and there is no todo corner (it would cover th
   each second from the run's start, not from the last refresh); a finished run shows its result and
   stays 15 minutes. `stale 2m` marks a source's rows while its command fails or hangs: the rows stay,
   with the age of their data. `+N more` counts the rows the panel has no room for.
-- **Grown (CAP-5):** the clicked panel fills the whole page next to the sidebar, with a back mark in its
-  top row and Esc to return; the CI panel grown scrolls every run. The other panels are not redrawn
+- **Grown (CAP-5):** the panel fills the whole page next to the sidebar (a resize, not a zoom); the agents and
+  CI panels draw a back mark in their top row and take Esc to return; the CI panel grown scrolls every run.
+  btop has no back mark and keeps Esc and every other key as its own. The other panels are not redrawn
   until it gives the page back.
 - **Hidden page:** no panel's command runs and no btop exists; showing the page starts them, and rows
   appear with their first refresh.
 
 ## Keyboard (CAP-6)
 
-Story 1 ships Alt+v (open and back) and Alt+e (focus): root Alt keys guarded by `#{@dash}`, since Lynn's prefix is `None`;
-the grow key comes with story 5, and README lists the keys that ship.
+Story 1 ships Alt+v (open and back) and Alt+e (focus), story 5 Alt+o (grow): root Alt keys guarded by `#{@dash}`,
+since Lynn's prefix is `None`; README lists the keys that ship.
 
 | Where | Key | Does |
 |-------|-----|------|
@@ -42,7 +43,8 @@ the grow key comes with story 5, and README lists the keys that ship.
 | agents, CI | `j` `k` or `↓` `↑` | moves the `❯` row |
 | agents | `Enter` | shows that row's tab |
 | CI | `Enter` | shows the run's URL on the panel's last row |
-| agents, CI | grow key, or the same tmux key from btop | the panel fills the page; again, or `Esc`, gives it back |
+| any panel (btop too) | grow key (Alt+o) | the panel fills the page; again gives it back |
+| agents, CI, grown | `Esc`, or a click on the top row | gives the page back (btop keeps Esc; its ways back are Alt+o, Alt+e, a press into another panel's strip, a tab switch) |
 
 Only tmux can move the keyboard out of btop (it swallows every key), so the focus and grow keys are tmux
 bindings. A panel is told it holds the keyboard by a hook and `send-keys`, as a corner is.

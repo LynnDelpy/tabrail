@@ -12,13 +12,15 @@ pub struct Source {
     cmd: String,                  // @tabrail_ci as the running or last command read it
     every: i64,                   // @tabrail_ci_every, 30
     next: i64,                    // when the next command starts (epoch seconds)
+    early: [i64; 2],              // when the last two early refreshes were
+    again: i64,                   // when the early one is tried once more (0: none)
     good: i64,                    // when a command last exited zero (0: never)
     failed: Option<&'static str>, // why the last one gave no good answer
 }
 
 impl Source {
     pub fn new() -> Source {
-        Source { table: Table::default(), job: None, cmd: String::new(), every: 30, next: 0, good: 0, failed: None }
+        Source { table: Table::default(), job: None, cmd: String::new(), every: 30, next: 0, early: [0; 2], again: 0, good: 0, failed: None }
     }
 
     /// The page is hidden: no command runs, and one that does is killed. Shown again: a refresh at once.
@@ -29,6 +31,12 @@ impl Source {
 
     /// The running command's end, or a new one when it is time.
     pub fn refresh(&mut self, t: &mut Tmux, now: i64) {
+        if self.again != 0 && now >= self.again {
+            self.again = 0;
+            if self.early(now) {
+                self.next = self.next.min(now);
+            }
+        }
         if let Some(job) = &mut self.job {
             let out = job.poll();
             if matches!(out, Out::Waiting) {
@@ -83,6 +91,8 @@ impl Source {
         }
     }
 }
+
+mod soon;
 
 #[cfg(test)]
 mod tests;

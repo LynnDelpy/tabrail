@@ -4,7 +4,8 @@
 //! ones with the time they have run, counted each second, and finished ones for 15 minutes. A command that fails or hangs
 //! (at two thirds of the interval it is killed) leaves the rows and marks them `stale` with their age. `j` and `k` or the
 //! arrows move the selection, a press selects a row and a second one on it, or Enter, opens the run in place (open.rs): its
-//! stages and its log, from the command @tabrail_ci_ctl names. Hidden, nothing runs. Grown (grown.rs) it has the whole page
+//! stages and its log, from the command @tabrail_ci_ctl names, which also takes `r` (restart a run that is over) and `c` (stop one that
+//! runs, after `y`): the list's own command and the reads stop when the page is hidden, a restart or a stop does not (ctl.rs). Grown (grown.rs) it has the whole page
 //! and scrolls every run. Like the agents panel it reaches tmux through the session's hub, and it is
 //! no sidebar.
 pub(crate) mod age;
@@ -19,7 +20,7 @@ mod turn;
 
 use crate::control::Tmux;
 use crate::grown;
-use crate::input::{go, keys};
+use crate::input::keys;
 use crate::shown::{Shown, Wake};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -61,24 +62,22 @@ impl Panel {
         if !self.view.look(t) {
             self.source.hide();
             self.select.open.iter_mut().for_each(|open| open.hide());
+            self.select.ctl.hide();
         }
         match self.view.wait(t) {
             Wake::Layout => return,
-            Wake::Again => self.drawn = (0, 0), // shown again: every line anew
+            Wake::Again => { // shown again: every line anew, and what was typed into the hidden pane is not for a restart or a stop
+                self.drawn = (0, 0);
+                t.keys.retain(|k| matches!(k, keys::Key::In | keys::Key::Out));
+            }
             Wake::Shown => {}
         }
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        self.select.esc(&mut t.keys, self.bar > 0);
-        grown::leave(t, &self.pane, self.bar > 0);
-        let rows = self.source.table.view(now);
-        self.select.input(std::mem::take(&mut t.keys), &rows);
-        self.select.press(&std::mem::take(&mut t.clicks), &rows, self.bar);
-        self.opens(t);
-        go::ask(t, &self.pane, self.select.toward.take());
+        self.input(t, now);
         self.source.refresh(t, now);
         let Some((width, height, big)) = grown::ask(t, &self.pane) else { return }; // the hub was lost: the next turn asks again
         let (bar, rows) = (grown::bar(big, height), self.source.table.view(now));
-        self.bar = bar;
+        (self.bar, self.select.width) = (bar, width);
         self.select.follow(&rows, (height - bar).saturating_sub(1));
         let size = (width, height - bar);
         let mut lines = turn::lines(&mut self.select, &self.source, &rows, size, now);

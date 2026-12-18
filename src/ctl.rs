@@ -1,4 +1,4 @@
-//! The commands a panel's keys run, with no panel in it (conn.rs: `u` and `d` on a tunnel): a `Req` names the program, its
+//! The commands a panel's keys run, with no panel in it (conn.rs: `u` and `d` on a tunnel, ci.rs: `r` and `c` on a run): a `Req` names the program, its
 //! arguments and a time limit, `run` starts it (job.rs: one at a time, never through a shell, never killed by the page being
 //! hidden), `ask` first puts a question on the panel's last row that `y` answers, and `line` is what that row says, in this
 //! order: the question, the last message (a refusal, a failure, the command's own last line: note.rs) and `starting NAME…`

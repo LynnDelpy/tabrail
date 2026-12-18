@@ -3,7 +3,9 @@
 //! these are while it is open.
 use super::open::{Open, ESC};
 use super::runs::Run;
+use crate::ctl::Ctl;
 use crate::input::{go::{self, Dir}, keys::Key};
+mod act;
 mod press;
 
 pub struct Select {
@@ -16,28 +18,27 @@ pub struct Select {
     pub open: Option<Open>,  // the run open in place
     body: usize,          // the rows of the list in view
     shown: Vec<String>,   // the runs' ids as the list was last drawn: a press is on the run that was there (press.rs)
+    pub ctl: Ctl,         // the restart or stop that runs, its question and its message (act.rs)
+    pub cmd: Option<Option<Vec<String>>>, // @tabrail_ci_ctl's words as read for this turn's keys: none read, or the hub was lost
+    pub width: usize,     // the panel's, for what a message says of a run
 }
 
 impl Select {
     pub fn new(has: bool) -> Select {
-        Select { sel: String::new(), at: 0, top: 0, has, toward: None, want: None, open: None, body: 0, shown: Vec::new() }
-    }
-
-    /// Esc is a key like another while a run is open and the page is not grown (grown.rs takes it from `keys` after this).
-    pub fn esc(&self, keys: &mut [Key], big: bool) {
-        if self.open.is_some() && !big {
-            keys.iter_mut().filter(|k| **k == Key::Esc).for_each(|k| *k = ESC);
-        }
+        Select { sel: String::new(), at: 0, top: 0, has, toward: None, want: None, open: None, body: 0, shown: Vec::new(), ctl: Ctl::default(), cmd: None, width: 80 }
     }
 
     /// The keys that came in, on the rows as last drawn. Enter on a list without rows does nothing; an open run takes the
     /// others (open/keys.rs), `←` is its way back.
     pub fn input(&mut self, keys: Vec<Key>, rows: &[&Run]) {
         for key in keys {
+            if self.ctl.take(key) {
+                continue; // it answered the question that was open
+            }
             let key = if self.open.is_some() && key == Key::Left { ESC } else { key };
             let (at, len) = self.open.as_ref().map_or((self.at, rows.len()), |o| o.span());
             let key = match go::route(key, at, len) {
-                Ok(Key::Up | Key::Down | Key::Enter) if self.toward.is_some() || self.want.is_some() => continue, // behind a move or an Enter: not for this panel
+                Ok(Key::Up | Key::Down | Key::Enter | Key::Char(_)) if self.toward.is_some() || self.want.is_some() => continue, // behind a move or an Enter: not for this panel
                 Ok(key) => key,
                 Err(dir) => {
                     self.toward.get_or_insert(dir); // the first one stands; the panel's loop asks tmux (go.rs)
@@ -47,6 +48,7 @@ impl Select {
             match key {
                 Key::In => self.has = true,
                 Key::Out => self.has = false,
+                Key::Char(c @ ('r' | 'c')) => self.act(rows, c),
                 key if self.open.is_some() => {
                     if !self.open.as_mut().is_some_and(|o| o.key(key)) {
                         self.open = None;
@@ -56,14 +58,18 @@ impl Select {
                 Key::Up => self.pick(rows, self.at.saturating_sub(1)),
                 Key::Down => self.pick(rows, self.at + 1),
                 Key::Enter => self.want = rows.get(self.at).map(|r| (*r).clone()),
-                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown | Key::Char(_) => {} // routed above, and no letter is ours
+                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown | Key::Char(_) => {} // routed above, and no other letter is ours
             }
         }
+        self.ctl.tick(); // after the keys: a message the keys of this turn took off was not seen
     }
 
     fn pick(&mut self, rows: &[&Run], row: usize) {
         self.at = row.min(rows.len().saturating_sub(1));
-        self.sel = rows.get(self.at).map(|r| r.id.clone()).unwrap_or_default();
+        let sel = rows.get(self.at).map(|r| r.id.clone()).unwrap_or_default();
+        if std::mem::replace(&mut self.sel, sel.clone()) != sel {
+            self.ctl.clear(); // a move takes the question and the message off
+        }
     }
 
     /// New rows: the selection stays on its run (else on its row), and `height` rows are in view.

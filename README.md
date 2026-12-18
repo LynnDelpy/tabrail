@@ -217,8 +217,9 @@ grouped by project, with what each one is doing.
   graphql` call a refresh, your open pull requests and the ones waiting for your review, then `git status` (never a fetch, 3 s, eight at a
   time) of the folders of `tabrail-git/repos` (a path a line) or, without that file, of every folder under `~/Dev` with a `.git` directory,
   and the `stat` counts (`PRs`, `to review`, `dirty`, `ahead`). A pull request's id is `owner/repo#N` and a repo's its path, so none shares
-  one. A gh that fails leaves the folders showing (the pull request rows are gone until it answers); the exit is 1 only when nothing could be
-  read. `TABRAIL_GIT_ME=login` replaces `@me` in the searches (write it in front of the command in `@tabrail_git` where `@me` is not
+  one. A gh that gives no answer (it fails, takes over 8 s, sends no data) leaves its lines and the `stat` lines out, the folders still print
+  and the exit is 1: the panel keeps its pull request rows and counts and says `stale`, where an exit 0 would erase them on a down tunnel; a
+  partial answer (data with errors) lists what came. `TABRAIL_GIT_ME=login` replaces `@me` in the searches (write it in front of the command in `@tabrail_git` where `@me` is not
   taken), and `TABRAIL_GIT_DEV`, `TABRAIL_GIT_PROXY`, `TABRAIL_GIT_TIMEOUT` (gh, 8 s) and `TABRAIL_GIT_GIT_TIMEOUT` (git, 3 s) move the rest.
   Git runs a folder's own configuration for a status, so the source switches off `core.fsmonitor`, a `gpg.program` for signatures, lazy
   fetches and every transport, and the scan leaves out (a line on stderr) a folder whose config names a filter driver (`clean`, `process`,

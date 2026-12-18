@@ -87,3 +87,15 @@ fn what_the_default_source_prints_is_five_rows_in_order_under_four_counts() {
     assert_eq!(t.view().iter().map(|r| (r.url.as_str(), r.note.as_str())).last(), Some(("/home/test/dev/tools", "1 ahead")));
     assert!(crate::git::parse::answer(SOURCE).is_some(), "an answer, not an error page");
 }
+
+#[test]
+fn a_failed_sources_folders_update_the_rows_and_keep_the_pull_requests_and_the_counts() {
+    let mut t = table(SOURCE);
+    // the next refresh: gh gave no answer, so the source printed its folders alone, no counts, and exited 1
+    let (rows, stats) = parse("repo\t/home/test/dev/docs\tdocs\tmain\tahead\t1766000200\t/home/test/dev/docs\t2 ahead\n");
+    t.update(rows, stats, false);
+    assert_eq!(ids(&t), "user-a/repo-b#7 user-a/repo-a#412 user-a/repo-a#409 /home/test/dev/tools /home/test/dev/docs");
+    assert_eq!(t.title(), "2 PRs · 1 to review · 1 dirty · 1 ahead", "the counts of the last answer stay");
+    let docs = t.view().into_iter().find(|r| r.id.ends_with("dev/docs")).unwrap();
+    assert_eq!((docs.state.word(), docs.note.as_str()), ("ahead", "2 ahead"), "the folder's row is the new one");
+}

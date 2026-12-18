@@ -74,7 +74,7 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
   or unpushed or unmerged commits, and the counts for the title; `tmux.conf` sets `@tabrail_git` to it. Go live:
   `git -C ~/Dev/vmConfig pull --ff-only`, then Ctrl+Space `r` (reloads tmux.conf), and close and open the dashboard if it was open before
   the git panel existed. Folders whose config names a filter driver (git-crypt, a local git-lfs) are left out of the scan: list them in
-  `tabrail-git/repos` to show them. With no network the pull request rows go and the folders stay.
+  `tabrail-git/repos` to show them. With no network the panel says `stale` and keeps the pull request rows and the counts, and the folders update.
 - **Check (git source):** `~/Dev/vmConfig/tabrail-git/source | head` shows your pull requests and repos before you open the dashboard
   (`pr` lines, a `review` one for each that waits for you, `repo` lines with `dirty` or `ahead`, `stat` lines last). If none of your
   pull requests shows, `@me` was not taken by the search: set `@tabrail_git` to

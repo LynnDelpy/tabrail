@@ -2,7 +2,8 @@
 title: 'Jenkins in the CI list'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: 'e80885b1841b29f301bf1cb98b00d26c98d4fd6e'
 route: ''
 review_loop_iteration: 0
 context:

@@ -28,6 +28,15 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
 - **Check (CI click):** open the dashboard (Alt+v), click a CI row (it is selected, nothing grows), click it again (the run opens: the
   list's fields, its URL last; set `@tabrail_ci_ctl` to a command that prints stages and a log to see them), `l`, Esc, Esc; click the
   connections or agents panel (the keyboard moves there, the layout stays) and Alt+o to grow one.
+- Jenkins in the CI list: when `~/.config/tabrail/jenkins` names a Jenkins (`url=https://HOST`, and `view=NAME` lines for jobs in views), the CI
+  panel lists its builds after GitHub's: the ones that run (with their stage), the ones that wait in the queue and the ones that finished within
+  15 minutes (folders and multibranch jobs two levels deep); click one, Enter, `l`, `r` and `c` work on them as on a GitHub run (stages, log, restart
+  of a build with its own parameters, stop). The credential is an API token of your own in `~/.netrc` (`machine HOST login USER password TOKEN`, mode
+  600), read by `curl` alone; Jenkins down costs only its rows. Nothing in tabrail changed: `~/Dev/vmConfig/tabrail-ci/{source,jenkins,ctl}`.
+- **Check (Jenkins):** make an API token (Jenkins, your user, Configure, API Token), add it to `~/.netrc` (`chmod 600`), write
+  `~/.config/tabrail/jenkins` with `url=` (the address Jenkins itself reports: Manage Jenkins, System, Jenkins URL) and, if your jobs live in views,
+  `view=` lines, then `~/Dev/vmConfig/tabrail-ci/source | head` must show Jenkins rows beside the GitHub ones; if a folder or view is missing, tell
+  the builder what `curl --netrc -s URL/api/json?tree=jobs[name,url] | head` shows (the real layout is what the tests could not know).
 - Tunnels up and down from the dashboard: `u` and `d` on a connections row that is an ssh host of the config (a tunnel, the
   jump host) run the command `@tabrail_conn_ctl` names as `CMD up NAME` or `CMD down NAME` (`u` only where it is down, `d`
   only where it is up or degraded, and `d` asks `stop NAME? y/n` first: `y` runs it, any other key cancels). One command at a

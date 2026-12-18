@@ -69,3 +69,10 @@ fn hidden_asks_for_a_refresh_at_once_and_an_empty_answer_is_an_answer() {
     s.settle(done(true, ""), 1100);
     assert_eq!((s.table.view().len(), note(&s, 1100)), (0, "fresh".to_string()));
 }
+
+#[test]
+fn the_interval_is_the_option_from_1_to_86400_seconds_else_120() {
+    for (text, want) in [("", 120), ("0", 120), ("-5", 120), ("abc", 120), ("86401", 120), ("1", 1), ("30", 30), (" 90 ", 90), ("86400", 86400)] {
+        assert_eq!(super::every_of(text), want, "{text:?}");
+    }
+}

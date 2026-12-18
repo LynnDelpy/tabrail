@@ -7,6 +7,11 @@ use crate::ci::{job::{Job, Out}, screen::Note};
 use crate::control::Tmux;
 use std::time::Duration;
 
+/// `@tabrail_git_every` as seconds: 1 to 86400, else 120.
+fn every_of(text: &str) -> i64 {
+    text.trim().parse().ok().filter(|e| (1..=86400).contains(e)).unwrap_or(120)
+}
+
 pub struct Source {
     pub table: Table,
     job: Option<Job>,
@@ -62,7 +67,7 @@ impl Source {
     fn start(&mut self, t: &mut Tmux, now: i64) {
         let reply = t.ask("display -p '#{@tabrail_git_every}|#{@tabrail_git}'"); // always a bar, so no blank is trimmed off
         let Some((every, cmd)) = reply.first().and_then(|l| l.split_once('|')) else { return };
-        self.every = every.parse().ok().filter(|e| (1..=86400).contains(e)).unwrap_or(120);
+        self.every = every_of(every);
         if cmd.trim() != self.cmd {
             (self.cmd, self.table, self.good, self.failed) = (cmd.trim().into(), Table::default(), 0, None);
         }

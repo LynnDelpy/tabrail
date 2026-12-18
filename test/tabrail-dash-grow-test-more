@@ -55,7 +55,7 @@ to ci; key M-o; key j Enter; u=$(scr | grep -n 'https://ci.example/' | cut -d: -
 check "Enter in the grown CI panel opens the run: its URL on its last row (line $u of $(pn ci '#{pane_height}')), the back mark still on the first" \
   '[[ $u == $(pn ci "#{pane_height}") && $(scr | head -1) == "◂ back   Esc" ]]'
 KS=1.5 key Escape; to ci; key M-o; key M-e
-check "the focus key with CI grown: CI is back (the layout exactly), the keyboard in the next panel ($(at))" '[[ $(lay) == "$L0" && -z $(big) && $(at) == conn ]]'
+check "the focus key with CI grown: CI is back (the layout exactly), the keyboard in the next panel ($(at))" '[[ $(lay) == "$L0" && -z $(big) && $(at) == git ]]'
 to ci; key M-o; key M-v; for i in 1 2 3; do t select-window -t main:1; t select-window -t main:2; t select-window -t main:3; done; settle
 check "left grown and nine switches between other tabs: still grown (nothing ran on them), the others' sizes as before" '[[ $(big) == ci && $(others) == *"$(win main:=wA)"* ]]'
 key M-v

@@ -28,13 +28,13 @@ mk() {   # session $1 of $2 rows (and $3 columns, 160) with a dashboard of its o
 mk tall 80; mk short 30; mk tiny 9; mk narrow 46 136; mk wide 46 200; mk thin 46 70
 dh() { t list-panes -t "$1:" -f "#{==:#{@dash_panel},$2}" -F '#{pane_height}'; }
 check "an 80-row window: the system panel $(dh tall system) rows, about 45% of the page" '[[ $(dh tall system) -ge 30 && $(dh tall system) -le 38 ]]'
-check "a 30-row window: four panels, the system panel $(dh short system) rows (not past the page less 9), agents $(dh short agents)" \
-  '[[ $(t list-panes -t short: -f "#{@dash_panel}" | wc -l) == 4 && $(dh short system) -le 21 && $(dh short agents) -ge 5 ]]'
+check "a 30-row window: five panels, the system panel $(dh short system) rows (not past the page less 9), agents $(dh short agents)" \
+  '[[ $(t list-panes -t short: -f "#{@dash_panel}" | wc -l) == 5 && $(dh short system) -le 21 && $(dh short agents) -ge 5 ]]'
 check "a 9-row window: no room, no dashboard left" '[[ -z $(t list-windows -t tiny -f "#{@dash}") ]]'
 dc() { t list-panes -t "$1:" -f "#{==:#{@dash_panel},$2}" -F '#{pane_width}'; }
 check "a 136-column window (btop's 80 and connections' 24 just fit): system $(dc narrow system) columns, connections $(dc narrow conn)" \
   '[[ $(dc narrow system) -ge 80 && $(dc narrow system) -le 82 && $(dc narrow conn) -ge 24 ]]'
 check "a 200-column window: system $(dc wide system), the share of 55% of the page, connections $(dc wide conn)" \
   '[[ $(dc wide system) -ge 90 && $(dc wide system) -le 98 && $(dc wide conn) -ge 60 ]]'
-check "a 70-column window, too narrow for btop's 80: still four panels, the system panel $(dc thin system) and connections $(dc thin conn) columns (btop says so itself)" \
-  '[[ $(t list-panes -t thin: -f "#{@dash_panel}" | wc -l) == 4 && $(dc thin conn) -ge 20 ]]'
+check "a 70-column window, too narrow for btop's 80: still five panels, the system panel $(dc thin system) and connections $(dc thin conn) columns (btop says so itself)" \
+  '[[ $(t list-panes -t thin: -f "#{@dash_panel}" | wc -l) == 5 && $(dc thin conn) -ge 20 ]]'

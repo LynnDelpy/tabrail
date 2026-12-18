@@ -77,3 +77,39 @@ what is left and it prints its own "too small" line. Names below are synthetic; 
 - **Details (Enter):** hop chain from `ProxyJump`, each forward with its port bound or not, pid, age, and the
   tab; on the panel's last row, or the rows above it when the panel is too narrow for one (wrapped at the dots). For a session Enter goes to its tab, as in the agents panel.
 - **Order:** the egress pair, then up and degraded by name, then down, dimmed; the count line in the title.
+
+## Release 2026-12-18: five panels, arrows, control, the pinned row
+
+Names below are synthetic. Panel sizes, marks and columns are the build's choice; the order and what a row says are the contract.
+
+```
+sidebar      page
+┌──────────┐┌ agents ──────────┐┌ CI ─────────────────┐┌ git  3 PRs · 1 to review · 2 dirty ┐
+│ ▦ dashbo…││ …                ││ …                   ││ ◉ review  repo-a  #412 add retry  2d│
+│ ▾ Infra  ││                  ││                     ││ ✗ failing repo-b  #88  bump tem… 5h │
+│  …       ││                  ││                     ││ ✓ approved repo-a #409 docs      1d │
+│          │├ connections  12 up 28 down ┬ system: btop ─────────────────────────────────────┤
+│          ││ ▲ jump   :5050  up 6d      │ (CPU, memory, …)                                  │
+│          ││ ▼ tun-c  down              │                                                   │
+│          ││ stop tun-a? y/n            │                                                   │
+└──────────┘└────────────────────────────┴───────────────────────────────────────────────────┘
+```
+
+- **Order and layout:** top row agents, CI, git; bottom row connections, system. Focus order (Alt+e, the menu's next panel): agents, CI, git, connections, system. A dashboard that is already open with four panels keeps its four until closed and reopened. At 231 columns the top panels are about a third of the page each; with a window of 160 columns about 43 columns each.
+- **Git panel title:** `git` and the counts the source sends (`3 PRs · 1 to review · 2 dirty`).
+- **Git rows, in this order:** pull requests that wait for Lynn's review (longest first), then her own with failing CI, with changes requested, approved, pending, open, draft (each oldest first); then local repos: dirty, ahead, behind, diverged (oldest commit first). A pull request row: state mark, state word, repo, `#number title`, age. A repo row: state mark, state word, repo, branch, the note (`3 changed, 2 ahead`). Enter: a pull request's URL or a repo's path on the last row, until the next move. `stale 2m` on the last row as in CI.
+- **Pinned row (CAP-11):** the dashboard is the first row of the sidebar, above every group, with its own glyph and colour (here `▦`), no program mark, no group; it is the current-tab colour when shown. Nothing can be dropped on it, it cannot be dragged, its right-click menu offers Close.
+
+### Keys added (CAP-8, CAP-9)
+
+| Where | Key | Does |
+|-------|-----|------|
+| agents, CI, git, connections | `→` `←` | the keyboard goes to the panel beside this one in its row (none at the row's end) |
+| same | `↓` on the last row, `↑` on the first row (arrow keys only, not `j` `k` or the wheel) | the keyboard goes to the panel below or above; with no row, at once |
+| any panel, grown | arrows | the panel's own (a grown panel has no neighbour) |
+| btop | arrows | btop's own; `Alt+e`, the Ctrl+Space menu's `n` or a click leave it |
+| connections, on a down tunnel or the jump host | `u` | runs the control command `up NAME`; the last row shows `starting NAME…`, then its message |
+| connections, on an up or degraded tunnel or the jump host | `d` | the last row asks `stop NAME? y/n` (for the egress pair's ssh host: `stop NAME? all egress leaves through it, y/n`); `y` runs `down NAME`; Esc or any other key cancels |
+| connections, on privoxy, a VPN interface, a session | `u` `d` | the last row says why nothing happens |
+
+The control command: `@tabrail_conn_ctl` names it; it is called `CMD up NAME` or `CMD down NAME` with NAME the ssh config's host word, prints its message as its last line on stdout and exits 0 when it did what was asked. Only one runs at a time; a second `u` or `d` while it runs says so.

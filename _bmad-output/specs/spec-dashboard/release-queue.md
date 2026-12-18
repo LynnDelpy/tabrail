@@ -1,4 +1,4 @@
-# Release queue: the dashboard (orchestrator to builder)
+# Release queue: the dashboard, release 2026-12-18 (orchestrator to builder)
 
 The spec chat (the orchestrator, session name `bash command context logging`) owns `SPEC.md`,
 `stories.yaml`, `.memlog.md` and this file: never edit them on a story branch. The builder chat
@@ -7,18 +7,24 @@ one PR per story into it, one release PR into main that Lynn merges.
 
 ## Branches
 
-- Release branch: `lde/release-2026-12-16`, from main plus the spec update. It has the draft PR "Release
-  2026-12-16" into main. Nobody but the orchestrator merges into it; nobody pushes to main.
-- Story branch: `lde/dash-<id>-<slug>` from `origin/lde/release-2026-12-16`, started only after the
-  orchestrator says the previous story's PR is merged. Its PR has base `lde/release-2026-12-16`.
-- `~/Dev/tabrail-build` was moved to an empty local `lde/dashboard` at b38be7e: switch away and delete that
-  branch (`git branch -d lde/dashboard`). An implementer was started there and reverted; ignore its partial work.
+- Release branch: `lde/release-2026-12-18`, from main (70dbcb6, release 2026-12-16 and PR #86 are merged) plus this
+  spec update. It has the draft PR "Release 2026-12-18" into main. Nobody but the orchestrator merges into it;
+  nobody pushes to main.
+- Story branch: `lde/dash-<id>-<slug>` (the sidebar spec's: `lde/keys-<id>-<slug>`) from
+  `origin/lde/release-2026-12-18`, started only after the orchestrator says the previous story's PR is merged. Its
+  PR has base `lde/release-2026-12-18`. `~/Dev/tabrail-build` is still on the merged `lde/dash-6-test-isolation`:
+  `git fetch && git switch -c lde/dash-7-panel-arrows origin/lde/release-2026-12-18`, delete merged branches later.
 - Never edit, build, test or git in `~/Dev/tabrail`: Lynn's live checkout, her tmux runs its scripts.
 
 ## Order
 
-1, 2, 3, 4, 5, 6 (`stories.yaml`). All six are built, reviewed and merged (2026-12-17). Stories 1 to 5 build three panels (agents, CI, system); story 6 adds the connections panel and the focus order of four. Run `/bmad-build _bmad-output/specs/spec-dashboard <id>`,
-one story at a time, the full process (planning is done; implement, review, patch round).
+Dashboard spec (`_bmad-output/specs/spec-dashboard`): 7 arrow keys between panels, 8 the pinned sidebar row, 9 control
+of the connections, 10 the git panel, 11 the default git source in vmConfig. Then `spec-sidebar-keys` story 1 (its file
+is written after Lynn's key question is answered: do not start it before the orchestrator says so). Run
+`/bmad-build _bmad-output/specs/spec-dashboard <id>`, one story at a time, the full process (planning is done;
+implement, review, patch round). 7 and 8 are `ready-for-dev` now; 9, 10, 11 follow in this order within the hour.
+An optional small PR at the very end (after 11): the `tabrail-dash-ci-test` check "the panel is no sidebar: ..." prints
+which of its four parts failed (it failed twice for you, never in my 12 runs); test-only, base the release branch.
 
 ## Per story
 
@@ -27,7 +33,7 @@ one story at a time, the full process (planning is done; implement, review, patc
 2. bmad-build's "no push" is overridden here: when tests are green, commit (short message, no body),
    `git push -u origin lde/dash-<id>-<slug>`, `gh pr create --base lde/release-2026-12-16`, terse title,
    3-line body (what, files, tests). Never merge. Never push to main or the release branch.
-3. `CHANGELOG.md`: one user-side line in English under `## 2026-12-16`, plus a `Check:` bullet if Lynn must look
+3. `CHANGELOG.md`: one user-side line in English under `## 2026-12-18`, plus a `Check:` bullet if Lynn must look
    at something by hand.
 4. Message the orchestrator at every PR: head sha, tests run and their result, anything left. Then wait for
    "merged, start story N".
@@ -46,9 +52,9 @@ one story at a time, the full process (planning is done; implement, review, patc
 
 - Real tmux config: `~/Dev/vmConfig/tmux.conf` (`~/.tmux.conf` links to it). Pick keys free in tmux's table
   (`tmux -L k -f /dev/null list-keys -T prefix`), tabrail's (`M t & Space`, root `M-0`) and hers (`M-1`..`M-9`).
-- PR #76 (`lde/corner-binary`, open) rewrites `tabrail-corner` and `tabrail.tmux` parts; story 1 touches both.
-  Expect a conflict if it lands first; the orchestrator tells you.
-- `~/Dev/vmConfig` (story 4) is her live config: branch `lde/tabrail-ci`, commit, push, `gh pr create`,
+- `tabrail.tmux` (112), `draw.rs` (102), `tabrail-tmux` (100) and `test/tabrail-test-lib` (103) are over the limit: new
+  code goes in new files. Story 9 and 11 also touch `~/Dev/vmConfig` (below).
+- `~/Dev/vmConfig` (stories 9 and 11: `tabrail-conn/`, `tabrail-git/`, the options in `tmux.conf`) is her live config: branch `lde/tabrail-conn` or `lde/tabrail-git`, commit, push, `gh pr create`,
   `gh pr merge --merge`, then `git switch main && git pull --ff-only`; end on main, never switch it back.
 - The repo is public: no real host, customer, internal address or repo name in any file, fixture, CHANGELOG line or PR text; synthetic ones (`tun-a`, `hop-1`, `10.9.0.1`, `repo-a`). Real names exist only on her screen at runtime.
 - Nothing in a build or test contacts GitHub, `gh`, a CI, a server or a company service: stubs and fakes only.

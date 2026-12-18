@@ -3,7 +3,11 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
-## 2026-12-16 (in progress)
+## 2026-12-18 (in progress)
+
+Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, a git panel, sidebar keys (spec-dashboard stories 7 to 11, spec-sidebar-keys). Merged: none yet.
+
+## 2026-12-16
 
 Dashboard page: agents, running CI, connections and btop on one tab, keyboard-only (spec-dashboard). Merged: story 1 (the tab and its keys), story 2 (the agents panel), story 3 (the system panel), story 4 (the CI panel), story 5 (a panel takes the whole page), story 6 (the connections panel).
 

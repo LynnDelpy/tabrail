@@ -69,8 +69,8 @@ key M-o; pw1=$(pw); ph1=$(side "$(dw)" '#{pane_height}')
 check "and given back: CI $(pn ci '#{pane_width}') wide, the bottom row $(pn system '#{pane_height}') high, system $(pn system '#{pane_width}') wide: the old $cw0, $sh0 and $sw0 scaled to the page ($pw0x$ph0 to $pw1x$ph1), the sidebar its width" \
   '[[ -z $(big) && $(pn ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(pn system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(pn system "#{pane_width}") == $((sw0 * pw1 / pw0)) &&
      $(side "$(dw)" "#{pane_width}") == "$sw" && $(t show -gqv @sidebar_width) == "$W0" ]]'
-t kill-pane -t "$(pn ci)"; settle; to agents; key M-o
-check "CI gone, agents grown: the page and no more (the sidebar's $(side "$(dw)" '#{pane_width}') columns and @sidebar_width as they were, the reader bar's rows)" \
+t kill-pane -t "$(pn ci)"; t kill-pane -t "$(pn git)"; settle; to agents; key M-o
+check "CI and git gone, agents grown: the page and no more (the sidebar's $(side "$(dw)" '#{pane_width}') columns and @sidebar_width as they were, the reader bar's rows)" \
   '[[ $(big) == agents && $(pn agents "#{pane_width}") == $(pw) && $(side "$(dw)" "#{pane_width}") == "$sw" &&
      $(t show -gqv @sidebar_width) == "$W0" && $(rd "#{pane_height}") == 4 ]]'
 t kill-pane -t "$(pn agents)"; settle

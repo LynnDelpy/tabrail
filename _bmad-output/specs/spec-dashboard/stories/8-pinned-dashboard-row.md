@@ -2,7 +2,8 @@
 title: 'The dashboard is a pinned row in the sidebar'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'f17a8d939d0abc0f73e1827c7e2fd6e490c277ec'
 route: ''
 review_loop_iteration: 0
 context:
@@ -59,9 +60,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/model.rs` (`dash` field), new `src/draw/pin.rs`, `src/draw.rs` (call and exclusions, without growing it past what it is), `src/row.rs` (glyph, no program mark).
-- [ ] drag and menu guards in the three places and `menu.rs`.
-- [ ] unit tests (`pin`, the count), `test/tabrail-dash-test-edge` or a new `tabrail-dash-test-row`: the rows in a `capture-pane`, a click, a drag, the menu; `README.md`, `AGENTS.md`, `CHANGELOG.md`.
+- [x] `src/model.rs` (`dash` field), new `src/draw/pin.rs`, `src/draw.rs` (call and exclusions, without growing it past what it is), `src/row.rs` (glyph, no program mark).
+- [x] drag and menu guards in the three places and `menu.rs`.
+- [x] unit tests (`pin`, the count), `test/tabrail-dash-test-edge` or a new `tabrail-dash-test-row`: the rows in a `capture-pane`, a click, a drag, the menu; `README.md`, `AGENTS.md`, `CHANGELOG.md`.
 
 **Acceptance Criteria:**
 - Given a dashboard and tabs in two groups, then the sidebar's first row under its header is the dashboard with its glyph and no mark, above both groups, in none of them.
@@ -74,3 +75,57 @@ context:
 
 **Commands:**
 - `cargo test`; `./test/tabrail-dash-test`, `tabrail-tree-test`, `tabrail-tab-drag-test`, `tabrail-group-drag-test`, `tabrail-subgroup-test`, `tabrail-groups-keep-test`, `tabrail-perf-test 5 75`, one at a time -- expected: no FAIL.
+
+## Implementation Notes
+
+- **Process:** implemented inline (the tests run one at a time with the groups file hashed around each); the reviewers are read-only subagents.
+- **The row (`src/draw/pin.rs`, new):** `top(tabs, width)` returns the header's blank line and one row per `@dash` tab, as ` ▦ dashboard` (the glyph in the new `pin` colour,
+  `94e2d5`, where a tab row has a blank; ❯ lavender and bold instead while it is the current tab), no program mark, no status. `draw::screen` starts from it
+  (`let (mut lines, mut rows) = pin::top(..)` replaces the two lines that made the header: `draw.rs` stays at 102). The row is a `Row::Tab`, so `select-window`,
+  the menu files and the hit tests stay positional: the first group's header is the row under the blank one below it and a click there folds it (tested).
+- **`Tab.dash`, and `Tab.group` empty for it (`model.rs`):** `@dash` is the last of FIELDS (27 now). The window keeps `@group Default`, but the Tab the sidebar sees has
+  no group, so the count (`draw.rs:70`), the per-group filter (`:85`), Default's fold, `drag/tab.rs` (`own`, `home`) and `ghost/group.rs` (its tree's tab count)
+  leave it out without a filter each; `program` is empty for it (`program.rs` already ignored `tabrail`, not btop or sleep).
+- **Drag (`pin::unpin`):** `ghost/tab.rs` and `ghost/group.rs` read the drawn rows through `pin::unpin`, which blanks the dashboard's row (same positions). So a tab
+  dragged from it is not found (no ghost, `drop` sends nothing), a tab's spot is never "after the dashboard", and a group dragged to the top, where the pinned row now
+  stands between the header and the first group, still finds `Tree(None, first group)` (without this `levels` returned none there: the top could not be reached).
+  `drag/tab.rs` also refuses the dashboard as source and as `Spot::After` (the same belt twice, no new line).
+- **A tab let go over it, and a group's ghost:** over the pinned row (a blank one to the drag code) a tab's ghost stays where it last stood, at first its own place, as over any
+  blank row: the release lands there, never on the dashboard (`pinned.rs` tests the direct jump and the one over a spot). A group's ghost takes the first row under the pinned
+  rows at the least (`pin::below`, 0 without a dashboard so the top stays as it was): without it the ghost was inserted above the dashboard's line.
+- **`@dash`** is read as tmux reads an option in a format: any value but empty and `0`.
+- **Menu (`menu.rs`):** a `close` closure shared by the tab menu and the dashboard's, which has Close only (the title is its name). A right click on the blank row under it is
+  the empty-space menu as before.
+- **Blank line under the pinned row:** `draw.rs`'s "one blank line after each top-level tree" now also stands between the pinned row and the first group.
+- **Tests:** `src/draw/pin/tests.rs` (row text and colour, no mark with btop, a tab only called dashboard, the count, `unpin`, the menu), `src/ghost/tests/pinned.rs` (the row's
+  place, a drag from it, a tab let go on it or the blank row under it, a group dragged to the top), `test/tabrail-dash-row-test` (new main, 12 checks, real SGR). The
+  system panel runs `sleep` while another tab is shown (the old `· sleep`) and its script while the page is: the check covers both. `ghost/tests.rs` merges its `mod`
+  lines into one to stay under 100.
+- **Public repo:** synthetic names only (`tab1`, `Work`, `Play`).
+
+## Review Triage Log
+
+Three layers (blind, edge-case, verification-gap) on one diff (the story file left out, as the claims go to the edge-case layer alone); every finding has one row. No
+intent_gap or bad_spec: the frozen text is followed. "patch" is done in this branch.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| the row test's label held backticks: bash ran `` `· $hc` `` ("·: command not found" on stderr) and dropped the words (blind) | low | patch | the label says the mark in words; the stderr of the run is clean |
+| a group's ghost dragged to the pinned row or the header line is inserted above the dashboard's line (edge) | medium | patch | `pin::below` clamps the pointer row in `ghost/group.rs` (place and screen); `pinned.rs` checks the dashboard stays on line 2 and the ghost is the next line, from rows 1, 2 and 3 |
+| a tab taken over a spot and let go on the pinned row keeps that spot, so the release moves it (edge) | low | patch | the behaviour is the one over any blank row (the ghost stays where it last stood); README and the test name say so, `pinned.rs` has the case over a spot |
+| the `Spot::After`/source guards of `drag/tab.rs` have no test of their own, `unpin` hides them (blind) | low | patch | `drop` is called directly in `pin/tests.rs` for the dashboard as source and as `After` target, and an ordinary drop still sends |
+| nothing tests Default folded with the dashboard (blind) | low | patch | `pin/tests.rs` folds Default: the pinned row stays |
+| `@dash` other than `1` is a dashboard for tmux's formats and not for the sidebar (edge) | low | patch | `!is_empty() && != "0"` |
+| `agents/rows.rs` says `@claude_waits` is the last of FIELDS (edge, gap) | low | patch | the comment says `@dash` follows it |
+| README's Files table has no entry for the new files (blind) | low | patch | `draw/pin.rs`, `draw/pin/tests.rs`, `ghost/tests/pinned.rs` in the `src/*.rs` row |
+| the blank line before the first group and after a lone pinned row comes from `lines.len() > 1` with nothing saying so (blind) | low | patch | `draw/pin.rs`'s header says it (draw.rs cannot grow) |
+| `tabrail-dash-test` line 48 "two rows called dashboard" does not tell the pinned row from the tab (blind) | low | patch | it counts one `▦ dashboard` row too |
+| new `pinned.rs` assertions carry the fixture's names (blind) | low | patch | the group names are read off the frame, the comment says "the last of the tabs"; the TREE fixture itself is older than this story |
+| test names (`..._s_all_of_them`, "from the row or under it" over rows 1 to 3) (blind) | low | patch | renamed |
+| `ghost/tests.rs` mod declarations merged to one line (blind) | low | reject | the file is at 99 lines with one more `mod`; single-spaced, the neighbours not otherwise touched |
+| the row shows `tab.name`, not a constant `dashboard`; a renamed or auto-renamed window shows its name (blind, edge) | low | reject | the window's name is what every row shows and what Close asks about; tabrail-dash names it `dashboard`; documented in `pin.rs` |
+| a second `@dash` window would be a second row (edge) | low | reject | `ensure` closes a second dashboard; hiding one would leave a window drawn nowhere; documented in `pin.rs` |
+| `unpin` scans the tabs per row on every drag frame (blind) | low | reject | rows × tabs of a screen, a drag frame only; an early return adds a line for nothing measurable |
+| `plain()` is the sixth private copy; the width boundary at 3 or 4 is untested (blind) | low | reject | the helpers are private to their modules throughout; at under 4 columns no row of the sidebar is usable |
+| `Tab.group == ""` is an in-band sentinel read by `agents/rows.rs`, `level.rs`, `home` (blind) | low | reject | each reader is guarded upstream (no Claude state, `unpin`, no source) and tested through `pin/tests.rs` and `pinned.rs`; `model.rs` documents it |
+| no perf evidence yet (blind) | medium | patch | the 75-tab perf test, base against head, is in the PR |

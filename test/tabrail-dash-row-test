@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Tests for the dashboard's pinned row in the sidebar (src/draw/pin.rs; the drag and menu guards of src/ghost, src/drag and
+# src/menu.rs) on throwaway tmux servers (tabrail-test-lib) with prefix None and real SGR presses, moves and releases on the
+# row the outer server shows: no row without a dashboard and a work tab called `dashboard` an ordinary one, then the row second
+# under the header above both groups with its glyph, no program mark with btop's panel active, the window still in Default (@group
+# unchanged) and no Default header for it, a click on it, on the group header and on the tab row under it, a drag from it and a
+# tab let go on it (nothing moves, no ghost) and its menu: Close only, which closes it. One line per check, exits 1 if one failed.
+L=drw; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+printf '%s\n' "Work #4f4821 ✚" "Play #5e3f53 ✚" > "$T/groups.conf"
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; echo "set -g @tabrail_groups '$T/groups.conf'"; } >> "$T/conf"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+cur() { t display -p -t main: '#{window_index}'; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+sb() { t capture-pane -p -t "$(side "$(t display -p -t main: '#{window_id}')")" | head -n -1; }   # the shown tab's sidebar, no clock
+y() { sb | grep -n -m1 -E -- "$1" | cut -d: -f1; }                           # the row matching ERE
+sgr() { o send-keys -t o -l $'\e[<'"$1;5;$2$3"; sleep 0.05; }                 # BUTTON ROW M|m, column 5
+state() { t list-windows -t main -F '#{window_index}:#{window_name}:#{@group}' | grep -v dashboard | xargs; }   # the work tabs
+serve; t rename-window -t main:1 tab1; t rename-window -t main:2 tab2; t rename-window -t main:3 tab3
+t set -w -t main:1 @group Work; t set -w -t main:2 @group Work; t set -w -t main:3 @group Play; t select-window -t main:3; settle
+t rename-window -t main:2 dashboard; t set -g automatic-rename off; settle
+check "no dashboard: no row, and a work tab only called dashboard is an ordinary tab in its group ($(y dashboard))" \
+  '[[ $(sb | grep -c ▦) == 0 && $(y dashboard) -gt 3 ]]'
+t rename-window -t main:2 tab2; KS=3 key M-v; d=$(dw); di=$(t display -p -t "$d" '#{window_index}'); key M-v
+check "with one, back in tab 3: row 2 is the dashboard with its glyph, row 1 blank, the groups below it: Work on row $(y Work)" \
+  '[[ $(sb | sed -n 1p | tr -d " ") == "" && $(sb | sed -n 2p) == " ▦ dashboard"* && $(y Work) -gt 2 && $(y Play) -gt $(y Work) && $(cur) == 3 ]]'
+check "in none of the groups: one row, no Default header for it (its window keeps @group $(t show -wv -t "$d" @group))" \
+  '[[ $(sb | grep -c dashboard) == 1 && $(sb | grep -c Default) == 0 && $(t show -wv -t "$d" @group) == Default ]]'
+t select-pane -t "$(t list-panes -t "$d" -f '#{==:#{@dash_panel},system}' -F '#{pane_id}')"; settle 2.5
+pc() { t display -p -t "$d" '#{pane_current_command}'; }
+hid=$(sb | sed -n 2p) hc=$(pc); t select-window -t "$d"; settle 3; shown=$(sb | sed -n 2p) sc=$(pc); t select-window -t main:3; settle
+check "the system panel active (it runs $hc with the page hidden, which was marked · $hc; $sc shown): no program mark on the row, ❯ for it as the current tab" \
+  '[[ $hc == sleep && $hid == " ▦ dashboard"* && $hid != *·* && $shown == " ❯ dashboard"* && $shown != *·* ]]'
+sgr 0 2 M; sgr 0 2 m; settle
+check "a click on the row: the dashboard is shown ($(cur) is $di)" '[[ $(cur) == "$di" ]]'
+t select-window -t main:3; settle; w=$(y Work); sgr 0 "$w" M; sgr 0 "$w" m; settle
+check "a click on the first group's header, the row under the blank one below the pinned row: it folds ($(t show -gv @sidebar_fold))" \
+  '[[ $(t show -gv @sidebar_fold) == Work ]]'
+sgr 0 "$w" M; sgr 0 "$w" m; settle; r=$(y tab1); sgr 0 "$r" M; sgr 0 "$r" m; settle
+check "unfolded again, a click on a tab row under it goes to that tab, not one row off ($(cur))" '[[ $(cur) == 1 && -z $(t show -gv @sidebar_fold) ]]'
+t select-window -t main:3; settle; pre=$(sb) was=$(state)
+sgr 0 2 M; sgr 32 9 M; sgr 32 14 M; settle 0.5; moved=$(sb); sgr 0 14 m; settle
+check "a drag from the row to row 14: no ghost while it is held, nothing moved, nothing shown ($(cur))" \
+  '[[ $moved == "$pre" && $(sb) == "$pre" && $(state) == "$was" && $(cur) == 3 ]]'
+r=$(y tab1); sgr 0 "$r" M; sgr 32 4 M; sgr 32 3 M; sgr 32 2 M; settle 0.5; sgr 0 2 m; settle
+check "a tab let go on the pinned row: it stays in Work, first, nothing moved ($(state))" '[[ $(state) == "$was" && $(sb) == "$pre" ]]'
+sgr 0 "$r" M; sgr 32 4 M; sgr 32 3 M; settle 0.5; sgr 0 3 m; settle
+check "and on the blank row under it" '[[ $(state) == "$was" && $(sb) == "$pre" ]]'
+sgr 2 2 M; sgr 2 2 m; settle 0.7; menu=$(o capture-pane -p -t o)
+check "its right-click menu offers Close and nothing else" \
+  '[[ $menu == *Close* && $menu != *Rename* && $menu != *Duplicate* && $menu != *"Move to group"* && $menu != *"New tab"* ]]'
+o send-keys -t o x; settle 0.7; o send-keys -t o y; settle 2
+check "Close closes the dashboard: its window and its row are gone, the work tabs as they were" \
+  '[[ -z $(dw) && $(sb | grep -c ▦) == 0 && $(state) == "$was" ]]'
+exit $((fails > 0))

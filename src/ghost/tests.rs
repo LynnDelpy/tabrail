@@ -94,6 +94,4 @@ fn under_a_header_first_in_it_folded_last_without_tabs_its_name_only() {
     assert!(lines[20].starts_with("\x1b[48;2;108;112;134m"), "no tint: lit dim {:?}", lines[20]);
 }
 
-mod home;
-mod order;
-mod tree;
+mod home; mod order; mod pinned; mod tree;

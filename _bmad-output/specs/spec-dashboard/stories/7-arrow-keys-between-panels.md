@@ -2,7 +2,8 @@
 title: 'Arrow keys move between the panels'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'dce4fbf76ecdc594c978844f0db9637dda468cd3'
 route: ''
 review_loop_iteration: 0
 context:
@@ -61,10 +62,10 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/input/keys.rs` (+ tests) -- `Left`, `Right` and arrow-only `Up`/`Down` variants; `j`/`k`/wheel unchanged; every match updated.
-- [ ] the three panels' select code and loops -- edge test before `pick`, a request to move; one shared place for "ask tmux to go" (a new small module; `control.rs` 89, `main.rs` 96).
-- [ ] new sourced `tabrail-dash-go` (name free) and a `tabrail-dash go PANE left|right|up|down` entry -- geometry, lock, `select-pane`, skips.
-- [ ] `test/tabrail-dash-test-arrows` (new, sourced by `tabrail-dash-test` or run on its own), `README.md`, `AGENTS.md`, `CHANGELOG.md`.
+- [x] `src/input/keys.rs` (+ tests) -- `Left`, `Right` and arrow-only `Up`/`Down` variants; `j`/`k`/wheel unchanged; every match updated.
+- [x] the three panels' select code and loops -- edge test before `pick`, a request to move; one shared place for "ask tmux to go" (a new small module; `control.rs` 89, `main.rs` 96).
+- [x] new sourced `tabrail-dash-go` (name free) and a `tabrail-dash go PANE left|right|up|down` entry -- geometry, lock, `select-pane`, skips.
+- [x] `test/tabrail-dash-test-arrows` (new, sourced by `tabrail-dash-test` or run on its own), `README.md`, `AGENTS.md`, `CHANGELOG.md`.
 
 **Acceptance Criteria:**
 - Given the keyboard in the agents panel of a five-or-four-panel page and no mouse event, then `→` moves it to CI, `→` again goes on to git where one exists and otherwise stops at the row's end; `↓` on the last row moves it to connections; `↑` on connections' first row moves it back; every move shows in `#{pane_active}` and in what the panels were told.
@@ -76,3 +77,62 @@ context:
 
 **Commands:**
 - `cargo test`; `./test/tabrail-dash-test`, `tabrail-dash-agents-test`, `tabrail-dash-ci-test`, `tabrail-dash-conn-test`, `tabrail-dash-grow-test`, `tabrail-dash-system-test`, the new arrows test, one at a time -- expected: no FAIL.
+
+## Implementation Notes
+
+- **Process:** implemented inline, not through the step-03 subagent (the tests run one at a time with the groups file hashed around each, and
+  the story's Verification names them); the reviewers are read-only subagents.
+- **Keys (`input/keys.rs`):** `Up` and `Down` stay `k`, `j` and the wheel; the arrows are `ArrowUp`, `ArrowDown`, and the new `Left`, `Right`. Every
+  exhaustive match got the four arms (`input/tests.rs`; `input/pump/tests.rs` reads `ESC [ B` as `arrow-down` now).
+- **Routing (`input/go.rs`, new, 39 lines):** `route(key, at, len)` returns `Ok(key)` (an arrow with a row to step to is `Up` or `Down`, anything else
+  itself) or `Err(Dir)`; `←`/`→` always, `↑` at row 0, `↓` at `at + 1 >= len` (no rows is both). The test is made before `pick` clamps, per key, so a
+  held arrow steps and then asks. `ask` sends `run-shell -b -t PANE "…/tabrail-dash go '#{pane_id}' DIR"` (the format expands to the asking pane, as
+  `grown::leave` does for the window). Each `Select` has `pub toward: Option<Dir>`; its panel's loop asks after `input` (one line each; `conn.rs` stays at 99
+  by merging two `use` lines). `ci::Select::input` stays pure (no `Tmux`), so its routing has unit tests (`ci/select/tests.rs`).
+- **`tabrail-dash-go` (new, sourced; `tabrail-dash go PANE DIR` under `lock`):** one `display` reads active, grown, panel, window and cells; then `list-panes -f
+  '#{@dash_panel}'` and the neighbour is the pane whose near edge is one border cell away (`left + width + 1`, …) sharing most cells (the first of equals,
+  in pane order). The sidebar, reader bar and corner have no `@dash_panel` and are never listed. A grown panel and a pane that is no longer the active one (a key
+  typed ahead, an Alt+e since) do nothing, so a late request cannot take the keyboard back. A killed panel is not listed, its space went to a neighbour.
+- **Typed behind a move, and held arrows:** once a batch of keys holds a move request, the steps and Enter behind it are not this panel's (an Enter typed after `→`
+  would switch a tab from the panel being left) and the first request stands; `In`, `Out` and Esc still count. `go::ask` drops the same request within a quarter
+  second of the last (`due`, pure and tested): a held arrow at an edge with nothing beyond it was a bash, a flock and two tmux calls thirty times a second.
+- **Deviations, two tests changed:** (1) `tabrail-dash-ci-test-keys` pressed `Down` three times from row 2 of four rows and `Up` five times, counting on the arrows
+  holding at the ends. Past an end an arrow now goes to the next panel (the story's intent), so it presses `Down Down j` and `Up Up Up k k`: the same marks (last
+  row, first row), the holds shown by `j` and `k`. (2) `tabrail-dash-ci-test`'s "no rows" check pressed `Down Up` too, and with no rows an arrow is an edge and
+  takes the keyboard on (the matrix: no rows means both edges): it now presses `j k Enter` and says where the arrows are tested. The `-agents` and `-conn` key
+  tests pass unchanged. (3) The test is `test/tabrail-dash-arrows-test` (a main, run on its own), not `tabrail-dash-test-arrows`: the repo's `-test-NAME` files are
+  the sourced halves of a main, and this one needs the real CI and connections panels where `tabrail-dash-test` swaps stand-ins in.
+- **Test:** `test/tabrail-dash-arrows-test` (new, standalone: the dash test swaps stand-ins for CI and connections, these need the real panels), 26 checks with the reader bar
+  kept so that it can be shown never to get the keyboard. A move and its next key are sent apart: one `send-keys` with both reaches the old panel.
+- **Public repo:** synthetic names only (`repo-a`, `wA`); no ssh, no network, no CI contacted.
+
+## Review Triage Log
+
+Three layers (blind, edge-case, verification-gap) on one diff (the story file left out, as the claims go to the edge-case layer alone); every finding has one row. No
+intent_gap or bad_spec: the frozen text is followed, the deviations are in the Implementation Notes. "patch" is done in this branch.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| `ci/select/tests.rs` 101 lines (blind, edge) | medium | patch | the rule is under 100: the file is back to its 74 lines, the arrow tests are in `ci/select/toward.rs` |
+| `key Left Left` in one `send-keys`: the second reaches CI and is dropped by the guard, the sidebar-never-a-target path unexercised (blind, edge, gap) | medium | patch | sent apart: `← back to agents`, then `← again` with `stray` empty |
+| the guard "a pane that no longer has the keyboard" and a bad pane id or direction untested (blind, gap) | medium | patch | the arrows test calls `tabrail-dash go` for CI's pane while agents holds the keyboard, with `%1; x` and with `sideways`: nothing moves |
+| "most cells shared wins" never separated from "first touching wins" (gap) | medium | patch | connections squeezed to 6 columns, `↓` from agents goes to system (second in pane order, most cells); the width put back |
+| no test for `↓` from CI into btop, or `↑` at CI's top (blind, edge) | low | patch | both are checks of the arrows test now |
+| CHANGELOG `Check:` walk cannot be done (arrows are btop's) (blind) | medium | patch | `→ (CI), ↓ (btop), Alt+e (agents), ↓ (connections), ↑ (agents)` |
+| README arrows text spliced into the Alt+e paragraph, over-long (blind) | low | patch | its own bullet, saying once that an arrow steps while a row is left |
+| "a closed panel is skipped" has no skip logic (blind) | low | patch | tmux gives a closed panel's space to a neighbour, which touches and is found: README says so; the killed-panel checks stay |
+| README names a Ctrl+Space menu the repo does not ship (blind) | low | patch | README and the script say Alt+e, a click or a menu entry of one's own running `tabrail-dash focus`; the CHANGELOG, for Lynn, keeps her menu's `n` |
+| keys behind a move request still run in the panel being left; the second request overwrites the first (blind, edge) | medium | patch | the steps and Enter behind a request are dropped, the first request stands, In/Out/Esc still count (`ci/select/toward.rs`); the other two selects have the same lines |
+| a held arrow at an edge spawns a process chain per repeat (blind, edge) | medium | patch | `go::ask` drops the same ask within 250 ms (`due`, unit-tested) |
+| `ci-test` "no rows: ... the arrows do nothing" is stale (gap, edge) | medium | patch | the arrows leave that line, the label points to the arrows test |
+| the removed arrow-hold check of `ci-test-keys` leaves CI's up and down routing to unit tests (edge) | low | patch | `↑` at CI's top and `↓` from its last row are end-to-end checks of the arrows test now |
+| `Key` has no `Debug`, so the tests assert without values (blind) | low | patch | `#[derive(Debug)]`, the assertions of the routing tests are `assert_eq!` where they compare a `Dir` |
+| `span` and `go` generic, `span` sets `ov` by dynamic scope, the tie-break unnamed (blind) | low | patch | `go_span`, commented as the caller's `$ov`, the tie-break named in the header (`go` stays: it is the verb as `grow` and `focus` are) |
+| README has no row for `src/input/go.rs` (blind) | low | patch | the arrows bullet names `src/input/go.rs`; the Files table lists no sub-module of `src/` |
+| the diff left out the story file (blind) | false | reject | by design: the claims go to the edge-case layer alone |
+| routing triplicated, dead arms `{}` swallow a key if `route` changes (blind) | low | reject | the three selects already repeat In/Out/Esc; the arm says `routed above`; a panic in a panel for a changed enum is worse than a dropped key |
+| `go::ask` runs although the panel is grown or nothing lies that way (blind) | low | reject | the script is the one authority (`@dash_big`, geometry) and `due` bounds the cost |
+| `conn.rs` import merge is churn (blind) | low | reject | needed: `conn.rs` is at 99 lines and the loop needs the one it gained |
+| agents and conn `Select::input` wiring has no unit test (gap) | low | reject | both take a `Tmux`; the route and the CI select (same lines) are unit tests, `↓`/`→` of agents and `↑`/`→` of connections are end-to-end checks |
+| test file named `tabrail-dash-arrows-test`, not the Task's `tabrail-dash-test-arrows` (edge) | low | reject | documented deviation (3) in the Implementation Notes |
+| `agents.rs` waits its 500 ms with a key pending (edge) | low | defer | pre-existing (the agents loop never had the `t.keys.is_empty()` guard ci and conn have); `deferred-work.md` |

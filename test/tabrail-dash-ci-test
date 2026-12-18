@@ -38,8 +38,8 @@ cp=$(pn ci '#{pane_pid}')
 check "the panel is no sidebar: no @sidebar, no child of its own, one control client, one sidebar in the dashboard" \
   '[[ -z $(t show -pqv -t "$(pn ci)" @sidebar) && -z $(pgrep -P "$cp") && $(t list-clients -F "#{client_control_mode}" | grep -c 1) == 1 &&
      $(side "$(dw)" | wc -l) == 1 ]]'
-key M-e; b=$(scr); key j k Down Up Enter
-check "no rows: j, k, the arrows and Enter do nothing ($(mark) is no mark)" '[[ $(scr) == "$b" && -z $(mark) ]]'
+key M-e; b=$(scr); key j k Enter
+check "no rows: j, k and Enter do nothing ($(mark) is no mark; the arrows take the keyboard on: tabrail-dash-arrows-test)" '[[ $(scr) == "$b" && -z $(mark) ]]'
 key M-e; key M-e; key M-v
 t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4; runs; : > "$ci/log"
 key M-v; until_ '[[ $(rows) == 4 ]]' 4

@@ -1,0 +1,15 @@
+# shellcheck shell=bash
+# The key table sidenav, sourced by tabrail-nav-test (its server, helpers and tabs; F12 enters it as the menu's entry does): Down,
+# Right and Left (and j, h, l, k) move and stay, Escape, Enter and q leave, any other key leaves and is dropped (tab-a1's pane logs
+# what it gets), Space folds and unfolds the current tab's group and the sidebar shows it.
+: > "$T/got"; go tab-a1; r=
+for k in Down Down Right Left; do key F12 "$k"; r+=" $(cur)"; done
+check "F12, then Down, Down, Right, Left, each entered again: two tabs down, the next group, back ($r)" '[[ $r == " tab-a2 tab-a3 tab-s1 tab-a1" ]]'
+key F12; r=; for k in j j l h k; do key $k; r+=" $(cur)"; done; key Escape
+check "in the table the keys stay: j j l h k ($r)" '[[ $r == " tab-a2 tab-a3 tab-s1 tab-a1 tab-a1" ]]'
+for k in Escape Enter q x; do key F12; key $k; key y; done
+check "Escape, Enter and q leave the table and are not sent on; x (another key) leaves it and is dropped, the y after each reaches the pane: got $(tr -d '\n' < "$T/got")" '[[ $(tr -d "\n" < "$T/got") == "[y][y][y][y]" ]]'
+go tab-b1; key F12 Space; settle 1
+check "Space folds the current tab's group: @sidebar_fold names it, the sidebar no longer draws its tabs ($(t show -gv @sidebar_fold))" '[[ $(t show -gv @sidebar_fold) == *grp-b* && $(drawn) != *tab-b2* ]]'
+key Space; settle 1; key Escape
+check "Space again unfolds it (grp-c, folded before, stays folded), the tabs are back" '[[ $(t show -gv @sidebar_fold) == grp-c && $(drawn) == *tab-b2* ]]'

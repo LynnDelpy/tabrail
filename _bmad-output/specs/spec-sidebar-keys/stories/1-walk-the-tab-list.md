@@ -2,7 +2,8 @@
 title: 'Walk the tab list from the keyboard'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '8abb7e86e93cb0fc15d96fa044dbfd57ba83b213'
 route: ''
 review_loop_iteration: 0
 context:

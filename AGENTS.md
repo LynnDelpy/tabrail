@@ -143,6 +143,16 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   library's default prefix passes anyway (the dashboard's test sets `prefix None`). Drive a key through the
   outer server (`o send-keys -t o M-v`): `send-keys -t PANE` on the inner one skips the key tables. Her zsh
   binds the Alt letters a b c d f g h j k l m n p q s t u w x y z (`zsh -ic 'bindkey -L'`): v and e are free.
+- The tab-walking keys (`tabrail-keys.tmux`: root `M-Up`, `M-Down`, `M-Left`, `M-Right`, and the key table `sidenav`, entered by
+  `switch-client -T sidenav`, Ctrl+Space `s` in vmConfig's menu) run `tabrail-nav`, whose order (`tabrail-nav.awk`) is what the sidebar
+  draws (`src/draw.rs`, `draw/tree.rs`, `groups.rs`): a change to which groups or tabs show, their order or the fold must change the
+  awk too, and `test/tabrail-nav-test` compares the walk with the sidebar's rows. A key that hands `#{window_id}` to a helper that then
+  moves the current window is no `run-shell -b`: keys that come fast (a held key, two in one `send-keys`) each read the window before
+  the last move happened, and a move is lost (Alt+0 is no `-b` either). A message of `display-message` shows on the client's last line
+  for its delay and is no entry of `show-messages` (that lists the commands): read it with `o capture-pane -p -t o | tail -1` at once.
+  A sidebar whose tab is not shown draws nothing, so `capture-pane` of another tab's sidebar is blank: read the current tab's
+  (`side main:`). awk: a counter used as a subscript before it is set (`name[ng++]`) is the empty string the first time, not 0:
+  set it in BEGIN.
 - tmux-resurrect brings a pane back as a plain shell, with its saved title, which the shell's prompt (Fedora's
   `PROMPT_COMMAND`) overwrites at once, and none of its options or its window's: nothing in a restored pane says
   it was a dashboard panel. `tabrail-dash` keeps a file of session name, window index and pane index (windows and

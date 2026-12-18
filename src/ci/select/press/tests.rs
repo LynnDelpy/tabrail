@@ -1,13 +1,15 @@
 //! ci/select/press.rs: a press selects a row, a second one on it opens it, the one that gave the keyboard never does.
 use super::Select;
-use crate::ci::{open::Open, parse::parse, runs::Run};
+
+mod more;
+use crate::ci::{parse::parse, runs::Run};
 use crate::input::{keys::Key, Click};
 
-fn rows(n: usize) -> Vec<Run> {
+pub(super) fn rows(n: usize) -> Vec<Run> {
     parse(&(0..n).map(|i| format!("r{i}\tn\tb\ts\t1\trunning\thttps://ci.example/{i}\n")).collect::<String>())
 }
 
-fn press(row: usize) -> Click {
+pub(super) fn press(row: usize) -> Click {
     Click { right: false, release: false, motion: false, col: 3, row, with_in: false }
 }
 
@@ -15,12 +17,12 @@ fn first(row: usize) -> Click {
     Click { with_in: true, ..press(row) }
 }
 
-fn refs(r: &[Run]) -> Vec<&Run> {
+pub(super) fn refs(r: &[Run]) -> Vec<&Run> {
     r.iter().collect()
 }
 
 /// A panel that holds the keyboard, `body` rows in view.
-fn held(r: &[Run], body: usize) -> Select {
+pub(super) fn held(r: &[Run], body: usize) -> Select {
     let mut s = Select::new(true);
     s.follow(&refs(r), body);
     s
@@ -63,15 +65,6 @@ fn the_press_that_gave_the_keyboard_never_opens_a_fast_second_one_does() {
 }
 
 #[test]
-fn only_a_left_press_counts() {
-    let r = rows(3);
-    let mut s = held(&r, 5);
-    let (right, release, motion) = (Click { right: true, ..press(2) }, Click { release: true, ..press(2) }, Click { motion: true, ..press(2) });
-    s.press(&[right, release, motion], &refs(&r), 0);
-    assert!(s.at == 0 && s.want.is_none());
-}
-
-#[test]
 fn a_press_outside_the_rows_does_nothing_title_empty_area_and_the_last_line() {
     let r = rows(2);
     let mut s = held(&r, 5);
@@ -94,27 +87,4 @@ fn the_rows_are_counted_from_the_top_of_what_is_in_view_and_below_the_back_mark(
     assert_eq!(s.at, 4, "screen line 2 is the first row under the back mark");
     s.press(&[press(3)], &refs(&r), 0);
     assert_eq!(s.at, 6);
-}
-
-#[test]
-fn a_press_is_on_the_run_that_was_there_when_the_list_was_drawn() {
-    let r = rows(3);
-    let mut s = held(&r, 5);
-    let now = vec![r[2].clone(), r[0].clone(), r[1].clone()]; // reordered since the draw
-    s.press(&[press(2)], &refs(&now), 0);
-    assert_eq!((s.at, s.want.is_none()), (2, true), "the second row drawn was r1, now the third: selected, not opened");
-    s.press(&[press(2)], &refs(&now), 0);
-    assert_eq!(s.want.take().map(|r| r.id), Some("r1".into()), "and a second press opens r1");
-    let gone = vec![r[2].clone()];
-    s.press(&[press(1)], &refs(&gone), 0);
-    assert!(s.want.is_none(), "a run that left the list since is nothing to select");
-}
-
-#[test]
-fn a_press_while_a_run_is_open_does_nothing() {
-    let r = rows(3);
-    let mut s = held(&r, 5);
-    s.open = Some(Open::new(r[0].clone(), None));
-    s.press(&[press(2), press(2)], &refs(&r), 0);
-    assert!(s.at == 0 && s.want.is_none());
 }

@@ -18,6 +18,16 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
 - **Check (dashboard row):** open the dashboard (Alt+v) and another tab: the row ` ▦ dashboard` is second in the sidebar, a click
   on it and on the row under it goes where it says, drag it (nothing moves) and right-click it (Close only); rename a work tab
   `dashboard` and it is an ordinary row.
+- CI run opened in place: a click on a CI row selects it (and gives the panel the keyboard), a second click on it or Enter opens the
+  run inside the panel: the run's line on top, its stages under it with the running one marked and its time counting, the URL on the
+  last row, refreshed every 5 s while it runs; `l` shows the end of its log (every escape sequence a log holds is cut out), `j`
+  and `k` scroll, Esc or `←` go back (log, stages, list) with the selection kept. The stages and the log come from the command
+  `@tabrail_ci_ctl` names (`CMD detail URL`, `CMD log URL`); without it the open run shows what the list has and `l` says how to
+  set it. A click into any dashboard panel now only gives it the keyboard (it no longer grows to the whole page): Alt+o, the menu's
+  `z` and Esc or the back mark are the ways to grow a panel and return.
+- **Check (CI click):** open the dashboard (Alt+v), click a CI row (it is selected, nothing grows), click it again (the run opens: the
+  list's fields, its URL last; set `@tabrail_ci_ctl` to a command that prints stages and a log to see them), `l`, Esc, Esc; click the
+  connections or agents panel (the keyboard moves there, the layout stays) and Alt+o to grow one.
 - Tunnels up and down from the dashboard: `u` and `d` on a connections row that is an ssh host of the config (a tunnel, the
   jump host) run the command `@tabrail_conn_ctl` names as `CMD up NAME` or `CMD down NAME` (`u` only where it is down, `d`
   only where it is up or degraded, and `d` asks `stop NAME? y/n` first: `y` runs it, any other key cancels). One command at a

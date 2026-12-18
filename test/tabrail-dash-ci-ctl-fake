@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# A fake control command for tabrail-dash-ci-open-test (@tabrail_ci_ctl is `tabrail-dash-ci-ctl-fake DIR`, the panel adds `detail
+# URL` or `log URL`). It logs `EPOCHSECONDS VERB URL PID` to DIR/calls, then prints DIR/stages for `detail` (lines
+# `name|state|seconds`, the seconds `@EPOCH` for a stage that started at that time: it is counted at every call) as the panel's
+# tab-separated lines, or DIR/log.txt as it is for `log`. The file DIR/hang makes it sleep ten minutes instead, DIR/fail makes it
+# print an error page and exit 1.
+dir=$1 verb=$2 url=$3
+echo "$EPOCHSECONDS $verb $url $$" >> "$dir/calls"
+[[ -e $dir/hang ]] && exec sleep 600
+[[ ! -e $dir/fail ]] || { echo '<html>503</html>'; exit 1; }
+case $verb in
+  detail) while IFS='|' read -r name state secs; do
+            [[ $secs != @* ]] || secs=$((EPOCHSECONDS - ${secs#@}))
+            printf '%s\t%s\t%s\n' "$name" "$state" "$secs"
+          done < "$dir/stages" ;;
+  log) cat "$dir/log.txt" ;;
+esac

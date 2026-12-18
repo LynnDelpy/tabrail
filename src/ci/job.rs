@@ -25,8 +25,13 @@ pub struct Job {
 
 impl Job {
     pub fn start(command: &str, limit: Duration) -> Option<Job> {
+        Job::argv(&["sh", "-c", command].map(String::from), limit)
+    }
+
+    /// `argv`: a program and its arguments one by one, never joined into a shell string (the open run's `CMD detail URL`).
+    pub fn argv(argv: &[String], limit: Duration) -> Option<Job> {
         let fuse = (limit.as_secs() + 3).to_string();
-        let mut child = Command::new("timeout").args(["-k", "1", &fuse, "sh", "-c", command]).process_group(0)
+        let mut child = Command::new("timeout").args(["-k", "1", &fuse]).args(argv).process_group(0)
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
         let (group, mut pipe) = (child.id(), child.stdout.take()?);
         let (tx, rx) = channel();

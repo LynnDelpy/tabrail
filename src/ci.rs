@@ -3,16 +3,19 @@
 //! and lists the runs it prints (runs.rs, one per line: id, name, ref, stage, start, state, url, tab-separated): running
 //! ones with the time they have run, counted each second, and finished ones for 15 minutes. A command that fails or hangs
 //! (at two thirds of the interval it is killed) leaves the rows and marks them `stale` with their age. `j` and `k` or the
-//! arrows move the selection, Enter shows its URL on the last row (screen.rs). Hidden, nothing runs. Grown (grown.rs) it
-//! has the whole page and scrolls every run. Like the agents panel it reaches tmux through the session's hub, and it is
+//! arrows move the selection, a press selects a row and a second one on it, or Enter, opens the run in place (open.rs): its
+//! stages and its log, from the command @tabrail_ci_ctl names. Hidden, nothing runs. Grown (grown.rs) it has the whole page
+//! and scrolls every run. Like the agents panel it reaches tmux through the session's hub, and it is
 //! no sidebar.
 pub(crate) mod age;
 mod job;
+mod open;
 mod parse;
 mod runs;
 mod screen;
 mod select;
 mod source;
+mod turn;
 
 use crate::control::Tmux;
 use crate::grown;
@@ -38,8 +41,8 @@ pub fn run() {
     let ids = Command::new("tmux").args(["display", "-p", "-t", &pane, "#{session_id} #{pid} #{window_id} #{pane_active}"])
         .output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let ids: Vec<&str> = ids.split(' ').chain(["", "0", "", ""]).collect();
-    // as the agents panel: whole keys, the alternate screen, no cursor, no wrapping, the mouse reported (a click only
-    // reaches tmux's own binding, which gives the pane the keyboard; the wheel moves the selection)
+    // as the agents panel: whole keys, the alternate screen, no cursor, no wrapping, the mouse reported (tmux's own binding
+    // gives the pane the keyboard and passes a press on; the wheel moves the selection)
     let _ = Command::new("stty").args(["-icanon", "-echo", "-isig", "-ixon", "icrnl"]).stdin(Stdio::inherit()).status();
     let mut out = std::io::stdout();
     let _ = write!(out, "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1000h\x1b[?1006h").and_then(|_| out.flush());
@@ -57,6 +60,7 @@ impl Panel {
     fn turn(&mut self, t: &mut Tmux) {
         if !self.view.look(t) {
             self.source.hide();
+            self.select.open.iter_mut().for_each(|open| open.hide());
         }
         match self.view.wait(t) {
             Wake::Layout => return,
@@ -64,17 +68,20 @@ impl Panel {
             Wake::Shown => {}
         }
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        self.select.esc(&mut t.keys, self.bar > 0);
         grown::leave(t, &self.pane, self.bar > 0);
-        self.select.input(std::mem::take(&mut t.keys), &self.source.table.view(now));
-        t.clicks.clear();
+        let rows = self.source.table.view(now);
+        self.select.input(std::mem::take(&mut t.keys), &rows);
+        self.select.press(&std::mem::take(&mut t.clicks), &rows, self.bar);
+        self.opens(t);
         go::ask(t, &self.pane, self.select.toward.take());
         self.source.refresh(t, now);
         let Some((width, height, big)) = grown::ask(t, &self.pane) else { return }; // the hub was lost: the next turn asks again
         let (bar, rows) = (grown::bar(big, height), self.source.table.view(now));
         self.bar = bar;
         self.select.follow(&rows, (height - bar).saturating_sub(1));
-        let mut lines = screen::screen(&rows, (self.select.at, self.select.top, self.select.has), self.select.url.as_deref(),
-                                       &self.source.note(now), (width, height - bar), now);
+        let size = (width, height - bar);
+        let mut lines = turn::lines(&mut self.select, &self.source, &rows, size, now);
         if bar == 1 {
             lines.insert(0, grown::top(width));
         }

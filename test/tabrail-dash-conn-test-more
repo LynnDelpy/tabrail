@@ -33,9 +33,9 @@ click $(xy conn 6 1)
 check "a press on the pair's first row of the small panel while it holds the keyboard: not grown, ❯ and its details on it, the page as it was" \
   '[[ -z $(t display -p -t "$(pn conn)" "#{@dash_big}") && $(sel) == *jump* && $(last) == ":$pj bound · pid "* && $(lay) == "$L0" && $(at) == conn ]]'
 key M-e; click $(xy conn 6 3)
-check "a press into the panel without the keyboard: it has the keyboard ($(at)) and the page, and nothing was selected" \
-  '[[ $(at) == conn && -n $(t display -p -t "$(pn conn)" "#{@dash_big}") ]]'
-key k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k
+check "a press into the panel without the keyboard: it has the keyboard ($(at)), nothing grown, the layout as it was" \
+  '[[ $(at) == conn && -z $(t display -p -t "$(pn conn)" "#{@dash_big}") && $(lay) == "$L0" ]]'
+key M-o; key k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k
 ln=$(scr | grep -n " tun-a " | cut -d: -f1); click $(xy conn 6 "$ln")
 check "a press on tun-a's row (line $ln) of the grown panel: ❯ and its details (its port bound) on that row, the page still its own" \
   '[[ $(sel) == *" tun-a "* && $(last) == *"pid "* && $(scr | tail -2 | tr "\n" " ") == *":$pa"*" bound"* && -n $(t display -p -t "$(pn conn)" "#{@dash_big}") ]]'

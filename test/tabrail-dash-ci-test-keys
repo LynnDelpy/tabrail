@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The CI panel's keyboard, sourced by tabrail-dash-ci-test (its servers, helpers, fake and the four runs shown): ❯ only
-# while the keyboard is in the panel, j, k and the arrows moving it with no mouse event, Enter showing the run's URL on the
-# last row, the URL gone with the next move, the mark kept on its run while the rows reorder, the focus key passing it on.
+# while the keyboard is in the panel, j, k and the arrows moving it with no mouse event, Enter opening the run (its URL on the
+# last row) and Esc back, the mark kept on its run while the rows reorder, the focus key passing it on.
 KS=0.6 key M-e   # told by a hook and seen on the very next turn: well under the second a pending key used to wait
 check "Alt+e takes the keyboard to CI: ❯ on the first row within 0.6 s ($(mark))" '[[ $(mark) == 1 ]]'
 key j j; l=$(mark); key k; f=$(mark)
@@ -9,9 +9,11 @@ check "j, j: ❯ on the third row ($l), k: the second ($f)" '[[ $l == 3 && $f ==
 key Down Down j; l=$(mark); key Up Up Up k k; f=$(mark)
 check "the arrows too, and the ends hold for j and k (an arrow past an end goes on to the next panel: tabrail-dash-arrows-test): ❯ on the last row ($l), on the first ($f)" '[[ $l == 4 && $f == 1 ]]'
 KS=0.6 key j Enter; h=$(pn ci '#{pane_height}'); u=$(scr | grep -n 'https://ci.example/r2' | cut -d: -f1)
-check "Enter on the second row: its URL on the panel's last row (line $u of $h), the rows as they were" '[[ $u == "$h" && $(rows) == 4 && $(mark) == 2 ]]'
+check "Enter on the second row opens the run: its URL on the panel's last row (line $u of $h), the list replaced by the run's line (a row, $(rows))" '[[ $u == "$h" && $(rows) == 1 ]]'
+KS=1.5 key Escape
+check "Esc: the list again, the URL gone, ❯ on the second row ($(mark))" '[[ $(scr | grep -c "https://ci.example") == 0 && $(rows) == 4 && $(mark) == 2 ]]'
 key j
-check "the next move takes the URL off the last row, ❯ on the third ($(mark))" '[[ $(scr | grep -c "https://ci.example") == 0 && $(mark) == 3 ]]'
+check "the next move: ❯ on the third ($(mark))" '[[ $(mark) == 3 ]]'
 key k
 sed -i 's/|running|\(https:\/\/ci.example\/r2\)$/|passed|\1/' "$ci/runs"
 until_ '[[ $(mark) == 4 ]]' 7

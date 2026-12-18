@@ -5,7 +5,7 @@
 # the thing (a press into a panel, the back mark), and 40 fake CI runs (tabrail-dash-ci-fake): the small panel's `+N more`;
 # Alt+o filling the page, scrolling all 40 with j; Esc, Alt+o again and a click on the back mark each giving the layout
 # back exactly (window_layout, but for which pane was used last), no other tab, no sidebar and no reader bar another size, @sidebar_width never written, a
-# press into a panel (not the agents panel while it holds the keyboard) growing it; the key in a work tab going on to its
+# press into a panel giving it the keyboard and resizing nothing; the key in a work tab going on to its
 # pane. Then tabrail-dash-grow-test-more (the agents panel, btop's stand-in, a press into another panel's cell, the sidebar
 # active, the focus key, a tab switch, a resize with the layout back to the cell, a panel gone). One line per
 # check, exits 1 if one failed. No test contacts a CI, gh or GitHub.
@@ -58,17 +58,17 @@ check "Alt+o again: the layout back, the same key" '[[ $(lay) == "$L0" && -z $(b
 key M-o; click $(xy ci 4 1)
 check "a click on the back mark: the layout back" 'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 3'
 key M-e; click $(xy ci 8 3)
-check "a press into the CI panel without the keyboard: it has the keyboard ($(at)) and the page ($(big))" '[[ $(at) == ci && $(big) == ci && $(rows) -ge $((g - 3)) ]]'
-click $(xy ci 8 5)
+check "a press into the CI panel without the keyboard: it has the keyboard ($(at)), nothing grown ($(big)), the layout exactly as it was" '[[ $(at) == ci && -z $(big) && $(lay) == "$L0" ]]'
+key M-o; click $(xy ci 8 5)
 check "a press into it while it has the page: nothing moves, nothing grown or given back ($(big), $(at))" \
   '[[ $(big) == ci && $(at) == ci && $(rows) == $((g - 2)) && $(scr | head -1) == "◂ back   Esc" ]]'
 click $(xy ci 4 1)
 check "the back mark again: the layout back, the other tabs and the sidebar as before ($(big))" \
   'until_ "[[ \$(lay) == \"\$L0\" ]]" 3 && [[ -z $(big) && $(others) == "$O0" && $(t show -gqv @sidebar_width) == "$W0" ]]'
 click $(xy ci 8 3)
-check "a press into the CI panel that holds the keyboard grows it too ($(big)), the keyboard where it was ($(at))" '[[ $(big) == ci && $(at) == ci ]]'
-key M-o
-check "Alt+o gives it back: the layout as it was" '[[ $(lay) == "$L0" && -z $(big) ]]'
+check "a press into the CI panel that holds the keyboard: nothing grown ($(big)), the layout exactly as it was, the keyboard where it was ($(at))" '[[ -z $(big) && $(at) == ci && $(lay) == "$L0" ]]'
+key M-o; key M-o
+check "Alt+o grows it and Alt+o gives it back: the layout as it was" '[[ $(lay) == "$L0" && -z $(big) ]]'
 t new-window -d -n wcat -c "$T/work" 'stty raw -echo -isig; exec cat -v'; t select-window -t main:=wcat; settle; key M-o
 check "Alt+o in a work tab goes on to its pane (^[o), the dashboard not grown" '[[ $(t capture-pane -p -t main:=wcat | grep -c "\^\[o") == 1 && -z $(big) ]]'
 t select-window -t main:3; settle

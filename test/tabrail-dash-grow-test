@@ -38,8 +38,8 @@ check "40 runs, the keyboard in CI ($(at)): the small panel of $h lines shows $(
   '[[ $(at) == ci && $(rows) == $((h - 1)) && $(scr | grep -o "+[0-9]* more") == "+$((40 - h + 1)) more" ]]'
 key M-o; g=$(pn ci '#{pane_height}')
 check "Alt+o: CI has the page ($(pn ci '#{pane_width}')x$g), the others a cell, @dash_big on it alone ($(big)), the keyboard still in it" \
-  '[[ $(big) == ci && $(at) == ci && $g == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 2 )) &&
-     $(pn agents "#{pane_width}") == 1 && $(pn system "#{pane_height}") == 1 && $(pn conn "#{pane_height}") == 1 ]]'
+  '[[ $(big) == ci && $(at) == ci && $g == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 4 )) &&
+     $(pn agents "#{pane_width}") == 1 && $(pn git "#{pane_width}") == 1 && $(pn system "#{pane_height}") == 1 && $(pn conn "#{pane_height}") == 1 ]]'
 check "the sidebar, the reader bar and the other tabs: the same sizes, @sidebar_width untouched, no zoom, no second control client" \
   '[[ $(side "$(dw)" "#{pane_width}x#{pane_height}") == "$S0" && $(rd "#{pane_width}x#{pane_height}") == "$B0" && $(others) == "$O0" &&
      $(t show -gqv @sidebar_width) == "$W0" && $(t display -p -t "$(dw)" "#{window_zoomed_flag}") == 0 && $(ctl) == "$n0" ]]'

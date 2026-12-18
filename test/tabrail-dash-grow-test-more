@@ -13,7 +13,7 @@ wa=$(t display -p -t main:=wA '#{window_index}'); key M-v   # the dashboard, the
 until_ '[[ $(scr agents | grep -c wA) == 1 ]]' 3; key M-o
 check "the agents panel grown: the page, the back mark on its top row, the row for the Claude tab under it" \
   '[[ $(at) == agents && $(big) == agents && $(scr agents | head -1) == "◂ back   Esc" && $(scr agents | sed -n 2p) == *wA* &&
-     $(pn agents "#{pane_width}") == $(( $(pw) - 2 )) && $(pn ci "#{pane_width}") == 1 ]]'
+     $(pn agents "#{pane_width}") == $(( $(pw) - 4 )) && $(pn ci "#{pane_width}") == 1 && $(pn git "#{pane_width}") == 1 ]]'
 KS=1.5 key Escape
 check "Esc in the agents panel: the layout back, nothing grown, the keyboard in it ($(big))" '[[ $(lay) == "$L0" && -z $(big) && $(at) == agents ]]'
 key M-o; click $(xy agents 4 1)
@@ -64,7 +64,7 @@ to ci; sw=$(side "$(dw)" '#{pane_width}'); cw0=$(pn ci '#{pane_width}'); sh0=$(p
 pw0=$(pw); sw0=$(pn system '#{pane_width}'); ph0=$(side "$(dw)" '#{pane_height}')   # the small layout's numbers, at 160x46
 key M-o; t resize-window -t "$(dw)" -x 120 -y 40; settle 2
 check "the window resized to 120x40 while CI has the page: it still has it ($(pn ci '#{pane_width}')x$(pn ci '#{pane_height}'))" \
-  '[[ $(big) == ci && $(pn ci "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 2 )) ]]'
+  '[[ $(big) == ci && $(pn ci "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 4 )) ]]'
 key M-o; pw1=$(pw); ph1=$(side "$(dw)" '#{pane_height}')
 check "and given back: CI $(pn ci '#{pane_width}') wide, the bottom row $(pn system '#{pane_height}') high, system $(pn system '#{pane_width}') wide: the old $cw0, $sh0 and $sw0 scaled to the page ($pw0x$ph0 to $pw1x$ph1), the sidebar its width" \
   '[[ -z $(big) && $(pn ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(pn system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(pn system "#{pane_width}") == $((sw0 * pw1 / pw0)) &&

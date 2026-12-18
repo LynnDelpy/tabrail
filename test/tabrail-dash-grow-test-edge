@@ -20,7 +20,7 @@ g2 conn
 check "and given back: CI $cw0 became $((cw0 * pw1 / pw0)), the bottom row $sh0 became $((sh0 * ph1 / ph0)), system $sw0 became $((sw0 * pw1 / pw0)), as the page went from $pw0x$ph0 to $pw1x$ph1" \
   '[[ $(p2 ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(p2 system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(p2 system "#{pane_width}") == $((sw0 * pw1 / pw0)) ]]'
 PW=$(( $(t display -p -t "$w2" '#{window_width}') - $(side "$w2" '#{pane_width}') - 1 )); PH=$(side "$w2" '#{pane_height}'); W2=$(side "$w2" '#{pane_width}')
-dc=$((PW * 55 / 100)); dh=$((PH * 45 / 100)); m=$((PH - 9 < 24 ? PH - 9 : 24)); (( dh >= m )) || dh=$m
+dc=$((PW / 3)); dh=$((PH * 45 / 100)); m=$((PH - 9 < 24 ? PH - 9 : 24)); (( dh >= m )) || dh=$m
 dw=$((PW * 55 / 100)); (( dw >= 80 )) || dw=80; (( dw <= PW - 25 )) || dw=$((PW - 25))
 g2 conn; t set -p -t "$(p2 conn)" @dash_big "0x0 0 0 0"; g2 conn
 check "a grown page whose way back is junk (0x0 0 0 0, a restored layout): the default sizes, CI $(p2 ci '#{pane_width}') of $dc, the bottom row $(p2 system '#{pane_height}') of $dh, system $(p2 system '#{pane_width}') of $dw" \
@@ -30,8 +30,8 @@ check "the three fields of the version before (no system width): CI 70, the bott
   '[[ $(p2 ci "#{pane_width}") == 70 && $(p2 system "#{pane_height}") == 20 && $(p2 system "#{pane_width}") == "$dw" ]]'
 t kill-pane -t "$(p2 conn)"; settle 1; L1=$(lay2)
 for n in system agents ci; do
-  g2 "$n"; gw=$(p2 "$n" '#{pane_width}'); gh=$(p2 "$n" '#{pane_height}'); want=$((PW - 2)); [[ $n != system ]] || want=$PW
-  check "no connections panel (the layout before it), $n grown: the page's height ($gh of $((PH - 2))), width $gw (the page $PW, less two for a neighbour in its row), the sidebar still $W2 wide" \
+  g2 "$n"; gw=$(p2 "$n" '#{pane_width}'); gh=$(p2 "$n" '#{pane_height}'); want=$((PW - 4)); [[ $n != system ]] || want=$PW
+  check "no connections panel (the layout before it), $n grown: the page's height ($gh of $((PH - 2))), width $gw (the page $PW, less four for the two neighbours in its row), the sidebar still $W2 wide" \
     '[[ $(p2 "$n" "#{@dash_big}") != "" && $gh == $((PH - 2)) && $gw == $want && $(side "$w2" "#{pane_width}") == "$W2" ]]'
   g2 "$n"
   check "and given back: the layout exactly" '[[ $(lay2) == "$L1" && $(side "$w2" "#{pane_width}") == "$W2" ]]'

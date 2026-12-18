@@ -1,0 +1,14 @@
+- id: "1"
+  title: Walk the tab list from the keyboard
+  description: >-
+    Alt+Up/Down for the previous and next tab in the group, Alt+Left/Right
+    for the previous and next group, and a Ctrl+Space menu entry that opens a
+    key table with plain arrows and a fold key (SPEC.md CAP-1 to CAP-3).
+  invoke_dev_with: >-
+    The order must equal what the sidebar draws: compute it in bash (one
+    list-windows call, tabrail-groups tree, @sidebar_fold) and prove it
+    against capture-pane in a test. New sourced tabrail-keys.tmux, a new
+    helper file; tabrail.tmux is at 112 lines. The menu entry is in
+    ~/Dev/vmConfig/tmux-menu.conf (its own lde/ branch, PR, merge, end on
+    main). Start only after story 8 of spec-dashboard (the pinned row) is
+    merged, since the dashboard leaves the group order.

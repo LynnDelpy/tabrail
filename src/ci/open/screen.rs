@@ -75,11 +75,11 @@ fn last(o: &Open, width: usize, now: i64) -> String {
 
 /// The panel's `(width, height)` lines for the open run at `now`.
 pub fn screen(o: &Open, (width, height): (usize, usize), now: i64) -> Vec<String> {
-    let (width, n, now) = (width.saturating_sub(1), height.saturating_sub(2), o.clock(now)); // a run that is gone stands still
-    let mut lines = vec![line(&o.run, false, widths(&[&o.run], width, now), now)];
+    let (width, n, clock) = (width.saturating_sub(1), height.saturating_sub(2), o.clock(now)); // a run that is gone stands still
+    let mut lines = vec![line(&o.run, false, widths(&[&o.run], width, clock), clock)];
     lines.extend(match (o.log, o.stages.is_empty()) {
         (true, _) => log(o, width, n),
-        (false, true) => given(o, width, now),
+        (false, true) => given(o, width, clock),
         (false, false) => stages(o, width, n, now),
     });
     lines.resize(height.saturating_sub(1), String::new());

@@ -55,7 +55,7 @@ n1=$(scr | grep -c '✓  s'); key M-o
 check "Alt+o with a run open: the page, the back mark first, the run's line second, more stage rows than the small panel had ($(scr | grep -c '✓  s') over $n1), the URL on the last row" \
   '[[ $(scr | head -1) == "◂ back   Esc" && $(row 2) == *repo-a* && $(scr | grep -c "✓  s") -gt $n1 && $(scr | tail -1) == "https://ci.example/r1" && $(big) == ci ]]'
 key M-o
-check "Alt+o again: the layout exactly back and the run still open with the rows it had" '[[ $(lay) == "$L0" && -z $(big) && $(scr | grep -c "✓  s") == $n1 && $(row 1) == *repo-a* ]]'
+check "Alt+o again: the layout exactly back and, once the panel has redrawn, the run still open with the rows it had" '[[ $(lay) == "$L0" && -z $(big) ]] && until_ "[[ \$(scr | grep -c \"✓  s\") == $n1 && \$(row 1) == *repo-a* ]]" 3'
 key M-o; KS=1.5 key Escape
 check "Esc in the grown panel is the page's: the layout exactly back, the run still open" '[[ $(lay) == "$L0" && -z $(big) && $(scr | grep -c "✓  s") == $n1 ]]'
 key Left

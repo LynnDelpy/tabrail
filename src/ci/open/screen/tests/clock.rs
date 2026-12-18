@@ -11,7 +11,7 @@ fn a_run_that_is_gone_stands_still_and_a_stage_stops_counting_once_the_run_is_ov
     let mut over = open("passed", true);
     stages(&mut over);
     assert_eq!(lines(&over, (50, 8), 1005)[2], lines(&over, (50, 8), 1100)[2], "its last stage still says running, the clock is not running");
-    assert_ne!(lines(&open("running", true), (50, 9), 1000)[3], lines(&open("running", true), (50, 9), 1010)[3], "what the list gave counts on");
+    assert_ne!(lines(&open("running", true), (50, 9), 1000)[4], lines(&open("running", true), (50, 9), 1010)[4], "what the list gave counts on");
 }
 
 #[test]

@@ -5,7 +5,7 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-18 (in progress)
 
-Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, a git panel, sidebar keys (spec-dashboard stories 7 to 11, spec-sidebar-keys). Merged: none yet.
+Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, a git panel, sidebar keys (spec-dashboard stories 7 to 11, spec-sidebar-keys). Merged: story 7 (arrow keys between panels).
 
 - Dashboard arrow keys: `←` and `→`, and `↑` on a panel's first row or `↓` on its last, move the keyboard to the panel that
   lies that way on the page (agents, CI and connections read them, btop gets the keyboard the same way); `j`, `k` and the

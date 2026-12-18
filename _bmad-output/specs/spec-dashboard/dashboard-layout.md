@@ -113,3 +113,29 @@ sidebar      page
 | connections, on privoxy, a VPN interface, a session | `u` `d` | the last row says why nothing happens |
 
 The control command: `@tabrail_conn_ctl` names it; it is called `CMD up NAME` or `CMD down NAME` with NAME the ssh config's host word, prints its message as its last line on stdout and exits 0 when it did what was asked. Only one runs at a time; a second `u` or `d` while it runs says so.
+
+### The CI panel opened in place (CAP-12, CAP-13), added the same day
+
+No full screen: the run replaces the list inside the panel, which keeps its size. Names are synthetic.
+
+```
+┌ CI ───────────────────────────────┐   click or Enter        ┌ CI  repo-a  main  CI/CD ──────────┐
+│ ⟳ repo-a  main   CI/CD   15m01s   │  ─────────────────▶     │ ✓ checkout          12s           │
+│ ⟳ repo-b  main   tests   16m38s   │                         │ ✓ build image     3m40s           │
+│ ✓ repo-a  2026.9 build   passed   │   Esc / ← back          │ ⟳ unit tests      4m02s  ◀ now    │
+│ ✗ repo-c  main   audit   failed   │  ◀─────────────────     │ · deploy                          │
+│                                   │                         │ https://ci.example/repo-a/runs/1  │
+└───────────────────────────────────┘                         └───────────────────────────────────┘
+```
+
+| Where | Key | Does |
+|-------|-----|------|
+| CI panel, git panel | click on a row | selects it and gives the panel the keyboard; nothing is resized (no press grows a panel any more) |
+| CI panel | second click on the row, or Enter | opens the run: its stages, one row each (state, time, the running one marked), the run's line on top, its URL on the last row; refreshed every 5 s while it runs |
+| an open run | `l` | the log's last 40 lines, refreshed while it runs; `l` or Esc back to the stages |
+| an open run | Esc or `←` | back to the stages, then the list, with the selection kept |
+| CI panel, a finished run (list or open) | `r` | runs `CMD rerun URL`; the last row shows `restarting NAME…`, then the message |
+| CI panel, a running or queued run | `c` | asks `stop NAME? y/n` on the last row; `y` runs `CMD cancel URL`; any other key cancels |
+| any panel | grow key (Alt+o), menu `z` | the only ways to grow a panel; Esc, the key or the back mark give the page back |
+
+`@tabrail_ci_ctl` names the control command: `CMD rerun URL` and `CMD cancel URL` print their message on the last line and exit 0 when done; `CMD detail URL` prints one line per stage (`name<TAB>state<TAB>seconds`, state as the CI line format's, `running` marks the current one); `CMD log URL` prints the log's last lines. Without it the panel still opens a run and shows what the source gave.

@@ -25,6 +25,9 @@ pub fn parse(text: &str) -> (Vec<Row>, Vec<(String, String)>) {
             stats.push((clean(name), clean(ref_)));
             continue;
         }
+        if *kind != "pr" && *kind != "repo" {
+            continue; // any other kind
+        }
         let (Some(state), Ok(since)) = (State::parse(kind, state.trim()), since.trim().parse()) else { continue };
         rows.push(Row { id, name: clean(name), ref_: clean(ref_), state, since,
                         url: clean(rest.first().unwrap_or(&"")).trim().to_string(), note: clean(rest.get(1).unwrap_or(&"")) });

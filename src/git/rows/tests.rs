@@ -1,0 +1,55 @@
+//! git/rows.rs: the states of a kind, what a refresh does to the table, the order and the title.
+use super::{State, Table};
+use crate::git::parse::parse;
+
+fn table(text: &str) -> Table {
+    let mut t = Table::default();
+    let (rows, stats) = parse(text);
+    t.update(rows, stats, true);
+    t
+}
+
+fn ids(t: &Table) -> String {
+    t.view().iter().map(|r| r.id.as_str()).collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn a_kind_has_its_own_states() {
+    assert_eq!(State::parse("pr", "review"), Some(State::Review));
+    assert_eq!(State::parse("pr", "draft"), Some(State::Draft));
+    assert_eq!(State::parse("pr", "dirty"), None);
+    assert_eq!(State::parse("repo", "diverged"), Some(State::Diverged));
+    assert_eq!(State::parse("repo", "review"), None);
+    for s in [State::Review, State::Failing, State::Changes, State::Approved, State::Pending, State::Open, State::Draft, State::Dirty, State::Ahead, State::Behind, State::Diverged] {
+        assert_eq!(State::parse(if (s as usize) < 7 { "pr" } else { "repo" }, s.word()), Some(s), "{}", s.word());
+    }
+}
+
+#[test]
+fn pull_requests_come_first_by_state_and_repos_after_each_state_oldest_first() {
+    let t = table("pr\tp1\tr\t#1\topen\t100\npr\tp2\tr\t#2\treview\t300\npr\tp3\tr\t#3\treview\t200\nrepo\tr1\td\tmain\tahead\t50\nrepo\tr2\td\tmain\tdirty\t400\nrepo\tr3\td\tmain\tdirty\t60\npr\tp4\tr\t#4\tfailing\t10\n");
+    assert_eq!(ids(&t), "p3 p2 p4 p1 r3 r2 r1", "review (200, 300), failing, open, then dirty (60, 400), ahead");
+}
+
+#[test]
+fn a_repeated_id_is_dropped_and_a_failed_command_updates_and_adds_to_the_rows_kept() {
+    let mut t = table("pr\ta\tr\t#1\topen\t1\npr\ta\tr\t#1 again\topen\t2\npr\tb\tr\t#2\topen\t3\n");
+    assert_eq!(t.view().len(), 2);
+    let (rows, stats) = parse("pr\tb\tr\t#2\tapproved\t3\npr\tc\tr\t#3\topen\t4\n");
+    t.update(rows, stats, false);
+    assert_eq!(ids(&t), "b a c", "b updated, c added, a kept");
+    let (rows, stats) = parse("pr\tc\tr\t#3\topen\t4\n");
+    t.update(rows, stats, true);
+    assert_eq!(ids(&t), "c", "a whole answer is all there is");
+}
+
+#[test]
+fn the_title_is_the_counts_in_the_sources_order_and_the_newest_stay_when_a_failed_command_sent_none() {
+    let mut t = table("stat\t1\tPRs\t3\t\t0\nstat\t2\tto review\t1\t\t0\nstat\t3\tdirty\t2\t\t0\npr\ta\tr\t#1\topen\t1\n");
+    assert_eq!(t.title(), "3 PRs · 1 to review · 2 dirty");
+    let (rows, stats) = parse("pr\ta\tr\t#1\topen\t1\n");
+    t.update(rows, stats, false);
+    assert_eq!(t.title(), "3 PRs · 1 to review · 2 dirty");
+    t.update(Vec::new(), Vec::new(), true);
+    assert_eq!(t.title(), "", "a whole answer with none: none");
+}

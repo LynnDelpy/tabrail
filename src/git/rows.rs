@@ -31,10 +31,6 @@ impl State {
     pub fn word(self) -> &'static str {
         ["review", "failing", "changes", "approved", "pending", "open", "draft", "dirty", "ahead", "behind", "diverged"][self as usize]
     }
-
-    pub fn pr(self) -> bool {
-        (self as usize) < 7
-    }
 }
 
 #[derive(Clone)]

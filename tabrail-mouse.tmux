@@ -30,15 +30,12 @@ bind -n MouseUp3Pane if -F -t = "#{||:#{@sidebar},#{@corner_big}}" "source-file 
 %hidden OFF="if -F '#{@sidebar_drag}' 'set -gu @sidebar_drag ; set-buffer -b sidebar-refresh x'"
 set -g @tabrail_out "$OUT" ; set -g @tabrail_no "$OFF"   # for configs that rebind these keys
 source-file -F "#{@tabrail_dir}/tabrail-mouse-mod.tmux"  # the same keys with shift, meta or ctrl held
-# A press into a dashboard panel gives it the keyboard and the whole page (tabrail-dash grow), and goes no further: the panel
-# is another size by the time it could act on it; while another panel has the page it gives it back instead. Not a press into
-# a grown one, nor into the agents or connections panel while it holds the keyboard: those go on to the program (the back
-# mark, a row's tab or details).
-%hidden ROWS="#{||:#{==:#{@dash_panel},agents},#{==:#{@dash_panel},conn}}"
-%hidden GROW="#{&&:#{@dash_panel},#{&&:#{!:#{@dash_big}},#{!:#{&&:#{pane_active},$ROWS}}}}"
+# A press into a dashboard panel gives it the keyboard and goes on to its program (the CI panel's row, a back mark, a row's
+# details); it never resizes anything: the grow key (Alt+o), the menu's `z` and the back mark or Esc are the ways to grow
+# a panel and return. btop is only given the keyboard: it would act on the press itself.
 bind -n MouseDown1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" {
   run -C "#{@tabrail_no}"
-  if -F -t = "$GROW" { select-pane -t = ; run-shell -t = "#{@tabrail_dir}/tabrail-dash grow '#{pane_id}'" } { select-pane -t = ; send-keys -M -t = }
+  if -F -t = "#{==:#{@dash_panel},system}" { select-pane -t = } { select-pane -t = ; send-keys -M -t = }
 }
 bind -n SecondClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; send-keys -M -t ="
 # the third press: tmux's own TripleClick1Pane copies the line, which a sidebar has no use for. A todo

@@ -2,7 +2,8 @@
 title: 'Click a CI run and open it in place'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '84226475a3ed08f5d0504feb3daaad9ae4337545'
 route: ''
 review_loop_iteration: 0
 context:

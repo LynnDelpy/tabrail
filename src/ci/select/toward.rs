@@ -41,7 +41,7 @@ fn with_no_rows_both_arrows_ask() {
 fn what_is_typed_behind_a_move_is_not_for_this_panel_and_the_first_move_stands() {
     let (r, mut s) = (rows(&["a", "b", "c"]), Select::new(true));
     input(&mut s, vec![Key::Right, Key::Down, Key::Enter, Key::Left], &r);
-    assert!(s.toward.take() == Some(Dir::Right) && s.at == 0 && s.url.is_none(), "no step, no URL, the second move lost");
+    assert!(s.toward.take() == Some(Dir::Right) && s.at == 0 && s.want.is_none(), "no step, nothing to open, the second move lost");
     input(&mut s, vec![Key::Right, Key::Out, Key::In], &r);
     assert!(s.toward.take().is_some() && s.has, "the focus pair behind it still counts");
 }

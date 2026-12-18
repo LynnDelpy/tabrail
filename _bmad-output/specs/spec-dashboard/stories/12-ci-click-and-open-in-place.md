@@ -2,7 +2,8 @@
 title: 'Click a CI run and open it in place'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '84226475a3ed08f5d0504feb3daaad9ae4337545'
 route: ''
 review_loop_iteration: 0
 context:
@@ -61,9 +62,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tabrail-mouse.tmux`, README/AGENTS/layout text, the grow tests: a press never grows.
-- [ ] `src/ci/select.rs` (click → select/open request), new `src/ci/open.rs` (+ stage parser, log cleaner, refresh job, screen), `ci.rs`/`ci/screen.rs` hooks.
-- [ ] `test/tabrail-dash-ci-ctl-fake`, `test/tabrail-dash-ci-open-test` (+ `-keys`, sourced), unit tests (parser, cleaner, click mapping), README, AGENTS.md, CHANGELOG.md.
+- [x] `tabrail-mouse.tmux`, README/AGENTS/layout text, the grow tests: a press never grows.
+- [x] `src/ci/select.rs` (click → select/open request), new `src/ci/open.rs` (+ stage parser, log cleaner, refresh job, screen), `ci.rs`/`ci/screen.rs` hooks.
+- [x] `test/tabrail-dash-ci-ctl-fake`, `test/tabrail-dash-ci-open-test` (+ `-keys`, sourced), unit tests (parser, cleaner, click mapping), README, AGENTS.md, CHANGELOG.md.
 
 **Acceptance Criteria:**
 - Given a press into any dashboard panel, then it holds the keyboard and `window_layout` is unchanged; the grow key still grows it.
@@ -75,3 +76,50 @@ context:
 
 **Commands:**
 - `cargo test`; `./test/tabrail-dash-ci-open-test`, `tabrail-dash-ci-test`, `tabrail-dash-grow-test`, `tabrail-dash-agents-test`, `tabrail-dash-conn-test`, `tabrail-dash-test`, `tabrail-perf-test 5 75`, one at a time -- expected: no FAIL.
+
+## Implementation Notes
+
+- **Process:** implemented inline on the release tip with story 9's branch merged locally (the open view needs `Key::Char` for `l`; the release merge after #90 made that a no-op), written while the peer's review run of #90 held every test; three read-only reviewers (blind, edge-case, verification-gap) on one diff, no test by them, every test after "review run done".
+- **A press:** `tabrail-mouse.tmux` `MouseDown1Pane` is `select-pane` and `send-keys -M`, except for the system panel, which only gets `select-pane`; `SecondClick1Pane` and `TripleClick1Pane` leave btop out the same way (they still sent it a press). The GROW and ROWS formats are gone. `tabrail-dash-grow`'s `grow` stays for Alt+o and the menu: a press into another panel's strip moves the keyboard there and the page stays as it is (Alt+o or Alt+e give it back); the grow tests say so.
+- **Which press gave the keyboard (`control/focus.rs`, `Click.with_in`):** the spec leaves the order of the press and the focus-in open. The first draft judged by time since the focus-in was *processed* (400 ms), which let a slow turn open the run on that press and ate a fast second click (reviewers, high). `Tmux::keep` now marks the press by the order they *arrived* in (the focus-in just before it, or just after it while the press still waits in `clicks`); `Select::press` opens when `has && !with_in` and the row is the selected one. A row the keys selected opens on its first press (the mark is on it): README says "a second click on the selected row".
+- **The open view** is `ci/open.rs` (state, tick), `open/read.rs` (the option's words through the hub, `due`, `start`, `settle`), `open/keys.rs`, `open/screen.rs`, `open/stage.rs`, `open/clean.rs` (whole CSI, OSC, DCS and string sequences, C1 forms and control characters out of every line; an unfinished sequence ends with its line); `ci/select/press.rs`, `ci/turn.rs`. The reads are `ci/job.rs` jobs (`Job::argv`: `timeout -k 1 LIMIT PROGRAM ARGS…`, own group, kill on drop): `src/ctl/` is story 13's.
+- **`ci/job.rs` answers at the command's end:** it read to the end of the stream, so a process the command left holding stdout (an ssh master) stalled it to the 20 s limit, again every 5 s (reviewers, medium). Now the answer comes at exit, or 300 ms after it if the stream is held; the group is TERMed then.
+- **Esc:** `grown::leave` strips every Esc, so `Select::esc` turns it into `Key::Char(ESC)` while a run is open and the page is not grown; in a grown panel Esc is the page's and `←` goes back (documented; the spec's "Esc or ←" read with AGENTS' rule that Esc leaves a grown page).
+- **Reads:** every 5 s while the run runs or queues; once more at once when it ends (also when it ends while a read runs); a run that is over is tried three times if its read keeps failing; the log stands still while scrolled back; a view change kills the read in flight and keeps the schedule; a clock that steps back is corrected. `Out::Done` carries no exit code: a failing `@tabrail_ci_ctl` says `the command failed` (the option has no `~`, `$` or quotes of its own: README).
+- **Enter no longer shows the URL on the list's last row** (the open run's last row does): `ci/screen.rs` lost its `url` argument, and `tabrail-dash-ci-test-keys` checks Enter opens and Esc comes back with the selection kept.
+- **Not done / rejected:** a sliver pane (under 8 columns) can draw a stage row wider than itself, as the list does (clipped by tmux, no wrap); `detail` printing nothing shows what the list gave, unmarked.
+- **Public repo:** synthetic names only (`repo-a`, `ci.example`).
+
+## Review Triage Log
+
+Three layers (blind, edge-case, verification-gap) on one diff; every finding has one row. No intent_gap or bad_spec.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| the loop waits 1 s with a press in `t.clicks` (it asked `t.keys` and `t.notes` only): the focus click opens (edge, high) | high | patch | `&& t.clicks.is_empty()` in `ci.rs`, a read in flight is looked at every 200 ms (`turn::pause`) |
+| time-based "press that gave the keyboard": a slow turn opens it, a fast double click never opens (edge, blind, gap) | high | patch | `control/focus.rs`, `Click.with_in`: the order of arrival; unit tests of both orders and of the second click |
+| `grow-test-more` strip press selects a tab row and cascades; `conn-test-more` press on `ssh host-x` switches tab (gap, high) | high | patch | the CI strip (`xy ci 1 1`), the second conn row (no tab); every press check asserts the dashboard is still the shown window |
+| a descendant holding stdout (ssh master) stalls every read to 20 s and leaks a thread and a zombie each 5 s (blind, edge) | medium | patch | `ci/job.rs` answers at exit plus 300 ms, TERMs the group; `job/tests/holder.rs` |
+| a failing read of a run that is over repeats every 5 s for ever (edge, blind) | medium | patch | three tries (`Feed.fails`), a test with a script that fails |
+| `l` toggling spawns a read per turn (edge) | medium | patch | `view()` leaves the schedule alone |
+| the log drifts once capped at 2000 lines while scrolled back (edge, blind) | medium | patch | the log is not replaced while `back > 0`; a unit test |
+| the extra read at the end is up to 5 s late when one ran at the time (edge) | low | patch | `settle` leaves `next = 0` when it ended meanwhile |
+| keys behind an Enter reach the list; the list's `←`/Esc/`l` ordering in one batch (edge) | low | patch | the `toward` guard also holds on `want`; unit tests in `select/opened.rs` |
+| `fit` forces the stage scroll to 0 in the log view (edge, blind) | low | patch | both scrolls clamped in either view |
+| times keep counting after the run is gone or over (edge) | low | patch | `Open::clock` (gone) and the running stage counts only while the run does; `screen/tests/clock.rs` |
+| a lone trailing `\r` blanks the last log line (edge, blind) | low | patch | trimmed before the split; unit test |
+| the clock steps back: reads stop (edge) | low | patch | `due` accepts `next > now + EVERY` |
+| stage seconds of any size overflow (blind) | low | patch | clamped to 0..10 million at parse |
+| a press is mapped through a fresh `view(now)`: a reorder opens another run (blind) | low | patch | `Select.shown` ids as drawn; unit test |
+| the escape check cannot fail on `capture-pane -p` (blind) | medium | patch | `capture-pane -pe`, the red attribute and the link target, plus the pane title |
+| "never joined into a shell string" has no test (gap) | medium | patch | a unit test with `; $ \' " & | \`` in the URL and `;touch` as a word |
+| cold press into agents and conn reaches the program, not asserted; a tab switch passes (gap) | medium | patch | the agents press shows its tab, every press asserts the shown window, the conn press selects a row |
+| stale texts: mouse comment, README row, test header (gap) | medium | patch | rewritten |
+| kill in flight on Esc and on hide in the log view, grown rows, Alt+o back (gap) | medium | patch | three steps in `ci-open-test-keys` |
+| second and third presses still reach btop (gap) | low | patch | `SecondClick1Pane` and `TripleClick1Pane` leave the system panel out; the grow test reads `list-keys` (the stand-in asks for no mouse) |
+| tests: `Instant - 5 s` panics early after boot; sleeps left running (blind) | low | patch | gone with the time window; `checked_sub` in the focus test |
+| a row selected by keys opens on its first press (gap, blind) | low | document | README, AGENTS and a unit test pin it |
+| `@tabrail_ci_ctl` has no `~`/`$` expansion and a failure has no hint (blind) | low | document | README says so; the exit code is not carried by `Out` |
+| a sliver pane: a stage row wider than the pane (edge) | low | reject | the list has the same; clipped, no wrap |
+| exit 0 with no output replaces good stages with what the list gave (edge) | low | reject | an empty answer is no stages; the list's fields show |
+| grown Esc is the page's, not the run's (gap) | low | document | spec's own Code Map names `grown.rs`; `←` goes back, README and AGENTS say so |

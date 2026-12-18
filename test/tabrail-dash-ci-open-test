@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Tests for a press into the dashboard's panels and a run of the CI panel opened in place (tabrail-mouse.tmux, src/ci/select/press.rs,
+# src/ci/open.rs) on throwaway tmux servers (tabrail-test-lib) with prefix None, a real SGR press only where a click is the
+# thing, every other key a real one, a fake CI (tabrail-dash-ci-fake, every 4 s) and a fake control command
+# (tabrail-dash-ci-ctl-fake): a press into each panel giving it the keyboard and resizing nothing, a press selecting a row, the
+# one that gave the keyboard never opening, a second one opening, the run as the list gave it and `l` saying how to set the
+# command, a press below the rows doing nothing, Esc back with the selection kept; then tabrail-dash-ci-open-test-keys (stages
+# that refresh, the log with every escape cut out, a failing and a hanging command, a run gone, a hidden page, a grown panel).
+# One line per check, exits 1 if one failed. No test contacts a CI, gh or GitHub.
+L=do; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
+ci=$T/ci; ctl=$T/ctl; mkdir "$ci" "$ctl"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { local f='#{pane_id}'; t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F "${2:-$f}"; }
+at() { t display -p -t "$(dw)" '#{@dash_panel}'; }                           # the panel with the keyboard
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+scr() { t capture-pane -p -t "$(pn ci)" | sed 's/ *$//'; }                  # the CI panel's screen
+rows() { scr | grep -c '[⟳◌✓✗⊘]'; }                                          # its rows with a mark
+row() { scr | sed -n "$1p"; }
+mark() { scr | grep -n '^❯' | cut -d: -f1; }                                 # the line ❯ is on
+lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g; s/,"I":"%[0-9]+"//g'; }
+cur() { t display -p -t main: '#{window_id}'; }                                 # the tab shown
+ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }              # tmux's control clients: one, the sidebars' hub
+big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }   # the panel that has the page
+xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
+to() { local i; for i in 1 2 3; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
+fakes() {   # the pids of the fake command's processes under the test server (the script, its sleep)
+  ps -eo pid=,ppid=,args= | awk -v r="$spid" '{ pid[NR] = $1; pp[$1] = $2; $1 = $2 = ""; sub(/^ +/, ""); args[NR] = $0 }
+    END { for (i = 1; i <= NR; i++) if (args[i] ~ /tabrail-dash-ci-ctl-fake/ || args[i] == "sleep 600")
+            for (q = pid[i]; q > 1; q = pp[q]) if (q == r) { print pid[i]; break } }' | xargs
+}
+calls() { grep -c "$1" "$ctl/calls" 2> /dev/null || true; }                  # how often it ran with this verb
+runs() { printf '%s\n' '1|repo-a|PR #412|plan|192|running|https://ci.example/r1' '2|repo-b|main||60|running|https://ci.example/r2' \
+  '3|repo-c|PR #88|audit|5|failed|https://ci.example/r3' > "$ci/runs"; }
+serve; t select-window -t main:3; settle
+t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4; runs; : > "$ctl/calls"
+KS=3 key M-v; until_ '[[ $(rows) == 3 ]]' 6; L0=$(lay); n0=$(ctl)
+for p in agents conn system ci; do
+  click $(xy "$p" 6 2)
+  check "a press into the $p panel: the keyboard there ($(at)), nothing grown ($(big)), the layout exactly as it was, the dashboard still shown" '[[ $(at) == "$p" && -z $(big) && $(lay) == "$L0" && $(cur) == "$(dw)" ]]'
+done
+check "the press into CI selected the second row and opened nothing: three rows, ❯ on line 2 ($(mark))" '[[ $(rows) == 3 && $(mark) == 2 ]]'
+t new-window -d -n wA -c "$T/work" 'exec -a claude sleep 1d'
+for o in "@claude waiting" "@claude_at $EPOCHSECONDS" "@claude_since $((EPOCHSECONDS - 300))" "@claude_took 2m" "@claude_waits $((EPOCHSECONDS - 60))"; do
+  t set -w -t main:=wA ${o%% *} "${o#* }"
+done
+wa=$(t display -p -t main:=wA '#{window_id}'); until_ '[[ $(t capture-pane -p -t "$(pn agents)" | grep -c wA) == 1 ]]' 6; to ci; click $(xy agents 6 1)
+check "a press on the agents panel's row while it lacks the keyboard goes on to its program: that tab is shown, not the dashboard" '[[ $(cur) == "$wa" ]]'
+t select-window -t "$(dw)"; settle 2; until_ '[[ $(rows) == 3 ]]' 6
+to agents; click $(xy ci 6 2)
+check "a press on the selected row while CI lacks the keyboard: it has it ($(at)), nothing opened ($(rows) rows)" '[[ $(at) == ci && $(rows) == 3 && $(mark) == 2 ]]'
+click $(xy ci 6 3)
+check "a press on the third row: ❯ on it ($(mark)), nothing opened" '[[ $(mark) == 3 && $(rows) == 3 ]]'
+h=$(pn ci '#{pane_height}'); click $(xy ci 6 5); click $(xy ci 6 "$h")
+check "a press below the rows and one on the last line: nothing selected, nothing opened (❯ on line $(mark))" '[[ $(rows) == 3 && $(mark) == 3 ]]'
+click $(xy ci 6 1)
+check "a press on the first row: ❯ on it ($(mark)), nothing opened" '[[ $(rows) == 3 && $(mark) == 1 ]]'
+click $(xy ci 6 2)
+check "a press on the second row, ❯ on it, nothing opened" '[[ $(mark) == 2 && $(rows) == 3 ]]'
+click $(xy ci 6 2)
+check "a second press on it: the run opens in place, its line on top, what the list gave under it, the URL on the last row ($(scr | tail -1)), no second control client" \
+  '[[ $(row 1) == *repo-b*main* && $(scr | grep -c "state    running") == 1 && $(scr | grep -c "name     repo-b") == 1 && $(scr | tail -1) == "https://ci.example/r2" && $(rows) == 1 && $(lay) == "$L0" && $(ctl) == "$n0" ]]'
+click $(xy ci 6 3)
+check "a press on a row of the open run does nothing" '[[ $(rows) == 1 && $(row 1) == *repo-b* ]]'
+key l
+check "l with no @tabrail_ci_ctl: it says how to set it" '[[ $(scr | grep -c "no @tabrail_ci_ctl (README)") == 1 ]]'
+key l; KS=1.5 key Escape
+check "l back, Esc: the list again, the selection on the second row ($(mark)), nothing resized" '[[ $(rows) == 3 && $(mark) == 2 && $(lay) == "$L0" ]]'
+source "$D/tabrail-dash-ci-open-test-keys"
+exit $((fails > 0))

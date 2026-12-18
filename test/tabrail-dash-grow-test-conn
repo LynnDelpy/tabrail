@@ -11,7 +11,9 @@ check "Esc in the connections panel: all four cells back exactly, the keyboard i
 to system; key M-o
 check "Alt+o in system: the page, connections a cell wide, the top row a row high, the same key gives all four cells back exactly" \
   '[[ $(big) == system && $(pn system "#{pane_width}") == $(( $(pw) - 2 )) && $(pn conn "#{pane_width}") == 1 && $(pn ci "#{pane_height}") == 1 ]] && key M-o && [[ $(lay) == "$L0" && -z $(big) ]]'
-to conn; key M-o; click $(xy system 1 1)
-check "a press into the system panel's cell while connections has the page: the page back, the keyboard in system ($(at))" \
-  'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 3 && [[ $(at) == system ]]'
+to conn; key M-o; lg=$(lay); click $(xy system 1 1)
+check "a press into the system panel's cell while connections has the page: the keyboard in system ($(at)), connections still has the page, the layout exactly as it was" \
+  '[[ $(lay) == "$lg" && $(big) == conn && $(at) == system ]]'
+key M-o
+check "Alt+o with the keyboard in that cell: the page back, the keyboard still in system" '[[ $(lay) == "$L0" && -z $(big) && $(at) == system ]]'
 key M-v; settle   # back in tab 3, where the rest starts

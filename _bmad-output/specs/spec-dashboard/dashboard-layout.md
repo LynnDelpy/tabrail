@@ -42,10 +42,10 @@ since Lynn's prefix is `None`; README lists the keys that ship.
 | dashboard, any panel (btop too) | focus key (Alt+e, guarded by `#{@dash}`) | next panel: agents, CI, connections, system, agents |
 | agents, CI, connections | `j` `k` or `↓` `↑` | moves the `❯` row |
 | agents | `Enter` | shows that row's tab |
-| CI | `Enter` | shows the run's URL on the panel's last row |
+| CI | `Enter`, or a second click on the selected row | opens the run in place: its stages, its URL on the panel's last row (`Esc` or `←` back) |
 | connections | `Enter` | shows the row's details on the panel's last row(s), and a session's tab |
 | any panel (btop too) | grow key (Alt+o) | the panel fills the page; again gives it back |
-| agents, CI, connections, grown | `Esc`, or a click on the top row | gives the page back (btop keeps Esc; its ways back are Alt+o, Alt+e, a press into another panel's strip, a tab switch) |
+| agents, CI, connections, grown | `Esc`, or a click on the top row | gives the page back (btop keeps Esc; its ways back are Alt+o, Alt+e, a tab switch) |
 
 Only tmux can move the keyboard out of btop (it swallows every key), so the focus and grow keys are tmux
 bindings. A panel is told it holds the keyboard by a hook and `send-keys`, as a corner is.

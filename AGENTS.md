@@ -46,7 +46,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   grown, and whether its detail rows are open), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
   its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
-  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30), `@tabrail_egress` (the connections panel's pair, `name:port` words, default `jump:5050 privoxy:8118`, `src/conn.rs`), `@tabrail_conn_ctl` (the command `u` and `d` on a connections row run as `CMD up|down NAME`, its words split on blanks and never through a shell, read through the hub at each key: `conn/select/act.rs`, `src/ctl.rs`),
+  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30), `@tabrail_ci_ctl` (the open run's command: its words, then `detail` or `log` and the run's URL, as arguments of their own and never through a shell, read through the hub when a run is opened: `src/ci/open.rs`), `@tabrail_egress` (the connections panel's pair, `name:port` words, default `jump:5050 privoxy:8118`, `src/conn.rs`), `@tabrail_conn_ctl` (the command `u` and `d` on a connections row run as `CMD up|down NAME`, its words split on blanks and never through a shell, read through the hub at each key: `conn/select/act.rs`, `src/ctl.rs`),
   `@tabrail_reader_started`, `@tabrail_restore` (the pid of a running resurrect `restore.sh`, set by
   tabrail.tmux's pre-restore hook and cleared by its post hook: `tabrail-reader` idles while it names
   a live one), `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
@@ -187,3 +187,13 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `@dash_panel` (a border is one cell: `pane_left == left + width + 1`, the most cells shared wins), as a plain
   `select-pane -L` lands in the sidebar. The move runs a tmux command later: a key sent in the same `send-keys` behind it
   still reaches the old panel, so a test sends a move and its next key apart.
+- A press into a dashboard panel (`MouseDown1Pane`: `select-pane`, whose `window-pane-changed` hook sends the panel ESC [ I, then
+  `send-keys -M`) and the panel's focus-in come in either order, and a read may split them or the panel's turn take them in
+  two: a panel that acts on a second press (the CI panel opens a run) must not count the one that gave it the keyboard, and
+  must count a fast second click. `control/focus.rs` marks the press (`Click.with_in`) by the order the two *arrived* in,
+  never by when the panel gets to them (a time window from the focus-in ate a fast second click and let a slow turn open the
+  run), and a loop that waits on a timer looks at `t.clicks` as well as `t.keys` before it waits. `grown::leave` strips every Esc from a
+  panel's keys, grown or not: a panel with a use for Esc turns it into a `Key::Char` first where it is not the page's
+  (`Select::esc`, the CI panel's open run), as the connections panel's question does (`Ctl::esc`), so a grown panel's Esc is
+  always the page's. A tmux binding that sends a press to a dashboard panel leaves btop out (`@dash_panel` is `system`): a stand-in
+  without mouse mode never sees one, so its log proves nothing, the binding's own text does (`list-keys`).

@@ -5,7 +5,7 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-18 (in progress)
 
-Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel).
+Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel).
 
 - Dashboard arrow keys: `←` and `→`, and `↑` on a panel's first row or `↓` on its last, move the keyboard to the panel that
   lies that way on the page (agents, CI and connections read them, btop gets the keyboard the same way); `j`, `k` and the
@@ -28,6 +28,15 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
 - **Check (CI click):** open the dashboard (Alt+v), click a CI row (it is selected, nothing grows), click it again (the run opens: the
   list's fields, its URL last; set `@tabrail_ci_ctl` to a command that prints stages and a log to see them), `l`, Esc, Esc; click the
   connections or agents panel (the keyboard moves there, the layout stays) and Alt+o to grow one.
+- Restart and stop CI runs from the dashboard: in the CI panel `r` restarts the selected run (or the open one) when it is over and `c`
+  stops one that runs or waits after `stop NAME? y/n` (`y` runs it, any other key cancels), by `@tabrail_ci_ctl`'s command as `CMD rerun
+  URL` or `CMD cancel URL` (the same command that reads the stages and the log): one at a time, never through a shell, 30 s and 15 s,
+  and a hidden page does not end it; its last line is on the last row (`NAME: failed (code N): …`, `NAME: timed out`), the list is read
+  again at once when it has ended. The wrong state says why and runs nothing. The command in your tmux.conf is
+  `~/Dev/vmConfig/tabrail-ci/ctl` (GitHub runs through `gh`).
+- **Check (restart and stop):** reload (Ctrl+Space `r`), then restart one of your own finished runs from the panel (`r`) and stop one that
+  runs (`c`, `y`); tmux's environment can differ from your shell's, so first run `tmux run-shell "~/Dev/vmConfig/tabrail-ci/ctl detail URL"`
+  once by hand with a run's URL.
 - Jenkins in the CI list: when `~/.config/tabrail/jenkins` names a Jenkins (`url=https://HOST`, and `view=NAME` lines for jobs in views), the CI
   panel lists its builds after GitHub's: the ones that run (with their stage), the ones that wait in the queue and the ones that finished within
   15 minutes (folders and multibranch projects two levels deep; `view=` narrows the finished ones only, the running and queued ones are the whole

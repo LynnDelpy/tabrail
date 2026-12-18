@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Tests for restarting and stopping runs from the dashboard's CI panel (`r`, `c` and `y`, src/ci/select/act.rs, src/ctl.rs) on
+# throwaway tmux servers (tabrail-test-lib) with prefix None, every key a real one, a fake CI (tabrail-dash-ci-fake, every 20 s)
+# and a fake control command (tabrail-dash-ci-ctl-fake): no option, the wrong state, a restart once and the list refreshed at once, a
+# stop only behind `y` (n, Esc and j cancel), a failing command with its code and line, a busy panel, the same keys in an open
+# run, a hang killed at its limit while its detached sleep lives, a hidden page that does not end a command. One line per check,
+# exits 1 if one failed. No test contacts a CI, gh or GitHub.
+L=dx; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
+ci=$T/ci; ctl=$T/ctl; mkdir "$ci" "$ctl"; : > "$ctl/calls"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { local f='#{pane_id}'; t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F "${2:-$f}"; }
+at() { t display -p -t "$(dw)" '#{@dash_panel}'; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+scr() { t capture-pane -p -t "$(pn ci)" | sed 's/ *$//'; }
+rows() { scr | grep -c '[⟳◌✓✗⊘]'; }
+row() { scr | sed -n "$1p"; }
+mark() { scr | grep -n '^❯' | cut -d: -f1; }
+last() { scr | tail -1; }                                                      # the panel's last row
+n() { grep -c "$1" "$ctl/calls" || true; }                                     # how often the command ran as this
+until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }
+trap 'kill "$(cat "$ctl/pid-sleep" 2> /dev/null)" 2> /dev/null; cleanup' EXIT   # a hang's detached sleep is no test's to leave
+to() { local i; for i in 1 2 3; do [[ $(at) == "$1" ]] || key M-e; done; }
+runs() { printf '%s\n' "1|repo-a|main||192|running|https://ci.example/r1" '4|repo-d|main||30|queued|https://ci.example/r4' \
+  "2|repo-b|main||60|${1:-failed}|https://ci.example/r2" '3|repo-c|main||5|passed|https://ci.example/r3' > "$ci/runs"; }
+serve; t select-window -t main:3; settle
+t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 20; runs; : > "$ci/log"
+KS=3 key M-v; until_ '[[ $(rows) == 4 ]]' 6; to ci; key j j; key r
+check "no @tabrail_ci_ctl: r on the failed run says so on the last row, nothing ran" '[[ $(last) == "no @tabrail_ci_ctl (README)" && -z $(< "$ctl/calls") ]]'
+t set -g @tabrail_ci_ctl "$D/tabrail-dash-ci-ctl-fake $ctl"; key c; l1=$(last); key k k; key r
+check "c on the failed run and r on the running one say why ($l1 | $(last)), nothing ran" '[[ $l1 == "repo-b main: already failed" && $(last) == "repo-a main: still running" && -z $(< "$ctl/calls") ]]'
+t0=$(head -1 "$ci/log" | cut -d' ' -f1); (( $(date +%s) - t0 >= 11 )) || sleep $((11 - $(date +%s) + t0)); runs running; key j j; key r; until_ '[[ $(last) == "rerun ok" ]]' 3
+check "r on the failed run: restarting, then the command's line, ran once as rerun with the run's URL" '[[ $(n "rerun https://ci.example/r2 ") == 1 && $(wc -l < "$ctl/calls") == 1 ]]'
+check "and the list was read again at once, not when its interval ended (start $(tail -1 "$ci/log" | cut -d' ' -f1) after $t0)" \
+  'until_ "[[ \$(wc -l < \"\$ci/log\") -ge 2 && \$(scr | grep -c \"⟳  repo-b\") == 1 ]]" 4 && (( $(tail -1 "$ci/log" | cut -d" " -f1) - t0 < 19 ))'
+key k k; key c; q=$(last); key n
+check "c on a running run asks ($q), n: the question is gone, nothing ran" '[[ $q == "stop repo-a main? y/n" && $(last) != *"stop "* && $(n cancel) == 0 ]]'
+key c; KS=1.5 key Escape; e=$(mark); key c j
+check "Esc and j cancel it too, and j moved nothing (❯ on line $e, then $(mark)); nothing ran" '[[ $(n cancel) == 0 && $(mark) == "$e" ]]'
+key c y; until_ '[[ $(last) == "cancel ok" ]]' 3
+check "c then y: ran once as cancel with the run's URL, its line on the last row" '[[ $(n "cancel https://ci.example/r1 ") == 1 ]]'
+key j j j; touch "$ctl/refuse"; key r
+check "a command that exits 3 printing no permission: its code and its line, the rows as they were ($(rows))" \
+  'until_ "[[ \$(last) == \"repo-c main: failed (code 3): no permission\" ]]" 3 && [[ $(rows) == 4 ]]'
+rm "$ctl/refuse"; echo 4 > "$ctl/slow"; key r; key r
+check "a second r while one runs: busy, nothing started ($(last))" '[[ $(last) == "busy: repo-c main" && $(n rerun) == 3 ]]'
+until_ '[[ $(last) == "rerun ok" ]]' 8; rm "$ctl/slow"; key k k k; key Enter; until_ '[[ $(rows) -ge 1 ]]' 3; key c
+check "in an open run c asks for that run, the open run's last row" '[[ $(last) == "stop repo-a main? y/n" && $(row 1) == *repo-a* ]]'
+key n; key r
+check "r in an open run that runs says why, as in the list; the list is not on screen ($(rows) row)" '[[ $(last) == "repo-a main: still running" && $(rows) == 1 && $(scr | grep -c "state    running") == 1 ]]'
+KS=1.5 key Escape
+touch "$ctl/hang"; h0=$SECONDS; key c y; hp=$(tail -1 "$ctl/calls" | cut -d' ' -f4); a=$(row 1 | grep -o '[0-9]*s$'); sleep 3; b=$(row 1 | grep -o '[0-9]*s$'); l=$(last)
+check "a command that hangs: stopping repo-a main… on the last row ($l), the run's time keeps counting ($a, then $b)" '[[ $l == "stopping repo-a main…" && $a != "$b" ]]'
+check "it is killed at its 15 s limit: timed out, its own process gone, its detached sleep in a session of its own lives" \
+  'until_ "[[ \$(last) == \"repo-a main: timed out\" ]]" 20 && (( SECONDS - h0 >= 14 )) && gone "$hp" && [[ -d /proc/$(< "$ctl/pid-sleep") ]]'
+kill "$(< "$ctl/pid-sleep")"; rm "$ctl/hang"; echo 3 > "$ctl/slow"; key j j j; : > "$ctl/done"; nc=$(n cancel); key r; key M-v; t send-keys -t "$(pn ci)" k k k c y; sleep 6
+check "the page hidden while a restart runs: it was through (done: $(< "$ctl/done")), nothing else ran" '[[ $(wc -l < "$ctl/done") == 1 && $(n rerun) == 4 && $(n cancel) == "$nc" ]]'
+key M-v; to ci
+check "shown again: no message of it, and what was typed into the hidden pane ran nothing and asked nothing ($(last))" '[[ $(last) != *"rerun ok"* && $(last) != *"stop "* && $(n cancel) == "$nc" && $(rows) -ge 4 ]]'
+exit $((fails > 0))

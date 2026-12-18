@@ -1,9 +1,14 @@
-//! The question a command waits behind (ctl.rs): `d` on a tunnel puts `stop NAME? y/n` on the last row, and `y` runs what it
+//! The question a command waits behind (ctl.rs): `d` on a tunnel or `c` on a run puts `stop NAME? y/n` on the last row, and `y` runs what it
 //! was for. Any other key cancels it and is used for nothing else, the keyboard leaving does, and so does a move.
 use super::{Ctl, Req};
 use crate::input::keys::Key;
 
 impl Ctl {
+    /// Whether a question is open.
+    pub fn asking(&self) -> bool {
+        self.ask.is_some()
+    }
+
     /// Ask `question` (`y` runs `req`).
     pub fn ask(&mut self, question: String, req: Req) {
         (self.ask, self.note) = (Some((question, req)), String::new());

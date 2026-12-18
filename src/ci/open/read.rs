@@ -16,7 +16,7 @@ pub fn ctl(t: &mut Tmux) -> Option<Option<Vec<String>>> {
 }
 
 /// A URL the command is given: http or https, no blank and no control character.
-pub(super) fn url_ok(url: &str) -> bool {
+pub fn url_ok(url: &str) -> bool {
     (url.starts_with("http://") || url.starts_with("https://")) && !url.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 

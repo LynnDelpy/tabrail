@@ -12,7 +12,7 @@ use std::collections::HashSet;
 /// `drag` after three moves away from the row it was pressed on, the rows under them another group's.
 fn moved(drag: &mut Option<Drag>) -> &Drag {
     let (none, groups) = (HashSet::new(), read("Website #283147 ◆\nInfra #3b2f2a ▲\n"));
-    let mut click = Click { right: false, release: false, motion: true, col: 3, row: 9 };
+    let mut click = Click { right: false, release: false, motion: true, col: 3, row: 9, with_in: false };
     for _ in 0..3 {
         assert!(left(&click, Some(&group("Infra", false, None)), &[], &groups, &none, &P, drag).is_empty());
         click.row += 1;

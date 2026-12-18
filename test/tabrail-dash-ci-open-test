@@ -21,6 +21,8 @@ rows() { scr | grep -c '[⟳◌✓✗⊘]'; }                                   
 row() { scr | sed -n "$1p"; }
 mark() { scr | grep -n '^❯' | cut -d: -f1; }                                 # the line ❯ is on
 lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g; s/,"I":"%[0-9]+"//g'; }
+cur() { t display -p -t main: '#{window_id}'; }                                 # the tab shown
+ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }              # tmux's control clients: one, the sidebars' hub
 big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }   # the panel that has the page
 xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
 to() { local i; for i in 1 2 3; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
@@ -35,12 +37,19 @@ runs() { printf '%s\n' '1|repo-a|PR #412|plan|192|running|https://ci.example/r1'
   '3|repo-c|PR #88|audit|5|failed|https://ci.example/r3' > "$ci/runs"; }
 serve; t select-window -t main:3; settle
 t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4; runs; : > "$ctl/calls"
-KS=3 key M-v; until_ '[[ $(rows) == 3 ]]' 6; L0=$(lay)
+KS=3 key M-v; until_ '[[ $(rows) == 3 ]]' 6; L0=$(lay); n0=$(ctl)
 for p in agents conn system ci; do
   click $(xy "$p" 6 2)
-  check "a press into the $p panel: the keyboard there ($(at)), nothing grown ($(big)), the layout exactly as it was" '[[ $(at) == "$p" && -z $(big) && $(lay) == "$L0" ]]'
+  check "a press into the $p panel: the keyboard there ($(at)), nothing grown ($(big)), the layout exactly as it was, the dashboard still shown" '[[ $(at) == "$p" && -z $(big) && $(lay) == "$L0" && $(cur) == "$(dw)" ]]'
 done
 check "the press into CI selected the second row and opened nothing: three rows, ❯ on line 2 ($(mark))" '[[ $(rows) == 3 && $(mark) == 2 ]]'
+t new-window -d -n wA -c "$T/work" 'exec -a claude sleep 1d'
+for o in "@claude waiting" "@claude_at $EPOCHSECONDS" "@claude_since $((EPOCHSECONDS - 300))" "@claude_took 2m" "@claude_waits $((EPOCHSECONDS - 60))"; do
+  t set -w -t main:=wA ${o%% *} "${o#* }"
+done
+wa=$(t display -p -t main:=wA '#{window_id}'); until_ '[[ $(t capture-pane -p -t "$(pn agents)" | grep -c wA) == 1 ]]' 6; to ci; click $(xy agents 6 1)
+check "a press on the agents panel's row while it lacks the keyboard goes on to its program: that tab is shown, not the dashboard" '[[ $(cur) == "$wa" ]]'
+t select-window -t "$(dw)"; settle 2; until_ '[[ $(rows) == 3 ]]' 6
 to agents; click $(xy ci 6 2)
 check "a press on the selected row while CI lacks the keyboard: it has it ($(at)), nothing opened ($(rows) rows)" '[[ $(at) == ci && $(rows) == 3 && $(mark) == 2 ]]'
 click $(xy ci 6 3)
@@ -52,8 +61,8 @@ check "a press on the first row: ❯ on it ($(mark)), nothing opened" '[[ $(rows
 click $(xy ci 6 2)
 check "a press on the second row, ❯ on it, nothing opened" '[[ $(mark) == 2 && $(rows) == 3 ]]'
 click $(xy ci 6 2)
-check "a second press on it: the run opens in place, its line on top, what the list gave under it, the URL on the last row ($(scr | tail -1))" \
-  '[[ $(row 1) == *repo-b*main* && $(scr | grep -c "state    running") == 1 && $(scr | grep -c "name     repo-b") == 1 && $(scr | tail -1) == "https://ci.example/r2" && $(rows) == 1 && $(lay) == "$L0" ]]'
+check "a second press on it: the run opens in place, its line on top, what the list gave under it, the URL on the last row ($(scr | tail -1)), no second control client" \
+  '[[ $(row 1) == *repo-b*main* && $(scr | grep -c "state    running") == 1 && $(scr | grep -c "name     repo-b") == 1 && $(scr | tail -1) == "https://ci.example/r2" && $(rows) == 1 && $(lay) == "$L0" && $(ctl) == "$n0" ]]'
 click $(xy ci 6 3)
 check "a press on a row of the open run does nothing" '[[ $(rows) == 1 && $(row 1) == *repo-b* ]]'
 key l

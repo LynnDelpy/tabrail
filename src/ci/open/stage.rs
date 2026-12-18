@@ -18,7 +18,7 @@ pub fn parse(text: &str) -> Option<Vec<Stage>> {
     let stages: Vec<Stage> = text.lines().filter_map(|line| {
         let mut f = line.split('\t');
         let (name, state, secs) = (f.next()?, f.next()?, f.next()?);
-        Some(Stage { name: strip(name), state: State::parse(state.trim())?, secs: secs.trim().parse().ok()? })
+        Some(Stage { name: strip(name), state: State::parse(state.trim())?, secs: secs.trim().parse::<i64>().ok()?.clamp(0, 10_000_000) })
     }).take(MOST).collect();
     (!stages.is_empty() || text.trim().is_empty()).then_some(stages)
 }

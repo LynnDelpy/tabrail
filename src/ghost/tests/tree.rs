@@ -23,7 +23,7 @@ fn drag(f: &Frame, src: &str, path: &[(usize, usize)]) -> (Vec<String>, Vec<Stri
     }
     let (y, x) = *path.last().unwrap_or(&(from, 5));
     place(f, d.as_mut().unwrap()); // the release's row and column, as turn.rs has it
-    let click = Click { right: false, release: true, motion: false, col: x, row: y };
+    let click = Click { right: false, release: true, motion: false, col: x, row: y, with_in: false };
     let sent = left(&click, f.screen.rows.get(y), &f.tabs, &f.groups, &f.folded, &P, &mut d);
     assert!(d.is_none(), "the release ends the drag");
     (lines, sent)

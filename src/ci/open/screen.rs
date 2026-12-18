@@ -35,7 +35,7 @@ fn given(o: &Open, width: usize, now: i64) -> Vec<String> {
 
 fn stages(o: &Open, width: usize, n: usize, now: i64) -> Vec<String> {
     let time = |s: &Stage| match s.state {
-        State::Running => elapsed(s.secs + (now - o.feeds[0].at).max(0)),
+        State::Running => elapsed(s.secs + (if o.live() { now } else { o.feeds[0].at } - o.feeds[0].at).max(0)), // not while the run is over
         State::Queued => String::new(),
         _ => elapsed(s.secs),
     };
@@ -75,7 +75,7 @@ fn last(o: &Open, width: usize, now: i64) -> String {
 
 /// The panel's `(width, height)` lines for the open run at `now`.
 pub fn screen(o: &Open, (width, height): (usize, usize), now: i64) -> Vec<String> {
-    let (width, n) = (width.saturating_sub(1), height.saturating_sub(2));
+    let (width, n, now) = (width.saturating_sub(1), height.saturating_sub(2), o.clock(now)); // a run that is gone stands still
     let mut lines = vec![line(&o.run, false, widths(&[&o.run], width, now), now)];
     lines.extend(match (o.log, o.stages.is_empty()) {
         (true, _) => log(o, width, n),

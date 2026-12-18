@@ -8,7 +8,7 @@ mod clean;
 mod keys;
 mod read;
 mod screen;
-mod stage;
+pub(super) mod stage;
 
 use super::job::{Job, Out};
 pub use keys::ESC;
@@ -18,19 +18,21 @@ pub use screen::screen;
 use stage::Stage;
 
 /// One view's reads: when the last good one was (0: none yet), why the last try failed, when the next is due, and whether a
-/// good one was started after the run was over (the last there is to be).
+/// good one was started after the run was over (the last there is to be, or the third failed try for a run that is over).
 #[derive(Default)]
 pub struct Feed {
     pub at: i64,
     pub failed: Option<&'static str>,
     next: i64,
     over: bool,
+    fails: u8, // tries in a row after the run was over that failed
 }
 
 pub struct Open {
     pub id: String,
     pub run: Run, // as the list last had it
     pub gone: bool,
+    gone_at: i64, // when it left the list: its times stand still from then
     cmd: Option<Vec<String>>, // @tabrail_ci_ctl's words, none when it is unset
     pub log: bool,            // the log's view, else the stages'
     pub stages: Vec<Stage>,
@@ -46,12 +48,22 @@ pub struct Open {
 impl Open {
     pub fn new(run: Run, cmd: Option<Vec<String>>) -> Open {
         let was_live = run.state.live();
-        Open { id: run.id.clone(), run, gone: false, cmd, log: false, stages: Vec::new(), text: Vec::new(),
+        Open { id: run.id.clone(), run, gone: false, gone_at: 0, cmd, log: false, stages: Vec::new(), text: Vec::new(),
                feeds: Default::default(), top: 0, back: 0, body: 0, fetch: None, was_live }
     }
 
     pub fn live(&self) -> bool {
         !self.gone && self.run.state.live()
+    }
+
+    /// Whether a read runs (the panel's loop looks for its end more often then).
+    pub fn reading(&self) -> bool {
+        self.fetch.is_some()
+    }
+
+    /// The time the screen counts from: now, but for a run that is gone, when it went.
+    pub fn clock(&self, now: i64) -> i64 {
+        if self.gone { self.gone_at } else { now }
     }
 
     /// Whether `@tabrail_ci_ctl` names a command.
@@ -69,7 +81,8 @@ impl Open {
     pub fn tick(&mut self, rows: &[&Run], now: i64) {
         match rows.iter().find(|r| r.id == self.id) {
             Some(run) => (self.run, self.gone) = ((*run).clone(), false),
-            None => self.gone = true,
+            None if !self.gone => (self.gone, self.gone_at) = (true, now),
+            None => {}
         }
         if self.was_live && !self.live() {
             self.feeds.iter_mut().for_each(|f| f.next = 0); // it ended: once more, at once
@@ -83,8 +96,7 @@ impl Open {
             self.fetch = None;
             self.settle(out, over, now);
         }
-        let feed = &self.feeds[usize::from(self.log)];
-        if self.cmd.is_some() && now >= feed.next && (self.live() || !feed.over) {
+        if self.due(now) {
             self.start(now);
         }
     }

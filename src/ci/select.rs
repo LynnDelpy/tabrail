@@ -4,8 +4,6 @@
 use super::open::{Open, ESC};
 use super::runs::Run;
 use crate::input::{go::{self, Dir}, keys::Key};
-use std::time::Instant;
-
 mod press;
 
 pub struct Select {
@@ -17,12 +15,12 @@ pub struct Select {
     pub want: Option<Run>,   // the run to open: ci.rs reads the command and opens it
     pub open: Option<Open>,  // the run open in place
     body: usize,          // the rows of the list in view
-    told: Option<Instant>, // when the keyboard last came in (press.rs)
+    shown: Vec<String>,   // the runs' ids as the list was last drawn: a press is on the run that was there (press.rs)
 }
 
 impl Select {
     pub fn new(has: bool) -> Select {
-        Select { sel: String::new(), at: 0, top: 0, has, toward: None, want: None, open: None, body: 0, told: None }
+        Select { sel: String::new(), at: 0, top: 0, has, toward: None, want: None, open: None, body: 0, shown: Vec::new() }
     }
 
     /// Esc is a key like another while a run is open and the page is not grown (grown.rs takes it from `keys` after this).
@@ -39,7 +37,7 @@ impl Select {
             let key = if self.open.is_some() && key == Key::Left { ESC } else { key };
             let (at, len) = self.open.as_ref().map_or((self.at, rows.len()), |o| o.span());
             let key = match go::route(key, at, len) {
-                Ok(Key::Up | Key::Down | Key::Enter) if self.toward.is_some() => continue, // typed behind a move: not for this panel
+                Ok(Key::Up | Key::Down | Key::Enter) if self.toward.is_some() || self.want.is_some() => continue, // behind a move or an Enter: not for this panel
                 Ok(key) => key,
                 Err(dir) => {
                     self.toward.get_or_insert(dir); // the first one stands; the panel's loop asks tmux (go.rs)
@@ -47,7 +45,7 @@ impl Select {
                 }
             };
             match key {
-                Key::In => (self.has, self.told) = (true, Some(Instant::now())),
+                Key::In => self.has = true,
                 Key::Out => self.has = false,
                 key if self.open.is_some() => {
                     if !self.open.as_mut().is_some_and(|o| o.key(key)) {
@@ -70,7 +68,7 @@ impl Select {
 
     /// New rows: the selection stays on its run (else on its row), and `height` rows are in view.
     pub fn follow(&mut self, rows: &[&Run], height: usize) {
-        self.body = height;
+        (self.body, self.shown) = (height, rows.iter().map(|r| r.id.clone()).collect());
         self.pick(rows, rows.iter().position(|r| r.id == self.sel).unwrap_or(self.at));
         self.top = self.top.min(self.at).min(rows.len().saturating_sub(height));
         self.top = self.top.max((self.at + 1).saturating_sub(height));
@@ -81,3 +79,5 @@ impl Select {
 mod tests;
 #[cfg(test)]
 mod toward;
+#[cfg(test)]
+mod opened;

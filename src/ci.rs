@@ -23,7 +23,7 @@ use crate::input::{go, keys};
 use crate::shown::{Shown, Wake};
 use std::io::Write;
 use std::process::{Command, Stdio};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, thread};
 
 struct Panel {
@@ -90,8 +90,8 @@ impl Panel {
         }
         let mut out = std::io::stdout();
         let _ = out.write_all(crate::draw::changes(&mut self.shown, lines).as_bytes()).and_then(|_| out.flush());
-        if t.keys.is_empty() && t.notes.is_empty() {
-            t.wait(Some(Duration::from_secs(1))); // every second: the times count (a key that came in during the asks above: at once)
+        if t.keys.is_empty() && t.notes.is_empty() && t.clicks.is_empty() {
+            t.wait(Some(turn::pause(&self.select))); // every second: the times count (a key or press that came in during the asks above: at once)
         }
     }
 }

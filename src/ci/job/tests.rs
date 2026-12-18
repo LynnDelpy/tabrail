@@ -2,6 +2,8 @@
 use super::{Job, Out};
 use std::time::{Duration, Instant};
 
+mod holder;
+
 fn finish(command: &str, limit: u64) -> Out {
     let mut job = Job::start(command, Duration::from_millis(limit)).unwrap();
     let until = Instant::now() + Duration::from_secs(10);

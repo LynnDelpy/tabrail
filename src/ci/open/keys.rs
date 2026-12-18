@@ -17,11 +17,10 @@ impl Open {
         (if self.log { self.text.len() } else { self.stages.len() }).saturating_sub(self.body)
     }
 
-    /// `body` rows for the stages or the log's lines: no scroll goes past what there is.
+    /// `body` rows for the stages or the log's lines: no scroll goes past what there is, in either view.
     pub fn fit(&mut self, body: usize) {
         self.body = body;
-        let max = self.most();
-        (self.top, self.back) = (self.top.min(if self.log { 0 } else { max }), self.back.min(if self.log { max } else { 0 }));
+        (self.top, self.back) = (self.top.min(self.stages.len().saturating_sub(body)), self.back.min(self.text.len().saturating_sub(body)));
     }
 
     /// A key; false once the run is to be closed (back to the list).
@@ -39,10 +38,9 @@ impl Open {
         true
     }
 
-    /// The other view: what runs for this one is killed, and the other's read is due at once.
+    /// The other view: what runs for this one is killed, the other's read comes when it is due (at once if it was never read).
     fn view(&mut self, log: bool) {
         (self.log, self.fetch, self.back) = (log, None, 0);
-        self.feeds[usize::from(log)].next = 0;
     }
 }
 

@@ -188,8 +188,12 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `select-pane -L` lands in the sidebar. The move runs a tmux command later: a key sent in the same `send-keys` behind it
   still reaches the old panel, so a test sends a move and its next key apart.
 - A press into a dashboard panel (`MouseDown1Pane`: `select-pane`, whose `window-pane-changed` hook sends the panel ESC [ I, then
-  `send-keys -M`) and the panel's focus-in come in either order, and a read may split them: a panel that acts on a second press
-  (the CI panel opens a run) must not count the one that gave it the keyboard, so a press within 400 ms of a focus-in is that one, and
-  a press while it does not hold the keyboard yet never opens (`ci/select/press.rs`). `grown::leave` strips every Esc from a panel's
-  keys, grown or not: a panel with a use for Esc turns it into a `Key::Char` first where it is not the page's (`Select::esc`, the
-  CI panel's open run), as the connections panel's question does (`Ctl::esc`), and so a grown panel's Esc is always the page's.
+  `send-keys -M`) and the panel's focus-in come in either order, and a read may split them or the panel's turn take them in
+  two: a panel that acts on a second press (the CI panel opens a run) must not count the one that gave it the keyboard, and
+  must count a fast second click. `control/focus.rs` marks the press (`Click.with_in`) by the order the two *arrived* in,
+  never by when the panel gets to them (a time window from the focus-in ate a fast second click and let a slow turn open the
+  run), and a loop that waits on a timer looks at `t.clicks` as well as `t.keys` before it waits. `grown::leave` strips every Esc from a
+  panel's keys, grown or not: a panel with a use for Esc turns it into a `Key::Char` first where it is not the page's
+  (`Select::esc`, the CI panel's open run), as the connections panel's question does (`Ctl::esc`), so a grown panel's Esc is
+  always the page's. A tmux binding that sends a press to a dashboard panel leaves btop out (`@dash_panel` is `system`): a stand-in
+  without mouse mode never sees one, so its log proves nothing, the binding's own text does (`list-keys`).

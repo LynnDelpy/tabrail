@@ -1,18 +1,20 @@
 //! ci/open/screen.rs: the run's line, its stages, the log, what the list gave, the last row.
 use super::screen;
+
+mod clock;
 use crate::ci::open::{clean::strip, stage::Stage, Open};
 use crate::ci::{parse::parse, runs::State};
 
-fn open(state: &str, cmd: bool) -> Open {
+pub(super) fn open(state: &str, cmd: bool) -> Open {
     let run = parse(&format!("1\trepo-a\tmain\tbuild\t800\t{state}\thttps://ci.example/1\n")).remove(0);
     Open::new(run, cmd.then(|| vec!["ctl".to_string()]))
 }
 
-fn lines(o: &Open, size: (usize, usize), now: i64) -> Vec<String> {
+pub(super) fn lines(o: &Open, size: (usize, usize), now: i64) -> Vec<String> {
     screen(o, size, now).iter().map(|l| strip(l)).collect()
 }
 
-fn stages(o: &mut Open) {
+pub(super) fn stages(o: &mut Open) {
     let s = |name: &str, state, secs| Stage { name: name.into(), state, secs };
     o.stages = vec![s("build", State::Passed, 65), s("test", State::Running, 12), s("ship", State::Queued, 0)];
     o.feeds[0].at = 1000;

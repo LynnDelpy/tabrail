@@ -5,7 +5,7 @@ use crate::ci::job::{Job, Out};
 use crate::control::Tmux;
 use std::time::Duration;
 
-const EVERY: i64 = 5; // seconds between two reads of a run that runs
+pub(super) const EVERY: i64 = 5; // seconds between two reads of a run that runs
 const KEEP: usize = 2000; // lines of a log kept
 
 /// `@tabrail_ci_ctl` as words, through the hub: none if it is unset, and an outer none if the hub was lost.
@@ -21,6 +21,13 @@ pub(super) fn url_ok(url: &str) -> bool {
 }
 
 impl Open {
+    /// Whether the view shown is to be read now: its time has come (or the clock stepped back), and the run runs or has not
+    /// been read since it ended.
+    pub(super) fn due(&self, now: i64) -> bool {
+        let feed = &self.feeds[usize::from(self.log)];
+        self.cmd.is_some() && (now >= feed.next || feed.next > now + EVERY) && (self.live() || !feed.over)
+    }
+
     pub(super) fn start(&mut self, now: i64) {
         let (i, over) = (usize::from(self.log), !self.live());
         let Some(cmd) = self.cmd.as_ref().filter(|_| url_ok(&self.run.url)) else {
@@ -39,9 +46,9 @@ impl Open {
     pub(super) fn settle(&mut self, out: Out, over: bool, now: i64) {
         let why = match out {
             Out::Done(true, text) if self.log => {
-                let lines = clean::lines(&text, KEEP);
-                self.back += if self.back > 0 { lines.len().saturating_sub(self.text.len()) } else { 0 }; // what is read stays in view
-                self.text = lines;
+                if self.back == 0 {
+                    self.text = clean::lines(&text, KEEP); // scrolled back, the log stands still until the end is in view again
+                }
                 None
             }
             Out::Done(true, text) => match stage::parse(&text) {
@@ -55,11 +62,14 @@ impl Open {
             Out::Timeout => Some("the command timed out"),
             Out::Waiting => return,
         };
+        let ended = !over && !self.live(); // it ended while this read ran: once more at once
         let feed = &mut self.feeds[usize::from(self.log)];
-        feed.next = now + EVERY;
+        feed.next = if ended { 0 } else { now + EVERY };
         feed.failed = why;
-        if why.is_none() {
-            (feed.at, feed.over) = (now, over);
+        match why {
+            None => (feed.at, feed.over, feed.fails) = (now, over, 0),
+            Some(_) if over => (feed.fails, feed.over) = (feed.fails + 1, feed.fails + 1 >= 3), // a run that is over is tried three times
+            Some(_) => {}
         }
     }
 }

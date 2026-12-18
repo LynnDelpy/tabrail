@@ -5,6 +5,7 @@ use crate::ci::{parse::parse, runs::Run};
 use std::time::{Duration, Instant};
 
 mod edge;
+mod more;
 
 pub(super) fn run(state: &str, url: &str) -> Run {
     parse(&format!("1\trepo-a\tmain\tbuild\t100\t{state}\t{url}\n")).remove(0)

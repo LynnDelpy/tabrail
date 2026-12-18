@@ -3,7 +3,8 @@
 # drags tabs and groups with it). Right button up over a sidebar, or over a grown todo corner
 # (@corner_big): tmux opens the menu that pane keeps for that row (a menu takes clicks only when
 # opened from a mouse binding like that one). A press into a todo corner (@corner, tabrail-corner)
-# gives it the keyboard, as a press into any pane but a sidebar does, which grows it; so does one into a dashboard panel.
+# gives it the keyboard, as a press into any pane but a sidebar does; so does one into a dashboard panel, which is passed on
+# to its program (btop's only gives it the keyboard) and never resizes anything.
 %hidden MENUS="$XDG_RUNTIME_DIR/tabrail"
 bind -n MouseUp3Pane if -F -t = "#{||:#{@sidebar},#{@corner_big}}" "source-file -q -F '$MENUS/#{pid}-#{pane_id}-#{mouse_y}.conf'" "send-keys -M -t ="
 
@@ -37,10 +38,10 @@ bind -n MouseDown1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-k
   run -C "#{@tabrail_no}"
   if -F -t = "#{==:#{@dash_panel},system}" { select-pane -t = } { select-pane -t = ; send-keys -M -t = }
 }
-bind -n SecondClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; send-keys -M -t ="
+bind -n SecondClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" "$OFF ; if -F -t = '#{!=:#{@dash_panel},system}' 'send-keys -M -t ='"
 # the third press: tmux's own TripleClick1Pane copies the line, which a sidebar has no use for. A todo
 # corner needs no branch of its own: it asks for mouse reporting, so mouse_any_flag sends it the press
-bind -n TripleClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { run -C "#{@tabrail_no}" ; select-pane -t = ; if -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -H ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel } }
+bind -n TripleClick1Pane if -F -t = "#{@sidebar}" "set -g @sidebar_drag 1 ; send-keys -M -t =" { run -C "#{@tabrail_no}" ; select-pane -t = ; if -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" { if -F "#{!=:#{@dash_panel},system}" { send-keys -M } } { copy-mode -H ; send-keys -X select-line ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel } }
 bind -n MouseUp1Pane if -F -t = "#{@sidebar}" "send-keys -M -t = ; $NO" { if -F "#{@sidebar_drag}" "$OUT" "send-keys -M -t =" }
 bind -n MouseDragEnd1Pane if -F -t = "#{@sidebar}" "send-keys -M -t = ; $NO" { if -F "#{@sidebar_drag}" "$OUT" "send-keys -M -t =" }
 # A drag in the reader bar copies as in any pane (copy mode), unless its program takes drags itself:

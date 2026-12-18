@@ -66,7 +66,7 @@ pub fn strip(line: &str) -> String {
 /// The last `keep` lines of `text`, each stripped; a carriage return keeps what follows its last one (a progress bar draws
 /// over itself).
 pub fn lines(text: &str, keep: usize) -> Vec<String> {
-    let mut lines: Vec<String> = text.lines().rev().take(keep).map(|l| strip(l.rsplit('\r').next().unwrap_or(""))).collect();
+    let mut lines: Vec<String> = text.lines().rev().take(keep).map(|l| strip(l.trim_end_matches('\r').rsplit('\r').next().unwrap_or(""))).collect();
     lines.reverse();
     lines
 }

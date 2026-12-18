@@ -126,3 +126,38 @@
     Only ~/Dev/vmConfig (tabrail-git/, lde/ branch, PR, merge, end on main),
     after story 10 is merged. Tests with a stub gh and throwaway git repos;
     never the real gh, never a network call. Same proxy rule as tabrail-ci.
+- id: "12"
+  title: Click a CI run and open it in place
+  description: >-
+    A press never grows a panel; in the CI panel a click selects a run, a
+    second click or Enter opens it in the panel (stages, live), l shows its
+    log, Esc goes back; the stages and the log come from @tabrail_ci_ctl
+    (SPEC.md CAP-12).
+  invoke_dev_with: >-
+    Lynn does not want a full screen on a click: the GROW branch of
+    MouseDown1Pane in tabrail-mouse.tmux goes, and the press checks of the
+    grow tests change (window_layout unchanged). The click that gives the
+    keyboard must not open. Logs hold ANSI and OSC sequences: strip them
+    whole. The detail and log commands are reads (kill on drop is right).
+- id: "13"
+  title: Restart and stop CI runs from the panel
+  description: >-
+    r restarts a finished run, c stops a running one after y/n, through
+    @tabrail_ci_ctl rerun|cancel URL with story 9's runner; the default
+    command in vmConfig wraps gh for GitHub runs (SPEC.md CAP-13).
+  invoke_dev_with: >-
+    Two repos: tabrail and ~/Dev/vmConfig (tabrail-ci/ctl, its own lde/
+    branch, PR, merge, end on main). Reuse story 9's runner and confirm
+    state, do not copy them. GitHub gives job logs only after a job ended.
+    Stub gh only; nothing contacts GitHub.
+- id: "14"
+  title: Jenkins in the CI list
+  description: >-
+    The CI source prints Jenkins builds (running, queued, just finished) in
+    the CI line format and the control command gets a Jenkins side for
+    detail, log, rerun and cancel, all in vmConfig (SPEC.md CAP-14).
+  invoke_dev_with: >-
+    Only ~/Dev/vmConfig. Nobody reaches her Jenkins: build against the public
+    Jenkins docs with a stub curl, address in ~/.config/tabrail/jenkins,
+    credential in ~/.netrc via curl --netrc, no real host or token anywhere.
+    Crumb plus cookie jar for every POST. Lynn checks the real one.

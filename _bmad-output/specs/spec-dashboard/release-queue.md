@@ -18,12 +18,14 @@ one PR per story into it, one release PR into main that Lynn merges.
 
 ## Order
 
-Dashboard spec (`_bmad-output/specs/spec-dashboard`): 7 arrow keys between panels, 8 the pinned sidebar row, 9 control
-of the connections, 10 the git panel, 11 the default git source in vmConfig. Then `spec-sidebar-keys` story 1 (walk the
-tab list: Alt keys and the `sidenav` table; start it only after 8 is merged, the pinned row leaves the group order). All
-files are in this branch. Run `/bmad-build _bmad-output/specs/spec-dashboard <id>` (for the last one `.../spec-sidebar-keys 1`),
-one story at a time, the full process (planning is done; implement, review, patch round). Branch for the last:
-`lde/keys-1-walk-the-tab-list`.
+Dashboard spec (`_bmad-output/specs/spec-dashboard`), in this order: 8 the pinned sidebar row (in progress), 9 control of
+the connections, 12 click a CI run and open it in place (no click grows a panel any more), 13 restart and stop CI runs,
+14 Jenkins in the CI list (vmConfig only), 10 the git panel (copies the CI panel as 12 and 13 leave it), 11 the default
+git source in vmConfig. Then `spec-sidebar-keys` story 1 (walk the tab list: Alt keys and the `sidenav` table; the pinned
+row of 8 leaves the group order). All files are in this branch; the ids are not the order. Run
+`/bmad-build _bmad-output/specs/spec-dashboard <id>` (for the last one `.../spec-sidebar-keys 1`), one story at a time, the
+full process (planning is done; implement, review, patch round). Branch for the last: `lde/keys-1-walk-the-tab-list`.
+Jenkins (14) cannot be reached by anyone here: stubs only, Lynn checks the real one.
 An optional small PR at the very end (after 11): the `tabrail-dash-ci-test` check "the panel is no sidebar: ..." prints
 which of its four parts failed (it failed twice for you, never in my 12 runs); test-only, base the release branch.
 

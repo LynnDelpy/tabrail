@@ -7,7 +7,8 @@ fn words(buf: &mut Vec<u8>) -> Vec<String> {
     parse(buf).iter().map(|e| match e {
         Event::Key(k) => match k { Key::Up => "up", Key::Down => "down", Key::Enter => "enter", Key::In => "in",
                                    Key::Out => "out", Key::Esc => "esc", Key::ArrowUp => "arrow-up",
-                                   Key::ArrowDown => "arrow-down", Key::Left => "left", Key::Right => "right" }.to_string(),
+                                   Key::ArrowDown => "arrow-down", Key::Left => "left", Key::Right => "right",
+                                   Key::Char(c) => return format!("char {c}") }.to_string(),
         Event::Click(c) => format!("{} {}", if c.right { "right" } else if c.release { "release" } else { "click" }, c.row),
         _ => "other".into(),
     }).collect()
@@ -42,7 +43,14 @@ fn what_it_has_no_use_for_never_reads_as_a_key() {
     assert_eq!(of("\x1bj"), Vec::<String>::new());          // Alt+j
     assert_eq!(of("\x1b[1;5C\x1b[3~"), Vec::<String>::new()); // ctrl-right, delete: whole, not `5C` and `3~`
     assert_eq!(of("\x1b[1;3jk"), ["up"]);                    // a sequence ending in j: its own final byte
-    assert_eq!(of("x\x07\x7f"), Vec::<String>::new());
+    assert_eq!(of("\x07\x7f\u{e4}"), Vec::<String>::new()); // control bytes, DEL, a letter that is more than one byte
+}
+
+#[test]
+fn a_printable_ascii_key_is_a_char_and_a_sequence_never_leaks_one() {
+    assert_eq!(of("ud y n"), ["char u", "char d", "char  ", "char y", "char  ", "char n"]);
+    assert_eq!(of("\x1b[<0;5;3M\x1b[1;5C"), ["click 3"]); // the digits and letters inside reports are no keys
+    assert_eq!(of("\x1bx"), Vec::<String>::new());        // Alt+x
 }
 
 #[test]

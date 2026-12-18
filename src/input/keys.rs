@@ -2,9 +2,10 @@
 //! arrows step, and Enter acts. The arrows are keys of their own, `ArrowUp` and `ArrowDown`, `Left` and `Right`: they take
 //! the keyboard on to the next panel (go.rs) where `j`, `k` and the wheel, `Up` and `Down`, stay in the panel. Esc gives a
 //! grown page back, and the focus-in and focus-out of tabrail-dash.tmux (ESC [ I, ESC [ O) say whether the panel holds the
-//! keyboard. A mouse report in the same stream is a click (`click`), a left press acts; the wheel is a step. Anything else,
-//! an Alt+key (ESC and one byte) or a longer sequence, is dropped as a whole: its tail never reads as a key, as the `3` of
-//! `;3M` would. An ESC that nothing follows within 50 ms is the Esc key.
+//! keyboard. A mouse report in the same stream is a click (`click`), a left press acts; the wheel is a step. Any other
+//! printable ASCII key is a `Char` (conn.rs: `u`, `d` and the answer to a prompt, where any other key cancels). Anything
+//! else, an Alt+key (ESC and one byte) or a longer sequence, is dropped as a whole: its tail never reads as a key, as the `3`
+//! of `;3M` would. An ESC that nothing follows within 50 ms is the Esc key.
 use super::click;
 use crate::control::Event;
 use std::io::Read;
@@ -20,6 +21,7 @@ pub enum Key {
     Right,
     Enter,
     Esc,
+    Char(char), // any other printable ASCII key
     In,  // the panel gained the keyboard
     Out, // and lost it
 }
@@ -49,6 +51,7 @@ pub fn parse(buf: &mut Vec<u8>) -> Vec<Event> {
             b'j' => out.push(Event::Key(Key::Down)),
             b'k' => out.push(Event::Key(Key::Up)),
             b'\n' | b'\r' => out.push(Event::Key(Key::Enter)),
+            b @ 0x20..=0x7e => out.push(Event::Key(Key::Char(b as char))),
             0x1b => {
                 let Some(&next) = buf.get(i + 1) else { break };
                 if next != b'[' {

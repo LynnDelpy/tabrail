@@ -36,7 +36,7 @@ impl Select {
                 Key::Up => self.pick(rows, self.at.saturating_sub(1)),
                 Key::Down => self.pick(rows, self.at + 1),
                 Key::Enter => self.go(t, rows, self.at),
-                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown => {} // routed above
+                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown | Key::Char(_) => {} // routed above, and no letter is ours
             }
         }
         for click in std::mem::take(&mut t.clicks).iter().filter(|c| !c.right && !c.release && !c.motion) {

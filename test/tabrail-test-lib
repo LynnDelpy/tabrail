@@ -11,6 +11,7 @@ export XDG_STATE_HOME=$T/state   # the sidebars' group timers (tabrail-timer): n
 export CLAUDE_CONFIG_DIR=$T/cc   # and the Claude session records they read (src/record.rs): a live
 # record of hers names a pane id a throwaway server reuses, and would steer its rows (src/status.rs)
 export TABRAIL_SSH_CONFIG=$T/no-ssh-config TABRAIL_NET_DIR=$T/no-net   # the connections panel reads no ssh config or interface of hers (src/conn.rs)
+export TABRAIL_CONN_MARK=tt-$$   # and none of her ssh processes: only those whose command line has this word (tabrail-conn-fake adds it)
 mkdir "$T/stub"; cp "$D/tabrail-btop-stub" "$T/stub/btop"; export PATH=$T/stub:$PATH   # a stand-in btop first on PATH (the system panel)
 # tmux's own socket directory is the test's too: a tmux call that names no server of ours (a helper run with
 # an empty socket in TMUX, a bare `tmux`) falls back to the "default" socket, which is then an empty one in

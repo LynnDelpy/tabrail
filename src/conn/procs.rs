@@ -4,8 +4,7 @@
 //! ProxyJump's `-W` helper. Nothing else of it is kept, so no `-i` path and no token can reach the screen. Never runs a program.
 use super::clean::clean;
 use crate::ssh::{address, VALUED};
-use std::os::unix::fs::MetadataExt;
-use std::{fs, io::Read};
+use std::{fs, io::Read, os::unix::fs::MetadataExt};
 
 pub struct Proc {
     pub pid: u32,
@@ -84,7 +83,7 @@ pub fn scan(now: i64, also: &[String]) -> Vec<Proc> {
         let _ = fs::File::open(format!("/proc/{pid}/cmdline")).and_then(|f| f.take(4096).read_to_end(&mut raw));
         let w = words(&raw);
         let name = w.first().map_or("", |a| a.rsplit('/').next().unwrap_or(a)).to_string();
-        if name != "ssh" && !also.contains(&name) {
+        if (name != "ssh" && !also.contains(&name)) || !mark::keeps(&w) {
             continue;
         }
         let (dest, helper) = if name == "ssh" { ssh(&w) } else { (String::new(), false) };
@@ -95,5 +94,6 @@ pub fn scan(now: i64, also: &[String]) -> Vec<Proc> {
     out
 }
 
+mod mark;
 #[cfg(test)]
 mod tests;

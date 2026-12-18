@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # A stand-in ssh for tabrail-dash-conn-test (src/conn.rs reads /proc, so a process must look like one): `tabrail-conn-fake
 # TITLE [PORT...]` rewrites its own command line to TITLE (`ssh -o BatchMode=yes tun-a`: Linux shows a perl process's $0
-# there, as one word with spaces) and listens on the loopback ports in this one process, as ssh holds its forwards. It
-# runs no ssh, connects nowhere and never exits by itself.
+# there, as one word with spaces) followed by $TABRAIL_CONN_MARK, a word after the destination (tabrail-test-lib sets it, and
+# with it set the panel looks at no other process: the ssh sessions of the machine are no rows of a test), and listens on the
+# loopback ports in this one process, as ssh holds its forwards. It runs no ssh, connects nowhere and never exits by itself.
 title=$1; shift
 exec perl -MIO::Socket::INET -e '
   my $t = shift;
   my @l = map { IO::Socket::INET->new(Listen => 1, LocalAddr => "127.0.0.1", LocalPort => $_, ReuseAddr => 1) or die "port $_: $!" } @ARGV;
-  $0 = $t; sleep;' "$title" "$@"
+  $0 = $ENV{TABRAIL_CONN_MARK} ? "$t $ENV{TABRAIL_CONN_MARK}" : $t; sleep;' "$title" "$@"

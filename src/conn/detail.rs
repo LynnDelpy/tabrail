@@ -64,5 +64,23 @@ pub fn tail(row: Option<&Row>, width: usize, room: usize, now: i64) -> Vec<Strin
     out
 }
 
+/// `text` as the rows it takes at the bottom of `room` rows, `width` columns each, wrapped at its blanks (a question, a
+/// message): up to half of the room, and when that is not enough the first rows go, the end of a question being the point.
+pub fn wrap(text: &str, width: usize, room: usize) -> Vec<String> {
+    let mut out = vec![String::new()];
+    for word in text.split(' ') {
+        let now = out.last_mut().unwrap_or_else(|| unreachable!());
+        if now.is_empty() {
+            *now = word.into();
+        } else if now.chars().count() + 1 + word.chars().count() <= width {
+            now.push(' ');
+            now.push_str(word);
+        } else {
+            out.push(word.into());
+        }
+    }
+    out.split_off(out.len().saturating_sub((room / 2).max(1)))
+}
+
 #[cfg(test)]
 mod tests;

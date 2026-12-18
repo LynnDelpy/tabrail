@@ -1,0 +1,74 @@
+# shellcheck shell=bash
+# `u` and `d` in the connections panel, sourced by tabrail-dash-conn-test (its servers, helpers, stand-ins and $T): the option
+# unset, the rows that take no key and the states that take only one, a failing command, up and its stand-in coming up by the
+# next scan, `d` with y and with n, Esc, j (nothing ran, the key used for nothing else), the jump host's question, a hang killed
+# at the limit with a process of its own session surviving, a process that holds the output, one at a time, and a hidden page.
+# It leaves tun-c down and the option unset, as it found them.
+# The command is tabrail-conn-ctl-fake (it logs, prints, fails, hangs, detaches): no ssh, tun or gh runs, nothing connects.
+ctl=$T/ctl; mkdir "$ctl"; : > "$ctl/log"; echo "$pc" > "$ctl/port-tun-c"
+reap() { local f p c; for f in "$ctl"/pid-*; do p=$(< "$f"); c=$(tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline"); [[ $c == "sleep 600 "* || $c == *"$TABRAIL_CONN_MARK"* ]] && kill "$p" 2>/dev/null; done; true; }
+trap 'kill "${kids[@]}" 2>/dev/null; reap; cleanup' EXIT
+ran() { wc -l < "$ctl/log"; }                       # commands started so far
+cmd() { tail -1 "$ctl/log" | cut -d' ' -f3-; }      # the last: VERB NAME
+cnt() { [[ $(last) =~ ^[0-9]+" up" ]]; }             # the last row is the count again: no question, no message
+up() { [[ $(row " tun-c ") == *"▲"* ]]; }
+own() { local in sid tty; read -r in sid tty < "$ctl/env"; [[ $in == /dev/null && $tty == "?" && $sid != $(ps -o sid= -p "$(pn conn '#{pane_pid}')" | tr -d ' ') ]]; }
+cr() { t capture-pane -p -t "$(pn ci)" | grep repo-a; }   # the CI panel's run: its time counts
+goto " tun-c "; r0=$(ran); key u
+check "no @tabrail_conn_ctl: u says so on the last row, nothing ran" '[[ $(last) == "no @tabrail_conn_ctl (README)" && $(ran) == $r0 ]]'
+t set -g @tabrail_conn_ctl "$D/tabrail-conn-ctl-fake $ctl"; key d
+check "d on a tunnel that is down: it says so, no question, nothing ran" '[[ $(last) == "tun-c: already down" && $(ran) == $r0 ]]'
+goto " tun-a "; key u
+check "u on one that is up" '[[ $(last) == "tun-a: already up" && $(ran) == $r0 ]]'
+goto " tun-b "; key u
+check "u on the degraded one" '[[ $(last) == "tun-b: already degraded" && $(ran) == $r0 ]]'
+key d; check "d on the degraded one: it takes d, asks, nothing ran yet" '[[ $(last) == "stop tun-b? y/n" && $(ran) == $r0 ]]'
+KS=1.5 key Escape
+for r in proxy-a wg-a "ssh host-x"; do goto "$r"; key u; key d
+  check "u and d on $r (no ssh host of the config): the last row says so, nothing ran" '[[ $(last) == "$r: not an ssh host of the config" && $(ran) == $r0 ]]'
+done
+goto " tun-c "; touch "$ctl/fail"; key u
+check "a command that fails (exit 3, needs a password): its code and its last line, the row unchanged, ran once as up tun-c" \
+  '[[ $(last) == "tun-c: failed (code 3): needs a password" && $(ran) == $((r0 + 1)) && $(cmd) == "up tun-c" ]] && ! up'
+rm "$ctl/fail"; key u
+check "u on the down tun-c: ran once more as up tun-c, its own last line on the last row" \
+  'until_ "[[ \$(last) == \"tun-c up ok\" ]]" 4 && [[ $(ran) == $((r0 + 2)) && $(cmd) == "up tun-c" ]]'
+check "the stand-in came up and the row turns ▲ within two scans, from /proc, not from what was printed" 'until_ up 6'
+check "the command was given no stdin, no terminal and a session of its own, not the panel's ($(< "$ctl/env"))" 'own'
+key d
+check "d: the question on the last row, nothing ran yet" '[[ $(last) == "stop tun-c? y/n" && $(ran) == $((r0 + 2)) ]]'
+key n; check "n: the question is gone, nothing ran" 'cnt && [[ $(ran) == $((r0 + 2)) ]]'
+key d; KS=1.5 key Escape; check "Esc: gone, nothing ran" 'cnt && [[ $(ran) == $((r0 + 2)) ]]'
+key d j; check "j: gone, nothing ran, and j did not move the selection" 'cnt && [[ $(ran) == $((r0 + 2)) && $(sel) == *" tun-c "* ]]'
+goto "jump"; key d
+check "d on the pair's ssh host: the question names that all egress leaves through it" '[[ $(last) == "stop jump? all egress leaves through it,"* ]]'
+key n; goto " tun-c "; key d; key y
+check "d then y on tun-c: ran once as down tun-c, its line on the last row, and the row turns ▼" \
+  'until_ "[[ \$(last) == \"tun-c down ok\" ]]" 4 && [[ $(ran) == $((r0 + 3)) && $(cmd) == "down tun-c" ]] && until_ "! up" 9'
+touch "$ctl/hold"; key u
+check "a process that holds the output: the line is on the last row within 3 s, not at the 45 s limit, and the row stays ▼ (state is /proc's)" \
+  'until_ "[[ \$(last) == holding ]]" 3 && [[ $(ran) == $((r0 + 4)) && -d /proc/$(< "$ctl/pid-hold") ]] && ! up'
+kill "$(< "$ctl/pid-hold")"; rm "$ctl/hold"; echo 5 > "$ctl/slow"; key u; l1=$(last); key u
+check "one at a time: while up tun-c runs (it said $l1), a second u says busy and starts nothing" \
+  '[[ $l1 == "starting tun-c…" && $(last) == "busy: tun-c" && $(ran) == $((r0 + 5)) ]]'
+check "and when it ends its line shows, the row turns ▲" 'until_ "[[ \$(last) == \"tun-c up ok\" ]]" 9 && until_ up 9'
+mkdir "$T/ci"; echo '1|repo-a|main||3|running|https://ci.example/r1' > "$T/ci/runs"; t set -g @tabrail_ci_every 4
+t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $T/ci"; until_ '[[ -n $(cr) ]]' 9
+rm "$ctl/slow"; touch "$ctl/hang"; key d y; h0=$SECONDS; a1=$(row " tun-c "); c1=$(cr); sleep 3; a2=$(row " tun-c "); c2=$(cr)
+check "a hang (down, 15 s limit): this panel and the CI panel keep counting meanwhile (tun-c $a1 then $a2; CI $c1 then $c2), it says stopping" \
+  '[[ $(last) == "stopping tun-c…" && $a1 != "$a2" && $c1 != "$c2" && $(ran) == $((r0 + 6)) ]]'
+check "it is killed at the 15 s limit: timed out on the last row, its detached sleep in a session of its own still lives, the tunnel as it was" \
+  'until_ "[[ \$(last) == \"tun-c: timed out\" ]]" 19 && (( SECONDS - h0 >= 14 )) && [[ -d /proc/$(< "$ctl/pid-sleep") ]] && up'
+kill "$(< "$ctl/pid-sleep")"; rm "$ctl/hang"; t set -gu @tabrail_ci; t set -gu @tabrail_ci_every
+echo 3 > "$ctl/slow"; key d y; key M-v; t send-keys -t "$(pn conn)" d y; sleep 6
+check "the page hidden while it runs, keys sent to the hidden pane: it ends unkilled (the stand-in is gone), nothing else started" \
+  '[[ ! -d /proc/$(< "$ctl/pid-tun-c") && $(ran) == $((r0 + 7)) ]]'
+key M-v; to conn
+check "shown again: its result was dropped (the count is on the last row), the keys typed meanwhile too, the row says down from /proc" \
+  'cnt && [[ $(ran) == $((r0 + 7)) ]] && until_ "! up" 9'
+echo 8 > "$ctl/slow"; key u; key M-v; key M-v; to conn; key u
+check "hidden and shown within the command's life: it is still one at a time, busy, and no second start" \
+  '[[ $(last) == "busy: tun-c" && $(ran) == $((r0 + 8)) ]]'
+check "its end was dropped with the page (no message, no stale busy), the row is ▲ from /proc" 'until_ up 12 && until_ cnt 4'
+rm "$ctl/slow"
+kill "$(< "$ctl/pid-tun-c")"; t set -gu @tabrail_conn_ctl; until_ '! up' 9   # as it was found: tun-c down, no command, for the tests that follow

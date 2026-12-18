@@ -36,7 +36,7 @@ impl Select {
                 Key::Up => self.pick(rows, self.at.saturating_sub(1), true),
                 Key::Down => self.pick(rows, self.at + 1, true),
                 Key::Enter => self.url = rows.get(self.at).map(|r| if r.url.is_empty() { "no URL".into() } else { r.url.clone() }),
-                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown => {} // routed above
+                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown | Key::Char(_) => {} // routed above, and no letter is ours
             }
         }
     }

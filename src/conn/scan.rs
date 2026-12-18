@@ -1,7 +1,7 @@
 //! What the connections panel reads of the machine (conn.rs), once a scan: the egress option, the ssh config, the user's
 //! ssh processes from /proc, the ports each holds, the VPN interfaces, and, only when a session is running, the session's
 //! panes, whose pids say which tab an ssh belongs to (a pane's pid is the ssh's own or an ancestor). Local and read-only:
-//! it runs no program, makes no connection and sends tmux one `display` and at most one `list-panes`.
+//! the scan runs no program (only a key does: ctl.rs), makes no connection and sends tmux one `display` and at most one `list-panes`.
 use super::clean::clean;
 use super::rows::{build, In, Row};
 use super::{config, net, procs};

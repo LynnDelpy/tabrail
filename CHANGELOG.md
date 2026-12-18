@@ -18,6 +18,17 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
 - **Check (dashboard row):** open the dashboard (Alt+v) and another tab: the row ` ▦ dashboard` is second in the sidebar, a click
   on it and on the row under it goes where it says, drag it (nothing moves) and right-click it (Close only); rename a work tab
   `dashboard` and it is an ordinary row.
+- Tunnels up and down from the dashboard: `u` and `d` on a connections row that is an ssh host of the config (a tunnel, the
+  jump host) run the command `@tabrail_conn_ctl` names as `CMD up NAME` or `CMD down NAME` (`u` only where it is down, `d`
+  only where it is up or degraded, and `d` asks `stop NAME? y/n` first: `y` runs it, any other key cancels). One command at a
+  time, never through a shell, 45 s up and 15 s down, and the page hidden or the panel gone does not stop it; its last line
+  is on the last row until the next key (`NAME: failed (code N): …`, `NAME: timed out`), the row itself still follows
+  `/proc`, read again at once when a command has ended. Other rows and the wrong state say so and run nothing. The command in
+  your tmux.conf is `~/Dev/vmConfig/tabrail-conn/ctl`.
+- **Check (tunnels up and down):** tmux's environment can differ from your shell's (`SSH_AUTH_SOCK`, your ssh agent): before
+  trusting `u`, start one tunnel by hand through tmux, `tmux run-shell "~/Dev/vmConfig/tabrail-conn/ctl up tun-NAME"`, then
+  `d` and `y` on it from the connections panel; `jump` needs your agent too, and a host that needs a password says
+  `run "tun NAME" in a shell`.
 
 ## 2026-12-16
 

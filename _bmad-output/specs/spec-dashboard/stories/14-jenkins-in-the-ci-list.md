@@ -2,7 +2,8 @@
 title: 'Jenkins in the CI list'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'e80885b1841b29f301bf1cb98b00d26c98d4fd6e'
 route: ''
 review_loop_iteration: 0
 context:
@@ -65,8 +66,8 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tabrail-ci/jenkins` (+ jq files), the source's call to it, the `ctl` Jenkins side, `jenkins-test`; story 13's `ctl-test` keeps passing.
-- [ ] tabrail: `CHANGELOG.md`, README paragraph.
+- [x] vmConfig PR #56 (merged): `tabrail-ci/jenkins` (+ jq files), the source's call to it, the `ctl` Jenkins side, `jenkins-test`; story 13's `ctl-test` keeps passing.
+- [x] tabrail: `CHANGELOG.md`, README paragraph.
 
 **Acceptance Criteria:**
 - Given the stub `curl`, then the source prints the matrix's lines in the CI line format (the panel's parser takes them: feed the output to `tabrail --ci`'s fake path or a unit test of `parse`), GitHub rows survive a Jenkins failure, and no token or real host appears.
@@ -79,3 +80,33 @@ context:
 - `~/Dev/vmConfig/tabrail-ci/jenkins-test`, `ctl-test`, `source-test`, one at a time -- expected: no FAIL; `git -C ~/Dev/vmConfig status` clean but for her `tabrail-groups.conf`.
 
 **Check (for Lynn, in the CHANGELOG):** make an API token (Jenkins, your user, Configure, API Token), add it to `~/.netrc` (`chmod 600`), write `~/.config/tabrail/jenkins` with `url=` and, if your jobs live in views, `view=` lines, then `~/Dev/vmConfig/tabrail-ci/source | head` must show Jenkins rows beside the GitHub ones; if a folder or view is missing, tell me what `curl --netrc -s URL/api/json?tree=jobs[name,url] | head` shows (the real layout is what the stub could not know).
+
+## Implementation Notes
+
+- **Process:** drafted in the scratchpad while the peer's review run of #92 held every test, two read-only reviewers (blind, verification-gap) on the bundle, then rewritten; every test ran after "merged". `~/.config/tabrail/jenkins` and `~/.netrc` do not exist yet: the Jenkins part exits 3 silently and `source` is as it was.
+- **vmConfig (PR #56):** `tabrail-ci/jenkins` (the source part; `jenkins-lib` the config and the two request functions; `jenkins.jq`, `jenkins-{run,queue,done,mb}.jq`), `ctl-jenkins` (the control side, run by `ctl` for a URL under the configured address, with the environment as it is: the privoxy proxy is GitHub's and is set after that dispatch), `jenkins-stub` (the stub curl) and `jenkins-canned` (synthetic answers), `jenkins-test` (21) and `jenkins-ctl-test` (30); `source` starts `jenkins` first, in the background, before its proxy block, and its rows come after GitHub's.
+- **The exit rule:** Jenkins exits 3 (nothing configured: the whole is GitHub's, as before), 1 (every call failed, an answer that is no JSON being one) or 0; the whole fails only when GitHub's part and Jenkins' both did. A GitHub repo that does not answer while Jenkins does costs that repo's rows for one refresh (the panel takes exit 0 as a whole answer): the spec's rule.
+- **Names:** `$mb` (the multibranch projects among the jobs the views list, by `_class`, which the spec's `tree=` gained) decides: a branch of a multibranch project is `app` and `main`, any other job its full name (`team/svc`) and `#N`. Only two levels of the views are listed, so a running build of a project deeper than that is its full path and `#N`.
+- **Safety:** a URL Jenkins reports that is not under the configured address (an `http://` one, another host) is neither printed nor asked, so the `~/.netrc` credential goes nowhere else (`jget`, `jreq` and the jq filters check it); a 3xx counts for a POST only when it is not a redirect to the login page.
+- **Not done / limits:** `view=` narrows the finished builds only (running and queued come from `/computer` and `/queue`); a build in the queue cannot be stopped (its URL is its job's, the queue item's id is not known); `log` asks for `X-Text-Size` with a HEAD of `start=0`, which Jenkins may still compute from the whole log (the Check asks Lynn to press `l` on a big build); the clock is the local one for the 15 minutes; the panel counts a finished run's keep time from its start (`ci/runs.rs`), so a long build that has just finished shows briefly.
+- **Public repo:** `jenkins.example`, `job-a`, `team/app`, a fake token `secret-token-xyz` in the test's own `.netrc`.
+
+## Review Triage Log
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| the stub answered 404 to every POST: four checks could not pass (blind, gap: high) | high | patch | a POST with no canned file is 201; the three POST targets asserted |
+| a URL Jenkins reports that is not ours reached `curl --netrc` (http://, another host) (blind, gap) | high | patch | `jget` and `jreq` ask only under the address, the jq filters drop the rest; a build under `elsewhere.example` is in the canned data |
+| a plain job in a folder printed as a multibranch branch (gap, blind) | medium | patch | `$mb` from `_class`; `team/svc #5` and `app main` |
+| 3xx counted as done: a login redirect printed `queued` (blind) | medium | patch | 2xx for a read, a POST also the redirect of a stop unless it goes to the login page (`token refused`) |
+| a jq failure or a 200 that is no JSON counted as an answer (blind, gap) | medium | patch | each call counted failed once; `no answer` on stderr, exit 1; a test with a login page |
+| the queue-500 check expected 9 lines, 8 can come out; the proxy check could not fail (gap) | medium | patch | 8; the test sets a proxy for GitHub only and looks at what curl and gh saw |
+| the spec's `tree=` URLs and the cap of ten stage calls were asserted nowhere (gap) | medium | patch | the three strings to the letter, twelve running builds and ten calls |
+| `rerun`: a page that is no JSON, a null or odd parameter name, a POST timeout that queues twice (blind) | medium | patch | `unexpected answer`, such a build is not rerun, the POST of a build has 15 s |
+| the 15-minute edge, dedupe across views, IN_PROGRESS, a running freestyle build, the cookie jar's removal, a queued item's verbs (gap) | medium | patch | each has a check |
+| config: a last line with no newline, CRLF, blanks (blind, gap) | low | patch | read with those |
+| `sed 1d` after a tail started mid-line could not fail; the stub ignored `start=` (blind) | low | patch | the stub honours it, a 600 KB log, whole lines asserted |
+| the Check's curl line fails in zsh (gap) | low | patch | `curl -g` and quotes; a step for a big log |
+| a GitHub Organization's three levels, `view=` not narrowing running ones (blind) | low | document | the spec's two levels; README and CHANGELOG say so |
+| `log` of the console is raw (blind) | low | reject | the panel cuts every escape sequence out whole (story 12) |
+| a queued build cannot be stopped (gap) | low | document | CHANGELOG |

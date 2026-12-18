@@ -13,6 +13,7 @@ impl Panel {
         self.select.esc(&mut t.keys, self.bar > 0);
         grown::leave(t, &self.pane, self.bar > 0);
         self.select.cmd = t.keys.iter().any(|k| matches!(k, Key::Char('r' | 'c'))).then(|| open::ctl(t)).flatten();
+        self.select.esc(&mut t.keys, self.bar > 0); // what came in during those asks too
         let rows = self.source.table.view(now);
         self.select.input(std::mem::take(&mut t.keys), &rows);
         self.select.press(&std::mem::take(&mut t.clicks), &rows, self.bar);

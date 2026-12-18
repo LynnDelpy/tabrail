@@ -44,7 +44,7 @@ fn the_wrong_state_says_why_whatever_the_option_is() {
 #[test]
 fn no_option_and_a_url_that_is_none_say_so_and_run_nothing() {
     assert_eq!(plan(&run("failed", "https://ci.example/1"), 'r', None, 60).err().as_deref(), Some("no @tabrail_ci_ctl (README)"));
-    for url in ["", "-oProxyCommand=x", "ftp://ci.example/1", "https://ci.example/a b", "https://ci.example/\n1"] {
+    for url in ["", "-oProxyCommand=x", "ftp://ci.example/1", "https://ci.example/a b", "https://ci.example/a\u{a0}b"] {
         assert_eq!(plan(&run("failed", url), 'r', Some(&cmd()), 60).err().as_deref(), Some("repo-a PR #412: the run has no URL"), "{url:?}");
     }
 }

@@ -25,7 +25,7 @@ pub struct Select {
 
 impl Select {
     pub fn new(has: bool) -> Select {
-        Select { sel: String::new(), at: 0, top: 0, has, toward: None, want: None, open: None, body: 0, shown: Vec::new(), ctl: Ctl::default(), cmd: None, width: 0 }
+        Select { sel: String::new(), at: 0, top: 0, has, toward: None, want: None, open: None, body: 0, shown: Vec::new(), ctl: Ctl::default(), cmd: None, width: 80 }
     }
 
     /// The keys that came in, on the rows as last drawn. Enter on a list without rows does nothing; an open run takes the

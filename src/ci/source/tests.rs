@@ -83,15 +83,15 @@ fn no_command_is_unset() {
 }
 
 #[test]
-fn a_command_of_ours_ending_brings_the_next_refresh_to_now_twice_in_an_interval_at_most() {
+fn a_command_of_ours_ending_brings_a_refresh_to_now_and_one_more_in_5_s_two_in_an_interval_at_most() {
     let mut s = started();
-    s.every = 30;
-    (s.started, s.next) = (1000, 1030);
-    s.soon(1010);
-    assert_eq!(s.next, 1030, "one started 10 s ago: not yet, half an interval is 15 s");
-    s.soon(1015);
-    assert_eq!(s.next, 1015, "half an interval ago: now");
-    (s.started, s.next) = (1015, 1045);
-    s.soon(1016);
-    assert_eq!(s.next, 1045, "and not again at once");
+    (s.every, s.next) = (30, 1030);
+    s.soon(1005);
+    assert_eq!((s.next, s.again), (1005, 1010), "now, and again in 5 s");
+    assert!(s.early(1010), "the second of the two");
+    (s.next, s.again) = (1100, 0);
+    s.soon(1020);
+    assert_eq!((s.next, s.again), (1100, 0), "a third inside the interval: no");
+    s.soon(1040);
+    assert_eq!(s.next, 1040, "a new interval: now");
 }

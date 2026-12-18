@@ -9,9 +9,11 @@ use crate::input::keys::Key;
 use plan::plan;
 
 impl Select {
-    /// The run `r` and `c` mean: the open one, else the selected.
+    /// The run `r` and `c` mean: the open one, else the selected (by its id: a run above it may have aged out of the list since
+    /// the mark was drawn).
     fn target(&self, rows: &[&Run]) -> Option<Run> {
-        self.open.as_ref().map(|o| o.run.clone()).or_else(|| rows.get(self.at).map(|r| (*r).clone()))
+        let on = || rows.iter().find(|r| r.id == self.sel).or_else(|| rows.get(self.at)).map(|r| (*r).clone());
+        self.open.as_ref().map(|o| o.run.clone()).or_else(on)
     }
 
     /// `r` or `c`: a question, a command, or the reason for neither. `self.cmd` is the option as the panel read it for this turn's keys.
@@ -28,12 +30,15 @@ impl Select {
         }
     }
 
-    /// Esc is a key like another while a run is open or a question can be open, where the page is not grown (grown.rs takes it
-    /// out of `keys` after this): the run's way back, the question's `no`.
+    /// Esc is the question's `no` where one is open or a `c` before it in the batch may open one, and the open run's way back
+    /// where the page is not grown: a key like another then (`Char` of the ESC byte), before grown.rs strips it from `keys`.
     pub fn esc(&self, keys: &mut [Key], big: bool) {
-        self.ctl.esc_for(keys, big, 'c');
-        if self.open.is_some() && !big {
-            keys.iter_mut().filter(|k| **k == Key::Esc).for_each(|k| *k = super::ESC);
+        let mut asked = self.ctl.asking();
+        for key in keys {
+            asked |= *key == Key::Char('c');
+            if *key == Key::Esc && (asked || (self.open.is_some() && !big)) {
+                *key = super::ESC;
+            }
         }
     }
 }

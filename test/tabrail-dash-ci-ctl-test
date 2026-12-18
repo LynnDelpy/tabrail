@@ -5,7 +5,7 @@
 # stop only behind `y` (n, Esc and j cancel), a failing command with its code and line, a busy panel, the same keys in an open
 # run, a hang killed at its limit while its detached sleep lives, a hidden page that does not end a command. One line per check,
 # exits 1 if one failed. No test contacts a CI, gh or GitHub.
-L=dr; export LC_ALL=C.UTF-8
+L=dx; export LC_ALL=C.UTF-8
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
 { echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
@@ -21,6 +21,7 @@ mark() { scr | grep -n '^❯' | cut -d: -f1; }
 last() { scr | tail -1; }                                                      # the panel's last row
 n() { grep -c "$1" "$ctl/calls" || true; }                                     # how often the command ran as this
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }
+trap 'kill "$(cat "$ctl/pid-sleep" 2> /dev/null)" 2> /dev/null; cleanup' EXIT   # a hang's detached sleep is no test's to leave
 to() { local i; for i in 1 2 3; do [[ $(at) == "$1" ]] || key M-e; done; }
 runs() { printf '%s\n' "1|repo-a|main||192|running|https://ci.example/r1" '4|repo-d|main||30|queued|https://ci.example/r4' \
   "2|repo-b|main||60|${1:-failed}|https://ci.example/r2" '3|repo-c|main||5|passed|https://ci.example/r3' > "$ci/runs"; }
@@ -47,13 +48,15 @@ rm "$ctl/refuse"; echo 4 > "$ctl/slow"; key r; key r
 check "a second r while one runs: busy, nothing started ($(last))" '[[ $(last) == "busy: repo-c main" && $(n rerun) == 3 ]]'
 until_ '[[ $(last) == "rerun ok" ]]' 8; rm "$ctl/slow"; key k k k; key Enter; until_ '[[ $(rows) -ge 1 ]]' 3; key c
 check "in an open run c asks for that run, the open run's last row" '[[ $(last) == "stop repo-a main? y/n" && $(row 1) == *repo-a* ]]'
+key r
+check "r in an open run that runs says why, as in the list; the list is not on screen ($(rows) row)" '[[ $(last) == "repo-a main: still running" && $(rows) == 1 && $(scr | grep -c "state    running") == 1 ]]'
 key n; KS=1.5 key Escape
-touch "$ctl/hang"; key c y; a=$(row 1 | grep -o '[0-9]*s$'); sleep 3; b=$(row 1 | grep -o '[0-9]*s$'); l=$(last)
+touch "$ctl/hang"; h0=$SECONDS; key c y; hp=$(tail -1 "$ctl/calls" | cut -d' ' -f4); a=$(row 1 | grep -o '[0-9]*s$'); sleep 3; b=$(row 1 | grep -o '[0-9]*s$'); l=$(last)
 check "a command that hangs: stopping repo-a main… on the last row ($l), the run's time keeps counting ($a, then $b)" '[[ $l == "stopping repo-a main…" && $a != "$b" ]]'
-check "it is killed at its 15 s limit: timed out, its detached sleep in a session of its own lives" \
-  'until_ "[[ \$(last) == \"repo-a main: timed out\" ]]" 20 && [[ -d /proc/$(< "$ctl/pid-sleep") ]]'
-kill "$(< "$ctl/pid-sleep")"; rm "$ctl/hang"; echo 3 > "$ctl/slow"; key j j j; : > "$ctl/done"; key r; key M-v; sleep 6
-check "the page hidden while a restart runs: it was through (done: $(< "$ctl/done")), nothing else ran" '[[ $(wc -l < "$ctl/done") == 1 && $(n rerun) == 4 ]]'
+check "it is killed at its 15 s limit: timed out, its own process gone, its detached sleep in a session of its own lives" \
+  'until_ "[[ \$(last) == \"repo-a main: timed out\" ]]" 20 && (( SECONDS - h0 >= 14 )) && gone "$hp" && [[ -d /proc/$(< "$ctl/pid-sleep") ]]'
+kill "$(< "$ctl/pid-sleep")"; rm "$ctl/hang"; echo 3 > "$ctl/slow"; key j j j; : > "$ctl/done"; nc=$(n cancel); key r; key M-v; t send-keys -t "$(pn ci)" k k k c y; sleep 6
+check "the page hidden while a restart runs: it was through (done: $(< "$ctl/done")), nothing else ran" '[[ $(wc -l < "$ctl/done") == 1 && $(n rerun) == 4 && $(n cancel) == "$nc" ]]'
 key M-v; to ci
-check "shown again: no message of it on the last row" '[[ $(last) != *"rerun ok"* && $(rows) -ge 4 ]]'
+check "shown again: no message of it, and what was typed into the hidden pane ran nothing and asked nothing ($(last))" '[[ $(last) != *"rerun ok"* && $(last) != *"stop "* && $(n cancel) == "$nc" && $(rows) -ge 4 ]]'
 exit $((fails > 0))

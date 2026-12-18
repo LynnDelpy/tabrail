@@ -1,9 +1,14 @@
-//! The question a command waits behind (ctl.rs): `d` on a tunnel puts `stop NAME? y/n` on the last row, and `y` runs what it
+//! The question a command waits behind (ctl.rs): `d` on a tunnel or `c` on a run puts `stop NAME? y/n` on the last row, and `y` runs what it
 //! was for. Any other key cancels it and is used for nothing else, the keyboard leaving does, and so does a move.
 use super::{Ctl, Req};
 use crate::input::keys::Key;
 
 impl Ctl {
+    /// Whether a question is open.
+    pub fn asking(&self) -> bool {
+        self.ask.is_some()
+    }
+
     /// Ask `question` (`y` runs `req`).
     pub fn ask(&mut self, question: String, req: Req) {
         (self.ask, self.note) = (Some((question, req)), String::new());
@@ -30,14 +35,9 @@ impl Ctl {
     /// can open before it in this batch (a `d`): there it is a key like any other, `Char` of the ESC byte, and cancels the
     /// question in its place in the order.
     pub fn esc(&self, keys: &mut [Key], big: bool) {
-        self.esc_for(keys, big, 'd');
-    }
-
-    /// The same for a panel whose question is opened by `opens` (the CI panel's `c`).
-    pub fn esc_for(&self, keys: &mut [Key], big: bool, opens: char) {
         let mut asked = self.ask.is_some();
         for key in keys {
-            asked |= *key == Key::Char(opens);
+            asked |= *key == Key::Char('d');
             if *key == Key::Esc && (asked || !big) {
                 *key = Key::Char('\u{1b}');
             }

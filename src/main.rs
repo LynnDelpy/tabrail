@@ -14,6 +14,7 @@ mod drag;
 mod draw;
 mod frame;
 mod ghost;
+mod git;
 mod groups;
 mod grown;
 mod head;
@@ -45,14 +46,12 @@ fn main() {
             return hub::run(session, Path::new(sock)); // the session's one control connection (hub.rs)
         }
     }
-    if args.get(1).is_some_and(|flag| flag == "--agents") {
-        return agents::run(); // the dashboard's agents panel: a mode of its own (agents.rs)
-    }
-    if args.get(1).is_some_and(|flag| flag == "--ci") {
-        return ci::run(); // and its CI panel (ci.rs)
-    }
-    if args.get(1).is_some_and(|flag| flag == "--conn") {
-        return conn::run(); // and its connections panel (conn.rs)
+    match args.get(1).map(String::as_str) { // the dashboard's panels, each a mode of its own: agents.rs, ci.rs, conn.rs, git.rs
+        Some("--agents") => return agents::run(),
+        Some("--ci") => return ci::run(),
+        Some("--conn") => return conn::run(),
+        Some("--git") => return git::run(),
+        _ => {}
     }
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))
         .expect("binary lives in tabrail/target/release");

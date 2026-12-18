@@ -22,7 +22,7 @@ key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
 scr() { t capture-pane -p -t "$(pn conn)" | sed 's/ *$//'; }                     # the connections panel's screen
 row() { scr | grep -m1 -- "$1"; }
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
-to() { local i; for i in 1 2 3 4; do [[ $(at) == "$1" ]] || key M-e; done; }     # the keyboard to panel $1
+to() { local i; for i in 1 2 3 4 5; do [[ $(at) == "$1" ]] || key M-e; done; }     # the keyboard to panel $1
 fake() { "$D/tabrail-conn-fake" "$@" & kid=$!; kids+=($kid); }                  # TITLE [PORT...]: one stand-in, its pid in $kid
 free() { perl -MIO::Socket::INET -e 'print IO::Socket::INET->new(Listen => 1, LocalAddr => "127.0.0.1", LocalPort => 0)->sockport'; }
 used=; for n in pj pp pa pb1 pb2 pc; do until p=$(free); [[ $used != *" $p "* ]]; do :; done; used+=" $p "; eval "$n=$p"; done   # six ports, each its own

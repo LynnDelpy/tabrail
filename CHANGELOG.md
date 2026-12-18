@@ -5,10 +5,10 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-18 (in progress)
 
-Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list).
+Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel).
 
 - Dashboard arrow keys: `←` and `→`, and `↑` on a panel's first row or `↓` on its last, move the keyboard to the panel that
-  lies that way on the page (agents, CI and connections read them, btop gets the keyboard the same way); `j`, `k` and the
+  lies that way on the page (agents, CI, git and connections read them, btop gets the keyboard the same way); `j`, `k` and the
   wheel stay in their panel, a grown panel moves nothing, and btop is left with Alt+e, the menu's `n` or a click.
 - **Check (arrow keys):** open the dashboard (Alt+v), `→` (CI), `↓` on its last row (btop), Alt+e (agents), `↓` on its last
   row (connections), `↑` (agents); `j` on a last row and `k` on a first one stay in their panel, and btop reads its own arrows.
@@ -59,6 +59,16 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
   trusting `u`, start one tunnel by hand through tmux, `tmux run-shell "~/Dev/vmConfig/tabrail-conn/ctl up tun-NAME"`, then
   `d` and `y` on it from the connections panel; `jump` needs your agent too, and a host that needs a password says
   `run "tun NAME" in a shell`.
+- Git panel: the dashboard has a fifth panel, beside CI in the top row (agents, CI and git over connections and btop), the CI panel's
+  twin for your pull requests and repos: one line each, the pull requests first (review, failing, changes, approved, pending, open,
+  draft) and then the repos (dirty, ahead, behind, diverged), the oldest first, the counts in the title (`git  3 PRs · 1 dirty`);
+  `j`, `k`, the wheel and a click select, Enter shows the URL or path on the last row, nothing runs from the page. It reads the command
+  `@tabrail_git` names every `@tabrail_git_every` seconds (120) and keeps its rows while the command fails or hangs (`stale`, with an age).
+  Alt+e goes agents, CI, git, connections, btop; a dashboard open before this keeps its four panels until it is closed and opened again.
+- **Check (git panel):** set `@tabrail_git` to a command that prints a few lines (`pr<TAB>id<TAB>name<TAB>ref<TAB>review<TAB>EPOCH<TAB>URL`,
+  `repo<TAB>id<TAB>name<TAB>ref<TAB>dirty<TAB>EPOCH<TAB>/path`), open the dashboard (Alt+v): five panels, the git rows in their order
+  after one refresh, `→` from CI lands in git, Enter on a row shows its URL, Alt+o grows it and Esc gives the layout back; with the
+  option unset the panel says so and starts nothing.
 
 ## 2026-12-16
 

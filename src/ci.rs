@@ -9,11 +9,11 @@
 //! and scrolls every run. Like the agents panel it reaches tmux through the session's hub, and it is
 //! no sidebar.
 pub(crate) mod age;
-mod job;
+pub(crate) mod job;
 mod open;
 mod parse;
 mod runs;
-mod screen;
+pub(crate) mod screen;
 mod select;
 mod source;
 mod turn;

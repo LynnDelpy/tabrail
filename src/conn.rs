@@ -1,4 +1,4 @@
-//! The dashboard's connections panel, `tabrail --conn` (tabrail-dash runs it in the dashboard's third pane): every two
+//! The dashboard's connections panel, `tabrail --conn` (tabrail-dash runs it in a pane of the dashboard): every two
 //! seconds while its page is shown it reads the machine, locally and read-only (scan.rs), and lists the egress pair
 //! (@tabrail_egress), the ssh config's tunnels, the VPN interfaces and the interactive ssh sessions (rows.rs): up, degraded
 //! or down, with the time each process has run, counted each second. `j` and `k` or the arrows move the selection, Enter

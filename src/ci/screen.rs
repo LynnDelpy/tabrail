@@ -53,7 +53,7 @@ pub(super) fn line(r: &Run, on: bool, w: [usize; 4], now: i64) -> String {
             fg("tab"), fit(&r.name, w[0]), fg("dim"), fit(&r.branch, w[1]), fg(kind), right(r, now), t = w[3])
 }
 
-fn last(note: &Note, more: usize, width: usize) -> String {
+pub(crate) fn last(note: &Note, more: usize, width: usize) -> String {
     if let Note::Say(text) = note {
         return format!("{}{}\x1b[0m", fg("current"), fit(text, width));
     }

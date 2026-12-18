@@ -2,7 +2,8 @@
 title: 'The git panel'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '7200c36136d21e764ebb465bd82291fdae6fc0ff'
 route: ''
 review_loop_iteration: 0
 context:
@@ -62,9 +63,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/git.rs` + `src/git/*` (parse, rows, screen, select; a shared source/job where it saves lines), `main.rs` mode `--git`.
-- [ ] the bash layout and every place in the Code Map list; the stand-in in `tabrail-dash-panel`.
-- [ ] `test/tabrail-dash-git-fake`, `test/tabrail-dash-git-test` (+ `-keys`), the updated tests, `tabrail-perf-test` at five panels, `README.md`, `AGENTS.md`, `CHANGELOG.md`.
+- [x] `src/git.rs` + `src/git/*` (parse, rows, screen, select; a shared source/job where it saves lines), `main.rs` mode `--git`.
+- [x] the bash layout and every place in the Code Map list; the stand-in in `tabrail-dash-panel`.
+- [x] `test/tabrail-dash-git-fake`, `test/tabrail-dash-git-test` (+ `-keys`), the updated tests, `tabrail-perf-test` at five panels, `README.md`, `AGENTS.md`, `CHANGELOG.md`.
 
 **Acceptance Criteria:**
 - Given the fake source with 3 pull requests, 2 repos and 2 counts, then the panel shows 5 rows in order, the counts in its title and ages counting each second; a failing or hanging source leaves its rows stale while the other panels update.
@@ -77,3 +78,41 @@ context:
 
 **Commands:**
 - `cargo test`; every `test/tabrail-dash-*` test, `tabrail-perf-test 5 75`, `tabrail-reader-test`, `tabrail-bar-test`, `tabrail-restore-test`, one at a time -- expected: no FAIL.
+
+## Implementation Notes
+
+- **Process:** built in the order panel (Rust, unit tests) then layout (bash) then the tests that name panels, then the git tests; three read-only reviewers (blind, edge-case, verification-gap) on the diff; every dashboard test ran one at a time with the groups file's hash around it (unchanged each time).
+- **The panel:** `src/git.rs` + `src/git/{parse,rows,source,screen,select}.rs`, the CI panel's twin without the open run: `ci::job` (the command under `timeout`, its pipe read by a thread) and `ci::screen::last` (the last row's `stale 2m`, `+N more`) are `pub(crate)` and shared, nothing else of CI changed. Lines `kind id name ref state since [url [note]]`; `pr`, `repo`, `stat`, any other kind skipped; ids unique within a kind; control characters stripped; a bad state (per kind) or a bad `since` skips the line. Title `git  3 PRs · 1 dirty` (`value label`, the source's order). Rows by state (the enum's order: review, failing, changes, approved, pending, open, draft, dirty, ahead, behind, diverged), then oldest first. Enter shows the URL or path on the last row until the next move; a press selects, a second press does nothing, `r`, `c` and `l` do nothing (asserted).
+- **Layout:** `PANELS=(agents ci git conn system)`; `tabrail-dash-build` makes CI 67% of agents' pane's width then splits git off CI at 50%: thirds (43/44/44 at 133 columns, 40 or more at 160 columns of window, asserted). `dflt` gives CI a third where there is a git pane and 55% where there is none (a dashboard made before keeps its four). `@dash_big` has a fifth field, git's width (a value of four fields has the default for it). `shrink` restores three on top by resizing agents then CI (git takes the rest), two with git by resizing git, two without by resizing CI as before; a size that falls back (a layout restored grown) takes both top defaults.
+- **Tests:** every test that asserted four panels, the focus order or a width equation was changed to five and the equation of three, none weakened (the reviewers' list of assertions that lost something: the CI panel's `↑` edge and the grow-test-more partial row, both restored or widened). New: `tabrail-dash-git-test` (+ `-keys`, `-fake`, 32 checks; no `gh`, no `git`, no GitHub).
+- **Perf (`tabrail-perf-test 5 75`, this machine, one run each on this branch, nothing else running; the peer's ABBA is the comparison):** plain, 5 tabs: switch 9 ms (max 13), reader 22 ms, idle 0.08%; 75 tabs: switch 29 ms (max 35), reader 38 ms, idle 0.67%, pss 52.5 MiB. `DASH=1` (five panels, the page hidden), 5 tabs: switch 9 ms (max 24), idle 0.13%; 75 tabs: switch 30 ms (max 39), reader 40 ms, idle 0.70%, pss 53.7 MiB, agents 0.4, CI 0.2, git 0.2, connections 0.3 MiB. Earlier runs of the release tip without the git panel: 75 tabs switch 28 to 40 ms, idle 0.67 to 0.72%.
+- **Public repo:** `repo-a`, `repo-b`, `#412 add retry`, `/home/test/docs`, `ci.example` only.
+- **Not done / limits:** a source's `since` in the future shows `0s`; widths count characters, not terminal cells (as the CI panel's and `draw::fit`): a wide emoji in a title can push the age one cell off the row, which tmux then drops; a panel killed by hand is not rebuilt (as before).
+
+## Review Triage Log
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| `shrink` restored nothing for a top row of agents and git, or CI and git (blind, edge, gap: high) | high | patch | `elif git and (ci or agents)`: git gets its width; a grow and give-back of each, layout exact (`grow-test-more`, `-edge`) |
+| a layout restored grown (CI 1 wide, git wide) could not be repaired: the `aw` clamp hid it (edge) | medium | patch | a size that falls back takes both defaults (CI and git); a check with `1 .. $((PW - 4))` |
+| `read`'s last variable took extra fields: an arithmetic error aborted `shrink` before `set -pu` (edge) | low | patch | `read -r w0 h0 cw sh sw gw _` |
+| the hidden-page check could not fail: the hung command was already gone (gap: high; blind) | high | patch | `touch hang`, wait for the process, then hide; `[[ -n $sl ]]` guards on both kill checks |
+| `prog git`'s old-binary guard was asserted nowhere (gap) | medium | patch | `touch src/git.rs` in the old tree; one placeholder for git |
+| a grown git panel was not compared with the reader bar, `@sidebar_width`, zoom and the other tabs (gap) | medium | patch | the CI block's checks for git in `grow-test` |
+| git's share of the way back was never measured (gap) | medium | patch | git's width scaled after a resize while grown; the fallback check for git |
+| a pull request and a repo with the same id lost one row (blind: low) | low | patch | rows keyed by kind and id; unit test |
+| only five states were ordered, no mark or colour was asserted (gap) | medium | patch | one test with all eleven, one for the eleven marks and the colours of failing, review and pending |
+| the empty-state line was not cut to the pane (gap) | medium | patch | `fit`; a test at widths 8, 20 and 40 |
+| the git test lacked the CI twin's option checks, and its `shown again` was looser (gap) | medium | patch | another failing `@tabrail_git`, unset while shown, `n + 1` within 2 s; `every 0` is `source::every_of`'s unit test |
+| the ages check passed on a refresh-only redraw, the other claimed what it did not compare (gap) | medium | patch | three samples a second apart; the hang check compares the age |
+| the arrows test lost CI's `↑` edge, `marks()` skipped git, `↓` from git was untested (gap) | medium | patch | the edge back, git in `marks()`, `↓` from git goes to system |
+| a second press and `r`, `c`, `l` on a git row (gap) | low | patch | a unit test |
+| "j there moves nothing" sent no `j` (blind) | low | patch | `key j` |
+| `now - since` could overflow `i64` (edge) | low | patch | `saturating_sub` |
+| a login's home path in a parse test of a public repo (gap) | low | patch | `/home/test/repo-b`; a scrub over the added lines |
+| lists naming the panels without git (comments, README, CHANGELOG, two test loops) (gap) | low | patch | updated; `dashboard-layout.md`'s older sections are the frozen spec's |
+| widths count characters, not cells (blind, edge) | low | document | shared with the CI panel and `draw::fit`; here in the notes |
+| a four-panel dashboard is simulated by killing git (gap) | low | document | no code path makes a panel but `tabrail-dash-build`; `dash-test` asserts five after each open |
+| resize while grown for a pair with git, the CI panel's updating next to a stale git (gap) | low | reject | the same `regrow` and `fill` as for three; the git test has no CI source, and the panels are processes of their own |
+| no automated assertion for "perf no worse than main" (gap) | low | document | the figures in the PR, the peer's ABBA |
+

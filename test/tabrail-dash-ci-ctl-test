@@ -22,7 +22,7 @@ last() { scr | tail -1; }                                                      #
 n() { grep -c "$1" "$ctl/calls" || true; }                                     # how often the command ran as this
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }
 trap 'kill "$(cat "$ctl/pid-sleep" 2> /dev/null)" 2> /dev/null; cleanup' EXIT   # a hang's detached sleep is no test's to leave
-to() { local i; for i in 1 2 3; do [[ $(at) == "$1" ]] || key M-e; done; }
+to() { local i; for i in 1 2 3 4 5; do [[ $(at) == "$1" ]] || key M-e; done; }
 runs() { printf '%s\n' "1|repo-a|main||192|running|https://ci.example/r1" '4|repo-d|main||30|queued|https://ci.example/r4' \
   "2|repo-b|main||60|${1:-failed}|https://ci.example/r2" '3|repo-c|main||5|passed|https://ci.example/r3' > "$ci/runs"; }
 serve; t select-window -t main:3; settle

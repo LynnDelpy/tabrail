@@ -25,7 +25,7 @@ cur() { t display -p -t main: '#{window_id}'; }                                 
 ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }              # tmux's control clients: one, the sidebars' hub
 big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }   # the panel that has the page
 xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
-to() { local i; for i in 1 2 3; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+to() { local i; for i in 1 2 3 4 5; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
 fakes() {   # the pids of the fake command's processes under the test server (the script, its sleep)
   ps -eo pid=,ppid=,args= | awk -v r="$spid" '{ pid[NR] = $1; pp[$1] = $2; $1 = $2 = ""; sub(/^ +/, ""); args[NR] = $0 }
@@ -38,7 +38,7 @@ runs() { printf '%s\n' '1|repo-a|PR #412|plan|192|running|https://ci.example/r1'
 serve; t select-window -t main:3; settle
 t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4; runs; : > "$ctl/calls"
 KS=3 key M-v; until_ '[[ $(rows) == 3 ]]' 6; L0=$(lay); n0=$(ctl)
-for p in agents conn system ci; do
+for p in agents conn system git ci; do
   click $(xy "$p" 6 2)
   check "a press into the $p panel: the keyboard there ($(at)), nothing grown ($(big)), the layout exactly as it was, the dashboard still shown" '[[ $(at) == "$p" && -z $(big) && $(lay) == "$L0" && $(cur) == "$(dw)" ]]'
 done

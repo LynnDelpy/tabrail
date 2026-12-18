@@ -13,7 +13,7 @@ wa=$(t display -p -t main:=wA '#{window_index}'); key M-v   # the dashboard, the
 until_ '[[ $(scr agents | grep -c wA) == 1 ]]' 3; key M-o
 check "the agents panel grown: the page, the back mark on its top row, the row for the Claude tab under it" \
   '[[ $(at) == agents && $(big) == agents && $(scr agents | head -1) == "◂ back   Esc" && $(scr agents | sed -n 2p) == *wA* &&
-     $(pn agents "#{pane_width}") == $(( $(pw) - 2 )) && $(pn ci "#{pane_width}") == 1 ]]'
+     $(pn agents "#{pane_width}") == $(( $(pw) - 4 )) && $(pn ci "#{pane_width}") == 1 && $(pn git "#{pane_width}") == 1 ]]'
 KS=1.5 key Escape
 check "Esc in the agents panel: the layout back, nothing grown, the keyboard in it ($(big))" '[[ $(lay) == "$L0" && -z $(big) && $(at) == agents ]]'
 key M-o; click $(xy agents 4 1)
@@ -55,22 +55,27 @@ to ci; key M-o; key j Enter; u=$(scr | grep -n 'https://ci.example/' | cut -d: -
 check "Enter in the grown CI panel opens the run: its URL on its last row (line $u of $(pn ci '#{pane_height}')), the back mark still on the first" \
   '[[ $u == $(pn ci "#{pane_height}") && $(scr | head -1) == "◂ back   Esc" ]]'
 KS=1.5 key Escape; to ci; key M-o; key M-e
-check "the focus key with CI grown: CI is back (the layout exactly), the keyboard in the next panel ($(at))" '[[ $(lay) == "$L0" && -z $(big) && $(at) == conn ]]'
+check "the focus key with CI grown: CI is back (the layout exactly), the keyboard in the next panel ($(at))" '[[ $(lay) == "$L0" && -z $(big) && $(at) == git ]]'
 to ci; key M-o; key M-v; for i in 1 2 3; do t select-window -t main:1; t select-window -t main:2; t select-window -t main:3; done; settle
 check "left grown and nine switches between other tabs: still grown (nothing ran on them), the others' sizes as before" '[[ $(big) == ci && $(others) == *"$(win main:=wA)"* ]]'
 key M-v
 check "the page shown again: the layout is back within 2 s ($(big))" 'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 2'
 to ci; sw=$(side "$(dw)" '#{pane_width}'); cw0=$(pn ci '#{pane_width}'); sh0=$(pn system '#{pane_height}')
-pw0=$(pw); sw0=$(pn system '#{pane_width}'); ph0=$(side "$(dw)" '#{pane_height}')   # the small layout's numbers, at 160x46
+pw0=$(pw); sw0=$(pn system '#{pane_width}'); ph0=$(side "$(dw)" '#{pane_height}'); gw0=$(pn git '#{pane_width}')   # the small layout's numbers, at 160x46
 key M-o; t resize-window -t "$(dw)" -x 120 -y 40; settle 2
 check "the window resized to 120x40 while CI has the page: it still has it ($(pn ci '#{pane_width}')x$(pn ci '#{pane_height}'))" \
-  '[[ $(big) == ci && $(pn ci "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 2 )) ]]'
+  '[[ $(big) == ci && $(pn ci "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 4 )) ]]'
 key M-o; pw1=$(pw); ph1=$(side "$(dw)" '#{pane_height}')
-check "and given back: CI $(pn ci '#{pane_width}') wide, the bottom row $(pn system '#{pane_height}') high, system $(pn system '#{pane_width}') wide: the old $cw0, $sh0 and $sw0 scaled to the page ($pw0x$ph0 to $pw1x$ph1), the sidebar its width" \
-  '[[ -z $(big) && $(pn ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(pn system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(pn system "#{pane_width}") == $((sw0 * pw1 / pw0)) &&
+check "and given back: CI $(pn ci '#{pane_width}') wide, the bottom row $(pn system '#{pane_height}') high, system $(pn system '#{pane_width}') wide, git $(pn git '#{pane_width}') of $gw0: the old $cw0, $sh0 and $sw0 scaled to the page ($pw0x$ph0 to $pw1x$ph1), the sidebar its width" \
+  '[[ -z $(big) && $(pn ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(pn system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(pn system "#{pane_width}") == $((sw0 * pw1 / pw0)) && $(pn git "#{pane_width}") == $((gw0 * pw1 / pw0)) &&
      $(side "$(dw)" "#{pane_width}") == "$sw" && $(t show -gqv @sidebar_width) == "$W0" ]]'
-t kill-pane -t "$(pn ci)"; settle; to agents; key M-o
-check "CI gone, agents grown: the page and no more (the sidebar's $(side "$(dw)" '#{pane_width}') columns and @sidebar_width as they were, the reader bar's rows)" \
+t kill-pane -t "$(pn ci)"; settle; L2=$(lay)   # agents and git left on top: a pair with git (CI and git: grow-test-edge)
+for n in agents git; do
+  to $n; key M-o; g=$(pn $n '#{pane_width}'); b=$(big); key M-o
+  check "CI gone, $n grown ($g of $(( $(pw) - 2 ))) and given back: the layout exactly" '[[ $b == "$n" && $g == $(( $(pw) - 2 )) && -z $(big) && $(lay) == "$L2" ]]'
+done
+t kill-pane -t "$(pn git)"; settle; to agents; key M-o
+check "CI and git gone, agents grown: the page and no more (the sidebar's $(side "$(dw)" '#{pane_width}') columns and @sidebar_width as they were, the reader bar's rows)" \
   '[[ $(big) == agents && $(pn agents "#{pane_width}") == $(pw) && $(side "$(dw)" "#{pane_width}") == "$sw" &&
      $(t show -gqv @sidebar_width) == "$W0" && $(rd "#{pane_height}") == 4 ]]'
 t kill-pane -t "$(pn agents)"; settle

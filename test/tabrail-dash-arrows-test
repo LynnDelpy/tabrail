@@ -15,7 +15,7 @@ pn() { t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F '#{pane_id}'; }
 at() { t display -p -t "$(dw)" '#{@dash_panel}'; }                                          # the panel with the keyboard
 key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
 ml() { t capture-pane -p -t "$(pn "$1")" | grep -n '^❯' | cut -d: -f1; }                      # the line ❯ is on: the panel was told it has the keyboard
-marks() { local p r=; for p in agents ci conn; do [[ -z $(pn $p) || -z $(ml $p) ]] || r+="$p "; done; echo "${r% }"; }
+marks() { local p r=; for p in agents ci git conn; do [[ -z $(pn $p) || -z $(ml $p) ]] || r+="$p "; done; echo "${r% }"; }
 stray() { t list-panes -t "$(dw)" -f '#{&&:#{pane_active},#{||:#{@sidebar},#{||:#{@reader},#{@reader_slot}}}}' -F '#{pane_id}'; }   # the sidebar or a bar with it
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }
 big() { t show -pqv -t "$(pn "$1")" @dash_big; }
@@ -26,12 +26,22 @@ KS=3 key M-v; until_ '[[ $(t capture-pane -p -t "$(pn ci)" | grep -c repo-) == 2
 check "the keyboard starts in agents, told: ❯ there and nowhere else" '[[ $(at) == agents && $(marks) == agents ]]'
 key Right
 check "→ in agents: CI holds the keyboard (pane_active), told by the hook: ❯ in CI only ($(marks))" '[[ $(at) == ci && $(marks) == ci ]]'
-key Right
-check "→ at the row's end: nothing (CI keeps it, no wrap to agents, no git panel yet)" '[[ $(at) == ci && $(marks) == ci ]]'
 key Up
 check "↑ on CI's first row: nothing is above it, the keyboard stays" '[[ $(at) == ci && $(marks) == ci ]]'
+key Right
+check "→ in CI: the git panel holds the keyboard (the next in the row, no rows to show a ❯)" '[[ $(at) == git && -z $(marks) ]]'
+key Right
+check "→ at the row's end: nothing (git keeps it, no wrap to agents)" '[[ $(at) == git ]]'
+key Up
+check "↑ on git's first row (it has none): nothing is above it, the keyboard stays" '[[ $(at) == git ]]'
+key Left
+check "← back to CI" '[[ $(at) == ci && $(marks) == ci ]]'
 key Left
 check "← back to agents" '[[ $(at) == agents && $(marks) == agents ]]'
+key Right; key Right; key Down
+check "↓ from git: the system panel under it (the most cells shared; btop keeps its own arrows)" '[[ $(at) == system ]]'
+key M-e
+check "Alt+e from the system panel: agents, the keyboard back at the start" '[[ $(at) == agents && $(marks) == agents ]]'
 key Left
 check "← again: the sidebar and the reader bar never get it" '[[ $(at) == agents && -z $(stray) ]]'
 key j j j
@@ -75,6 +85,8 @@ check "agents with no rows: ↓ is an edge at once, connections holds the keyboa
 key Up; t kill-pane -t "$(pn conn)"; settle; key Down
 check "a killed panel is skipped: with connections closed, ↓ from agents goes to the system panel" '[[ $(at) == system ]]'
 key M-e; t kill-pane -t "$(pn ci)"; settle; key Right
-check "with CI closed as well, → from agents finds nothing at the row's end" '[[ $(at) == agents ]]'
+check "with CI closed as well, → from agents skips it and reaches git" '[[ $(at) == git ]]'
+key Left; t kill-pane -t "$(pn git)"; settle; key Right
+check "with git closed too, → from agents finds nothing at the row's end" '[[ $(at) == agents ]]'
 check "no bare arrow is bound in the root table" '[[ $(t list-keys -T root | grep -cE "^bind-key +(-r +)?-T root +(Left|Right|Up|Down) ") == 0 ]]'
 exit $((fails > 0))

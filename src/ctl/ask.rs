@@ -30,9 +30,14 @@ impl Ctl {
     /// can open before it in this batch (a `d`): there it is a key like any other, `Char` of the ESC byte, and cancels the
     /// question in its place in the order.
     pub fn esc(&self, keys: &mut [Key], big: bool) {
+        self.esc_for(keys, big, 'd');
+    }
+
+    /// The same for a panel whose question is opened by `opens` (the CI panel's `c`).
+    pub fn esc_for(&self, keys: &mut [Key], big: bool, opens: char) {
         let mut asked = self.ask.is_some();
         for key in keys {
-            asked |= *key == Key::Char('d');
+            asked |= *key == Key::Char(opens);
             if *key == Key::Esc && (asked || !big) {
                 *key = Key::Char('\u{1b}');
             }

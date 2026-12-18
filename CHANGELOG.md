@@ -28,6 +28,15 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
 - **Check (CI click):** open the dashboard (Alt+v), click a CI row (it is selected, nothing grows), click it again (the run opens: the
   list's fields, its URL last; set `@tabrail_ci_ctl` to a command that prints stages and a log to see them), `l`, Esc, Esc; click the
   connections or agents panel (the keyboard moves there, the layout stays) and Alt+o to grow one.
+- Restart and stop CI runs from the dashboard: in the CI panel `r` restarts the selected run (or the open one) when it is over and `c`
+  stops one that runs or waits after `stop NAME? y/n` (`y` runs it, any other key cancels), by `@tabrail_ci_ctl`'s command as `CMD rerun
+  URL` or `CMD cancel URL` (the same command that reads the stages and the log): one at a time, never through a shell, 30 s and 15 s,
+  and a hidden page does not end it; its last line is on the last row (`NAME: failed (code N): …`, `NAME: timed out`), the list is read
+  again at once when it has ended. The wrong state says why and runs nothing. The command in your tmux.conf is
+  `~/Dev/vmConfig/tabrail-ci/ctl` (GitHub runs through `gh`).
+- **Check (restart and stop):** reload (Ctrl+Space `r`), then restart one of your own finished runs from the panel (`r`) and stop one that
+  runs (`c`, `y`); tmux's environment can differ from your shell's, so first run `tmux run-shell "~/Dev/vmConfig/tabrail-ci/ctl detail URL"`
+  once by hand with a run's URL.
 - Tunnels up and down from the dashboard: `u` and `d` on a connections row that is an ssh host of the config (a tunnel, the
   jump host) run the command `@tabrail_conn_ctl` names as `CMD up NAME` or `CMD down NAME` (`u` only where it is down, `d`
   only where it is up or degraded, and `d` asks `stop NAME? y/n` first: `y` runs it, any other key cancels). One command at a

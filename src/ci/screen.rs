@@ -12,6 +12,7 @@ pub enum Note {
     Fresh,
     Stale(i64),    // the command failed or hangs, or no answer for long: the age of the data
     Down(&'static str), // and no answer ever: why
+    Say(String),   // what a command of ours says (ctl.rs): it takes the row
 }
 
 pub(super) fn mark(s: State) -> (&'static str, &'static str) {
@@ -53,6 +54,9 @@ pub(super) fn line(r: &Run, on: bool, w: [usize; 4], now: i64) -> String {
 }
 
 fn last(note: &Note, more: usize, width: usize) -> String {
+    if let Note::Say(text) = note {
+        return format!("{}{}\x1b[0m", fg("current"), fit(text, width));
+    }
     let left = match note {
         Note::Stale(age) => format!("stale {}", ago(*age)),
         Note::Down(why) => why.to_string(),

@@ -15,6 +15,7 @@ fn note(s: &Source, now: i64) -> String {
         Note::Fresh => "fresh".into(),
         Note::Stale(age) => format!("stale {age}"),
         Note::Down(why) => format!("down: {why}"),
+        Note::Say(text) => format!("say: {text}"),
     }
 }
 
@@ -79,4 +80,18 @@ fn no_answer_ever_says_why() {
 #[test]
 fn no_command_is_unset() {
     assert_eq!(note(&Source::new(), 1000), "unset");
+}
+
+#[test]
+fn a_command_of_ours_ending_brings_the_next_refresh_to_now_twice_in_an_interval_at_most() {
+    let mut s = started();
+    s.every = 30;
+    (s.started, s.next) = (1000, 1030);
+    s.soon(1010);
+    assert_eq!(s.next, 1030, "one started 10 s ago: not yet, half an interval is 15 s");
+    s.soon(1015);
+    assert_eq!(s.next, 1015, "half an interval ago: now");
+    (s.started, s.next) = (1015, 1045);
+    s.soon(1016);
+    assert_eq!(s.next, 1045, "and not again at once");
 }

@@ -7,16 +7,6 @@ use crate::ci::runs::State;
 use crate::ci::screen::{line, mark, widths};
 use crate::draw::{fg, fit};
 
-fn word(s: State) -> &'static str {
-    match s {
-        State::Running => "running",
-        State::Queued => "queued",
-        State::Passed => "passed",
-        State::Failed => "failed",
-        State::Cancelled => "cancelled",
-    }
-}
-
 fn row(width: usize, kind: &str, text: &str) -> String {
     format!("{}{}\x1b[0m", fg(kind), fit(text, width))
 }
@@ -29,7 +19,7 @@ fn given(o: &Open, width: usize, now: i64) -> Vec<String> {
     if !r.stage.is_empty() {
         rows.push(format!("stage    {}", r.stage));
     }
-    rows.extend([format!("state    {}{time}", word(r.state)), format!("started  {} ago", ago(now - r.start))]);
+    rows.extend([format!("state    {}{time}", r.state.word()), format!("started  {} ago", ago(now - r.start))]);
     rows.iter().map(|l| row(width, "tab", &format!("  {l}"))).collect()
 }
 
@@ -62,6 +52,9 @@ fn log(o: &Open, width: usize, n: usize) -> Vec<String> {
 }
 
 fn last(o: &Open, width: usize, now: i64) -> String {
+    if let Some(say) = &o.msg {
+        return row(width, "current", say);
+    }
     let f = &o.feeds[usize::from(o.log)];
     let mut tags: Vec<String> = [(o.log, "log"), (o.gone, "gone")].iter().filter(|(on, _)| *on).map(|(_, t)| t.to_string()).collect();
     if let Some(why) = f.failed {

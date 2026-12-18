@@ -12,13 +12,14 @@ pub struct Source {
     cmd: String,                  // @tabrail_ci as the running or last command read it
     every: i64,                   // @tabrail_ci_every, 30
     next: i64,                    // when the next command starts (epoch seconds)
+    started: i64,                 // when the last one did
     good: i64,                    // when a command last exited zero (0: never)
     failed: Option<&'static str>, // why the last one gave no good answer
 }
 
 impl Source {
     pub fn new() -> Source {
-        Source { table: Table::default(), job: None, cmd: String::new(), every: 30, next: 0, good: 0, failed: None }
+        Source { table: Table::default(), job: None, cmd: String::new(), every: 30, next: 0, started: 0, good: 0, failed: None }
     }
 
     /// The page is hidden: no command runs, and one that does is killed. Shown again: a refresh at once.
@@ -39,6 +40,14 @@ impl Source {
         }
         if now >= self.next || self.next > now + self.every { // the clock stepped back: not an hour of waiting
             self.start(t, now);
+        }
+    }
+
+    /// A command of ours (a restart, a stop) has ended: the next refresh is now, unless one started less than half an interval ago
+    /// (two early ones at most in an interval).
+    pub fn soon(&mut self, now: i64) {
+        if now - self.started >= self.every / 2 {
+            self.next = self.next.min(now);
         }
     }
 
@@ -66,7 +75,7 @@ impl Source {
         if cmd.trim() != self.cmd {
             (self.cmd, self.table, self.good, self.failed) = (cmd.trim().into(), Table::default(), 0, None);
         }
-        self.next = now + self.every;
+        (self.next, self.started) = (now + self.every, now);
         if !self.cmd.is_empty() {
             self.job = Job::start(&self.cmd, Duration::from_secs((self.every * 2 / 3).max(1) as u64));
             self.failed = if self.job.is_none() { Some("the command did not start") } else { self.failed };

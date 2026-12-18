@@ -13,7 +13,7 @@ mod tick;
 
 use super::job::Job;
 pub use keys::ESC;
-pub use read::ctl;
+pub use read::{ctl, url_ok};
 use super::runs::Run;
 pub use screen::screen;
 use stage::Stage;
@@ -34,6 +34,7 @@ pub struct Open {
     pub run: Run, // as the list last had it
     pub gone: bool,
     gone_at: i64, // when it left the list: its times stand still from then
+    pub msg: Option<String>, // what a command of ours says (ctl.rs): it takes the last row
     cmd: Option<Vec<String>>, // @tabrail_ci_ctl's words, none when it is unset
     pub log: bool,            // the log's view, else the stages'
     pub stages: Vec<Stage>,
@@ -49,7 +50,7 @@ pub struct Open {
 impl Open {
     pub fn new(run: Run, cmd: Option<Vec<String>>) -> Open {
         let was_live = run.state.live();
-        Open { id: run.id.clone(), run, gone: false, gone_at: 0, cmd, log: false, stages: Vec::new(), text: Vec::new(),
+        Open { id: run.id.clone(), run, gone: false, gone_at: 0, msg: None, cmd, log: false, stages: Vec::new(), text: Vec::new(),
                feeds: Default::default(), top: 0, back: 0, body: 0, fetch: None, was_live }
     }
 

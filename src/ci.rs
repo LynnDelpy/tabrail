@@ -19,7 +19,7 @@ mod turn;
 
 use crate::control::Tmux;
 use crate::grown;
-use crate::input::{go, keys};
+use crate::input::keys;
 use crate::shown::{Shown, Wake};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -61,6 +61,7 @@ impl Panel {
         if !self.view.look(t) {
             self.source.hide();
             self.select.open.iter_mut().for_each(|open| open.hide());
+            self.select.ctl.hide();
         }
         match self.view.wait(t) {
             Wake::Layout => return,
@@ -68,17 +69,11 @@ impl Panel {
             Wake::Shown => {}
         }
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        self.select.esc(&mut t.keys, self.bar > 0);
-        grown::leave(t, &self.pane, self.bar > 0);
-        let rows = self.source.table.view(now);
-        self.select.input(std::mem::take(&mut t.keys), &rows);
-        self.select.press(&std::mem::take(&mut t.clicks), &rows, self.bar);
-        self.opens(t);
-        go::ask(t, &self.pane, self.select.toward.take());
+        self.input(t, now);
         self.source.refresh(t, now);
         let Some((width, height, big)) = grown::ask(t, &self.pane) else { return }; // the hub was lost: the next turn asks again
         let (bar, rows) = (grown::bar(big, height), self.source.table.view(now));
-        self.bar = bar;
+        (self.bar, self.select.width) = (bar, width);
         self.select.follow(&rows, (height - bar).saturating_sub(1));
         let size = (width, height - bar);
         let mut lines = turn::lines(&mut self.select, &self.source, &rows, size, now);

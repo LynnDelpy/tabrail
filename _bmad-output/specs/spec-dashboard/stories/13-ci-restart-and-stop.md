@@ -2,7 +2,8 @@
 title: 'Restart and stop CI runs from the panel'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '018ce4b7fd4f463f74c8b633483a726598fa8497'
 route: ''
 review_loop_iteration: 0
 context:

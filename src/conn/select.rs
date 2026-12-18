@@ -1,8 +1,10 @@
 //! The connections panel's selection (conn.rs): the row `❯` marks, moved by the keys and the clicks that came in, kept on
 //! its connection while the rows reorder, the rows in view, and whether Enter showed the details. Enter, or a left press on
 //! a row, shows the details, and for a session goes to its tab too, as the agents panel does.
+mod act;
+
 use super::rows::Row;
-use crate::control::Tmux;
+use crate::{control::Tmux, ctl::Ctl};
 use crate::input::{go::{self, Dir}, keys::Key};
 
 pub struct Select {
@@ -13,18 +15,22 @@ pub struct Select {
     pub has: bool,      // the panel holds the keyboard
     pub detail: bool,   // Enter showed the details of the selected row, until the selection moves or the row is gone
     pub toward: Option<Dir>, // the panel the keyboard is asked to move to, until the loop has asked
+    pub ctl: Ctl,       // `u` and `d`: the command that runs, the question and the last row's message (act.rs)
 }
 
 impl Select {
     pub fn new(has: bool) -> Select {
-        Select { sel: String::new(), at: 0, top: 0, view: 0, has, detail: false, toward: None }
+        Select { sel: String::new(), at: 0, top: 0, view: 0, has, detail: false, toward: None, ctl: Ctl::default() }
     }
 
     /// The keys and clicks that came in, on the rows as last drawn, `bar` rows (grown.rs) under the panel's top.
     pub fn input(&mut self, t: &mut Tmux, rows: &[Row], bar: usize) {
         for key in std::mem::take(&mut t.keys) {
+            if self.ctl.take(key) {
+                continue; // it answered the question that was open
+            }
             let key = match go::route(key, self.at, rows.len()) {
-                Ok(Key::Up | Key::Down | Key::Enter) if self.toward.is_some() => continue, // typed behind a move: not for this panel
+                Ok(Key::Up | Key::Down | Key::Enter | Key::Char(_)) if self.toward.is_some() => continue, // typed behind a move: not for this panel
                 Ok(key) => key,
                 Err(dir) => {
                     self.toward.get_or_insert(dir); // the first one stands; the panel's loop asks tmux (go.rs)
@@ -38,6 +44,7 @@ impl Select {
                 Key::Up => self.pick(rows, self.at.saturating_sub(1), true),
                 Key::Down => self.pick(rows, self.at + 1, true),
                 Key::Enter => self.show(t, rows, self.at),
+                Key::Char(c) => self.act(t, rows, c),
                 Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown => {} // routed above
             }
         }
@@ -47,6 +54,7 @@ impl Select {
                 self.show(t, rows, row);
             }
         }
+        self.ctl.tick(); // after the keys: a message the keys of this turn took off was not seen
     }
 
     /// The row a click on screen line `line` (1-based) lands on, of `len` rows with `top` the first in view.
@@ -58,6 +66,9 @@ impl Select {
         self.at = row.min(rows.len().saturating_sub(1));
         self.sel = rows.get(self.at).map(|r| r.key.clone()).unwrap_or_default();
         self.detail &= !moved;
+        if moved {
+            self.ctl.clear();
+        }
     }
 
     /// The details of `row` on the last row; a session's tab is shown (a window id as tmux names them: it goes into a command).

@@ -4,7 +4,7 @@ use crate::conn::rows::{Kind, Row, State};
 
 fn rows(keys: &[&str]) -> Vec<Row> {
     keys.iter().map(|k| Row { key: k.to_string(), name: k.to_string(), kind: Kind::Tunnel, state: State::Up, port: None, start: 0,
-                              pid: 0, chain: vec![], fwds: vec![], tab: None }).collect()
+                              pid: 0, chain: vec![], fwds: vec![], tab: None, host: None }).collect()
 }
 
 fn ten() -> Vec<Row> {
@@ -34,6 +34,18 @@ fn the_selection_stays_on_its_connection_while_the_rows_reorder_and_the_details_
     assert_eq!((s.at, s.detail), (2, true));
     s.follow(&rows(&["c", "a"]), 5);
     assert_eq!((s.at, s.detail), (1, false), "its row is gone: the row it had, no details");
+}
+
+#[test]
+fn a_move_takes_a_question_and_a_message_off_the_last_row_new_rows_do_not() {
+    let (r, mut s) = (ten(), Select::new(true));
+    s.ctl.say("tun-a: already up");
+    s.follow(&r, 5); // the first rows: its selection is new (moved), the message goes
+    s.ctl.say("tun-a: already up");
+    s.follow(&r, 5);
+    assert!(s.ctl.line().is_some(), "the same selection on new rows: they stay");
+    s.pick(&r, 1, true);
+    assert!(s.ctl.line().is_none(), "a move clears them");
 }
 
 #[test]

@@ -7,7 +7,8 @@
 # synthetic, the machine's own ssh processes are no rows (TABRAIL_CONN_MARK, tabrail-test-lib). Here: the
 # panel's mode, the egress pair first, up, degraded and down tunnels with their order, a `-W` helper without a row, a
 # session (its tab, none), VPNs, what never reaches the screen (`-i`, a token), j, k, Enter's details and tab, no work done
-# while the page is hidden; then tabrail-dash-conn-test-more. One line per check, exits 1 if one failed.
+# while the page is hidden; then tabrail-dash-conn-test-keys, -ctl (u and d, a fake control command) and -more. One line per
+# check, exits 1 if one failed.
 L=dn; export LC_ALL=C.UTF-8
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
@@ -55,5 +56,6 @@ check "the keyboard in the connections panel: ❯ on the third row after j j (th
 key k
 check "k moves it up" '[[ $(scr | grep -n "^❯" | cut -d: -f1) == 2 ]]'
 source "$D/tabrail-dash-conn-test-keys"
+source "$D/tabrail-dash-conn-test-ctl"
 source "$D/tabrail-dash-conn-test-more"
 exit $((fails > 0))

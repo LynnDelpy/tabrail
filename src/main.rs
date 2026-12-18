@@ -9,6 +9,7 @@ mod ci;
 mod conn;
 mod control;
 mod corner;
+mod ctl;
 mod drag;
 mod draw;
 mod frame;

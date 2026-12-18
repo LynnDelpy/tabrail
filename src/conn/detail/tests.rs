@@ -1,9 +1,9 @@
 //! conn/detail.rs: what a row says in words, and the rows the details take. Names, ports and pids are synthetic.
-use super::{details, status, tail};
+use super::{details, status, tail, wrap};
 use crate::conn::rows::{Kind, Row, State};
 
 fn row(name: &str, kind: Kind, state: State, port: Option<u16>, start: i64) -> Row {
-    Row { key: name.into(), name: name.into(), kind, state, port, start, pid: 4242, chain: vec![], fwds: vec![], tab: None }
+    Row { key: name.into(), name: name.into(), kind, state, port, start, pid: 4242, chain: vec![], fwds: vec![], tab: None, host: None }
 }
 
 #[test]
@@ -39,4 +39,13 @@ fn what_does_not_fit_a_row_wraps_at_its_dots_into_at_most_half_the_room() {
     assert_eq!(tail(Some(&b), 12, 6, 1000 + 19 * 60).len(), 3, "at most half of the room");
     assert_eq!(tail(Some(&b), 12, 1, 0).len(), 1, "and one row at least");
     assert!(tail(None, 50, 9, 0).is_empty());
+}
+
+#[test]
+fn a_question_or_message_wraps_at_its_blanks_and_a_cut_keeps_its_end() {
+    let q = "stop jump? all egress leaves through it, y/n";
+    assert_eq!(wrap(q, 49, 8), [q]);
+    assert_eq!(wrap(q, 20, 8), ["stop jump? all", "egress leaves", "through it, y/n"]);
+    assert_eq!(wrap(q, 20, 4), ["egress leaves", "through it, y/n"], "two rows of room: the end stays");
+    assert_eq!(wrap("x", 20, 0), ["x"]);
 }

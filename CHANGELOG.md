@@ -5,13 +5,19 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-18 (in progress)
 
-Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels).
+Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row).
 
 - Dashboard arrow keys: `←` and `→`, and `↑` on a panel's first row or `↓` on its last, move the keyboard to the panel that
   lies that way on the page (agents, CI and connections read them, btop gets the keyboard the same way); `j`, `k` and the
   wheel stay in their panel, a grown panel moves nothing, and btop is left with Alt+e, the menu's `n` or a click.
 - **Check (arrow keys):** open the dashboard (Alt+v), `→` (CI), `↓` on its last row (btop), Alt+e (agents), `↓` on its last
   row (connections), `↑` (agents); `j` on a last row and `k` on a first one stay in their panel, and btop reads its own arrows.
+- Dashboard row in the sidebar: the dashboard is one row of its own, ` ▦ dashboard`, right under the header and above every
+  group (no longer a tab in Default with a `· btop` or `· sleep` mark); it cannot be dragged or dropped on, its right-click
+  menu offers Close only, and Default shows no header for it.
+- **Check (dashboard row):** open the dashboard (Alt+v) and another tab: the row ` ▦ dashboard` is second in the sidebar, a click
+  on it and on the row under it goes where it says, drag it (nothing moves) and right-click it (Close only); rename a work tab
+  `dashboard` and it is an ordinary row.
 - Tunnels up and down from the dashboard: `u` and `d` on a connections row that is an ssh host of the config (a tunnel, the
   jump host) run the command `@tabrail_conn_ctl` names as `CMD up NAME` or `CMD down NAME` (`u` only where it is down, `d`
   only where it is up or degraded, and `d` asks `stop NAME? y/n` first: `y` runs it, any other key cancels). One command at a

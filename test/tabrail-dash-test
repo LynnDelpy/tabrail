@@ -45,8 +45,8 @@ check "btop's panel keeps its 80 columns (a column or two over: tmux scaled it f
 for p in ci conn; do t respawn-pane -k -t "$(pn $p)" "$R/tabrail-dash-panel $p"; done; settle 1   # their stand-ins: they show what they were told (their own tests: tabrail-dash-ci-test, -conn-test)
 check "the keyboard is in the agents panel (tabrail --agents, whose ❯ is its own test's); the CI and connections stand-ins, without it, were told nothing" \
   '[[ $(at) == agents && $(told ci) == nothing && $(scr ci | head -1) == "  ci" && $(told conn) == nothing && $(scr conn | head -1) == "  conn" ]]'
-check "the sidebar of the dashboard lists it and the work tab of that name: two rows called dashboard" \
-  '[[ $(t capture-pane -p -t "$(side "$d")" | grep -c " dashboard") == 2 ]]'
+check "the sidebar of the dashboard lists it (one pinned row, ❯ while it is shown) and the work tab of that name (one ordinary row): two rows called dashboard" \
+  '[[ $(t capture-pane -p -t "$(side "$d")" | grep -c " dashboard") == 2 && $(t capture-pane -p -t "$(side "$d")" | grep -cE "(▦|❯) dashboard") == 1 ]]'
 key M-v
 check "Alt+v again: tab 3 is shown, the dashboard still there" '[[ $(cur) == 3 && $(nd) == 1 && $(tabs) == 4 ]]'
 max=1; for i in 1 2 3 4 5 6 7 8 9 10; do KS=0.6 key M-v; (( $(nd) > max )) && max=$(nd); done

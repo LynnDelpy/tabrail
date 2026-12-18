@@ -27,9 +27,13 @@ check "the keyboard starts in agents, told: ❯ there and nowhere else" '[[ $(at
 key Right
 check "→ in agents: CI holds the keyboard (pane_active), told by the hook: ❯ in CI only ($(marks))" '[[ $(at) == ci && $(marks) == ci ]]'
 key Right
-check "→ at the row's end: nothing (CI keeps it, no wrap to agents, no git panel yet)" '[[ $(at) == ci && $(marks) == ci ]]'
+check "→ in CI: the git panel holds the keyboard (the next in the row, no rows to show a ❯)" '[[ $(at) == git && -z $(marks) ]]'
+key Right
+check "→ at the row's end: nothing (git keeps it, no wrap to agents)" '[[ $(at) == git ]]'
 key Up
-check "↑ on CI's first row: nothing is above it, the keyboard stays" '[[ $(at) == ci && $(marks) == ci ]]'
+check "↑ on git's first row (it has none): nothing is above it, the keyboard stays" '[[ $(at) == git ]]'
+key Left
+check "← back to CI" '[[ $(at) == ci && $(marks) == ci ]]'
 key Left
 check "← back to agents" '[[ $(at) == agents && $(marks) == agents ]]'
 key Left
@@ -75,6 +79,8 @@ check "agents with no rows: ↓ is an edge at once, connections holds the keyboa
 key Up; t kill-pane -t "$(pn conn)"; settle; key Down
 check "a killed panel is skipped: with connections closed, ↓ from agents goes to the system panel" '[[ $(at) == system ]]'
 key M-e; t kill-pane -t "$(pn ci)"; settle; key Right
-check "with CI closed as well, → from agents finds nothing at the row's end" '[[ $(at) == agents ]]'
+check "with CI closed as well, → from agents skips it and reaches git" '[[ $(at) == git ]]'
+key Left; t kill-pane -t "$(pn git)"; settle; key Right
+check "with git closed too, → from agents finds nothing at the row's end" '[[ $(at) == agents ]]'
 check "no bare arrow is bound in the root table" '[[ $(t list-keys -T root | grep -cE "^bind-key +(-r +)?-T root +(Left|Right|Up|Down) ") == 0 ]]'
 exit $((fails > 0))

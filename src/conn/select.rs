@@ -3,7 +3,7 @@
 //! a row, shows the details, and for a session goes to its tab too, as the agents panel does.
 use super::rows::Row;
 use crate::control::Tmux;
-use crate::input::keys::Key;
+use crate::input::{go::{self, Dir}, keys::Key};
 
 pub struct Select {
     sel: String,        // the selected row's key
@@ -12,16 +12,25 @@ pub struct Select {
     view: usize,        // and how many rows are in view: a line below them (the count, the details) is no row
     pub has: bool,      // the panel holds the keyboard
     pub detail: bool,   // Enter showed the details of the selected row, until the selection moves or the row is gone
+    pub toward: Option<Dir>, // the panel the keyboard is asked to move to, until the loop has asked
 }
 
 impl Select {
     pub fn new(has: bool) -> Select {
-        Select { sel: String::new(), at: 0, top: 0, view: 0, has, detail: false }
+        Select { sel: String::new(), at: 0, top: 0, view: 0, has, detail: false, toward: None }
     }
 
     /// The keys and clicks that came in, on the rows as last drawn, `bar` rows (grown.rs) under the panel's top.
     pub fn input(&mut self, t: &mut Tmux, rows: &[Row], bar: usize) {
         for key in std::mem::take(&mut t.keys) {
+            let key = match go::route(key, self.at, rows.len()) {
+                Ok(Key::Up | Key::Down | Key::Enter) if self.toward.is_some() => continue, // typed behind a move: not for this panel
+                Ok(key) => key,
+                Err(dir) => {
+                    self.toward.get_or_insert(dir); // the first one stands; the panel's loop asks tmux (go.rs)
+                    continue;
+                }
+            };
             match key {
                 Key::In => self.has = true,
                 Key::Out => self.has = false,
@@ -29,6 +38,7 @@ impl Select {
                 Key::Up => self.pick(rows, self.at.saturating_sub(1), true),
                 Key::Down => self.pick(rows, self.at + 1, true),
                 Key::Enter => self.show(t, rows, self.at),
+                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown => {} // routed above
             }
         }
         for click in std::mem::take(&mut t.clicks).iter().filter(|c| !c.right && !c.release && !c.motion) {

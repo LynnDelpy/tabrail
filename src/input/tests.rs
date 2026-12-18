@@ -6,7 +6,8 @@ use crate::control::Event;
 fn words(buf: &mut Vec<u8>) -> Vec<String> {
     parse(buf).iter().map(|e| match e {
         Event::Key(k) => match k { Key::Up => "up", Key::Down => "down", Key::Enter => "enter", Key::In => "in",
-                                   Key::Out => "out", Key::Esc => "esc" }.to_string(),
+                                   Key::Out => "out", Key::Esc => "esc", Key::ArrowUp => "arrow-up",
+                                   Key::ArrowDown => "arrow-down", Key::Left => "left", Key::Right => "right" }.to_string(),
         Event::Click(c) => format!("{} {}", if c.right { "right" } else if c.release { "release" } else { "click" }, c.row),
         _ => "other".into(),
     }).collect()
@@ -19,7 +20,7 @@ fn of(s: &str) -> Vec<String> {
 #[test]
 fn keys_and_the_focus_pair_read_whole() {
     assert_eq!(of("jk\r\n"), ["down", "up", "enter", "enter"]);
-    assert_eq!(of("\x1b[A\x1b[B"), ["up", "down"]);
+    assert_eq!(of("\x1b[A\x1b[B\x1b[C\x1b[D"), ["arrow-up", "arrow-down", "right", "left"]);
     assert_eq!(of("\x1b[I\x1b[O"), ["in", "out"]);
 }
 

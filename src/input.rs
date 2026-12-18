@@ -49,6 +49,7 @@ pub fn read_clicks(tx: Sender<Event>) {
     }
 }
 
+pub mod go;
 pub mod keys;
 mod pump;
 

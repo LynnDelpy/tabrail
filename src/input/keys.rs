@@ -1,17 +1,23 @@
-//! The dashboard panels' keys (agents.rs, ci.rs), read whole from their terminal: `j` and `k` or the arrows move,
-//! Enter acts, Esc gives a grown page back, and the focus-in and focus-out of tabrail-dash.tmux (ESC [ I, ESC [ O) say
-//! whether the panel holds the keyboard. A mouse report in the same stream is a click (`click`), a left press acts;
-//! the wheel is a step. Anything else, an Alt+key (ESC and one byte) or a longer sequence, is dropped as a whole: its
-//! tail never reads as a key, as the `3` of `;3M` would. An ESC that nothing follows within 50 ms is the Esc key.
+//! The dashboard panels' keys (agents.rs, ci.rs, conn.rs), read whole from their terminal: `j` and `k` or the up and down
+//! arrows step, and Enter acts. The arrows are keys of their own, `ArrowUp` and `ArrowDown`, `Left` and `Right`: they take
+//! the keyboard on to the next panel (go.rs) where `j`, `k` and the wheel, `Up` and `Down`, stay in the panel. Esc gives a
+//! grown page back, and the focus-in and focus-out of tabrail-dash.tmux (ESC [ I, ESC [ O) say whether the panel holds the
+//! keyboard. A mouse report in the same stream is a click (`click`), a left press acts; the wheel is a step. Anything else,
+//! an Alt+key (ESC and one byte) or a longer sequence, is dropped as a whole: its tail never reads as a key, as the `3` of
+//! `;3M` would. An ESC that nothing follows within 50 ms is the Esc key.
 use super::click;
 use crate::control::Event;
 use std::io::Read;
 use std::sync::mpsc::{channel, Sender};
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Key {
-    Up,
-    Down,
+    Up,        // `k` and the wheel
+    Down,      // `j` and the wheel
+    ArrowUp,
+    ArrowDown,
+    Left,
+    Right,
     Enter,
     Esc,
     In,  // the panel gained the keyboard
@@ -23,8 +29,10 @@ fn csi(params: &[u8], last: u8) -> Option<Event> {
     match (params, last) {
         (b"", b'I') => Some(Event::Key(Key::In)),
         (b"", b'O') => Some(Event::Key(Key::Out)),
-        (b"", b'A') => Some(Event::Key(Key::Up)),
-        (b"", b'B') => Some(Event::Key(Key::Down)),
+        (b"", b'A') => Some(Event::Key(Key::ArrowUp)),
+        (b"", b'B') => Some(Event::Key(Key::ArrowDown)),
+        (b"", b'C') => Some(Event::Key(Key::Right)),
+        (b"", b'D') => Some(Event::Key(Key::Left)),
         // the wheel, which tmux sends to a pane that asked for the mouse: a step up or down
         ([b'<', b'6', b'4', b';', ..], b'M') => Some(Event::Key(Key::Up)),
         ([b'<', b'6', b'5', b';', ..], b'M') => Some(Event::Key(Key::Down)),

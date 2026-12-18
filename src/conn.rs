@@ -16,13 +16,12 @@ mod screen;
 mod select;
 
 use crate::control::Tmux;
-use crate::input::keys;
+use crate::input::{go, keys};
 use crate::shown::{Shown, Wake};
 use crate::{draw, grown};
-use std::io::Write;
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use std::{env, thread};
+use std::{env, io::Write, thread};
 
 struct Panel {
     view: Shown,
@@ -69,6 +68,7 @@ impl Panel {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         grown::leave(t, &self.pane, self.bar > 0);
         self.select.input(t, &self.rows, self.bar);
+        go::ask(t, &self.pane, self.select.toward.take());
         if now >= self.next || self.next > now + 2 { // the clock stepped back: not an hour of waiting
             if let Some(rows) = scan::run(t, &self.session, now) {
                 (self.rows, self.next) = (rows, now + 2);

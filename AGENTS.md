@@ -169,3 +169,11 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `split-window -hbf` comes), and tmux scales every pane beside it by the ratio: a panel sized by a percent of the window
   that is not there yet comes out smaller (btop's 80 columns came out 73). `size` in `tabrail-dash-build` sizes it for the page
   it will have, the way the reader bar's rows are allowed for.
+- The dashboard's arrow keys are read by the panels, never bound: a bare arrow in the root table would take it from every
+  program in every pane. `input/keys.rs` has `Up` and `Down` for `k`, `j` and the wheel (they stay in the panel) and `ArrowUp`,
+  `ArrowDown`, `Left` and `Right` for the arrows (`input/go.rs` turns an arrow with a row to step to into `Up` or `Down` and
+  the others into a request); a panel asks tmux by `run-shell -b … tabrail-dash go '#{pane_id}' left|right|up|down`
+  (`tabrail-dash-go`, under the dashboard's flock), which finds the neighbour by geometry among the panes with a
+  `@dash_panel` (a border is one cell: `pane_left == left + width + 1`, the most cells shared wins), as a plain
+  `select-pane -L` lands in the sidebar. The move runs a tmux command later: a key sent in the same `send-keys` behind it
+  still reaches the old panel, so a test sends a move and its next key apart.

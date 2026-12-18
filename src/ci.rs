@@ -16,7 +16,7 @@ mod source;
 
 use crate::control::Tmux;
 use crate::grown;
-use crate::input::keys;
+use crate::input::{go, keys};
 use crate::shown::{Shown, Wake};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -67,6 +67,7 @@ impl Panel {
         grown::leave(t, &self.pane, self.bar > 0);
         self.select.input(std::mem::take(&mut t.keys), &self.source.table.view(now));
         t.clicks.clear();
+        go::ask(t, &self.pane, self.select.toward.take());
         self.source.refresh(t, now);
         let Some((width, height, big)) = grown::ask(t, &self.pane) else { return }; // the hub was lost: the next turn asks again
         let (bar, rows) = (grown::bar(big, height), self.source.table.view(now));

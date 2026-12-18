@@ -7,6 +7,12 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, a git panel, sidebar keys (spec-dashboard stories 7 to 11, spec-sidebar-keys). Merged: none yet.
 
+- Dashboard arrow keys: `←` and `→`, and `↑` on a panel's first row or `↓` on its last, move the keyboard to the panel that
+  lies that way on the page (agents, CI and connections read them, btop gets the keyboard the same way); `j`, `k` and the
+  wheel stay in their panel, a grown panel moves nothing, and btop is left with Alt+e, the menu's `n` or a click.
+- **Check (arrow keys):** open the dashboard (Alt+v), `→` (CI), `↓` on its last row (btop), Alt+e (agents), `↓` on its last
+  row (connections), `↑` (agents); `j` on a last row and `k` on a first one stay in their panel, and btop reads its own arrows.
+
 ## 2026-12-16
 
 Dashboard page: agents, running CI, connections and btop on one tab, keyboard-only (spec-dashboard). Merged: story 1 (the tab and its keys), story 2 (the agents panel), story 3 (the system panel), story 4 (the CI panel), story 5 (a panel takes the whole page), story 6 (the connections panel).

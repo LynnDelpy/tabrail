@@ -2,7 +2,7 @@
 title: 'Restart and stop CI runs from the panel'
 type: 'feature'
 created: '2026-12-18'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '018ce4b7fd4f463f74c8b633483a726598fa8497'
 route: ''
 review_loop_iteration: 0
@@ -66,7 +66,7 @@ context:
 
 **Execution:**
 - [x] tabrail: `r`, `c`, `y` in the CI panel's select code, the message row, the early refresh, the shared runner; `test/tabrail-dash-ci-ctl-test` (sourced half or main), unit tests.
-- [ ] vmConfig: `tabrail-ci/ctl` (+ a jq file), `ctl-test` with a stub `gh`, the `@tabrail_ci_ctl` line.
+- [x] vmConfig (PR #55, merged): `tabrail-ci/ctl` (+ a jq file), `ctl-test` with a stub `gh`, the `@tabrail_ci_ctl` line.
 - [x] `README.md`, `AGENTS.md`, `CHANGELOG.md`.
 
 **Acceptance Criteria:**
@@ -83,7 +83,7 @@ context:
 
 ## Implementation Notes
 
-- **Process:** written on a branch stacked on story 12's head (its open view, `Select` and `turn.rs` are what `r` and `c` extend), while the peer's review run of #91 held every test; three read-only reviewers on one diff plus the script, no test by them. Every test runs after "merged".
+- **Process:** written on a branch stacked on story 12's head (its open view, `Select` and `turn.rs` are what `r` and `c` extend), while the peer's review run of #91 held every test; three read-only reviewers on one diff plus the script, no test by them. Every test ran after the peer's "merged" for #91; the e2e's own first run found one flaw of its own (a question still open swallowed the `r` of the open-run step).
 - **The keys** are `ci/select/act.rs` (`act`, `esc`) and `act/plan.rs` (a pure function: run, key, the option's words, width in; `Req` and question or the reason out, so every state is a unit test). The runner is story 9's `src/ctl.rs`, unchanged but for `Ctl::asking()`: `Select.ctl` is read by `Select::input` (`ctl.take` first, `ctl.tick` last), `ci.rs` hides it with the page, `turn::input` turns `ctl.ended` into `Source::soon`, and the last row says `ctl.line()` (`Note::Say` in the list, `Open.msg` in an open run).
 - **`@tabrail_ci_ctl` is read through the hub in the turn a `r` or `c` is among the keys** (`Select.cmd`: none read or hub lost says `tmux did not answer`, an unset option `no @tabrail_ci_ctl (README)`): `Select::input` keeps its signature and a `c` and `y` in one read still work.
 - **The early refresh** (`Source::soon`): at the end of a command of ours the list is read at once and once more 5 s later (GitHub is slow to show a restart), at most two such reads in an interval (the first draft skipped it for half an interval after a refresh, which left the old state up to 30 s: reviewers).

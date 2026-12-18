@@ -48,9 +48,9 @@ rm "$ctl/refuse"; echo 4 > "$ctl/slow"; key r; key r
 check "a second r while one runs: busy, nothing started ($(last))" '[[ $(last) == "busy: repo-c main" && $(n rerun) == 3 ]]'
 until_ '[[ $(last) == "rerun ok" ]]' 8; rm "$ctl/slow"; key k k k; key Enter; until_ '[[ $(rows) -ge 1 ]]' 3; key c
 check "in an open run c asks for that run, the open run's last row" '[[ $(last) == "stop repo-a main? y/n" && $(row 1) == *repo-a* ]]'
-key r
+key n; key r
 check "r in an open run that runs says why, as in the list; the list is not on screen ($(rows) row)" '[[ $(last) == "repo-a main: still running" && $(rows) == 1 && $(scr | grep -c "state    running") == 1 ]]'
-key n; KS=1.5 key Escape
+KS=1.5 key Escape
 touch "$ctl/hang"; h0=$SECONDS; key c y; hp=$(tail -1 "$ctl/calls" | cut -d' ' -f4); a=$(row 1 | grep -o '[0-9]*s$'); sleep 3; b=$(row 1 | grep -o '[0-9]*s$'); l=$(last)
 check "a command that hangs: stopping repo-a main… on the last row ($l), the run's time keeps counting ($a, then $b)" '[[ $l == "stopping repo-a main…" && $a != "$b" ]]'
 check "it is killed at its 15 s limit: timed out, its own process gone, its detached sleep in a session of its own lives" \

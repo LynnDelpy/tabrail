@@ -56,9 +56,11 @@ fn c_asks_first_and_only_y_runs_it_any_other_key_cancels_and_is_used_for_nothing
     let mut s = select(&l);
     keys(&mut s, &r, vec![Key::Down, Key::Char('c')]);
     assert_eq!(s.ctl.line().as_deref(), Some("stop repo-b main? y/n"));
+    keys(&mut s, &r, vec![Key::Char('x')]); // any key cancels it
+    assert!(s.ctl.line().is_none());
     for no in [Key::Char('n'), Key::Char('\u{1b}'), Key::Up] {
-        keys(&mut s, &r, vec![no, Key::Char('c')]);
-        keys(&mut s, &r, vec![no]);
+        keys(&mut s, &r, vec![Key::Char('c'), no]); // asked, and answered with something else
+        assert!(s.ctl.line().is_none(), "{no:?}");
     }
     assert!(calls(&l).is_empty() && s.at == 1, "nothing ran, and the Up that cancelled did not move");
     keys(&mut s, &r, vec![Key::Char('c'), Key::Char('y')]);

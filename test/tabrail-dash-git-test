@@ -30,7 +30,7 @@ fakes() {   # the pids of the fake command's processes under the test server (sh
 secs() { local n; n=$(row "$1" | sed -E 's/.* ([0-9]+)s$/\1/'); echo "${n:-x}"; }   # the seconds a row's age ends in
 lines() {   # four pull requests, two repos, two counts
   printf '%s\n' 'pr|p1|repo-a|#412 add retry|review|172800|https://ci.example/repo-a/pull/412|' 'pr|p2|repo-b|#88 bump template|failing|18000|https://ci.example/repo-b/pull/88|' \
-    "pr|p3|repo-a|#409 docs|${1:-approved}|86400|https://ci.example/repo-a/pull/409|" 'pr|p4|repo-c|#7 tiny fix|open|5|https://ci.example/repo-c/pull/7|' 'repo|r1|docs|main|dirty|7200|/home/test/docs|3 changed, 2 ahead' \
+    "pr|p3|repo-a|#409 docs|${1:-approved}|86400|https://ci.example/repo-a/pull/409|" 'pr|p4|repo-c|#7 tiny fix|open|5|https://ci.example/repo-c/pull/7|' 'repo|r1|docs|main|dirty|7200|/home/test/docs|3 changed' \
     'repo|r2|tools|feature|ahead|3600|/home/test/tools|1 ahead' 'stat|s1|PRs|3|||' 'stat|s2|dirty|1|||' > "$gd/rows"
 }
 serve; t select-window -t main:3; settle
@@ -45,7 +45,7 @@ t set -g @tabrail_git "$D/tabrail-dash-git-fake $gd"; t set -g @tabrail_git_ever
 key M-v; key M-v; until_ '[[ $(rows) == 6 ]]' 6
 check "shown with the option set: the title with the counts, 6 rows within a refresh in the order (review, failing, approved, open, then the repos dirty, ahead)" \
   '[[ $(row 1) == "git  3 PRs · 1 dirty"* && $(row 2) == *"◉ review"*repo-a*"#412 add retry"*2d* && $(row 3) == *"✗ failing"*repo-b*"#88"* && $(row 4) == *"✓ approved"*repo-a*"#409"* &&
-     $(row 5) == *"○ open"*repo-c*"#7 tiny fix"* && $(row 6) == *"● dirty"*docs*main*"3 changed, 2 ahead"*2h* && $(row 7) == *"↑ ahead"*tools*feature* ]]'
+     $(row 5) == *"○ open"*repo-c*"#7 tiny fix"* && $(row 6) == *"● dirty"*docs*main*"3 changed"*2h* && $(row 7) == *"↑ ahead"*tools*feature* ]]'
 a=$(secs 5); sleep 2.2; b=$(secs 5)
 check "the ages count each second, not each refresh (the open pull request's $a s, 2 s later $b s)" '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ ]] && (( b - a >= 2 && b - a <= 4 ))'
 source "$D/tabrail-dash-git-test-keys"

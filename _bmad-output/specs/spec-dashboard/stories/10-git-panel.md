@@ -2,7 +2,8 @@
 title: 'The git panel'
 type: 'feature'
 created: '2026-12-18'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '7200c36136d21e764ebb465bd82291fdae6fc0ff'
 route: ''
 review_loop_iteration: 0
 context:

@@ -20,7 +20,7 @@ pub(crate) const DIM: &str = "6c7086";
 
 pub(crate) fn fg(key: &str) -> String {
     let hex = match key {
-        "text" => "cdd6f4", "current" => "b4befe", "tab" => "a6adc8", "busy" => "f9e2af",
+        "text" => "cdd6f4", "current" => "b4befe", "tab" => "a6adc8", "busy" => "f9e2af", "pin" => "94e2d5",
         "wait" | "fail" => "f38ba8", "done" => "a6e3a1", _ => DIM,
     };
     rgb(38, hex)
@@ -65,8 +65,7 @@ pub fn changes(shown: &mut Vec<String>, lines: Vec<String>) -> String {
 
 pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: &Timers,
               clock: &str, (width, height): (usize, usize), now: i64) -> Screen {
-    let mut lines = vec![String::new()];
-    let mut rows = vec![Row::Nothing, Row::Nothing];
+    let (mut lines, mut rows) = pin::top(tabs, width); // the header line, then the dashboard's row (pin.rs)
     let n: Vec<usize> = groups.iter().map(|g| tabs.iter().filter(|t| t.group == g.name).count()).collect();
     // a group shows while it or one below it holds a tab or has a timer: its time and menu stay in reach
     let keep: Vec<bool> = groups.iter().zip(&n).map(|(g, &n)| n > 0 || timers.running(&g.name).is_some()).collect();
@@ -96,6 +95,7 @@ pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: 
     Screen { lines, rows, tree }
 }
 
+pub mod pin;
 pub mod tree;
 
 #[cfg(test)]

@@ -3,12 +3,12 @@
 use crate::{name, program};
 use std::collections::BTreeMap;
 
-pub const FIELDS: [&str; 26] = [
+pub const FIELDS: [&str; 27] = [
     "window_id", "window_index", "window_name", "window_active", "@group", "@sidebar",
     "pane_active", "@claude", "@claude_since", "@claude_took", "@finished",
     "pane_command_running", "pane_command_start_time", "pane_command_end_time",
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
-    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits",
+    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash",
 ];   // new names go at the end: the indexes above are read by number (status.rs, name.rs)
 
 /// The command that lists the tabs' own panes of `session` with FIELDS, the sidebar's and the agents panel's: those
@@ -23,7 +23,8 @@ pub struct Tab {
     pub name: String,
     pub program: String, // after the name: `· vim`, `✳` for claude, or nothing
     pub current: bool,
-    pub group: String,
+    pub group: String,   // empty for the dashboard: it is in none (its window keeps `@group Default`, the sidebar pins it, draw/pin.rs)
+    pub dash: bool,      // the session's dashboard tab (`@dash`, tabrail-dash)
     pub record: Option<(String, i64)>, // what its Claude's session record says (record.rs), by frame.rs
     f: Vec<String>,
 }
@@ -52,13 +53,14 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
         if by_window.contains_key(&index) && f[6] != "1" {
             continue;
         }
-        let group = if f[4].is_empty() { "Default".into() } else { f[4].clone() };
+        let dash = !f[26].is_empty() && f[26] != "0"; // as tmux reads the option in a format
+        let group = if dash { String::new() } else if f[4].is_empty() { "Default".into() } else { f[4].clone() };
         let name = name::label(&name::Facts {
             window: &f[2], renamed: f[19] == "0", claude: f[17] == "claude",
             title: &f[16], command: &f[17], running: f[11] == "1", path: &f[18], host: &f[20],
         });
-        let program = program::mark(&name, &f[17]);
-        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, record: None, f };
+        let program = if dash { String::new() } else { program::mark(&name, &f[17]) }; // no mark for what its active panel runs
+        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, dash, record: None, f };
         by_window.insert(index, tab);
     }
     by_window.into_values().collect()

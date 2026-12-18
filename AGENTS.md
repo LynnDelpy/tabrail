@@ -52,7 +52,8 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   a live one), `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
   (prefix t hid the corners) and `@corner_on` (a corner belongs in every tab: what the resize and
   layout hooks check, with `@corner_at`, before they spawn anything), window `@dash` (the session's
-  dashboard tab, `tabrail-dash`) with its panels' pane options `@dash_panel` (`agents`, `ci`, `conn` or `system`), `@dash_big` (this panel has the whole
+  dashboard tab, `tabrail-dash`; the sidebar pins its row, `src/draw/pin.rs`: `Tab.dash`, its `group` empty because the window keeps `@group Default` for
+  resurrect and Alt+0, drag code sees the row through `pin::unpin`) with its panels' pane options `@dash_panel` (`agents`, `ci`, `conn` or `system`), `@dash_big` (this panel has the whole
   page: `PWxPH CW SH SW`, the layout's numbers for the way back, `tabrail-dash-grow`; panels are resized, never zoomed, and a pane
   outside the dashboard tab or `@sidebar_width` is never touched) and
   `@dash_told` (the panel is sent ESC [ I and ESC [ O as it gains and loses the keyboard, ESC [ O on every

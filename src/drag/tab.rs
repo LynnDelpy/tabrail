@@ -13,14 +13,14 @@ pub fn drop(src: &str, spot: Option<&Spot>, tabs: &[Tab]) -> Vec<String> {
     let own = |g: &str| tabs.iter().filter(|t| t.group == g && t.id != src).map(|t| t.id.clone()).collect::<Vec<_>>();
     let (group, next) = match spot {
         Spot::After(id) => match tabs.iter().find(|t| &t.id == id) {
-            Some(t) => (t.group.clone(), Some(("-a", id.clone()))),
-            None => return vec![],
+            Some(t) if !t.dash => (t.group.clone(), Some(("-a", id.clone()))),
+            _ => return vec![], // gone, or the pinned dashboard: nothing drops after it
         },
         Spot::First(g) => (g.clone(), own(g).first().map(|id| ("-b", id.clone()))),
         Spot::Last(g) => (g.clone(), own(g).last().map(|id| ("-a", id.clone()))),
         Spot::Tree(..) => return vec![], // a group's spot, never a tab's
     };
-    if !tabs.iter().any(|t| t.id == src) {
+    if !tabs.iter().any(|t| t.id == src && !t.dash) { // the dashboard is never moved
         return vec![];
     }
     let mut cmds = vec![format!("set -w -t {src} @group '{}'", clean(&group))];

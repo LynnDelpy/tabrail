@@ -12,6 +12,12 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
   wheel stay in their panel, a grown panel moves nothing, and btop is left with Alt+e, the menu's `n` or a click.
 - **Check (arrow keys):** open the dashboard (Alt+v), `→` (CI), `↓` on its last row (btop), Alt+e (agents), `↓` on its last
   row (connections), `↑` (agents); `j` on a last row and `k` on a first one stay in their panel, and btop reads its own arrows.
+- Dashboard row in the sidebar: the dashboard is one row of its own, ` ▦ dashboard`, right under the header and above every
+  group (no longer a tab in Default with a `· btop` or `· sleep` mark); it cannot be dragged or dropped on, its right-click
+  menu offers Close only, and Default shows no header for it.
+- **Check (dashboard row):** open the dashboard (Alt+v) and another tab: the row ` ▦ dashboard` is second in the sidebar, a click
+  on it and on the row under it goes where it says, drag it (nothing moves) and right-click it (Close only); rename a work tab
+  `dashboard` and it is an ordinary row.
 
 ## 2026-12-16
 

@@ -38,7 +38,7 @@ runs() { printf '%s\n' '1|repo-a|PR #412|plan|192|running|https://ci.example/r1'
 serve; t select-window -t main:3; settle
 t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4; runs; : > "$ctl/calls"
 KS=3 key M-v; until_ '[[ $(rows) == 3 ]]' 6; L0=$(lay); n0=$(ctl)
-for p in agents conn system ci; do
+for p in agents conn system git ci; do
   click $(xy "$p" 6 2)
   check "a press into the $p panel: the keyboard there ($(at)), nothing grown ($(big)), the layout exactly as it was, the dashboard still shown" '[[ $(at) == "$p" && -z $(big) && $(lay) == "$L0" && $(cur) == "$(dw)" ]]'
 done

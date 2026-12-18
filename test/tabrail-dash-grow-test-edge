@@ -25,15 +25,25 @@ dw=$((PW * 55 / 100)); (( dw >= 80 )) || dw=80; (( dw <= PW - 25 )) || dw=$((PW 
 g2 conn; t set -p -t "$(p2 conn)" @dash_big "0x0 0 0 0"; g2 conn
 check "a grown page whose way back is junk (0x0 0 0 0, a restored layout): the default sizes, CI $(p2 ci '#{pane_width}') of $dc, the bottom row $(p2 system '#{pane_height}') of $dh, system $(p2 system '#{pane_width}') of $dw" \
   '[[ $(p2 ci "#{pane_width}") == "$dc" && $(p2 system "#{pane_height}") == "$dh" && $(p2 system "#{pane_width}") == "$dw" && -z $(t display -p -t "$(p2 conn)" "#{@dash_big}") ]]'
-g2 system; t set -p -t "$(p2 system)" @dash_big "${PW}x$PH 70 20"; g2 system
-check "the three fields of the version before (no system width): CI 70, the bottom row 20, system the default $dw ($(p2 ci '#{pane_width}') $(p2 system '#{pane_height}') $(p2 system '#{pane_width}'))" \
-  '[[ $(p2 ci "#{pane_width}") == 70 && $(p2 system "#{pane_height}") == 20 && $(p2 system "#{pane_width}") == "$dw" ]]'
+g2 conn; t set -p -t "$(p2 conn)" @dash_big "${PW}x$PH 1 $dh 100 $((PW - 4))"; g2 conn
+check "a way back left by a layout restored grown (CI 1 wide, git $((PW - 4)): one size is junk): the defaults for both, CI $dc, git $((PW / 3)), nothing left of agents but its share" \
+  '[[ $(p2 ci "#{pane_width}") == "$dc" && $(p2 git "#{pane_width}") == "$((PW / 3))" && $(p2 agents "#{pane_width}") -ge 3 && -z $(t display -p -t "$(p2 conn)" "#{@dash_big}") ]]'
+g2 system; t set -p -t "$(p2 system)" @dash_big "${PW}x$PH 40 20"; g2 system
+check "the three fields of the version before (no system width): CI 40, the bottom row 20, system the default $dw ($(p2 ci '#{pane_width}') $(p2 system '#{pane_height}') $(p2 system '#{pane_width}'))" \
+  '[[ $(p2 ci "#{pane_width}") == 40 && $(p2 system "#{pane_height}") == 20 && $(p2 system "#{pane_width}") == "$dw" ]]'
 t kill-pane -t "$(p2 conn)"; settle 1; L1=$(lay2)
-for n in system agents ci; do
+for n in system agents ci git; do
   g2 "$n"; gw=$(p2 "$n" '#{pane_width}'); gh=$(p2 "$n" '#{pane_height}'); want=$((PW - 4)); [[ $n != system ]] || want=$PW
   check "no connections panel (the layout before it), $n grown: the page's height ($gh of $((PH - 2))), width $gw (the page $PW, less four for the two neighbours in its row), the sidebar still $W2 wide" \
     '[[ $(p2 "$n" "#{@dash_big}") != "" && $gh == $((PH - 2)) && $gw == $want && $(side "$w2" "#{pane_width}") == "$W2" ]]'
   g2 "$n"
   check "and given back: the layout exactly" '[[ $(lay2) == "$L1" && $(side "$w2" "#{pane_width}") == "$W2" ]]'
+done
+t kill-pane -t "$(p2 agents)"; settle 1; L2=$(lay2)   # CI and git left on top: a pair with git (agents and git: grow-test-more)
+for n in ci git; do
+  g2 "$n"; gw=$(p2 "$n" '#{pane_width}')
+  check "no agents panel either, $n grown: the page's width less two for its mate in the row ($gw of $((PW - 2)))" '[[ $(p2 "$n" "#{@dash_big}") != "" && $gw == $((PW - 2)) ]]'
+  g2 "$n"
+  check "and given back: the layout exactly (CI and git, a top row of two with git)" '[[ $(lay2) == "$L2" && $(side "$w2" "#{pane_width}") == "$W2" ]]'
 done
 t kill-session -t two; settle

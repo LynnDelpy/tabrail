@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the dashboard tab (tabrail-dash, tabrail-dash-panel as the CI and connections panels' stand-in, tabrail-dash.tmux; tabrail-corner's skip) on
+# Tests for the dashboard tab (tabrail-dash, tabrail-dash-panel as the CI, git and connections panels' stand-in, tabrail-dash.tmux; tabrail-corner's skip) on
 # throwaway tmux servers (tabrail-test-lib) with prefix None, as hers is, and every key a real one sent to the
 # outer server (`o send-keys`, no mouse event). Here: the resurrect hooks of an earlier version replaced and a
 # hand-set one kept, Alt+v from tab 3 and again, from tab 1, ten presses and four at once, the layout (agents and CI over

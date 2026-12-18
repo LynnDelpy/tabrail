@@ -44,6 +44,13 @@ pub struct Row {
     pub note: String,
 }
 
+impl Row {
+    /// What a row is told apart by: its id within its kind (a pull request and a repo may share a name).
+    fn key(&self) -> (bool, String) {
+        (self.state as usize >= State::Dirty as usize, self.id.clone())
+    }
+}
+
 #[derive(Default)]
 pub struct Table {
     rows: Vec<Row>,
@@ -56,9 +63,9 @@ impl Table {
     pub fn update(&mut self, fresh: Vec<Row>, stats: Vec<(String, String)>, whole: bool) {
         let old = std::mem::take(&mut self.rows);
         let mut ids = HashSet::new();
-        self.rows = fresh.into_iter().filter(|r| ids.insert(r.id.clone())).collect();
+        self.rows = fresh.into_iter().filter(|r| ids.insert(r.key())).collect();
         if !whole {
-            self.rows.extend(old.into_iter().filter(|o| !ids.contains(&o.id)));
+            self.rows.extend(old.into_iter().filter(|o| !ids.contains(&o.key())));
         }
         if whole || !stats.is_empty() {
             self.stats = stats;

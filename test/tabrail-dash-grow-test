@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for a dashboard panel (agents and CI over connections and system) taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
+# Tests for a dashboard panel (agents, CI and git over connections and system) taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
 # Alt+o and the hooks of tabrail-dash.tmux, the press into a panel in tabrail-mouse.tmux) on throwaway tmux servers
 # (tabrail-test-lib) with prefix None, every key a real one sent to the outer server, a mouse report only where a click is
 # the thing (a press into a panel, the back mark), and 40 fake CI runs (tabrail-dash-ci-fake): the small panel's `+N more`;
@@ -55,6 +55,13 @@ KS=1.5 key Escape
 check "Esc in the small panel does nothing" '[[ $(lay) == "$L0" && -z $(big) ]]'
 key M-o; key M-o
 check "Alt+o again: the layout back, the same key" '[[ $(lay) == "$L0" && -z $(big) && $(at) == ci ]]'
+to git; key M-o
+check "Alt+o in git: the page, the others a cell, @dash_big on it alone; the sidebar, the reader bar, the other tabs, @sidebar_width, zoom and the control clients as with CI" \
+  '[[ $(big) == git && $(pn git "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn git "#{pane_width}") == $(( $(pw) - 4 )) && $(pn agents "#{pane_width}") == 1 &&
+     $(pn ci "#{pane_width}") == 1 && $(pn system "#{pane_height}") == 1 && $(pn conn "#{pane_height}") == 1 && $(side "$(dw)" "#{pane_width}x#{pane_height}") == "$S0" &&
+     $(rd "#{pane_width}x#{pane_height}") == "$B0" && $(others) == "$O0" && $(t show -gqv @sidebar_width) == "$W0" && $(t display -p -t "$(dw)" "#{window_zoomed_flag}") == 0 && $(ctl) == "$n0" ]]'
+key M-o; to ci
+check "Alt+o again: the layout back exactly, the keyboard where it went" '[[ $(lay) == "$L0" && -z $(big) ]]'
 key M-o; click $(xy ci 4 1)
 check "a click on the back mark: the layout back" 'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 3'
 key M-e; click $(xy ci 8 3)

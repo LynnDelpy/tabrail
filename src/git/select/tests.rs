@@ -90,3 +90,13 @@ fn the_arrows_ask_to_move_on_and_what_is_typed_behind_a_move_is_not_ours() {
     s.input(vec![Key::Out], &refs(&r));
     assert!(!s.has);
 }
+
+#[test]
+fn there_is_no_drill_in_a_second_press_and_r_c_and_l_do_nothing() {
+    let r = rows(&["a", "b"]);
+    let mut s = Select::new(true);
+    s.follow(&refs(&r), 4);
+    s.press(&[press(3), press(3)], &refs(&r), 0);
+    s.input(vec![Key::Char('r'), Key::Char('c'), Key::Char('l'), Key::Char('y')], &refs(&r));
+    assert_eq!((s.at, s.url.is_none()), (1, true), "the second row stays selected, no URL, nothing asked");
+}

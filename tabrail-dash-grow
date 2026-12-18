@@ -32,18 +32,20 @@ fill() {   # pane $1 of panel $2 gets the whole page, on the axes another panel 
 }
 
 shrink() {   # window $1: the layout as it was, scaled to the page's size now; 1 when no panel had the page
-  local n w0 h0 cw sh sw gw dc ds dw dg none=1 low aw; look "$1"; read -r dc ds dw dg < <(dflt)
+  local n w0 h0 cw sh sw gw dc ds dw dg none=1 low aw fb; look "$1"; read -r dc ds dw dg < <(dflt)
   low=${P[conn]:-${P[system]}}   # a pane of the bottom row
   for n in "${!P[@]}"; do
     [[ -n ${B[$n]} ]] || continue
-    none=0; cw=0 sh=0 sw=0 gw=0; read -r w0 h0 cw sh sw gw <<< "${B[$n]/x/ }"
+    none=0; fb=0; cw=0 sh=0 sw=0 gw=0; read -r w0 h0 cw sh sw gw _ <<< "${B[$n]/x/ }"
     if (( w0 > 0 && h0 > 0 )); then cw=$((cw * PW / w0)); sh=$((sh * PH / h0)); sw=$((sw * PW / w0)); gw=$((gw * PW / w0)); fi
-    (( cw > 2 )) || cw=$dc; (( sh > 2 )) || sh=$ds; (( sw > 2 )) || sw=$dw; (( gw > 2 )) || gw=$dg   # a size left from a layout saved grown (a restore), or from before git: the default
+    (( cw > 2 )) || { cw=$dc; fb=1; }; (( sh > 2 )) || sh=$ds; (( sw > 2 )) || sw=$dw; (( gw > 2 )) || gw=$dg   # a size left from a layout saved grown (a restore), or from before git: the default
     [[ -z $low || -z ${P[agents]}${P[ci]}${P[git]} ]] || tmux resize-pane -t "$low" -y "$sh"
     if [[ -n ${P[git]} && -n ${P[ci]} && -n ${P[agents]} ]]; then   # three on top: from the left, each takes or gives to the one after it
-      aw=$((PW - cw - gw - 2)); (( aw >= 1 )) || aw=1
+      aw=$((PW - cw - gw - 2))   # CI's width fallen back (a layout restored grown), or no room left for agents: both top defaults, which fit one another
+      (( fb == 0 && aw >= 3 )) || { cw=$dc; gw=$dg; aw=$((PW - cw - gw - 2)); (( aw >= 1 )) || aw=1; }
       tmux resize-pane -t "${P[agents]}" -x "$aw" \; resize-pane -t "${P[ci]}" -x "$cw"
-    elif [[ -n ${P[ci]} && -n ${P[agents]} ]]; then tmux resize-pane -t "${P[ci]}" -x "$cw"; fi
+    elif [[ -n ${P[ci]} && -n ${P[agents]} ]]; then tmux resize-pane -t "${P[ci]}" -x "$cw"
+    elif [[ -n ${P[git]} && -n ${P[ci]}${P[agents]} ]]; then tmux resize-pane -t "${P[git]}" -x "$gw"; fi   # a pair with git: the right one has its width
     [[ -z ${P[system]} || -z ${P[conn]} ]] || tmux resize-pane -t "${P[system]}" -x "$sw"
     tmux set -pu -t "${P[$n]}" @dash_big
   done

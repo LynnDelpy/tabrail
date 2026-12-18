@@ -44,6 +44,12 @@ fn a_repeated_id_is_dropped_and_a_failed_command_updates_and_adds_to_the_rows_ke
 }
 
 #[test]
+fn a_pull_request_and_a_repo_may_share_an_id() {
+    let t = table("pr\tdocs\tr\t#1\topen\t1\nrepo\tdocs\tdocs\tmain\tdirty\t2\nrepo\tdocs\tdocs\tmain\tahead\t3\n");
+    assert_eq!(t.view().iter().map(|r| r.state.word()).collect::<Vec<_>>(), ["open", "dirty"], "one of each kind, the first of a repeated one");
+}
+
+#[test]
 fn the_title_is_the_counts_in_the_sources_order_and_the_newest_stay_when_a_failed_command_sent_none() {
     let mut t = table("stat\t1\tPRs\t3\t\t0\nstat\t2\tto review\t1\t\t0\nstat\t3\tdirty\t2\t\t0\npr\ta\tr\t#1\topen\t1\n");
     assert_eq!(t.title(), "3 PRs · 1 to review · 2 dirty");
@@ -52,4 +58,11 @@ fn the_title_is_the_counts_in_the_sources_order_and_the_newest_stay_when_a_faile
     assert_eq!(t.title(), "3 PRs · 1 to review · 2 dirty");
     t.update(Vec::new(), Vec::new(), true);
     assert_eq!(t.title(), "", "a whole answer with none: none");
+}
+
+#[test]
+fn all_eleven_states_sort_in_the_documented_order() {
+    let words = ["diverged", "behind", "ahead", "dirty", "draft", "open", "pending", "approved", "changes", "failing", "review"];
+    let text: String = words.iter().map(|w| format!("{}\t{w}\tn\tx\t{w}\t1\n", if ["diverged", "behind", "ahead", "dirty"].contains(w) { "repo" } else { "pr" })).collect();
+    assert_eq!(ids(&table(&text)), "review failing changes approved pending open draft dirty ahead behind diverged");
 }

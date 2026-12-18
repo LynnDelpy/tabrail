@@ -46,7 +46,8 @@ key M-v; key M-v; until_ '[[ $(rows) == 6 ]]' 6
 check "shown with the option set: the title with the counts, 6 rows within a refresh in the order (review, failing, approved, open, then the repos dirty, ahead)" \
   '[[ $(row 1) == "git  3 PRs · 1 dirty"* && $(row 2) == *"◉ review"*repo-a*"#412 add retry"*2d* && $(row 3) == *"✗ failing"*repo-b*"#88"* && $(row 4) == *"✓ approved"*repo-a*"#409"* &&
      $(row 5) == *"○ open"*repo-c*"#7 tiny fix"* && $(row 6) == *"● dirty"*docs*main*"3 changed"*2h* && $(row 7) == *"↑ ahead"*tools*feature* ]]'
-a=$(secs 5); sleep 2.2; b=$(secs 5)
-check "the ages count each second, not each refresh (the open pull request's $a s, 2 s later $b s)" '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ ]] && (( b - a >= 2 && b - a <= 4 ))'
+a=$(secs 5); sleep 1.1; b=$(secs 5); sleep 1.1; c=$(secs 5)
+check "the ages count each second, not each refresh (the open pull request's $a s, then $b s, then $c s, 1 s apart)" \
+  '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ && $c =~ ^[0-9]+$ ]] && (( b - a >= 1 && b - a <= 2 && c - b >= 1 && c - b <= 2 ))'
 source "$D/tabrail-dash-git-test-keys"
 exit $((fails > 0))

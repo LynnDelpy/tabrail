@@ -20,7 +20,7 @@ key j j j
 check "the next move takes the URL off, ❯ on the sixth line ($(mark))" '[[ $(scr | grep -c "ci.example/repo-b") == 0 && $(mark) == 6 ]]'
 KS=0.6 key Enter
 check "Enter on a repo: its path on the last row" '[[ $(scr | tail -1) == "/home/test/docs" ]]'
-key M-e
+key M-e; key j
 check "Alt+e to the connections panel: no ❯ in git, and j there moves nothing" '[[ $(at) == conn && -z $(mark) ]]'
 click $(xy git 10 4)
 check "a press on a row of the panel without the keyboard: it has the keyboard ($(at)), ❯ on the third row (line $(mark)), nothing grown, the layout as it was" \
@@ -39,14 +39,24 @@ for o in "@claude waiting" "@claude_at $EPOCHSECONDS" "@claude_since $((EPOCHSEC
   t set -w -t main:=wA ${o%% *} "${o#* }"
 done
 check "a hanging source: the other panels keep updating (the agents panel shows the new tab within 2 s), the rows stay and their ages count ($a s, then $(secs 5))" \
-  'until_ "[[ \$(t capture-pane -p -t \"\$(pn agents)\" | grep -c wA) == 1 ]]" 2 && [[ $(rows) == 6 ]]'
-check "it is killed at its limit (two thirds of 4 s, and the fuse), with its sleep: no process of it left, the last row says stale" 'until_ "[[ \$(scr | grep -c stale) == 1 ]]" 14 && gone "$sl"'
-rm "$gd/hang"; key M-v
-check "the page hidden: nothing runs, nothing is left running" '[[ -z $(fakes) ]]'
+  'until_ "[[ \$(t capture-pane -p -t \"\$(pn agents)\" | grep -c wA) == 1 ]]" 2 && [[ $(rows) == 6 ]] && until_ "(( \$(secs 5) > a ))" 3'
+check "it is killed at its limit (two thirds of 4 s, and the fuse), with its sleep: no process of it left, the last row says stale" '[[ -n $sl ]] && until_ "[[ \$(scr | grep -c stale) == 1 ]]" 14 && gone "$sl"'
+touch "$gd/hang"; until_ '[[ -n $(fakes) ]]' 6; sl=$(fakes); rm "$gd/hang"; key M-v   # a command known to be running when the page goes
+check "the page hidden: the running command ($sl) is killed, nothing is left running" '[[ -n $sl ]] && until_ "[[ -z \$(fakes) ]]" 2'
 n=$(wc -l < "$gd/log"); settle 6
 check "hidden for longer than a refresh: no command started ($n starts before, $(wc -l < "$gd/log") after)" '[[ $(wc -l < "$gd/log") == "$n" && -z $(fakes) ]]'
 key M-v
-check "shown again: a command at once (within 2 s) and the rows back" 'until_ "[[ \$(wc -l < \"\$gd/log\") -gt $n && \$(rows) == 6 ]]" 3'
+check "shown again: a command at once (within 2 s) and the rows back" 'until_ "[[ \$(wc -l < \"\$gd/log\") == \$((n + 1)) && \$(rows) == 6 ]]" 2'
+gd2=$T/git2; mkdir "$gd2"; echo 'pr|x1|repo-x|#9 other|open|60|https://ci.example/x/pull/9|' > "$gd2/rows"; : > "$gd2/fail"
+t set -g @tabrail_git "$D/tabrail-dash-git-fake $gd2"
+check "another @tabrail_git that fails: the old command's rows are gone (not kept as stale ones), why on the last row" \
+  'until_ "[[ \$(rows) == 0 && \$(scr | grep -c \"the command failed\") == 1 && \$(scr | grep -c repo-) == 0 ]]" 7'
+rm "$gd2/fail"
+check "and answering: only its row, the mark gone" 'until_ "[[ \$(rows) == 1 && \$(scr | grep -c repo-x) == 1 && \$(scr | grep -c \"failed\|stale\") == 0 ]]" 7'
+t set -gu @tabrail_git; n2=$(wc -l < "$gd2/log")
+check "@tabrail_git unset while shown: the one line saying so, no rows, no command run any more" \
+  'until_ "[[ \$(rows) == 0 && \$(scr | grep -c \"no git source\") == 1 ]]" 7 && settle 6 && [[ $(wc -l < "$gd2/log") == "$n2" ]]'
+t set -g @tabrail_git "$D/tabrail-dash-git-fake $gd"
 for i in $(seq 1 60); do echo "pr|q$i|repo-$i|#$i title $i|open|$((i * 100))|https://ci.example/$i|"; done > "$gd/rows"; echo 'stat|s1|PRs|60|||' >> "$gd/rows"
 to git
 until_ '[[ $(row 1) == "git  60 PRs"* ]]' 9; L1=$(lay); h=$(pn git '#{pane_height}')

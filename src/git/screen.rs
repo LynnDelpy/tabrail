@@ -30,7 +30,7 @@ fn text(r: &Row) -> String {
 /// The columns' widths: the name and the text, each as wide as its widest up to its share of the room, and the age.
 fn widths(rows: &[&Row], width: usize, now: i64) -> [usize; 3] {
     let wide = |f: &dyn Fn(&Row) -> String| rows.iter().map(|r| f(r).chars().count()).max().unwrap_or(0);
-    let age = wide(&|r| ago(now - r.since));
+    let age = wide(&|r| ago(now.saturating_sub(r.since)));
     let avail = width.saturating_sub(2 + 1 + 1 + 8 + 2 + 2 + 2 + age); // ❯ , the mark, the state, three gaps
     let name = wide(&|r| r.name.clone()).min(avail * 2 / 5);
     [name, wide(&text).min(avail.saturating_sub(name)), age]
@@ -39,7 +39,7 @@ fn widths(rows: &[&Row], width: usize, now: i64) -> [usize; 3] {
 fn line(r: &Row, on: bool, w: [usize; 3], now: i64) -> String {
     let (glyph, kind) = mark(r.state);
     format!("{}{}{}{glyph} {:<8}  {}{}  {}{}  {}{:>a$}\x1b[0m", fg("current"), if on { "❯ " } else { "  " }, fg(kind), r.state.word(),
-            fg("tab"), fit(&r.name, w[0]), fg("dim"), fit(&text(r), w[1]), fg(kind), ago(now - r.since), a = w[2])
+            fg("tab"), fit(&r.name, w[0]), fg("dim"), fit(&text(r), w[1]), fg(kind), ago(now.saturating_sub(r.since)), a = w[2])
 }
 
 fn empty(note: &Note) -> &'static str {
@@ -59,7 +59,7 @@ pub fn screen(rows: &[&Row], (at, top, has): (usize, usize, bool), (title, url):
     let mut lines = vec![format!("{}{}\x1b[0m", fg("current"), fit(&format!("git  {title}"), width))];
     lines.extend(rows.iter().enumerate().skip(top).take(body).map(|(i, r)| line(r, has && i == at, w, now)));
     if rows.is_empty() && body > 0 {
-        lines.push(format!("{}  {}\x1b[0m", fg("dim"), empty(note)));
+        lines.push(format!("{}{}\x1b[0m", fg("dim"), fit(&format!("  {}", empty(note)), width)));
     }
     if height <= 1 {
         lines.truncate(height); // the title alone, or nothing

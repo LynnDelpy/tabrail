@@ -74,3 +74,27 @@ fn no_line_is_wider_than_the_pane_less_its_last_column_and_a_sliver_keeps_its_he
         assert_eq!(lines(&r, (0, 0, true), None, &Note::Fresh, (w, h)).len(), h, "{w}x{h}");
     }
 }
+
+#[test]
+fn every_state_has_its_mark_and_the_colours_say_what_needs_a_look() {
+    use crate::draw::fg;
+    let text: String = ["review", "failing", "changes", "approved", "pending", "open", "draft"].iter().map(|s| format!("pr\t{s}\tn\t#1\t{s}\t1\n")).collect::<String>()
+        + &["dirty", "ahead", "behind", "diverged"].iter().map(|s| format!("repo\t{s}\tn\tmain\t{s}\t1\n")).collect::<String>();
+    let r = rows(&text);
+    let refs: Vec<&Row> = r.iter().collect();
+    let raw = screen(&refs, (0, 0, false), ("", None), &Note::Fresh, (60, 14), 10);
+    let marks: Vec<String> = raw[1..12].iter().map(|l| plain(l).trim_start().chars().next().unwrap().to_string()).collect();
+    assert_eq!(marks.join(""), "◉✗◐✓◌○·●↑↓⇅");
+    assert!(raw[2].contains(&fg("fail")) && raw[1].contains(&fg("busy")) && raw[4].contains(&fg("dim")), "failing red, review lit, pending dim");
+}
+
+#[test]
+fn the_empty_line_is_cut_to_the_pane_like_every_other() {
+    for note in [Note::Unset, Note::First, Note::Down("x"), Note::Fresh] {
+        for width in [8, 20, 40] {
+            for l in lines(&[], (0, 0, false), None, &note, (width, 4)) {
+                assert!(l.chars().count() < width, "{width}: {l:?}");
+            }
+        }
+    }
+}

@@ -4,11 +4,11 @@ use crate::git::rows::State;
 
 #[test]
 fn a_pr_a_repo_and_a_count() {
-    let (rows, stats) = parse("pr\tp1\trepo-a\t#412 add retry\treview\t1000\thttps://ci.example/pr/412\t\nrepo\tr1\trepo-b\tmain\tdirty\t2000\t/home/lde/Dev/repo-b\t3 changed, 2 ahead\nstat\t1\tPRs\t3\t\t0\n");
+    let (rows, stats) = parse("pr\tp1\trepo-a\t#412 add retry\treview\t1000\thttps://ci.example/pr/412\t\nrepo\tr1\trepo-b\tmain\tdirty\t2000\t/home/test/repo-b\t3 changed, 2 ahead\nstat\t1\tPRs\t3\t\t0\n");
     assert_eq!(rows.len(), 2);
     assert_eq!((rows[0].name.as_str(), rows[0].ref_.as_str(), rows[0].state, rows[0].since), ("repo-a", "#412 add retry", State::Review, 1000));
     assert_eq!((rows[0].url.as_str(), rows[0].note.as_str()), ("https://ci.example/pr/412", ""));
-    assert_eq!((rows[1].url.as_str(), rows[1].note.as_str()), ("/home/lde/Dev/repo-b", "3 changed, 2 ahead"));
+    assert_eq!((rows[1].url.as_str(), rows[1].note.as_str()), ("/home/test/repo-b", "3 changed, 2 ahead"));
     assert_eq!(stats, [("PRs".to_string(), "3".to_string())]);
 }
 

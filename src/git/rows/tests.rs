@@ -66,3 +66,24 @@ fn all_eleven_states_sort_in_the_documented_order() {
     let text: String = words.iter().map(|w| format!("{}\t{w}\tn\tx\t{w}\t1\n", if ["diverged", "behind", "ahead", "dirty"].contains(w) { "repo" } else { "pr" })).collect();
     assert_eq!(ids(&table(&text)), "review failing changes approved pending open draft dirty ahead behind diverged");
 }
+
+/// What the default source (`tabrail-git/source` of the user's own config repo) printed for a stub gh and two throwaway repos, as it printed it.
+const SOURCE: &str = "pr\tuser-a/repo-a#412\trepo-a\t#412 add retry\tfailing\t1765875600\thttps://ci.example/repo-a/pull/412\t
+pr\tuser-a/repo-a#409\trepo-a\t#409 docs\tapproved\t1765875600\thttps://ci.example/repo-a/pull/409\t
+pr\tuser-a/repo-b#7\trepo-b\t#7 tiny fix\treview\t1765875600\thttps://ci.example/repo-b/pull/7\t
+repo\t/home/test/dev/docs\tdocs\tmain\tdirty\t1766000000\t/home/test/dev/docs\t1 changed
+repo\t/home/test/dev/tools\ttools\tmain\tahead\t1766000100\t/home/test/dev/tools\t1 ahead
+stat\tPRs\tPRs\t2\t\t
+stat\tto review\tto review\t1\t\t
+stat\tdirty\tdirty\t1\t\t
+stat\tahead\tahead\t1\t\t
+";
+
+#[test]
+fn what_the_default_source_prints_is_five_rows_in_order_under_four_counts() {
+    let t = table(SOURCE);
+    assert_eq!(ids(&t), "user-a/repo-b#7 user-a/repo-a#412 user-a/repo-a#409 /home/test/dev/docs /home/test/dev/tools");
+    assert_eq!(t.title(), "2 PRs · 1 to review · 1 dirty · 1 ahead");
+    assert_eq!(t.view().iter().map(|r| (r.url.as_str(), r.note.as_str())).last(), Some(("/home/test/dev/tools", "1 ahead")));
+    assert!(crate::git::parse::answer(SOURCE).is_some(), "an answer, not an error page");
+}

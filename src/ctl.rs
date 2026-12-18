@@ -82,9 +82,7 @@ impl Ctl {
         let Some(text) = note::of(&req.name, job.poll()) else { return };
         self.run = None;
         self.ended = true;
-        if !std::mem::take(&mut self.quiet) {
-            self.note = text;
-        }
+        self.note = if std::mem::take(&mut self.quiet) { String::new() } else { text }; // hidden: no news, and no stale "busy"
     }
 
     /// The page was hidden: no question, no message, a command that runs goes on (and is still one at a time), its end unsaid.

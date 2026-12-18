@@ -64,7 +64,7 @@ context:
 **Execution:**
 - [x] `src/ctl.rs`, `src/ctl/` (the runner: shared, see Implementation Notes; was `src/conn/ctl.rs` + a job module): option read, argument-safe spawn, session, limit, capped output, message; `conn/select.rs`: `u`, `d`, `y`, pending confirm; `rows.rs`: the host of config rows; `screen`/`detail`: the message row.
 - [x] `test/tabrail-conn-ctl-fake`, `test/tabrail-dash-conn-test-ctl` (new, sourced by `tabrail-dash-conn-test`), unit tests; `README.md`, `AGENTS.md`, `CHANGELOG.md`.
-- [ ] `~/Dev/vmConfig/tabrail-conn/ctl` (+ its own test with a stub `tun` and stub `ssh` first on PATH, never the real ones), the `@tabrail_conn_ctl` line in `tmux.conf`.
+- [x] `~/Dev/vmConfig/tabrail-conn/ctl` (vmConfig PR #54, merged; + its own test with a stub `tun` and stub `ssh` first on PATH, never the real ones), the `@tabrail_conn_ctl` line in `tmux.conf`.
 
 **Acceptance Criteria:**
 - Given a fake command and a stand-in tunnel that is down, then `u` runs it once as `up tun-a` and the panel shows its message; the stand-in coming up turns the row up by the next scan.
@@ -113,6 +113,10 @@ context:
   killed it, reviewers, high) and the test checks that every real tunnel is alive at the end.
 - **Test of the page:** `test/tabrail-dash-conn-test-ctl` (sourced) with `tabrail-conn-ctl-fake`; the 15 s limit makes the hang case wait for it. No check on the 45 s limit
   other than `plan`'s unit test.
+- **Found by the test run (after the reviews):** a hidden command that ended left `busy: NAME` on the row (the busy note outlived a quiet end): `tick` clears the note then,
+  and the page test checks the row is the count again. The page test left tun-c up for the tests sourced after it: it ends with tun-c down and the option unset. The
+  wrapper's test hung at first: the `head` behind `2> >(…)` held the caller's stderr as long as ssh lived (`ctl up jump` never returned to a `$(…)`; its stderr is `/dev/null`
+  now), and the test's stub listener was freed at once (a perl socket kept in no variable); `perl -e … -N` read the stub's ssh options as perl's own (`--`).
 - **Not done:** the CI panel keeps its own job (no change); the hidden `u`/`d` guard is the dropped keys, not a check in `act`.
 - **Public repo:** synthetic names only (`tun-a`, `jump`, `proxy-a`, `host-x`, `db-1`).
 

@@ -3,9 +3,10 @@
 # unset, the rows that take no key and the states that take only one, a failing command, up and its stand-in coming up by the
 # next scan, `d` with y and with n, Esc, j (nothing ran, the key used for nothing else), the jump host's question, a hang killed
 # at the limit with a process of its own session surviving, a process that holds the output, one at a time, and a hidden page.
+# It leaves tun-c down and the option unset, as it found them.
 # The command is tabrail-conn-ctl-fake (it logs, prints, fails, hangs, detaches): no ssh, tun or gh runs, nothing connects.
 ctl=$T/ctl; mkdir "$ctl"; : > "$ctl/log"; echo "$pc" > "$ctl/port-tun-c"
-reap() { local f p; for f in "$ctl"/pid-*; do p=$(< "$f"); [[ $(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null) == "sleep 600 "* || $(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null) == *"$TABRAIL_CONN_MARK"* ]] && kill "$p" 2>/dev/null; done; }
+reap() { local f p c; for f in "$ctl"/pid-*; do p=$(< "$f"); c=$(tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline"); [[ $c == "sleep 600 "* || $c == *"$TABRAIL_CONN_MARK"* ]] && kill "$p" 2>/dev/null; done; true; }
 trap 'kill "${kids[@]}" 2>/dev/null; reap; cleanup' EXIT
 ran() { wc -l < "$ctl/log"; }                       # commands started so far
 cmd() { tail -1 "$ctl/log" | cut -d' ' -f3-; }      # the last: VERB NAME
@@ -68,5 +69,6 @@ check "shown again: its result was dropped (the count is on the last row), the k
 echo 8 > "$ctl/slow"; key u; key M-v; key M-v; to conn; key u
 check "hidden and shown within the command's life: it is still one at a time, busy, and no second start" \
   '[[ $(last) == "busy: tun-c" && $(ran) == $((r0 + 8)) ]]'
-check "its end was dropped with the page (no message), the row is ▲ from /proc" 'until_ up 12 && key j && cnt'
+check "its end was dropped with the page (no message, no stale busy), the row is ▲ from /proc" 'until_ up 12 && until_ cnt 4'
 rm "$ctl/slow"
+kill "$(< "$ctl/pid-tun-c")"; t set -gu @tabrail_conn_ctl; until_ '! up' 9   # as it was found: tun-c down, no command, for the tests that follow

@@ -37,6 +37,17 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
 - **Check (restart and stop):** reload (Ctrl+Space `r`), then restart one of your own finished runs from the panel (`r`) and stop one that
   runs (`c`, `y`); tmux's environment can differ from your shell's, so first run `tmux run-shell "~/Dev/vmConfig/tabrail-ci/ctl detail URL"`
   once by hand with a run's URL.
+- Jenkins in the CI list: when `~/.config/tabrail/jenkins` names a Jenkins (`url=https://HOST`, and `view=NAME` lines for jobs in views), the CI
+  panel lists its builds after GitHub's: the ones that run (with their stage), the ones that wait in the queue and the ones that finished within
+  15 minutes (folders and multibranch projects two levels deep; `view=` narrows the finished ones only, the running and queued ones are the whole
+  Jenkins'); click one, Enter, `l`, `r` and `c` work on them as on a GitHub run (stages, log, restart of a build with its own parameters, stop;
+  a build waiting in the queue cannot be stopped from here). The credential is an API token of your own in `~/.netrc` (`machine HOST login USER password TOKEN`, mode
+  600), read by `curl` alone; Jenkins down costs only its rows. Nothing in tabrail changed: `~/Dev/vmConfig/tabrail-ci/{source,jenkins,ctl}`.
+- **Check (Jenkins):** make an API token (Jenkins, your user, Configure, API Token), add it to `~/.netrc` (`chmod 600`), write
+  `~/.config/tabrail/jenkins` with `url=` (the address Jenkins itself reports: Manage Jenkins, System, Jenkins URL) and, if your jobs live in views,
+  `view=` lines, then `~/Dev/vmConfig/tabrail-ci/source | head` must show Jenkins rows beside the GitHub ones; if a folder or view is missing, tell
+  the builder what `curl -g --netrc -s 'URL/api/json?tree=jobs[name,url]' | head` shows (the real layout is what the tests could not know); then
+  open a big build in the panel and press `l`: the log must come at once (only its tail is fetched), else say so.
 - Tunnels up and down from the dashboard: `u` and `d` on a connections row that is an ssh host of the config (a tunnel, the
   jump host) run the command `@tabrail_conn_ctl` names as `CMD up NAME` or `CMD down NAME` (`u` only where it is down, `d`
   only where it is up or degraded, and `d` asks `stop NAME? y/n` first: `y` runs it, any other key cancels). One command at a

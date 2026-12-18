@@ -19,10 +19,11 @@ one PR per story into it, one release PR into main that Lynn merges.
 ## Order
 
 Dashboard spec (`_bmad-output/specs/spec-dashboard`): 7 arrow keys between panels, 8 the pinned sidebar row, 9 control
-of the connections, 10 the git panel, 11 the default git source in vmConfig. Then `spec-sidebar-keys` story 1 (its file
-is written after Lynn's key question is answered: do not start it before the orchestrator says so). Run
-`/bmad-build _bmad-output/specs/spec-dashboard <id>`, one story at a time, the full process (planning is done;
-implement, review, patch round). 7 and 8 are `ready-for-dev` now; 9, 10, 11 follow in this order within the hour.
+of the connections, 10 the git panel, 11 the default git source in vmConfig. Then `spec-sidebar-keys` story 1 (walk the
+tab list: Alt keys and the `sidenav` table; start it only after 8 is merged, the pinned row leaves the group order). All
+files are in this branch. Run `/bmad-build _bmad-output/specs/spec-dashboard <id>` (for the last one `.../spec-sidebar-keys 1`),
+one story at a time, the full process (planning is done; implement, review, patch round). Branch for the last:
+`lde/keys-1-walk-the-tab-list`.
 An optional small PR at the very end (after 11): the `tabrail-dash-ci-test` check "the panel is no sidebar: ..." prints
 which of its four parts failed (it failed twice for you, never in my 12 runs); test-only, base the release branch.
 

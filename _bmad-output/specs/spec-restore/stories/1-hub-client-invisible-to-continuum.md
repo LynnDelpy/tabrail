@@ -2,7 +2,8 @@
 title: 'The hub's client is invisible to continuum'
 type: 'bugfix'
 created: '2026-12-19'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '928ede284978732f263a4dd22669e3160992ae6c'
 route: ''
 review_loop_iteration: 0
 context:

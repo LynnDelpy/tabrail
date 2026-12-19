@@ -2,10 +2,14 @@
 //! on, up if anything does), then the tunnels of the ssh config (a Host with a forward: up if an ssh names it and holds every
 //! port it forwards, degraded if one is not held, down if none runs), the VPN interfaces and the interactive sessions (an ssh to
 //! any other host, its tab where a pane is its ancestor), up and degraded ones by name, then the down ones. A `-W` helper has no
-//! row, its hop is in the chain of the host that names it. Names and ports only: nothing of a command line is kept.
+//! row, its hop is in the chain of the host that names it. Names and ports only: nothing of a command line is kept. `host` is
+//! the ssh config's Host a row is (a tunnel, an egress name that is one): what `u` and `d` act on (select/act.rs).
+mod find;
+
 use super::config::{chain, Host};
 use super::procs::Proc;
 use crate::ssh::host;
+use find::{ssh, to};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -25,6 +29,7 @@ pub struct Row {
     pub chain: Vec<String>,               // the hops, the first first
     pub fwds: Vec<(u16, String, bool)>,   // port, target, whether it is held
     pub tab: Option<(String, String)>,    // a session's tab: window id and name
+    pub host: Option<String>,             // the config's Host it is, as the config spells it
 }
 
 pub struct In<'a> {
@@ -38,19 +43,7 @@ pub struct In<'a> {
 }
 
 fn row(key: String, name: &str, kind: Kind, state: State) -> Row {
-    Row { key, name: name.into(), kind, state, port: None, start: 0, pid: 0, chain: vec![], fwds: vec![], tab: None }
-}
-
-/// An ssh (not a `-W` helper) told to reach `host`, as the config spells it: ssh reads a host name in any case.
-fn to(p: &Proc, host: &str) -> bool {
-    p.name == "ssh" && !p.helper && p.dest.eq_ignore_ascii_case(host)
-}
-
-/// The ssh that runs a Host: of those told to reach it the one holding most of its ports (an interactive `ssh tun-a`
-/// beside the tunnel holds none), the oldest of those.
-fn ssh<'a>(i: &'a In, h: &Host) -> Option<&'a Proc> {
-    let held = |p: &Proc| h.fwds.iter().filter(|f| i.held.get(&p.pid).is_some_and(|v| v.contains(&f.port))).count();
-    i.procs.iter().filter(|p| to(p, &h.name)).max_by_key(|p| (held(p), std::cmp::Reverse(p.start)))
+    Row { key, name: name.into(), kind, state, port: None, start: 0, pid: 0, chain: vec![], fwds: vec![], tab: None, host: None }
 }
 
 fn egress(i: &In, name: &str, port: u16) -> Row {
@@ -59,6 +52,7 @@ fn egress(i: &In, name: &str, port: u16) -> Row {
     let mut r = row(format!("e{name}"), name, Kind::Egress, if up { State::Up } else { State::Down });
     (r.port, r.chain, r.fwds) = (Some(port), chain(i.hosts, name), vec![(port, String::new(), up)]);
     (r.pid, r.start) = holder.map_or((0, 0), |p| (p.pid, p.start));
+    r.host = i.hosts.iter().find(|h| h.name.eq_ignore_ascii_case(name)).map(|h| h.name.clone());
     r
 }
 
@@ -73,7 +67,7 @@ fn tunnel(i: &In, h: &Host) -> Row {
     };
     let mut r = row(format!("t{}", h.name), &h.name, Kind::Tunnel, state);
     (r.port, r.chain, r.fwds) = (h.fwds.first().map(|f| f.port), chain(i.hosts, &h.name), fwds);
-    (r.pid, r.start) = p.map_or((0, 0), |p| (p.pid, p.start));
+    (r.pid, r.start, r.host) = (p.map_or(0, |p| p.pid), p.map_or(0, |p| p.start), Some(h.name.clone()));
     r
 }
 

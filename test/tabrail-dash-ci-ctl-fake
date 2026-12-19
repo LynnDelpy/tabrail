@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# A fake control command for tabrail-dash-ci-open-test and -ctl-test (@tabrail_ci_ctl is `tabrail-dash-ci-ctl-fake DIR`, the panel
+# adds the verb and the run's URL). It logs `EPOCHSECONDS VERB URL PID` to DIR/calls, then prints, for `detail`, DIR/stages (lines
+# `name|state|seconds`, the seconds `@EPOCH` for a stage that started at that time: counted at every call) as the panel's tab-separated
+# lines, for `log` DIR/log.txt as it is, and for `rerun` and `cancel` `VERB ok`. The file DIR/hang makes it sleep ten minutes instead (a
+# restart or a stop first leaves a sleep of a session of its own, its pid in DIR/pid-sleep), DIR/fail makes a read print an error page and
+# exit 1, DIR/refuse makes a restart or a stop print `no permission` and exit 3, DIR/slow (seconds) makes them wait first, and they log `VERB URL` to DIR/done once they are through.
+dir=$1 verb=$2 url=$3
+echo "$EPOCHSECONDS $verb $url $$" >> "$dir/calls"
+if [[ -e $dir/hang ]]; then
+  case $verb in rerun | cancel) setsid sleep 600 > /dev/null 2>&1 < /dev/null & echo $! > "$dir/pid-sleep" ;; esac
+  exec sleep 600
+fi
+case $verb in
+  rerun | cancel)
+    [[ ! -e $dir/refuse ]] || { echo 'no permission'; exit 3; }
+    [[ ! -e $dir/slow ]] || sleep "$(< "$dir/slow")"
+    echo "$verb $url" >> "$dir/done"; echo "$verb ok" ;;
+  *) [[ ! -e $dir/fail ]] || { echo '<html>503</html>'; exit 1; } ;;
+esac
+case $verb in
+  detail) while IFS='|' read -r name state secs; do
+            [[ $secs != @* ]] || secs=$((EPOCHSECONDS - ${secs#@}))
+            printf '%s\t%s\t%s\n' "$name" "$state" "$secs"
+          done < "$dir/stages" ;;
+  log) cat "$dir/log.txt" ;;
+esac

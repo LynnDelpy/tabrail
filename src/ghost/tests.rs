@@ -50,7 +50,7 @@ fn drag(f: &Frame, src: &str, path: &[usize]) -> (Vec<String>, Vec<String>) {
     }
     let up = *path.last().unwrap_or(&from);
     super::place(f, d.as_mut().unwrap()); // the release's row
-    let click = Click { right: false, release: true, motion: false, col: 5, row: up };
+    let click = Click { right: false, release: true, motion: false, col: 5, row: up, with_in: false };
     let sent = left(&click, f.screen.rows.get(up), &f.tabs, &f.groups, &f.folded, &P, &mut d);
     assert!(d.is_none(), "the release ends the drag");
     (lines, sent)
@@ -94,6 +94,4 @@ fn under_a_header_first_in_it_folded_last_without_tabs_its_name_only() {
     assert!(lines[20].starts_with("\x1b[48;2;108;112;134m"), "no tint: lit dim {:?}", lines[20]);
 }
 
-mod home;
-mod order;
-mod tree;
+mod home; mod order; mod pinned; mod tree;

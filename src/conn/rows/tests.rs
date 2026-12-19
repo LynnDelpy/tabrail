@@ -89,3 +89,11 @@ fn of_two_ssh_to_a_host_the_one_holding_its_ports_is_the_tunnel() {
     let two = rows(vec![ssh(9, "tun-a", false), ssh(10, "tun-a", false)], &[(9, &[5051]), (10, &[5051])], &[]);
     assert_eq!(two.iter().find(|r| r.name == "tun-a").unwrap().pid, 9, "equal: the oldest");
 }
+
+#[test]
+fn only_a_host_of_the_config_has_a_host_a_tunnel_and_an_egress_name_that_is_one() {
+    let r = rows(vec![ssh(30, "hop-1", false), ssh(31, "host-x", false)], &[], &[("wg-a", true)]);
+    let host = |n: &str| r.iter().find(|r| r.name == n).unwrap().host.clone();
+    assert_eq!((host("tun-a"), host("jump")), (Some("tun-a".into()), Some("jump".into())));
+    assert_eq!([host("privoxy"), host("ssh host-x"), host("ssh hop-1"), host("wg-a")], [None, None, None, None]);
+}

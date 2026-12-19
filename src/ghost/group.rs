@@ -6,7 +6,7 @@
 use super::{drawn, level, reverse, Spot};
 use crate::drag::group::home;
 use crate::drag::Drag;
-use crate::draw::{tree::{colour, Lead}, Row};
+use crate::draw::{pin, tree::{colour, Lead}, Row};
 use crate::frame::Frame;
 use crate::{groups, head, menu::clean};
 
@@ -14,10 +14,11 @@ use crate::{groups, head, menu::clean};
 /// out), `d.spot` set from the pointer's row and column in it.
 pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let (Row::Group(src, ..), Some(at)) = (&d.what, d.at) else { return None };
+    let at = at.max(pin::below(&f.tabs)); // never above the pinned row
     // Default never moves, and a name tmux's command strings cannot carry has no drop to promise
     let i = groups::find(&f.groups, src).filter(|_| src != "Default" && clean(src) == *src && !src.contains('`'))?;
     let end = f.screen.lines.len().checked_sub(1)?; // the clock's line
-    let (mut lines, mut rows) = (f.screen.lines[..end].to_vec(), drawn(f).to_vec());
+    let (mut lines, mut rows) = (f.screen.lines[..end].to_vec(), pin::unpin(&f.tabs, drawn(f)));
     let names = names(f, src)?;
     let from = rows.iter().position(|r| matches!(r, Row::Group(n, ..) if n == src))?;
     let mut n = 1 + rows[from + 1..].iter().take_while(|r| within(f, &names, r)).count();
@@ -42,6 +43,7 @@ pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
 pub fn screen(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let (mut lines, mut rows) = place(f, d)?;
     let (Row::Group(src, ..), Some(at)) = (&d.what, d.at) else { return None };
+    let at = at.max(pin::below(&f.tabs));
     let Some(spot @ Spot::Tree(parent, _)) = &d.spot else { return None };
     // at the pointer's row while that row offers a level, else where the spot kept from before stands
     let row = if level::levels(f, &rows, at).is_some() { at } else { level::row_of(f, &rows, spot)? };

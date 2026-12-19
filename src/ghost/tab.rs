@@ -5,7 +5,7 @@
 //! newer frame lost that row.
 use super::{drawn, reverse, Spot};
 use crate::drag::{tab::home, Drag};
-use crate::draw::Row;
+use crate::draw::{pin, Row};
 use crate::frame::Frame;
 use crate::{groups, head, row};
 
@@ -15,7 +15,7 @@ pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let (Row::Tab(src), Some(at)) = (&d.what, d.at) else { return None };
     let s = &f.screen;
     let end = s.lines.len().checked_sub(1)?; // the clock's line
-    let (mut lines, mut rows) = (s.lines[..end].to_vec(), drawn(f).to_vec());
+    let (mut lines, mut rows) = (s.lines[..end].to_vec(), pin::unpin(&f.tabs, drawn(f)));
     // the row pressed: a hand-written Default line draws Default's tabs twice (groups.rs)
     let grabbed = |r: &Row| matches!(r, Row::Tab(id) if id == src);
     let from = if rows.get(d.row).is_some_and(grabbed) { d.row } else { rows.iter().position(grabbed)? };

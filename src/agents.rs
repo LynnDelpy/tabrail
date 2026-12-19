@@ -11,7 +11,7 @@ mod select;
 
 use crate::control::Tmux;
 use crate::grown;
-use crate::input::keys;
+use crate::input::{go, keys};
 use crate::shown::{Shown, Wake};
 use crate::{draw, model, record};
 use std::io::Write;
@@ -59,6 +59,7 @@ impl Panel {
         }
         grown::leave(t, &self.pane, self.bar > 0);
         self.select.input(t, &self.rows, self.bar);
+        go::ask(t, &self.pane, self.select.toward.take());
         let size = grown::ask(t, &self.pane);
         let lines = t.ask(&self.list);
         let Some((width, height, big)) = size else { return }; // the hub was lost: the next turn asks again

@@ -70,3 +70,94 @@
     (not ssh -G), never connects, no ps or ss fork. The repo is public: only
     synthetic names in tests and docs. Stand-in ssh processes need a helper
     that sets its own cmdline.
+- id: "7"
+  title: Arrow keys move between the panels
+  description: >-
+    The arrow keys carry the keyboard to the panel beside, above or below the
+    one that holds it, by where the panels sit on the page, btop included as
+    a place to enter (SPEC.md CAP-8).
+  invoke_dev_with: >-
+    The panels read the arrows themselves; no bare arrow in the root table.
+    j, k and the wheel are the same Key as the arrows today and must stay
+    inside a panel. A plain select-pane -L would land in the sidebar: move
+    only among panes with @dash_panel, under the dashboard lock, through a
+    new sourced bash file (tabrail-dash is at 91 lines).
+- id: "8"
+  title: The dashboard is a pinned row in the sidebar
+  description: >-
+    One row above every group, with its own glyph and colour, no program mark,
+    no group, not draggable, a menu with Close only (SPEC.md CAP-11).
+  invoke_dev_with: >-
+    The window keeps @group Default (groups-keep and resurrect). draw.rs is at
+    102 lines: the change goes in a new src/draw/pin.rs. Rows are positional
+    (ghost.rs drawn()), so a click on the row below the pinned one is a test.
+- id: "9"
+  title: Take tunnels up and down from the connections panel
+  description: >-
+    u and d on a connection run the configured control command, d asks y/n
+    first, the message shows on the last row, the default command in vmConfig
+    wraps her tun script and the jump host (SPEC.md CAP-9).
+  invoke_dev_with: >-
+    Two repos: tabrail (panel, option, fake command, tests) and
+    ~/Dev/vmConfig (tabrail-conn/ctl, tmux.conf option, its own lde/ branch,
+    PR, merge, end on main). The panel still never runs ssh. Do not reuse the
+    CI job as is: it kills its process group on drop and waits for every
+    holder of stdout, which would kill the tunnel it just started. Tests use
+    a fake command only; no real ssh, tun or network.
+- id: "10"
+  title: The git panel
+  description: >-
+    A fifth panel next to CI: pull requests and local repos from a command
+    named by @tabrail_git in a source-agnostic line format, counts in its
+    title, stale marks, a fake source, the layout, focus order and grow for
+    five panels (SPEC.md CAP-10).
+  invoke_dev_with: >-
+    Model it on the CI panel (src/ci/*) and list every place that names the
+    four panels first (the explorer's list is in the story). Tests assert
+    four panels and the focus order in a dozen places: update them, do not
+    weaken them. Nothing contacts GitHub.
+- id: "11"
+  title: The default git source in vmConfig
+  description: >-
+    The script @tabrail_git points at: one GraphQL gh call per refresh for her
+    pull requests, local repos under ~/Dev by git status without fetching, the
+    line format of story 10 (SPEC.md CAP-10).
+  invoke_dev_with: >-
+    Only ~/Dev/vmConfig (tabrail-git/, lde/ branch, PR, merge, end on main),
+    after story 10 is merged. Tests with a stub gh and throwaway git repos;
+    never the real gh, never a network call. Same proxy rule as tabrail-ci.
+- id: "12"
+  title: Click a CI run and open it in place
+  description: >-
+    A press never grows a panel; in the CI panel a click selects a run, a
+    second click or Enter opens it in the panel (stages, live), l shows its
+    log, Esc goes back; the stages and the log come from @tabrail_ci_ctl
+    (SPEC.md CAP-12).
+  invoke_dev_with: >-
+    Lynn does not want a full screen on a click: the GROW branch of
+    MouseDown1Pane in tabrail-mouse.tmux goes, and the press checks of the
+    grow tests change (window_layout unchanged). The click that gives the
+    keyboard must not open. Logs hold ANSI and OSC sequences: strip them
+    whole. The detail and log commands are reads (kill on drop is right).
+- id: "13"
+  title: Restart and stop CI runs from the panel
+  description: >-
+    r restarts a finished run, c stops a running one after y/n, through
+    @tabrail_ci_ctl rerun|cancel URL with story 9's runner; the default
+    command in vmConfig wraps gh for GitHub runs (SPEC.md CAP-13).
+  invoke_dev_with: >-
+    Two repos: tabrail and ~/Dev/vmConfig (tabrail-ci/ctl, its own lde/
+    branch, PR, merge, end on main). Reuse story 9's runner and confirm
+    state, do not copy them. GitHub gives job logs only after a job ended.
+    Stub gh only; nothing contacts GitHub.
+- id: "14"
+  title: Jenkins in the CI list
+  description: >-
+    The CI source prints Jenkins builds (running, queued, just finished) in
+    the CI line format and the control command gets a Jenkins side for
+    detail, log, rerun and cancel, all in vmConfig (SPEC.md CAP-14).
+  invoke_dev_with: >-
+    Only ~/Dev/vmConfig. Nobody reaches her Jenkins: build against the public
+    Jenkins docs with a stub curl, address in ~/.config/tabrail/jenkins,
+    credential in ~/.netrc via curl --netrc, no real host or token anywhere.
+    Crumb plus cookie jar for every POST. Lynn checks the real one.

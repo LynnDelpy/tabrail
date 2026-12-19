@@ -23,6 +23,7 @@ fn of(chunks: &[(&[u8], u64)]) -> Vec<&'static str> {
     events.try_iter().map(|e| match e {
         Event::Key(Key::Esc) => "esc",
         Event::Key(Key::Down) => "down",
+        Event::Key(Key::ArrowDown) => "arrow-down",
         Event::Key(Key::Up) => "up",
         Event::Key(Key::Out) => "out",
         _ => "other",
@@ -37,7 +38,7 @@ fn an_esc_nothing_follows_is_the_esc_key() {
 
 #[test]
 fn an_esc_that_a_sequence_goes_on_is_no_esc_key() {
-    assert_eq!(of(&[(b"\x1b", 0), (b"[B", IN)]), ["down"]);
+    assert_eq!(of(&[(b"\x1b", 0), (b"[B", IN)]), ["arrow-down"]);
     assert_eq!(of(&[(b"\x1b[", 0), (b"O", IN), (b"j", 0)]), ["out", "down"]);
 }
 

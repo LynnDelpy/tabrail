@@ -24,7 +24,7 @@ fn group(name: &str, fold: bool, time: Option<&str>) -> Row {
 fn send(drag: &mut Option<Drag>, (col, y): (usize, usize), row: &Row, release: bool,
         folded: &HashSet<String>) -> Vec<String> {
     let groups = read("Website #283147 ◆\nInfra #3b2f2a ▲\n");
-    left(&Click { right: false, release, motion: false, col, row: y }, Some(row), &[], &groups, folded, &P, drag)
+    left(&Click { right: false, release, motion: false, col, row: y, with_in: false }, Some(row), &[], &groups, folded, &P, drag)
 }
 
 /// A press at column `down` and a release at `up` on row 4: the press sends nothing.

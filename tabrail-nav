@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Walk the sidebar's tab list from the keyboard (tabrail-keys.tmux: Alt+Up/Down/Left/Right and the table sidenav):
+#   tab -1|1 WINDOW [CLIENT]     the previous or next tab of WINDOW's group, none past the ends (a message)
+#   group -1|1 WINDOW [CLIENT]   the first tab of the previous or next group that is drawn, not folded and has a tab of its own;
+#                                from a tab in no group (the dashboard, a group the file does not list) the next one goes to the
+#                                first group and the previous nowhere
+#   fold WINDOW [CLIENT]         fold or unfold WINDOW's group, as a click on its header does (tabrail-act fold)
+# The order is the sidebar's (tabrail-nav.awk, src/draw.rs and draw/tree.rs): the groups of the groups file (tabrail-groups tree)
+# with Default last, a folded group's subgroups hidden, a group's own tabs in window order; one list-windows call to look,
+# at most one select-window to move. A message is a one-second display-message on CLIENT. Prints nothing and exits 0.
+D=$(dirname "$(readlink -f "$0")")
+cmd=$1
+if [[ $cmd == fold ]]; then set -- "$1" 0 "${@:2}"        # no direction
+elif [[ $cmd != tab && $cmd != group || $2 != 1 && $2 != -1 ]]; then exit 0; fi   # only the moves the keys send
+dir=$2 win=$3 client=$4
+act=$({ "$D/tabrail-groups" tree | sed $'s/^/G\t/'
+        tmux list-windows -a -F $'W\t#{session_id}\t#{window_id}\t#{@dash}\t#{@group}\t#{@sidebar_fold}' 2> /dev/null
+      } | awk -F '\t' -v cmd="$cmd" -v dir="$dir" -v win="$win" -f "$D/tabrail-nav.awk")
+IFS=$'\t' read -r verb arg <<< "$act"
+case $verb in
+  select) tmux select-window -t "$arg" ;;
+  fold) "$D/tabrail-act" fold "$arg" ;;
+  msg) arg=${arg//\#/##}; arg=${arg//\%/%%}   # a group name is no format and no strftime (C#, a%H)
+       tmux display-message ${client:+-c "$client"} -d 1000 "$arg" ;;
+esac
+exit 0

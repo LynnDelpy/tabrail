@@ -19,7 +19,7 @@ fn plain(line: &str) -> String {
 }
 
 fn row(name: &str, kind: Kind, state: State, port: Option<u16>, start: i64) -> Row {
-    Row { key: name.into(), name: name.into(), kind, state, port, start, pid: 4242, chain: vec![], fwds: vec![], tab: None }
+    Row { key: name.into(), name: name.into(), kind, state, port, start, pid: 4242, chain: vec![], fwds: vec![], tab: None, host: None }
 }
 
 fn some() -> Vec<Row> {

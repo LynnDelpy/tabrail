@@ -2,6 +2,9 @@
 use super::{Job, Out};
 use std::time::{Duration, Instant};
 
+mod holder;
+mod term;
+
 fn finish(command: &str, limit: u64) -> Out {
     let mut job = Job::start(command, Duration::from_millis(limit)).unwrap();
     let until = Instant::now() + Duration::from_secs(10);
@@ -64,26 +67,6 @@ fn dropping_a_running_job_kills_it() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(!alive(&child));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_command_that_cleans_up_after_term_gets_to() {
-    let dir = std::env::temp_dir().join(format!("tabrail-ci-term-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let (ready, done) = (dir.join("ready"), dir.join("done"));
-    let command = format!("trap 'touch {}; exit 1' TERM; touch {}; sleep 30 & wait", done.display(), ready.display());
-    let job = Job::start(&command, Duration::from_secs(30)).unwrap();
-    let until = Instant::now() + Duration::from_secs(5);
-    while !ready.exists() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    drop(job);
-    let until = Instant::now() + Duration::from_secs(5);
-    while !done.exists() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(done.exists(), "its TERM trap did not run");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

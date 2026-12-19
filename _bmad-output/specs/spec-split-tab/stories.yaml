@@ -1,0 +1,36 @@
+- id: "1"
+  title: A split tab is one row with a count
+  description: >-
+    The model counts a tab's content panes and knows that Claude runs in any
+    of them; the row shows a count mark (SPEC.md CAP-1, the sidebar's half).
+  invoke_dev_with: >-
+    Rust, model.rs, status.rs, row.rs and their tests; tabrail-jump (Alt+0)
+    must find a Claude in any content pane. A row with one pane stays byte for
+    byte. Test with a synthetic list-panes and with a throwaway server.
+- id: "2"
+  title: The most urgent Claude gives the tab its state
+  description: >-
+    vmConfig tmux-claude-state writes each Claude's pane options and the window's
+    become the winner's (SPEC.md CAP-1, the hook's half).
+  invoke_dev_with: >-
+    vmConfig only, her live hook: existing tests unchanged and green, new cases
+    for two and three Claudes in one window; one tmux client per event stays.
+    Start any time after story 1 is merged.
+- id: "3"
+  title: Split, close and move between panes from the keyboard
+  description: >-
+    A helper, menu entries in vmConfig's tmux-menu.conf and a key table panes
+    (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    After 1. New tabrail-panes helper and a sourced tabrail-panes.tmux (as
+    tabrail-keys.tmux); vmConfig menu entries in their own lde branch. The
+    sidebar and the reader strip never move: prove it with window_layout.
+- id: "4"
+  title: A split tab survives a save, a restore and a restart
+  description: >-
+    Tests, and the fixes they show, for resurrect and tabrail-tmux restart with
+    a split tab (SPEC.md CAP-3).
+  invoke_dev_with: >-
+    Last. spec-restore stories 2 and 3 are merged by then (no work pane marked
+    as a sidebar; Claude panes resume their own conversation). Offline: no real
+    claude, a stub.

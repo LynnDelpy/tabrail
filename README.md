@@ -777,7 +777,7 @@ the bar moves while the restore still builds the tabs.
 
 The tests are in `test/`, beside the file each one covers in the rows below. Run them from the
 repo root, one at a time: `./test/tabrail-reader-test`. A test reaches the scripts it drives through
-`$R` (the repo root) and its own sibling files through `$D`, both set by `test/tabrail-test-lib`.
+`$R` (the repo root) and its own sibling files through `$D`, both set by `test/tabrail-test-lib`, whose `check LABEL COND` and `checkp LABEL NAME COND …` (a check of several parts, a FAIL naming those that did not hold) print one line each.
 
 | File | Job |
 |---|---|

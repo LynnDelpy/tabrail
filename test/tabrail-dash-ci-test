@@ -35,9 +35,11 @@ KS=3 key M-v; settle 2
 check "no @tabrail_ci: the panel is the binary's mode, one line saying so, no command ever started" \
   '[[ $(t display -p -t "$(pn ci)" "#{pane_current_command}") == tabrail && $(scr | grep -c "no CI source: set @tabrail_ci") == 1 && ! -e $ci/log ]]'
 cp=$(pn ci '#{pane_pid}')
-check "the panel is no sidebar: no @sidebar, no child of its own, one control client, one sidebar in the dashboard" \
-  '[[ -z $(t show -pqv -t "$(pn ci)" @sidebar) && -z $(pgrep -P "$cp") && $(t list-clients -F "#{client_control_mode}" | grep -c 1) == 1 &&
-     $(side "$(dw)" | wc -l) == 1 ]]'
+checkp "the panel is no sidebar: no @sidebar, no child of its own, one control client, one sidebar in the dashboard" \
+  "no @sidebar" '[[ -z $(t show -pqv -t "$(pn ci)" @sidebar) ]]' \
+  "no child of its own ($(pgrep -P "$cp" | xargs))" '[[ -z $(pgrep -P "$cp") ]]' \
+  "one control client ($(t list-clients -F '#{client_control_mode}' | grep -c 1))" '[[ $(t list-clients -F "#{client_control_mode}" | grep -c 1) == 1 ]]' \
+  "one sidebar in the dashboard ($(side "$(dw)" | wc -l))" '[[ $(side "$(dw)" | wc -l) == 1 ]]'
 key M-e; b=$(scr); key j k Enter
 check "no rows: j, k and Enter do nothing ($(mark) is no mark; the arrows take the keyboard on: tabrail-dash-arrows-test)" '[[ $(scr) == "$b" && -z $(mark) ]]'
 key M-e; key M-e; key M-v

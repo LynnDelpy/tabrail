@@ -180,6 +180,19 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   sidebar is the foreground job of a shell that resurrect typed into, so it has none, like a work pane. A pane marked `@sidebar` is
   respawned as a sidebar by `tabrail-tmux restart` (its shell dies): a test of a flag typed into a work pane must check `@sidebar` and
   that `restart` leaves the shell (`tabrail-args-test`).
+- A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane
+  with an interactive record whose process runs under the pane's shell) and `tabrail-claude-resume CMD...` (typed by resurrect: vmConfig's
+  entry is `withproxy ~/Dev/tabrail/tabrail-claude-resume claude`, `withproxy` first because it is a zsh function no script can call; it runs
+  `CMD --resume ID`, else `--continue`, `--continue` once if the first exits 1 to 127 within 5 s). The helper re-execs itself as
+  `exec -a claude` and stays Claude's parent (the fallback needs it) **on purpose**: tmux's `pane_current_command` is the name of the foreground
+  process group's leader, and `src/model.rs` marks a tab as Claude's by that name (the `✳`, Claude's topic as the tab's name), so a plain
+  parent (`bash`) makes every restored Claude tab a shell tab: never rename it, never `set -m` (Ctrl+Z would get the orphaned group a SIGHUP).
+  The next save records that process (`claude .../tabrail-claude-resume --wrapped claude`), not `claude`: the entry's match part has a second
+  alternative `|tabrail-claude-resume`, or the tabs come back once and as bare shells after the second reboot. A test stand-in for `claude` is
+  `exec -a "claude${*:+ $*}" cat` (a process whose `ps` args begin with `claude`; tmux cuts argv[0] at the first space), `withproxy` an exported
+  bash function (never an executable on PATH), the server's `default-command 'bash --norc --noprofile'` (her shells carry the real `withproxy`
+  and hooks); a restored sidebar draws only while a client shows its session, so read rows after `switch-client` (the restore leaves the
+  outer client on the extra `boot` session). A test helper named `id` shadows `id -u` in `test/tabrail-test-lib`'s `sock()`.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

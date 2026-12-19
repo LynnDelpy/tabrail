@@ -1,0 +1,29 @@
+# Walking the tab list from the keyboard (tabrail-nav), sourced by tabrail.tmux. Root keys, not prefix ones: the user's prefix
+# may be None, and tmux takes a root key before any pane does (btop, Claude Code), so they work there too. Alt and no Shift
+# (Claude Code selects text with Shift+arrows); change or rebind them in your tmux.conf after tabrail.tmux. Nothing is sent to
+# the pane, there is no hook, and a format runs only when its key is pressed.
+#   Alt+Up, Alt+Down      the previous or next tab of this tab's group, in the order the sidebar draws them
+#   Alt+Left, Alt+Right   the first tab of the previous or next group that is drawn and not folded
+# The same moves from the key table sidenav, which needs no Alt key: enter it with `switch-client -T sidenav` (the Ctrl+Space
+# menu's `s`, in vmConfig's tmux-menu.conf). Up or k, Down or j, Left or h, Right or l move and stay in the table, Space folds
+# or unfolds this tab's group, Enter, Escape and q leave, and any other key leaves too (tmux's own rule for a table): one bound in
+# the root table, an Alt+arrow or Alt+0, then does what it does there, one bound nowhere is dropped.
+# run-shell without -b, as Alt+0: each press waits for the one before it, so the window it reads is the one the last move chose
+# (a background job reads a stale one when keys come fast, and loses a move).
+%hidden NAV="#{@tabrail_dir}/tabrail-nav"
+bind -n M-Up run-shell "$NAV tab -1 '#{window_id}' '#{client_name}'"
+bind -n M-Down run-shell "$NAV tab 1 '#{window_id}' '#{client_name}'"
+bind -n M-Left run-shell "$NAV group -1 '#{window_id}' '#{client_name}'"
+bind -n M-Right run-shell "$NAV group 1 '#{window_id}' '#{client_name}'"
+bind -T sidenav Up { run-shell "$NAV tab -1 '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav k { run-shell "$NAV tab -1 '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav Down { run-shell "$NAV tab 1 '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav j { run-shell "$NAV tab 1 '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav Left { run-shell "$NAV group -1 '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav h { run-shell "$NAV group -1 '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav Right { run-shell "$NAV group 1 '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav l { run-shell "$NAV group 1 '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav Space { run-shell "$NAV fold '#{window_id}' '#{client_name}'" ; switch-client -T sidenav }
+bind -T sidenav Enter switch-client -T root
+bind -T sidenav Escape switch-client -T root
+bind -T sidenav q switch-client -T root

@@ -80,6 +80,16 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
   pull requests shows, `@me` was not taken by the search: set `@tabrail_git` to
   `TABRAIL_GIT_ME=YOUR_LOGIN ~/Dev/vmConfig/tabrail-git/source`. A repo you expect and do not see is left out for its filter driver
   (the line on stderr says so): add its path to `~/Dev/vmConfig/tabrail-git/repos`.
+- Walking the tab list from the keyboard: Alt+Up and Alt+Down go to the previous and next tab of the current tab's group, Alt+Left and
+  Alt+Right to the first tab of the previous and next group, in the order the sidebar draws (the groups file's order, Default last,
+  a group's own tabs above its subgroups; a folded group is skipped by the group keys, a tab of an unknown group and the dashboard
+  are in no group). At an end nothing moves and a message says so. The key table `sidenav` does the same without an Alt key: Ctrl+Space
+  `s`, then the arrows or `k` `j` `h` `l`, Space folds or unfolds the current tab's group, Enter, Esc or `q` leave. Go live:
+  `git -C ~/Dev/vmConfig pull --ff-only` (the menu entry), then Ctrl+Space `r`.
+- **Check (tab keys):** reload (Ctrl+Space `r`), then press Alt+Down in a Claude tab: if it moves down the group, the direct keys reach
+  tmux; if nothing happens (Konsole, xrdp, or Claude Code takes the key) use Ctrl+Space `s` and the arrows instead, and rebind the four
+  keys in your tmux.conf after tabrail.tmux. Alt+Right at the last tab of a group goes to the first tab of the next one the sidebar
+  draws; fold a group with Ctrl+Space `s`, Space.
 
 ## 2026-12-16
 

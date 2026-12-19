@@ -625,7 +625,7 @@ the hand-sorted ones all of them. `tabrail-groups-keep` keeps them in
 is done, before `tabrail-tmux ensure` gives the tabs still without a group the one of their folder.
 tabrail.tmux sets the two hooks it needs, `@resurrect-hook-post-save-all` and
 `@resurrect-hook-post-restore-all`, unless they already hold a command of yours — then call
-`tabrail-groups-keep save` and `load` from it yourself.
+`tabrail-groups-keep save` and `load` from it yourself (and `tabrail-claude-keep save`, below).
 
 A Claude tab comes back in its own conversation. Resurrect types the `@resurrect-processes` entry that matches a pane's saved
 command, and `claude --continue` picks the newest conversation of the folder: eight tabs in one folder came back as one
@@ -633,14 +633,17 @@ command, and `claude --continue` picks the newest conversation of the folder: ei
 `$XDG_STATE_HOME/tabrail/claude`: resurrect's name for each pane that runs an interactive Claude (`SESSION:WINDOW.PANE`), a tab,
 and the session id of Claude's record (`$CLAUDE_CONFIG_DIR/sessions`, else `~/.claude/sessions`). A record counts when it is
 interactive (the reader bar's `claude -p` and its `@reader` pane are no tab's conversation), its id is 36 hex digits and
-dashes, its process runs under that pane's shell and it is the pane's newest. `tabrail-claude-resume claude` is what the restore
-types: it finds its own pane's line and runs `claude --resume ID`, else `claude --continue`, and `--continue` once more if
-Claude rejects the id within 5 seconds (an exit status of 1 to 127). It stays Claude's parent, under the name `claude`, so
-that tmux still reports the pane's program as `claude` (the sidebar's mark and the tab's name go by that); the next save
-records that process, so the entry's match part names it too. vmConfig's entry, with `withproxy` first because it is a function
-of the pane's shell and no script can call it (`->~/Dev/tabrail/tabrail-claude-resume claude` where there is none):
+dashes, its process runs under that pane's shell and it is the pane's newest; no save is made while a restore runs or when tmux
+fails. `tabrail-claude-resume claude` is what the restore types: it finds its own pane's line and execs `claude --resume ID`,
+else `claude --continue`. It assumes one thing about Claude: a conversation is the file
+`$CLAUDE_CONFIG_DIR/projects/*/ID.jsonl` (else under `~/.claude`), which it only looks for, never opens; one Claude has cleaned up
+is no file, and the tab gets `--continue`. If Claude ever moves its transcripts, every id reads as gone and the tabs silently get
+`--continue`, as before: two Claude tabs of one folder showing the same conversation after a restore is how you would notice.
+Nothing of the helper stays between the pane's shell and Claude, so Ctrl+Z, the pane's program name (the sidebar's mark and
+the tab's name go by `claude`) and the next save's command line are Claude's own. vmConfig's entry, with `withproxy` first because it
+is a function of the pane's shell and no script can call it (`->~/Dev/tabrail/tabrail-claude-resume claude` where there is none):
 
-    set -g @resurrect-processes '... "~^claude( --(continue|resume)|$)|tabrail-claude-resume->withproxy ~/Dev/tabrail/tabrail-claude-resume claude" ...'
+    set -g @resurrect-processes '... "~^claude( --(continue|resume)|$)->withproxy ~/Dev/tabrail/tabrail-claude-resume claude" ...'
 
 A missing or unreadable file, a pane without a line, a line that is no id: `--continue`, as before.
 
@@ -692,7 +695,7 @@ repo root, one at a time: `./test/tabrail-reader-test`. A test reaches the scrip
 | `test/tabrail-chat-test`, `test/tabrail-chat-session-test` | `tabrail-chat`'s tests on a throwaway tmux server: what it shows and its keys; its claude's options, restarts and the way out |
 | `test/tabrail-bar-test` | The reader bar sized by `tabrail-chat` in it (its height, buttons, away, tab switch, zoom), against the fake claude on throwaway tmux servers |
 | `test/tabrail-groups-keep-test` | `tabrail-groups-keep` on a throwaway tmux server, state in a temp `XDG_STATE_HOME`: what save writes and leaves out, load back onto a tab without a group, a group a tab has kept, a window that is gone, a garbled line, no file, usage |
-| `test/tabrail-claude-keep-test` (with `-hooks` and `-restore`) | The two scripts on a throwaway tmux server with a stand-in `claude` and `withproxy` as an exported bash function: what the save writes and refuses to trust (kind, `@reader`, id, pid, newest), what the helper runs and its fallback, the hook upgrade, the entry (patched copy of vmConfig's `tmux.conf`, `stories/3-vmconfig.patch`), and two real resurrect save, kill-server and restore cycles |
+| `test/tabrail-claude-keep-test` (with `-hooks` and `-restore`) | The two scripts on a throwaway tmux server with a stand-in `claude` and `withproxy` as an exported bash function: what the save writes and refuses to trust (kind, `@reader`, id, pid, newest), what the helper execs and when it falls back to `--continue`, the hook upgrade, the entry (patched copy of vmConfig's `tmux.conf`, `stories/3-vmconfig.patch`), and two real resurrect save, kill-server and restore cycles |
 | `test/tabrail-timer-test` | The group timers in the sidebar on throwaway tmux servers, state in a temp `XDG_STATE_HOME`: the menu's items (Default's, none for a name with quotes), start, stop, resume and reset by right-click, the time's colour, two groups, a second session, rename, folded, kill-server, a narrow sidebar, a garbled file, a group's last tab closed |
 | `test/tabrail-colour-test` | A group's colour on throwaway tmux servers, the groups file a symlink to a temp copy: Colour… in the menus (none for Default or a name `clean()` changes), New group…'s palette tint (the first unused, in any case; Mustard once the old 25 are), the picker's swatches, current mark and search on colour names only, the pick in column 2 alone (link and mode kept), every sidebar, Esc, a hand-written tint, the group renamed meanwhile, the same tint again, a 50x20 client |
 | `test/tabrail-timer-click-test` | A click on a group's time on throwaway tmux servers, real SGR presses: stop and resume (both sessions, fold state kept, folded too); beside it, the name, off the time, no time, a drag from it and a tab row as before; a nested header's time after its guide |
@@ -726,7 +729,7 @@ repo root, one at a time: `./test/tabrail-reader-test`. A test reaches the scrip
 | `tabrail-act` | What the menus do outside the groups file: new tab, duplicate, fold (the groups file: tabrail-groups) |
 | `tabrail-groups`, `tabrail-groups-new`, `tabrail-groups-move` | The groups file: its tree (`tree`: depth, name and icon per group, the pickers showing depth and name; `folder`: where a group's new tab opens, its first folder, else the first of its nearest ancestor that has folders) and its writers, for the menus and group drags: rename group (only the name: indent and spacing kept), new group, move group, nest, place; rename and move write through a symlink, keep the mode and rename into place; `-new` (sourced): new group, at the end or with a parent as its subgroup after the parent's subtree (written as rename and move are, if exactly that line was added); `-move` (sourced): `move-group` (a group's tree next to a sibling's: above it or below its tree), `nest` (a group's tree after another's, one level deeper; no parent: top-level after the last group line) and `place` (a group's tree into a parent or top level, right before a group line of that parent or last in it: where a drag's ghost stood), only the moved group lines re-indented, 2 spaces per level, written if the lines but for leading whitespace stayed the same |
 | `tabrail-groups-keep` | Every tab's group across a tmux server restart: `save` writes session, window index and group per tab that has one (Default and the tabs without one left out, renamed into place), `load` gives every tab without a group the one the file holds for its session and index, so a restore's folder groups and later hand moves stay. resurrect saves no user options; tabrail.tmux hands it to its post-save-all and post-restore-all hooks, a hook set by hand kept |
-| `tabrail-claude-keep`, `tabrail-claude-resume` | A restored Claude tab's own conversation: `tabrail-claude-keep save` (a hook of every resurrect save) writes `$XDG_STATE_HOME/tabrail/claude`, `SESSION:WINDOW.PANE`, tab, session id of each pane's interactive record; `tabrail-claude-resume CMD...` is what vmConfig's `@resurrect-processes` entry types, `CMD --resume ID` or else `CMD --continue`, `--continue` once if Claude rejects the id within 5 seconds |
+| `tabrail-claude-keep`, `tabrail-claude-resume` | A restored Claude tab's own conversation: `tabrail-claude-keep save` (a hook of every resurrect save) writes `$XDG_STATE_HOME/tabrail/claude`, `SESSION:WINDOW.PANE`, tab, session id of each pane's interactive record; `tabrail-claude-resume CMD...` is what vmConfig's `@resurrect-processes` entry types, `exec CMD --resume ID` if that conversation's transcript still exists, else `exec CMD --continue` |
 | `tabrail-timer` | The group timers' state file, its only writer: start, stop, toggle, reset, rename (under flock, renamed into place) |
 | `tabrail-todo`, `tabrail-todo-add`, `tabrail-todo-item` | The todo list's file (`@tabrail_todo`, else `~/.local/state/tabrail/todo`), its only writer: the paths, the line form, the lock and the write beside the file (mode kept, renamed into place through a symlink); `-add` (sourced): a new item with its tag and origin, the duplicate and the 3-per-session cap; `-item` (sourced): `list` (high first, then oldest first), `show` (an item's origin, time and detail, for the grown corner), `level`, `edit`, `done` (into the `.done` file with the time it was done) and `delete`, each on the item an id or a hand-written line's whole text names |
 | `tabrail-move`, `tabrail-pick` | Move a tab to a group in a picker (the tree, indented); the picker (Claude Code's option-list style, fzf), or a name field with `-q` |

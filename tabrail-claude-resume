@@ -1,29 +1,24 @@
 #!/usr/bin/env bash
 # What resurrect types for a Claude tab (vmConfig's @resurrect-processes entry, `withproxy HELPER claude`):
 # CMD... --resume ID with the id tabrail-claude-keep saved for this very pane, else CMD... --continue,
-# today's way. CMD is an argv, never run through eval; a wrapper like withproxy, a shell function of the
-# user's, goes in front of this script (it is typed into the pane's own shell) and its environment is
-# inherited. An id Claude rejects at once (an exit status of 1 to 127, not a signal, within 5 seconds)
-# is followed by `--continue`, once, never a loop. No file, no line, a line that is no id: `--continue`.
-# This script stays Claude's parent while the first command runs (the fallback needs it), and it has
-# Claude's name: tmux's pane_current_command is the name of the foreground process group's leader,
-# which is this script, and src/model.rs takes a tab for a Claude's by that name (the sidebar's mark and
-# state). Do not rename it. The next save records this process, `claude .../tabrail-claude-resume
-# --wrapped claude`, for the pane: vmConfig's entry matches that name too.
+# today's way. CMD is an argv, never run through eval, and it is exec'd: nothing of this script stays
+# between the pane's shell and Claude, so job control (Ctrl+Z is Claude suspending its own pid), the
+# pane's program name and the next save's command line (`claude --resume ID`) are Claude's own. A wrapper
+# like withproxy, a shell function of the user's, goes in front of this script (it is typed into the pane's
+# own shell) and its environment is inherited.
+# A conversation Claude cleaned up (cleanupPeriodDays) would fail `--resume`: the id counts only while its
+# transcript, $CLAUDE_CONFIG_DIR/projects/*/ID.jsonl (else ~/.claude), exists. Its existence, never its
+# content: if Claude ever moves it, every id reads as gone and the tabs get `--continue`, as before.
+# No file, no line for the pane, a line that is no id: `--continue`.
 FILE=${XDG_STATE_HOME:-$HOME/.local/state}/tabrail/claude
 [[ $# -gt 0 ]] || { echo "usage: tabrail-claude-resume CMD..." >&2; exit 2; }
-if [[ $1 == --wrapped ]]; then shift; else exec -a claude "$BASH" "$0" --wrapped "$@"; fi
 
 name= id=   # an empty -t would be the session's current pane, some other tab
-[[ -n ${TMUX_PANE:-} ]] && name=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P' 2>/dev/null)
+[[ -n ${TMUX_PANE:-} && -n ${TMUX:-} ]] && name=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P' 2>/dev/null)
 if [[ -n $name && -r $FILE ]]; then
-  while IFS=$'\t' read -r n i; do
+  while IFS=$'\t' read -r n i || [[ -n $n ]]; do
     [[ $n == "$name" && $i =~ ^[0-9a-f-]{36}$ ]] && { id=$i; break; }
   done < "$FILE"
 fi
-if [[ -n $id ]]; then
-  start=$SECONDS
-  "$@" --resume "$id"; rc=$?
-  (( rc == 0 || rc > 127 || SECONDS - start >= 5 )) && exit "$rc"
-fi
+[[ -n $id ]] && compgen -G "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/*/$id.jsonl" > /dev/null && exec "$@" --resume "$id"
 exec "$@" --continue

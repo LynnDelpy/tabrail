@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 # A real tmux-resurrect save, kill-server and restore of Claude tabs, twice, sourced by tabrail-claude-keep-test (its
 # server, helpers, $T, $m the entry's match part): two tabs of one folder with a stand-in claude each and a third without
-# a record. Each restored pane runs claude --resume ITS id under withproxy, the third --continue, its pane's process is
-# named claude (tmux's pane_current_command, which src/model.rs reads) and its sidebar row shows Claude's topic; the second
-# cycle brings all three back again, so the helper's own process was saved as one the entry matches.
+# a record. Each restored pane runs claude --resume ITS id under withproxy, the third --continue, as the pane's first
+# child (the helper left nothing between the shell and Claude: tmux's pane_current_command, which src/model.rs reads, is
+# claude) and its sidebar row shows Claude's topic; the second cycle brings all three back again, so what a save records
+# of a restored pane is what the entry matches.
 t kill-window -t "$p4"; settle 1; : > "$STUBLOG"; rm -f "$CLAUDE_CONFIG_DIR"/sessions/* "$F"
 for i in 1 2 3; do pn[i]=$(own main:$i); nn[i]=$(t display -p -t "${pn[i]}" '#S:#I.#P'); done
 t send-keys -t "${pn[1]}" claude Enter; t send-keys -t "${pn[2]}" claude Enter; t send-keys -t "${pn[3]}" 'NOREC=1 claude' Enter; settle 2
@@ -17,16 +18,16 @@ cycle() {   # the save, a new server, the restore; the log from the restore on
 }
 want() { printf '%s\n' "${nn[1]} --resume $(sid "$1" 1) | http://proxy.test:3128" "${nn[2]} --resume $(sid "$1" 2) | http://proxy.test:3128" "${nn[3]} $2 | http://proxy.test:3128"; }
 topics() { t switch-client -c "$(t list-clients -F '#{client_name}' | head -1)" -t main:1; settle 4; t capture-pane -p -t "$(side main:1)" | grep -c 'topic-main-[123]-1'; }
-check "before the save: two records, the file names the first two panes, not the one without a record" \
+check "before the save: two records, none for the pane that has no record" \
   '[[ $(ls "$CLAUDE_CONFIG_DIR/sessions" | wc -l) == 2 ]]'
 cycle 1
 check "restore 1: each pane --resume its own id, the third --continue, all under withproxy ($(sort "$STUBLOG" | wc -l) lines)" \
   '[[ $(sort "$STUBLOG") == "$(want 1 --continue | sort)" && $(sid 1 1) != "$(sid 1 2)" && -n $(sid 1 1) && -z $(sid 1 3) ]]'
-pc=; for i in 1 2 3; do pc+=" $(t display -p -t "$(own main:$i)" '#{pane_current_command}')"; done
-check "restore 1: every restored Claude pane is named claude for tmux ($pc ), its tab's row in the restored sidebar shows its topic ($(topics) of 3)" \
-  '[[ $pc == " claude claude claude" && $(topics) == 3 ]]'
+pc=; fc=; for i in 1 2 3; do p=$(own main:$i); pc+=" $(t display -p -t "$p" '#{pane_current_command}')"; fc+="[$(ps -o args= --ppid "$(t display -p -t "$p" '#{pane_pid}')")]"; done
+check "restore 1: the pane's first child is Claude itself, no helper left ($fc), named claude for tmux ($pc ), its tab's row in the restored sidebar shows its topic ($(topics) of 3)" \
+  '[[ $pc == " claude claude claude" && $fc == "[claude --resume $(sid 1 1)][claude --resume $(sid 1 2)][claude --continue]" && $(ps -eo args | grep -c "[t]abrail-claude-resume") == 0 && $(topics) == 3 ]]'
 cycle 2
-check "restore 2 (the helper's process was saved): the three panes --resume ids, the first two the same ones ($(sid 2 1) $(sid 2 2) $(sid 2 3))" \
+check "restore 2: the three panes --resume ids, the first two the same ones, the third the one its --continue got ($(sid 2 1) $(sid 2 2) $(sid 2 3))" \
   '[[ $(sort "$STUBLOG") == "$(want 2 "--resume $(sid 2 3)" | sort)" && $(sid 2 1) == "$(sid 1 1)" && $(sid 2 2) == "$(sid 1 2)" && -n $(sid 2 3) ]]'
 l=$(awk -F'\t' '$1 == "pane" && $2 == "main" && $3 == 1 && $6 == 1 { print $NF }' "$T/resurrect/last"); l=${l#:}
-check "the line a save wrote for a restored pane ($l) matches the entry's match part" '[[ $l == *tabrail-claude-resume* && $l =~ ($m) ]]'
+check "the line a save wrote for a restored pane ($l) matches the entry's match part" '[[ $l == "claude --resume "* && $l =~ ($m) ]]'

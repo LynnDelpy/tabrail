@@ -26,12 +26,13 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
 - A restored Claude tab resumes its own conversation: after a restore every Claude tab of a folder used to start `claude --continue`, the
   newest conversation of the folder (eight tabs, one conversation). Every save now records which conversation each tab holds
   (`tabrail-claude-keep`) and the restore starts `claude --resume ID` for it (`tabrail-claude-resume`); a tab without a record, or one whose
-  conversation Claude no longer has, gets `--continue` as before. Go live, in this order: `cd ~/Dev/tabrail && git pull --ff-only && cargo build
+  conversation Claude has cleaned up, gets `--continue` as before. Go live, in this order: `cd ~/Dev/tabrail && git pull --ff-only && cargo build
   --release --offline && tabrail-tmux restart`, then `git -C ~/Dev/vmConfig pull --ff-only` (its entry names the helper the first brings), then
   Ctrl+Space `r` (reloads tmux.conf: the new entry, and the save hook that now also keeps the conversations).
 - **Check (Claude tabs):** two Claude tabs in one folder with their own conversations: after the next save `cat ~/.local/state/tabrail/claude`
   has two lines, `SESSION:WINDOW.PANE`, a tab and two different ids; after the reboot each tab shows its own conversation, not the folder's
-  newest, and `pgrep -af tabrail-claude-resume` shows `claude .../tabrail-claude-resume --wrapped claude` for each.
+  newest (two tabs of one folder showing the same conversation means the ids read as gone: Claude moved its `projects/*/ID.jsonl` transcripts),
+  and `pgrep -a claude` shows `claude --resume ID` for each.
 
 ## 2026-12-18
 

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Which Claude conversation each tab holds, across a tmux restart: resurrect restores a Claude pane with
+# `claude --continue`, which picks the newest conversation of the folder, so eight tabs in one folder
+# came back as one (GitHub issue #96). tabrail-resurrect.tmux wires the hook resurrect calls after a
+# save; also usable by hand:
+#   save   write, for every pane that runs an interactive Claude, resurrect's name for the pane and
+#          the session id of Claude's record: SESSION:WINDOW.PANE, tab, id
+# The file: $XDG_STATE_HOME/tabrail/claude, else ~/.local/state/tabrail/claude, renamed into place, read
+# by tabrail-claude-resume. Claude's records are $CLAUDE_CONFIG_DIR/sessions/*.json, else
+# ~/.claude/sessions (`"tmux":"8:@31.%126"` ends in the pane id). A record is not trusted: it counts
+# only if its kind is interactive (the reader bar's `claude -p` is another, and its pane is marked
+# @reader), its id is 36 hex digits and dashes, its process runs somewhere under that pane's shell
+# (a stale record of an exited Claude, or of another server whose pane ids repeat, never joins a pane),
+# and it is the newest record of the pane; a name with a tab or a newline in it is dropped.
+DIR=${XDG_STATE_HOME:-$HOME/.local/state}/tabrail
+FILE=$DIR/claude
+SESSIONS=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions
+
+field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<< "$2"; }   # a string field, `"key":"value"`
+
+under() {   # does process $1 run below process $2? (a few steps up, never a loop)
+  local p=$1 n
+  for n in 1 2 3 4 5 6 7 8; do
+    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+    [[ -z $p || $p == 0 ]] && return 1
+    [[ $p == "$2" ]] && return 0
+  done
+  return 1
+}
+
+save() {
+  local tmp rec pane id pid f p pp n r
+  declare -A name shell seen
+  mkdir -p "$DIR" || return 0
+  while IFS=$'\t' read -r p pp n r; do
+    [[ -z $r && $n == ?*:*.* ]] && { name[$p]=$n; shell[$p]=$pp; }
+  done < <(tmux list-panes -a -F '#{pane_id}	#{pane_pid}	#{session_name}:#{window_index}.#{pane_index}	#{@reader}' 2>/dev/null)
+  tmp=$FILE.new.$$
+  : > "$tmp"
+  while IFS= read -r f; do
+    rec=$(< "$f") || continue
+    [[ $(field kind "$rec") == interactive ]] || continue
+    pane=$(field tmux "$rec"); pane=%${pane##*.%}
+    id=$(field sessionId "$rec")
+    pid=$(sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p' <<< "$rec")
+    [[ $pane =~ ^%[0-9]+$ && $id =~ ^[0-9a-f-]{36}$ && -n $pid && -n ${name[$pane]} && -z ${seen[$pane]} ]] || continue
+    under "$pid" "${shell[$pane]}" || continue
+    seen[$pane]=1
+    printf '%s\t%s\n' "${name[$pane]}" "$id" >> "$tmp"
+  done < <(ls -t "$SESSIONS"/*.json 2>/dev/null)
+  mv "$tmp" "$FILE" 2>/dev/null || rm -f "$tmp"
+}
+
+case $1 in
+  save) save ;;
+  *) echo "usage: tabrail-claude-keep save" >&2
+     exit 2 ;;
+esac

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Tests for tabrail-claude-keep and tabrail-claude-resume (GitHub issue #96, spec-restore story 3) on a
+# throwaway tmux server (tabrail-test-lib), the state and Claude's records in $T, never hers, with a stand-in
+# `claude` (it logs its arguments and the proxy it runs under, writes a record like Claude's and stays) and
+# `withproxy` as an exported bash function, as her zsh has it: no program on PATH. A copy of ~/Dev/vmConfig's
+# tmux.conf, patched by stories/3-vmconfig.patch where not applied, gives the resurrect entry. Here: what the
+# save writes and refuses to trust, what the helper runs, the hooks, the entry; the real save, kill and
+# restore through tmux-resurrect, twice, is tabrail-claude-keep-test-restore. One line per check.
+L=ck
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"
+V=$HOME/Dev/vmConfig P=$R/_bmad-output/specs/spec-restore/stories RES=$HOME/.tmux/plugins/tmux-resurrect/scripts
+mkdir "$T/vm" "$T/bin" && cp "$V/tmux.conf" "$T/vm/"
+vm() { patch -s -f -p0 -d "$T/vm" "$@" < "$P/3-vmconfig.patch" > /dev/null 2>&1; }
+{ vm -R --dry-run || vm; } || { echo "FAIL 3-vmconfig.patch does not apply to a copy of ~/Dev/vmConfig's tmux.conf"; exit 1; }
+{ echo "set -g @resurrect-dir $T/resurrect"; echo "set -g default-command 'bash --norc --noprofile'"
+  echo "set -g automatic-rename-format '#{b:pane_current_path}'"
+  grep -E '^set -g @resurrect-(processes|capture-pane-contents)' "$T/vm/tmux.conf" | sed "s|~/Dev/tabrail/|$R/|g"; } >> "$T/conf"
+cat > "$T/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+n=$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P')
+echo "$n $* | ${https_proxy:-direct}" >> "$STUBLOG"
+[[ $1 == --resume && $2 == dead* ]] && exit 1   # a conversation it no longer has
+id=$(< /proc/sys/kernel/random/uuid); [[ $1 == --resume ]] && id=$2
+[[ -n $NOREC ]] || printf '{"pid":%d,"sessionId":"%s","kind":"interactive","tmux":"0:@0.%s"}\n' $$ "$id" "$TMUX_PANE" > "$CLAUDE_CONFIG_DIR/sessions/$$.json"
+printf '\e]2;topic-%s\a' "${n//[:.]/-}"
+exec -a "claude${*:+ $*}" cat
+EOF
+printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >> "$REJLOG"' '[[ $2 == dead* ]] && exit 1' '[[ -n $LATE ]] && { sleep 6; exit 1; }' 'exit 0' > "$T/bin/rej"
+chmod +x "$T/bin/claude" "$T/bin/rej"; mkdir -p "$CLAUDE_CONFIG_DIR/sessions"
+withproxy() { https_proxy=http://proxy.test:3128 "$@"; }
+export -f withproxy; export PATH=$T/bin:$PATH STUBLOG=$T/log REJLOG=$T/rej.log
+F=$XDG_STATE_HOME/tabrail/claude A=0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a B=0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b
+mine=$(ls -l "$HOME/.local/state/tabrail/claude" 2>&1)   # hers, if any: never touched
+serve; export TMUX=$(sock),0,0; [[ -S $(sock) ]] || exit 1
+p4=$(t new-window -d -P -F '#{pane_id}' -c "$T/work" -t main:); settle 2; nm=$(t display -p -t "$p4" '#S:#I.#P')
+t send-keys -t "$p4" 'sleep 300' Enter; settle 1; sp=$(pgrep -P "$(t display -p -t "$p4" '#{pane_pid}')")
+rec() { printf '{"pid":%s,"sessionId":"%s","kind":"%s","tmux":"0:@0.%s"}\n' "${3:-$sp}" "$2" "${4:-interactive}" "${5:-$p4}" > "$CLAUDE_CONFIG_DIR/sessions/$1.json"; }
+keep() { "$R/tabrail-claude-keep" save; grep -F "$nm"$'\t' "$F" | cut -f2 | xargs; }   # the id saved for the pane
+rec 1 "$A"; check "save: a pane's interactive record gives its name, tab, id" "[[ \$(keep) == $A && \$(grep -c . $F) == 1 ]]"
+rec 1 "$B" interactive; touch -d '2 hours ago' "$CLAUDE_CONFIG_DIR/sessions/1.json"; rec 2 "$A"
+check "save: two records of one pane, the newest wins" "[[ \$(keep) == $A ]]"
+rm "$CLAUDE_CONFIG_DIR"/sessions/*; rec 3 "$A" "$sp" bg; printf '{"pid":%s,"sessionId":"%s","tmux":"0:@0.%s"}\n' "$sp" "$A" "$p4" > "$CLAUDE_CONFIG_DIR/sessions/4.json"
+t set -p -t "$p4" @reader 1; rec 5 "$A"; r1=$(keep); t set -pu -t "$p4" @reader; rm "$CLAUDE_CONFIG_DIR/sessions/5.json"
+check "save: a record of another kind or none, and a pane marked @reader, are no tab's conversation ([$r1][$(keep)])" '[[ -z $r1 && -z $(keep) ]]'
+rm "$CLAUDE_CONFIG_DIR"/sessions/*; ( : ) & wait; dead=$!
+for x in '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a 0' '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a;0' '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a\n0a' '0A0A0A0A-0A0A-4A0A-8A0A-0A0A0A0A0A0A' '0a0a'; do
+  rec 6 "$x"; h+="[$(keep)]"; done
+check "save: an id with a space, a ;, an escaped newline, capitals or too short is dropped ($h)" '[[ $h == "[][][][][]" ]]'
+printf '{"pid":%s,\n"sessionId":"%s",\n"sessionId":"%s","kind":"interactive","tmux":"0:@0.%s"}\n' "$sp" "$A" "$B" "$p4" > "$CLAUDE_CONFIG_DIR/sessions/7.json"; rec 8 "$A" "$dead"; rec 9 "$A" "$$"
+check "save: two ids in one record, a pid that is gone, a pid that is no child of the pane: dropped ([$(keep)])" '[[ -z $(keep) ]]'
+check "save: no stale line stays (the file is empty), no temp file left" '[[ -f $F && ! -s $F && -z $(ls "$F".new.* 2>/dev/null) ]]'
+rec 1 "$A"; check "save: the id of a real record again ($(keep))" "[[ \$(keep) == $A ]]"
+"$R/tabrail-claude-keep" > /dev/null 2>&1; check "keep without an argument exits 2" '[[ $? == 2 ]]'
+check "withproxy is a function (no program on PATH), the stand-in claude the one that resolves" \
+  '[[ -z $(type -P withproxy) && $(t send-keys -t "$p4" C-c "type -t withproxy; command -v claude" Enter; sleep 1; t capture-pane -p -t "$p4") == *function*"$T/bin/claude"* ]]'
+pp() { TMUX_PANE=$p4 "$R/tabrail-claude-resume" "$@"; }; : > "$REJLOG"
+check "resume: the pane's id, then --resume ID ($(pp echo)); no pane (TMUX_PANE unset): --continue ($(env -u TMUX_PANE "$R/tabrail-claude-resume" echo))" \
+  '[[ $(pp echo) == "--resume $A" && $(env -u TMUX_PANE "$R/tabrail-claude-resume" echo) == --continue ]]'
+printf 'other:1.1\t%s\n' "$B" > "$F"; r1=$(pp echo); rm "$F"; r2=$(pp echo); printf '%s\t%s\n' "$nm" "$A" > "$F"; chmod 000 "$F"; r3=$(pp echo); chmod 644 "$F"
+check "resume: another pane's line, no file, an unreadable file: --continue ([$r1][$r2][$r3])" '[[ $r1 == --continue && $r2 == --continue && $r3 == --continue ]]'
+printf '%s\t%s\n' "$nm" 'x; touch pwned' > "$F"; r1=$(cd "$T" && pp echo)
+check "resume: a line that is no id is --continue, and runs nothing ($r1)" '[[ $r1 == --continue && ! -e $T/pwned ]]'
+printf '%s\t%s\n' "$nm" dead0000-0000-4000-8000-000000000000 > "$F"; pp rej
+check "resume: an id Claude rejects at once: --continue once, no third try ($(tr '\n' '|' < "$REJLOG"))" '[[ $(wc -l < "$REJLOG") == 2 && $(sed -n 2p "$REJLOG") == --continue ]]'
+printf '%s\t%s\n' "$nm" "$A" > "$F"; : > "$REJLOG"; LATE=1 pp rej; rc=$?
+check "resume: a failure after 5 seconds is no rejected id: one try, its status ($rc)" '[[ $(wc -l < "$REJLOG") == 1 && $rc == 1 ]]'
+source "$D/tabrail-claude-keep-test-hooks"
+source "$D/tabrail-claude-keep-test-restore"
+check "her own state file was never touched ($mine)" '[[ $(ls -l "$HOME/.local/state/tabrail/claude" 2>&1) == "$mine" ]]'
+exit $((fails > 0))

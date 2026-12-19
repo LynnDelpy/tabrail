@@ -2,7 +2,8 @@
 title: 'Restored Claude tabs resume their own conversation'
 type: 'feature'
 created: '2026-12-19'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '311d22f4771d1adeb77be5a04a63812c747a80bb'
 route: ''
 review_loop_iteration: 0
 context:

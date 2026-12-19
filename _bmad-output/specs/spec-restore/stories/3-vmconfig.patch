@@ -1,0 +1,25 @@
+--- tmux.conf
++++ tmux.conf
+@@ -79,16 +79,18 @@
+ 
+ # extrakto (prefix e): fuzzy-pick a path, URL or COO from the screen. yank: y copies (PRIMARY via
+ # xsel, CLIPBOARD via OSC 52). resurrect + continuum: restore when tmux starts; Claude tabs come
+-# back with --continue, sidebars and the reader bar's slots (tabrail-slot) restart in their saved
+-# panes (tabrail-tmux ensure waits for the restore to finish).
++# back in their own conversation (tabrail-claude-resume), sidebars and the reader bar's slots
++# (tabrail-slot) restart in their saved panes (tabrail-tmux ensure waits for the restore to finish).
+ set -g @extrakto_key 'e'
+ set -g @extrakto_split_direction 'p'
+ set -g @override_copy_command 'xsel -ip'
+ set -g @yank_with_mouse off
+ set -g @resurrect-capture-pane-contents 'on'
+ # A sidebar ensure started is saved as its child, the control connection (tmux -C attach-session);
+-# the reader bar as its claude -p, a slot again (~claude alone made it a Claude TUI, so it is anchored)
+-set -g @resurrect-processes '"~--input-format stream-json->~/Dev/tabrail/tabrail-slot" "~^claude( --(continue|resume)|$)->withproxy claude --continue" "~release/tabrail->~/Dev/tabrail/target/release/tabrail" "~attach-session -f ignore-size,no-output->~/Dev/tabrail/target/release/tabrail" "~tabrail-slot->~/Dev/tabrail/tabrail-slot"'
++# the reader bar as its claude -p, a slot again (~claude alone made it a Claude TUI, so it is anchored).
++# A Claude tab is typed as `withproxy HELPER claude` (withproxy is a function of .zshrc, so it comes first);
++# the helper keeps running as Claude's parent, and the second alternative matches it for the next save.
++set -g @resurrect-processes '"~--input-format stream-json->~/Dev/tabrail/tabrail-slot" "~^claude( --(continue|resume)|$)|tabrail-claude-resume->withproxy ~/Dev/tabrail/tabrail-claude-resume claude" "~release/tabrail->~/Dev/tabrail/target/release/tabrail" "~attach-session -f ignore-size,no-output->~/Dev/tabrail/target/release/tabrail" "~tabrail-slot->~/Dev/tabrail/tabrail-slot"'
+ set -g @continuum-restore 'on'
+ set -g @continuum-save-interval '15'
+ run-shell ~/.tmux/plugins/tmux-yank/yank.tmux

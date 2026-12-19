@@ -164,6 +164,16 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   entry can reach: check what a save recorded (`tmux_resurrect_*.txt`, the last field of a `pane` line) before
   trusting an entry. Same for the tests' `kill-server`: it returns before the server has gone, so a test started
   at once on the same socket name met "server exited unexpectedly" (`tabrail-test-lib`'s cleanup waits now).
+- tmux-continuum restores after a reboot only if it finds no other process of the user whose command starts with `tmux`
+  (`ps -u UID -o "command pid" | grep '^tmux' | grep -v '^tmux source'`, the server's own line left out, more than one left:
+  skipped; the user's own attach client is one, and with the hub's `tmux -C attach-session` client the 21 saved tabs came back as
+  1, issue #96). Any long-lived tmux client of ours gets another `argv[0]` (`CommandExt::arg0`: the hub's is `tabrail-hub-tmux`);
+  tmux then names the process after it (`comm` is `tabrail-hub-tmu`, `/proc/PID/exe` still tmux), so find such a client by
+  `-f attach-session` or by its parent pid, never by `^tmux` or `pgrep -x tmux`. Test continuum's count only through a `ps`
+  filtered to the throwaway server's processes (their environment names the test's `TMUX_TMPDIR`): the raw pipeline sees the
+  user's live tmux too (`tabrail-hub-continuum-test`). Only a long-lived client is hidden: a short `tmux` call of a script still shows
+  in a `ps` while it runs. Continuum's `another_tmux_server_running` (a late reload) compares the same count with `tmux list-clients`,
+  which counts control clients, so the rename can hide a second server there; nothing of ours uses it.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

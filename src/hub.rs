@@ -13,6 +13,7 @@ use state::State;
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::{fs, path::Path, thread, time::Duration};
@@ -31,7 +32,9 @@ pub fn run(session: &str, sock: &Path) {
     let _ = fs::remove_file(sock);
     let Ok(listener) = UnixListener::bind(sock) else { return };
     let _ = fs::set_permissions(sock, fs::Permissions::from_mode(0o600));
-    let child = Command::new("tmux").args(["-C", "attach-session", "-f", "ignore-size,no-output", "-t", session])
+    // Named `tabrail-hub-tmux`: tmux-continuum restores after a reboot only if it finds no other process of the user whose command
+    // starts with `tmux` besides the server (`ps -o command | grep ^tmux`), and this client is one. It is still the tmux executable.
+    let child = Command::new("tmux").arg0("tabrail-hub-tmux").args(["-C", "attach-session", "-f", "ignore-size,no-output", "-t", session])
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
     let Ok((stdin, stdout)) = child.map(|mut c| (c.stdin.take(), c.stdout.take())) else { return };
     let (Some(stdin), Some(stdout)) = (stdin, stdout) else { return };

@@ -586,6 +586,20 @@ Optional inputs, shown when present:
   (`"~attach-session -f ignore-size,no-output->…"`) matches nothing a sidebar runs now, but the last save
   made before this build still names it: keep it until a save has run on this build.
 
+Restore after a reboot (GitHub issue #96): tmux-continuum (`@continuum-restore on`) restores the saved tabs only when it
+finds no other tmux process of yours. It counts the lines of `ps -u UID -o "command pid" | grep '^tmux' | grep -v '^tmux source'`,
+leaves out the server's own, and skips the restore when more than one is left; your own attach client is one. The hub's control
+client (`tmux -C attach-session`, one per session) was another, so the restore was skipped and the next autosave replaced the
+saved state with the one new tab. The hub now starts it under the name `tabrail-hub-tmux` (`CommandExt::arg0`): still the tmux
+executable (`/proc/PID/exe`), its arguments unchanged, but no long-lived process of tabrail's has a command line starting with `tmux`, so continuum counts
+what it would count without tabrail's one long-lived tmux process (tmux names its process after the argument, so its `comm` reads
+`tabrail-hub-tmu`); the short `tmux` commands of tabrail's scripts show in a `ps` for their few milliseconds, as any script's do. Anything
+that looks for that client goes by `-f attach-session` or by its parent, the hub (`pgrep -P HUB`), never by a `tmux` prefix.
+A server with no session exits at once (`exit-empty on`), so a wrapper that runs `tmux start-server` and waits for the restore
+waits for nothing: a start script that owns the restore must set `exit-empty off` until the restore is done; none ships here.
+`test/tabrail-hub-continuum-test` copies continuum's pipeline and, where the plugin is installed, calls its own
+`number_tmux_processes_except_current_server`, both through a `ps` that shows only the throwaway servers' processes.
+
 With tmux-resurrect, the todo corners need no entry: resurrect saves a floating pane like any other and
 restores it tiled, but a corner pane has no child process, so it saves no command for it and nothing can
 type one back (see the Todo corner bullet); `tabrail-tmux ensure` makes the corners over once the restore
@@ -639,6 +653,7 @@ repo root, one at a time: `./test/tabrail-reader-test`. A test reaches the scrip
 | `tabrail-slot` | A tab's slot: drops its pane's history and keeps tmux from moving a cleared screen into it (`scroll-on-clear`), marks its pane, then waits as a plain `sleep`, no shell, with a child named `tabrail-slot` (for resurrect); restored into a shell, it respawns its pane as itself |
 | `test/tabrail-reader-test`, `test/tabrail-slot-test` | The reader bar's tests and its slots' (with ~/Dev/vmConfig's mouse config, and a resurrect save and restore that captures pane contents as her config does, so what the save really took is measured), on throwaway tmux servers; `-restart` (sourced): `tabrail-tmux restart` renewing the slots -- the bash of before story 5 replaced, a current slot respawned under its own pane id, the reader and a slot that just became one left alone, nothing done while `@tabrail_reader` is unset; `-save` (sourced): that save and restore, and the rows it took from each sidebar and slot |
 | `test/tabrail-ensure-test` | `tabrail-tmux ensure`'s wait during a resurrect restore, on throwaway tmux servers: a `tail` on `restore.sh` (a command line that only names it) holds nothing, a `bash …/tmux-resurrect/scripts/restore.sh` holds the next new tab's sidebar back until it ends |
+| `test/tabrail-hub-continuum-test` | The hub's tmux client and continuum's restore decision on throwaway tmux servers: continuum's process pipeline (copied, and its own `number_tmux_processes_except_current_server` where the plugin is installed), run through a `ps` that shows only the test's own servers and clients (their environment names its `TMUX_TMPDIR`; your live tmux is never looked at), lists the server and its one attached client and no line of tabrail's, the number it compares with 1 is 1 (2 before the hub's client was renamed), the client is still the tmux executable with its arguments under the name `tabrail-hub-tmux`, a second session's hub changes nothing |
 | `test/tabrail-hub-test` | One tmux control connection per session, on throwaway tmux servers: three sidebars, one hub, one control client and no tmux child of a sidebar's own; a switch through the hub; the hub killed (TERM, then -9, with a switch while it was gone): the sidebars draw again within 2 s, one new hub; restart; a second session with a hub of its own and the hub ending after its last sidebar; tmux gone, no hub and no socket left |
 | `test/tabrail-move-test` | The reader bar's move in tmux calls, counted by a logging `tmux` first in PATH: a tab switch at most 4, `fit` with the bar or slot in place 1; a slot out of place and a zoomed tab without a slot switched to, on throwaway tmux servers |
 | `test/tabrail-move-test` | The reader bar's move in tmux calls, counted by a logging `tmux` first in PATH: a tab switch at most 4, `fit` with the bar or slot in place 1; a slot out of place and a zoomed tab without a slot switched to, and not one `pgrep` run by `tabrail-reader` (a logging one first in PATH too), on throwaway tmux servers |

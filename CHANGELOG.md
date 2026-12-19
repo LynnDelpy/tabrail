@@ -3,6 +3,18 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-19 (in progress)
+
+Restore after a reboot (GitHub issue #96; spec-restore stories 1 to 3).
+
+- Saved tabs come back after a reboot: tmux-continuum restored nothing because it counted tabrail's own tmux client (the one
+  tabrail keeps per session to hear tmux's notifications) as another tmux, skipped its restore, and the next autosave replaced
+  the 21 saved tabs with one. That client now runs under the name `tabrail-hub-tmux`, so continuum counts what it counts without
+  tabrail's one long-lived tmux process. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (restore):** `ps -u $UID -o command | grep '^tmux'` shows your own tmux processes and no `-C attach-session` line, and
+  `pgrep -af tabrail-hub-tmux` shows the hub's client, one line per session (for about three seconds after `tabrail-tmux restart` an
+  old hub may still show its old `tmux -C attach-session`); after the next reboot, with `@continuum-restore on`, the tabs are back.
+
 ## 2026-12-18
 
 Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel), story 11 (the default git source), sidebar-keys story 1 (walk the tab list from the keyboard: Alt+arrows and the sidenav key table).

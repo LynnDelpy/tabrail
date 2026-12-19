@@ -2,7 +2,8 @@
 title: 'tabrail never marks a work pane as a sidebar'
 type: 'bugfix'
 created: '2026-12-19'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '50f38add7188673da81985afedd02e31bbbb4e90'
 route: ''
 review_loop_iteration: 0
 context:

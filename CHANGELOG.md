@@ -3,6 +3,18 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-19 (in progress)
+
+Restore after a reboot (GitHub issue #96; spec-restore stories 1 to 3).
+
+- `tabrail --version` no longer turns the pane it is typed in into a sidebar: it prints `tabrail VERSION`, `--help` prints the usage, and
+  any argument tabrail does not know prints the usage on stderr and exits 2, so the tab stays a tab. A bare `tabrail` typed into a tab
+  that has its sidebar says so and exits 2. (Before, such a pane was marked as a sidebar, left every sidebar, and the next
+  `tabrail-tmux restart` respawned it as one and killed its shell.) Go live:
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (no sidebar in a work pane):** in a tab, `tabrail --version` prints a version line, `tabrail --verison` the usage with `echo $?`
+  saying 2, and `tmux show -pqv @sidebar` prints nothing there: the tab is still in the sidebar, also after `tabrail-tmux restart`.
+
 ## 2026-12-18
 
 Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel), story 11 (the default git source), sidebar-keys story 1 (walk the tab list from the keyboard: Alt+arrows and the sidenav key table).

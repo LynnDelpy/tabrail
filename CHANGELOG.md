@@ -3,9 +3,9 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
-## 2026-12-18 (in progress)
+## 2026-12-18
 
-Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel), story 11 (the default git source).
+Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel), story 11 (the default git source), sidebar-keys story 1 (walk the tab list from the keyboard: Alt+arrows and the sidenav key table).
 
 - Dashboard arrow keys: `←` and `→`, and `↑` on a panel's first row or `↓` on its last, move the keyboard to the panel that
   lies that way on the page (agents, CI, git and connections read them, btop gets the keyboard the same way); `j`, `k` and the

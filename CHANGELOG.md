@@ -5,8 +5,15 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-19 (in progress)
 
-Restore after a reboot (GitHub issue #96; spec-restore stories 1 to 3).
+Third release: saved tabs come back after a reboot (GitHub issue #96), a progress mark on a tab's row (#95) and a tab's work area split into panes (#94) (spec-restore, spec-progress, spec-split-tab). Merged: restore story 1 (tmux-continuum no longer counts the hub's tmux client, so its restore runs).
 
+- Saved tabs come back after a reboot: tmux-continuum restored nothing because it counted tabrail's own tmux client (the one
+  tabrail keeps per session to hear tmux's notifications) as another tmux, skipped its restore, and the next autosave replaced
+  the 21 saved tabs with one. That client now runs under the name `tabrail-hub-tmux`, so continuum counts what it counts without
+  tabrail's one long-lived tmux process. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (restore):** `ps -u $UID -o command | grep '^tmux'` shows your own tmux processes and no `-C attach-session` line, and
+  `pgrep -af tabrail-hub-tmux` shows the hub's client, one line per session (for about three seconds after `tabrail-tmux restart` an
+  old hub may still show its old `tmux -C attach-session`); after the next reboot, with `@continuum-restore on`, the tabs are back.
 - `tabrail --version` no longer turns the pane it is typed in into a sidebar: it prints `tabrail VERSION`, `--help` prints the usage, and
   any argument tabrail does not know prints the usage on stderr and exits 2, so the tab stays a tab. A bare `tabrail` typed into a tab
   that has its sidebar says so and exits 2. (Before, such a pane was marked as a sidebar, left every sidebar, and the next

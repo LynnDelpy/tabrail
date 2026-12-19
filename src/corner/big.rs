@@ -2,7 +2,7 @@
 //! while the detail is open, and the keys, or the one-line field, on the last row. Taller than half its
 //! window it scrolls with the selection. The grown width is all it may take (cap), not what its rows
 //! need, so moving the selection never resizes the pane.
-use super::block::{head, len, pad, DIM, HIGH, OFF, TAGC};
+use super::block::{head, len, pad, tones, OFF};
 use super::state::{Size, State};
 
 pub const KEYROW: &str = "  + a add  e edit  x done  d delete  1 2 3 level  esc";
@@ -19,20 +19,20 @@ pub fn grown(st: &mut State, w: usize, win_rows: usize) -> (Vec<String>, Vec<Str
     let (mut foot, mut fld) = (KEYROW.to_string(), false);
     if st.field.is_some() { (foot, fld) = (st.txt.clone(), true); }
     if !st.msg.is_empty() { (foot, fld) = (st.msg.clone(), false); }
-    let (mut menu, mut out, mut at) = (Vec::new(), Vec::new(), 0);
+    let (mut menu, mut out, mut at, (dim, tagc, high)) = (Vec::new(), Vec::new(), 0, tones());
     for (n, it) in st.items.iter().enumerate() {
-        let mark = match it.level.as_str() { "high" => format!("{HIGH}!{OFF}"), "low" => format!("{DIM}↓{OFF}"), _ => " ".into() };
+        let mark = match it.level.as_str() { "high" => format!("{high}!{OFF}"), "low" => format!("{dim}↓{OFF}"), _ => " ".into() };
         let tag = head(&it.tag, w.saturating_sub(4));
         let room = w as i64 - 5 - len(&tag) as i64;
         let txt = if room < 1 { String::new() } else { cut(it.text(), room as usize) };
         let fill = pad(w as i64 - 4 - len(&txt) as i64 - len(&tag) as i64);
         let pointer = if n + 1 == st.idx { "❯ " } else { "  " };
         menu.push((n + 1).to_string());
-        out.push(format!("{pointer}{mark} {DIM}{txt}{fill}{TAGC}{tag}{OFF}"));
+        out.push(format!("{pointer}{mark} {dim}{txt}{fill}{tagc}{tag}{OFF}"));
         if n + 1 == st.idx {
             at = out.len();
             if dt {
-                for d in &st.det { menu.push("-".into()); out.push(format!("{DIM}      {}{OFF}", cut(d, w.saturating_sub(6)))); }
+                for d in &st.det { menu.push("-".into()); out.push(format!("{dim}      {}{OFF}", cut(d, w.saturating_sub(6)))); }
             }
         }
     }
@@ -51,7 +51,7 @@ pub fn grown(st: &mut State, w: usize, win_rows: usize) -> (Vec<String>, Vec<Str
     let end = (top + avail).min(k + 1);
     let (mut shown, mut ids) = (out[top as usize - 1..end as usize - 1].to_vec(), menu[top as usize - 1..end as usize - 1].to_vec());
     ids.push("+".into());
-    shown.push(if !fld { format!("{DIM}{}{OFF}", cut(&foot, w)) } else {
+    shown.push(if !fld { format!("{dim}{}{OFF}", cut(&foot, w)) } else {
         let tail: String = if len(&foot) > w.saturating_sub(3) { foot.chars().skip(len(&foot) + 3 - w).collect() } else { foot };
         format!("  {tail}▌")
     });

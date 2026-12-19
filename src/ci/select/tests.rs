@@ -1,4 +1,4 @@
-//! ci/select.rs: the selection, the URL, the rows in view.
+//! ci/select.rs: the selection, the run Enter asks to open, the rows in view.
 use super::Select;
 use crate::ci::{parse::parse, runs::Run};
 use crate::input::keys::Key;
@@ -22,20 +22,20 @@ fn j_and_k_move_and_stop_at_the_ends() {
 }
 
 #[test]
-fn enter_shows_the_url_and_a_move_takes_it_off() {
+fn enter_asks_for_the_selected_run_and_a_move_asks_for_nothing() {
     let r = rows(&["a", "b"]);
     let mut s = Select::new(true);
     s.input(vec![Key::Down, Key::Enter], &refs(&r));
-    assert_eq!(s.url.as_deref(), Some("https://ci.example/b"));
+    assert_eq!(s.want.take().map(|r| r.id), Some("b".to_string()));
     s.input(vec![Key::Up], &refs(&r));
-    assert_eq!(s.url, None);
+    assert!(s.want.is_none());
 }
 
 #[test]
 fn enter_without_rows_does_nothing() {
     let mut s = Select::new(true);
     s.input(vec![Key::Enter, Key::Down], &[]);
-    assert_eq!((s.at, s.url), (0, None));
+    assert_eq!((s.at, s.want.is_none()), (0, true));
 }
 
 #[test]
@@ -43,13 +43,13 @@ fn the_selection_stays_on_its_run_while_the_rows_reorder_and_goes_with_it() {
     let mut s = Select::new(true);
     let r = rows(&["a", "b", "c"]);
     s.follow(&refs(&r), 5);
-    s.input(vec![Key::Down, Key::Enter], &refs(&r));
+    s.input(vec![Key::Down], &refs(&r));
     let r = rows(&["c", "a", "b"]);
     s.follow(&refs(&r), 5);
-    assert_eq!((s.at, s.url.is_some()), (2, true));
+    assert_eq!(s.at, 2);
     let r = rows(&["c", "a"]);
     s.follow(&refs(&r), 5);
-    assert_eq!((s.at, s.url), (1, None));
+    assert_eq!(s.at, 1);
 }
 
 #[test]

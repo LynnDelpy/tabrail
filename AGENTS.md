@@ -46,18 +46,19 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   grown, and whether its detail rows are open), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
   its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
-  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30), `@tabrail_egress` (the connections panel's pair, `name:port` words, default `jump:5050 privoxy:8118`, `src/conn.rs`),
+  `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30), `@tabrail_git` (the git panel's command, `src/git.rs`) and `@tabrail_git_every` (its seconds, 120), `@tabrail_ci_ctl` (the CI panel's control command: its words, then `detail`, `log`, `rerun` or `cancel` and the run's URL, as arguments of their own and never through a shell, read through the hub when a run is opened (`src/ci/open.rs`: `detail` and `log` are read jobs killed when the view is left) or a key `r` or `c` comes in (`src/ci/select/act.rs`: `rerun` and `cancel` run through `src/ctl.rs`, one at a time, in a session of its own, never killed by a hidden page)), `@tabrail_egress` (the connections panel's pair, `name:port` words, default `jump:5050 privoxy:8118`, `src/conn.rs`), `@tabrail_conn_ctl` (the command `u` and `d` on a connections row run as `CMD up|down NAME`, its words split on blanks and never through a shell, read through the hub at each key: `conn/select/act.rs`, `src/ctl.rs`),
   `@tabrail_reader_started`, `@tabrail_restore` (the pid of a running resurrect `restore.sh`, set by
   tabrail.tmux's pre-restore hook and cleared by its post hook: `tabrail-reader` idles while it names
   a live one), `@tabrail_todo` (the todo list's file, `tabrail-todo`), `@corner_hide`
   (prefix t hid the corners) and `@corner_on` (a corner belongs in every tab: what the resize and
   layout hooks check, with `@corner_at`, before they spawn anything), window `@dash` (the session's
-  dashboard tab, `tabrail-dash`) with its panels' pane options `@dash_panel` (`agents`, `ci`, `conn` or `system`), `@dash_big` (this panel has the whole
-  page: `PWxPH CW SH SW`, the layout's numbers for the way back, `tabrail-dash-grow`; panels are resized, never zoomed, and a pane
+  dashboard tab, `tabrail-dash`; the sidebar pins its row, `src/draw/pin.rs`: `Tab.dash`, its `group` empty because the window keeps `@group Default` for
+  resurrect and Alt+0, drag code sees the row through `pin::unpin`) with its panels' pane options `@dash_panel` (`agents`, `ci`, `git`, `conn` or `system`), `@dash_big` (this panel has the whole
+  page: `PWxPH CW SH SW GW`, the layout's numbers for the way back (a value of four fields, from before the git panel, has the default for the git pane's width), `tabrail-dash-grow`; panels are resized, never zoomed, and a pane
   outside the dashboard tab or `@sidebar_width` is never touched) and
   `@dash_told` (the panel is sent ESC [ I and ESC [ O as it gains and loses the keyboard, ESC [ O on every
   change of the active pane it did not take: keep a program that acts on every key, btop, out of `TOLD` in `tabrail-dash`).
-  The agents panel is `tabrail --agents` (`src/agents.rs`), the CI panel `tabrail --ci` (`src/ci.rs`) and the connections panel `tabrail --conn` (`src/conn.rs`, which reads `/proc` and `/sys` only: never runs `ssh`, not even `ssh -G`, which runs `Match exec`; `TABRAIL_SSH_CONFIG` and `TABRAIL_NET_DIR` move the config and the interfaces for a test, and `TABRAIL_CONN_MARK`, which `test/tabrail-test-lib` sets, limits the panel to processes whose command line has that word, which `tabrail-conn-fake` adds: her own ssh sessions are rows of no test): never `@sidebar`, never a `sleep` named as the binary. The CI command runs only while the page is shown (a hidden panel kills a running one with its children), and a panel loop that waits on a timer first looks whether a key came in during its own asks (`t.keys`), or the key waits the whole tick. The system
+  The agents panel is `tabrail --agents` (`src/agents.rs`), the CI panel `tabrail --ci` (`src/ci.rs`), the git panel `tabrail --git` (`src/git.rs`: the CI panel's twin, options `@tabrail_git` and `@tabrail_git_every`, lines `kind id name ref state since [url [note]]`) and the connections panel `tabrail --conn` (`src/conn.rs`, whose scan reads `/proc` and `/sys` only: tabrail never runs `ssh`, not even `ssh -G`, which runs `Match exec`, and only a key runs a command, `@tabrail_conn_ctl`, below; `TABRAIL_SSH_CONFIG` and `TABRAIL_NET_DIR` move the config and the interfaces for a test, and `TABRAIL_CONN_MARK`, which `test/tabrail-test-lib` sets, limits the panel to processes whose command line has that word, which `tabrail-conn-fake` adds: her own ssh sessions are rows of no test): never `@sidebar`, never a `sleep` named as the binary. The CI command runs only while the page is shown (a hidden panel kills a running one with its children), and a panel loop that waits on a timer first looks whether a key came in during its own asks (`t.keys`), or the key waits the whole tick. The system
   panel runs btop only while its page is shown (`tabrail-dash-system`, else `exec sleep infinity`, swapped by
   `session-window-changed[51]` in `tabrail-dash.tmux`); the pane's own `pane_start_command` is what says which, so no option
   holds that state and it cannot go stale. Its program names no `TOLD` entry. The buffer
@@ -142,6 +143,16 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   library's default prefix passes anyway (the dashboard's test sets `prefix None`). Drive a key through the
   outer server (`o send-keys -t o M-v`): `send-keys -t PANE` on the inner one skips the key tables. Her zsh
   binds the Alt letters a b c d f g h j k l m n p q s t u w x y z (`zsh -ic 'bindkey -L'`): v and e are free.
+- The tab-walking keys (`tabrail-keys.tmux`: root `M-Up`, `M-Down`, `M-Left`, `M-Right`, and the key table `sidenav`, entered by
+  `switch-client -T sidenav`, Ctrl+Space `s` in vmConfig's menu) run `tabrail-nav`, whose order (`tabrail-nav.awk`) is what the sidebar
+  draws (`src/draw.rs`, `draw/tree.rs`, `groups.rs`): a change to which groups or tabs show, their order or the fold must change the
+  awk too, and `test/tabrail-nav-test` compares the walk with the sidebar's rows. A key that hands `#{window_id}` to a helper that then
+  moves the current window is no `run-shell -b`: keys that come fast (a held key, two in one `send-keys`) each read the window before
+  the last move happened, and a move is lost (Alt+0 is no `-b` either). A message of `display-message` shows on the client's last line
+  for its delay and is no entry of `show-messages` (that lists the commands): read it with `o capture-pane -p -t o | tail -1` at once.
+  A sidebar whose tab is not shown draws nothing, so `capture-pane` of another tab's sidebar is blank: read the current tab's
+  (`side main:`). awk: a counter read as a subscript before it is set (`name[ng] = …` with `ng` unset) is the empty string, not 0:
+  set it in BEGIN.
 - tmux-resurrect brings a pane back as a plain shell, with its saved title, which the shell's prompt (Fedora's
   `PROMPT_COMMAND`) overwrites at once, and none of its options or its window's: nothing in a restored pane says
   it was a dashboard panel. `tabrail-dash` keeps a file of session name, window index and pane index (windows and
@@ -169,3 +180,30 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `split-window -hbf` comes), and tmux scales every pane beside it by the ratio: a panel sized by a percent of the window
   that is not there yet comes out smaller (btop's 80 columns came out 73). `size` in `tabrail-dash-build` sizes it for the page
   it will have, the way the reader bar's rows are allowed for.
+- A command a panel's key runs (`src/ctl/job.rs`: `setsid -w timeout -k 1 LIMIT PROGRAM ARGS…`, stdout and stderr one pipe, stdin
+  `/dev/null`) is never one shell string and never killed by a drop: the page hidden or the panel gone leaves it to `timeout`, and
+  `timeout` signals its own process group only, so what the command detached (`setsid -f`, every fd redirected) outlives the limit.
+  A detached process that keeps the pipe open stops `read_to_end` for good, so the job answers with the exit code and what it
+  has read 300 ms after the exit, and the reader thread reads on after the job is dropped (a closed pipe is SIGPIPE at the
+  command's next write). A key reaches the panel as `Key::Char` (any printable ASCII but `j` and `k`), a question open takes
+  every key (`ctl/ask.rs`) and Esc is turned into a `Char` before `grown::leave` strips it where it is not the page's
+  (`Ctl::esc`, from `Select::leave`). A hidden page keeps its running command (one at a time) and drops its end, and the keys
+  that came in while it was hidden (`Wake::Again`, conn.rs); the command ending makes the panel scan at once (`Ctl::ended`).
+- The dashboard's arrow keys are read by the panels, never bound: a bare arrow in the root table would take it from every
+  program in every pane. `input/keys.rs` has `Up` and `Down` for `k`, `j` and the wheel (they stay in the panel) and `ArrowUp`,
+  `ArrowDown`, `Left` and `Right` for the arrows (`input/go.rs` turns an arrow with a row to step to into `Up` or `Down` and
+  the others into a request); a panel asks tmux by `run-shell -b … tabrail-dash go '#{pane_id}' left|right|up|down`
+  (`tabrail-dash-go`, under the dashboard's flock), which finds the neighbour by geometry among the panes with a
+  `@dash_panel` (a border is one cell: `pane_left == left + width + 1`, the most cells shared wins), as a plain
+  `select-pane -L` lands in the sidebar. The move runs a tmux command later: a key sent in the same `send-keys` behind it
+  still reaches the old panel, so a test sends a move and its next key apart.
+- A press into a dashboard panel (`MouseDown1Pane`: `select-pane`, whose `window-pane-changed` hook sends the panel ESC [ I, then
+  `send-keys -M`) and the panel's focus-in come in either order, and a read may split them or the panel's turn take them in
+  two: a panel that acts on a second press (the CI panel opens a run) must not count the one that gave it the keyboard, and
+  must count a fast second click. `control/focus.rs` marks the press (`Click.with_in`) by the order the two *arrived* in,
+  never by when the panel gets to them (a time window from the focus-in ate a fast second click and let a slow turn open the
+  run), and a loop that waits on a timer looks at `t.clicks` as well as `t.keys` before it waits. `grown::leave` strips every Esc from a
+  panel's keys, grown or not: a panel with a use for Esc turns it into a `Key::Char` first where it is not the page's
+  (`Select::esc`, the CI panel's open run), as the connections panel's question does (`Ctl::esc`), so a grown panel's Esc is
+  always the page's. A tmux binding that sends a press to a dashboard panel leaves btop out (`@dash_panel` is `system`): a stand-in
+  without mouse mode never sees one, so its log proves nothing, the binding's own text does (`list-keys`).

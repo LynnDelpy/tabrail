@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# A stand-in for @tabrail_conn_ctl in tabrail-dash-conn-test-ctl: `tabrail-conn-ctl-fake DIR up|down NAME` (the panel puts the
+# verb and the name behind the option's own words). It logs `EPOCH PID VERB NAME` to DIR/log and prints `NAME VERB ok`. `up`
+# starts a stand-in tunnel (tabrail-conn-fake, on the port in DIR/port-NAME, its pid in DIR/pid-NAME) detached in a session of
+# its own with every fd closed, `down` kills it, DIR/env says what it was given (stdin, session, tty). DIR/slow (seconds) waits first; DIR/fail exits 3 printing `needs a password`;
+# DIR/hang detaches a `sleep` of its own session (pid in DIR/pid-sleep) and hangs; DIR/hold exits 0 at once while a `sleep`
+# started here holds the stream (pid in DIR/pid-hold). It runs no ssh, tun or gh and connects nowhere.
+dir=$1 verb=$2 name=$3 here=$(dirname "$(readlink -f "$0")")
+echo "$EPOCHSECONDS $$ $verb $name" >> "$dir/log"
+echo "$(readlink /proc/$$/fd/0) $(ps -o sid=,tty= -p $$ | xargs)" > "$dir/env"   # stdin, session id and tty it was given
+[[ -e $dir/slow ]] && sleep "$(< "$dir/slow")"
+if [[ -e $dir/hang ]]; then
+  setsid -f bash -c 'echo $$ > "$1"; exec sleep 600' x "$dir/pid-sleep" > /dev/null 2>&1 < /dev/null
+  exec sleep 600
+fi
+if [[ -e $dir/hold ]]; then
+  bash -c 'echo $$ > "$1"; exec sleep 600' x "$dir/pid-hold" &
+  echo holding; exit 0
+fi
+if [[ -e $dir/fail ]]; then echo "needs a password"; exit 3; fi
+case $verb in
+  up) [[ -s $dir/port-$name ]] && setsid -f bash -c 'echo $$ > "$1"; shift; exec "$@"' x "$dir/pid-$name" \
+        "$here/tabrail-conn-fake" "ssh -N $name" "$(< "$dir/port-$name")" > /dev/null 2>&1 < /dev/null ;;
+  down) [[ -s $dir/pid-$name ]] && kill "$(< "$dir/pid-$name")" ;;
+esac
+echo "$name $verb ok"

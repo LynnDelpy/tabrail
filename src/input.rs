@@ -17,6 +17,7 @@ pub struct Click {
     pub motion: bool, // the left button held, the pointer on another cell: a drag's step
     pub col: usize,
     pub row: usize,
+    pub with_in: bool, // a press that came with the panel's focus-in: the one that gave it the keyboard (control/focus.rs)
 }
 
 /// What one mouse report says, `params` the text after `[<` (button;column;row) and `press` for a final M,
@@ -26,7 +27,7 @@ pub fn click(params: &str, press: bool) -> Option<Click> {
     let raw = *n.first().unwrap_or(&usize::MAX);
     let b = raw & !(4 | 8 | 16); // shift, meta or ctrl held: a move and a release count anyway
     if n.len() == 3 && if b == 32 { press } else { (b == 0 || b == 2) && (!press || raw == b) } {
-        return Some(Click { right: b == 2, release: !press, motion: b == 32, col: n[1], row: n[2] });
+        return Some(Click { right: b == 2, release: !press, motion: b == 32, col: n[1], row: n[2], with_in: false });
     }
     None
 }
@@ -49,6 +50,7 @@ pub fn read_clicks(tx: Sender<Event>) {
     }
 }
 
+pub mod go;
 pub mod keys;
 mod pump;
 

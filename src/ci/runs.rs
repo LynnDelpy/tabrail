@@ -21,6 +21,17 @@ impl State {
         names.iter().find(|(name, _)| *name == text).map(|(_, state)| *state)
     }
 
+    /// The state as the lines name it.
+    pub fn word(self) -> &'static str {
+        match self {
+            State::Running => "running",
+            State::Queued => "queued",
+            State::Passed => "passed",
+            State::Failed => "failed",
+            State::Cancelled => "cancelled",
+        }
+    }
+
     pub fn live(self) -> bool {
         matches!(self, State::Running | State::Queued)
     }

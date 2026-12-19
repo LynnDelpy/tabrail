@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Tests for the arrow keys between the dashboard's panels (src/input/go.rs, `tabrail-dash go` in tabrail-dash-go) on throwaway
+# tmux servers (tabrail-test-lib) with prefix None and every key a real one sent to the outer server (no mouse event), the real
+# panels (the agents panel with two stand-in Claude tabs, CI with its fake command, connections) and the reader bar kept: →
+# and ← from agents, the row's end and the sidebar never getting the keyboard, j, k and the arrows on the last and first row,
+# ↓ from agents to connections (with rows and without), ↑ back, → into btop (its arrows its own, Alt+e out), a grown panel, the
+# page restarted, a killed panel skipped, no bare arrow in the root table. One line per check, exits 1 if one failed.
+L=dr; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
+ci=$T/ci; mkdir "$ci"
+printf '%s\n' '1|repo-a|PR #1|plan|60|running|https://ci.example/r1' '2|repo-b|main||30|running|https://ci.example/r2' > "$ci/runs"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F '#{pane_id}'; }
+at() { t display -p -t "$(dw)" '#{@dash_panel}'; }                                          # the panel with the keyboard
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+ml() { t capture-pane -p -t "$(pn "$1")" | grep -n '^❯' | cut -d: -f1; }                      # the line ❯ is on: the panel was told it has the keyboard
+marks() { local p r=; for p in agents ci git conn; do [[ -z $(pn $p) || -z $(ml $p) ]] || r+="$p "; done; echo "${r% }"; }
+stray() { t list-panes -t "$(dw)" -f '#{&&:#{pane_active},#{||:#{@sidebar},#{||:#{@reader},#{@reader_slot}}}}' -F '#{pane_id}'; }   # the sidebar or a bar with it
+until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }
+big() { t show -pqv -t "$(pn "$1")" @dash_big; }
+stand() { t new-window -d -n "$1" -c "$T/work" 'exec -a claude sleep 1d'; t set -w -t "main:=$1" @claude waiting; t set -w -t "main:=$1" @claude_waits "$((EPOCHSECONDS - $2))"; }
+serve; export TMUX=$(sock),0,0; stand wA 60; stand wB 120; t select-window -t main:3; settle
+t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4
+KS=3 key M-v; until_ '[[ $(t capture-pane -p -t "$(pn ci)" | grep -c repo-) == 2 && $(t capture-pane -p -t "$(pn agents)" | grep -c w[AB]) == 2 ]]' 9
+check "the keyboard starts in agents, told: ❯ there and nowhere else" '[[ $(at) == agents && $(marks) == agents ]]'
+key Right
+check "→ in agents: CI holds the keyboard (pane_active), told by the hook: ❯ in CI only ($(marks))" '[[ $(at) == ci && $(marks) == ci ]]'
+key Up
+check "↑ on CI's first row: nothing is above it, the keyboard stays" '[[ $(at) == ci && $(marks) == ci ]]'
+key Right
+check "→ in CI: the git panel holds the keyboard (the next in the row, no rows to show a ❯)" '[[ $(at) == git && -z $(marks) ]]'
+key Right
+check "→ at the row's end: nothing (git keeps it, no wrap to agents)" '[[ $(at) == git ]]'
+key Up
+check "↑ on git's first row (it has none): nothing is above it, the keyboard stays" '[[ $(at) == git ]]'
+key Left
+check "← back to CI" '[[ $(at) == ci && $(marks) == ci ]]'
+key Left
+check "← back to agents" '[[ $(at) == agents && $(marks) == agents ]]'
+key Right; key Right; key Down
+check "↓ from git: the system panel under it (the most cells shared; btop keeps its own arrows)" '[[ $(at) == system ]]'
+key M-e
+check "Alt+e from the system panel: agents, the keyboard back at the start" '[[ $(at) == agents && $(marks) == agents ]]'
+key Left
+check "← again: the sidebar and the reader bar never get it" '[[ $(at) == agents && -z $(stray) ]]'
+key j j j
+check "j past the last of the two rows: the keyboard stays in agents" '[[ $(at) == agents && $(marks) == agents ]]'
+key Down
+check "↓ on the last row: connections holds the keyboard, told ($(marks))" '[[ $(at) == conn && $(marks) == conn ]]'
+key Down Down Down Down
+check "↓ past connections' last row: the bottom row has no panel below, the reader bar is none" '[[ $(at) == conn && -z $(stray) ]]'
+key Up
+check "↑ with a row above it steps there" '[[ $(at) == conn ]]'
+key k
+check "k on connections' first row stays in connections" '[[ $(at) == conn ]]'
+key Up
+check "↑ on its first row: back in agents ($(marks))" '[[ $(at) == agents && $(marks) == agents ]]'
+mkdir -p "$XDG_STATE_HOME"; : > "$XDG_STATE_HOME/btop-keys"; key Down; key Right
+check "→ in connections: btop's panel holds the keyboard, no panel was told ($(marks))" '[[ $(at) == system && -z $(marks) ]]'
+key Down Up Right Left
+check "in btop the arrows are its own: all four reached it ($(tr '\n' ' ' < "$XDG_STATE_HOME/btop-keys")), the keyboard stayed" \
+  '[[ $(at) == system && $(grep -c "^41$\|^42$\|^43$\|^44$" "$XDG_STATE_HOME/btop-keys") == 4 ]]'
+key M-e
+check "Alt+e leaves btop: the focus order as before, agents next" '[[ $(at) == agents ]]'
+key Right; key Down; key Down
+check "↓ from CI's last row (past its second): the system panel under it holds the keyboard" '[[ $(at) == system ]]'
+key M-e
+cw=$(t display -p -t "$(pn conn)" '#{pane_width}'); t resize-pane -t "$(pn conn)" -x 6; settle; key Down
+check "the most cells shared wins: with connections squeezed to 6 columns, ↓ from agents goes to the system panel under most of it" '[[ $(at) == system ]]'
+key M-e; t resize-pane -t "$(pn conn)" -x "$cw"; settle
+key Right; key M-o; key Down; l=$(ml ci); key Right Left
+check "a grown CI panel: ↓ steps its rows (❯ on line $l), ← and → move no keyboard" '[[ $(at) == ci && -n $(big ci) && $l == 3 ]]'
+key Up; l=$(ml ci); key Up Up
+check "↑ steps back (line $l), and past its first row nothing leaves the page" '[[ $l == 2 && $(at) == ci && -n $(big ci) ]]'
+key Escape; key Left
+check "Esc gives the page back, then ← goes on to agents" '[[ -z $(big ci) && $(at) == agents ]]'
+"$R/tabrail-dash" restart; settle 4; key Right
+check "after tabrail-dash restart: → works again" '[[ $(at) == ci ]]'
+key Left
+"$R/tabrail-dash" go "$(pn ci)" down; "$R/tabrail-dash" go '%1; x' left; "$R/tabrail-dash" go "$(pn ci)" sideways; settle
+check "a request from a pane that has not the keyboard, a bad pane id and a bad direction do nothing" '[[ $(at) == agents ]]'
+t kill-window -t main:=wA; t kill-window -t main:=wB; until_ '[[ $(t capture-pane -p -t "$(pn agents)" | grep -c w[AB]) == 0 ]]' 5; key Down
+check "agents with no rows: ↓ is an edge at once, connections holds the keyboard" '[[ $(at) == conn ]]'
+key Up; t kill-pane -t "$(pn conn)"; settle; key Down
+check "a killed panel is skipped: with connections closed, ↓ from agents goes to the system panel" '[[ $(at) == system ]]'
+key M-e; t kill-pane -t "$(pn ci)"; settle; key Right
+check "with CI closed as well, → from agents skips it and reaches git" '[[ $(at) == git ]]'
+key Left; t kill-pane -t "$(pn git)"; settle; key Right
+check "with git closed too, → from agents finds nothing at the row's end" '[[ $(at) == agents ]]'
+check "no bare arrow is bound in the root table" '[[ $(t list-keys -T root | grep -cE "^bind-key +(-r +)?-T root +(Left|Right|Up|Down) ") == 0 ]]'
+exit $((fails > 0))

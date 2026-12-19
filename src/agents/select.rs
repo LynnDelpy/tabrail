@@ -2,24 +2,33 @@
 //! kept on its tab while the rows reorder, and the rows in view.
 use super::rows::Entry;
 use crate::control::Tmux;
-use crate::input::keys::Key;
+use crate::input::{go::{self, Dir}, keys::Key};
 
 pub struct Select {
     sel: String,      // the selected tab's window
     pub at: usize,    // and its row
     pub top: usize,   // the first row on screen
     pub has: bool,    // the panel holds the keyboard
+    pub toward: Option<Dir>, // the panel the keyboard is asked to move to, until the loop has asked
 }
 
 impl Select {
     pub fn new(has: bool) -> Select {
-        Select { sel: String::new(), at: 0, top: 0, has }
+        Select { sel: String::new(), at: 0, top: 0, has, toward: None }
     }
 
     /// The keys and clicks that came in, on the rows as last drawn, `bar` rows (grown.rs) under the panel's top. Enter
     /// or a left press shows a tab; one gone since is no error here, tmux tells the hub.
     pub fn input(&mut self, t: &mut Tmux, rows: &[Entry], bar: usize) {
         for key in std::mem::take(&mut t.keys) {
+            let key = match go::route(key, self.at, rows.len()) {
+                Ok(Key::Up | Key::Down | Key::Enter) if self.toward.is_some() => continue, // typed behind a move: not for this panel
+                Ok(key) => key,
+                Err(dir) => {
+                    self.toward.get_or_insert(dir); // the first one stands; the panel's loop asks tmux (go.rs)
+                    continue;
+                }
+            };
             match key {
                 Key::In => self.has = true,
                 Key::Out => self.has = false,
@@ -27,6 +36,7 @@ impl Select {
                 Key::Up => self.pick(rows, self.at.saturating_sub(1)),
                 Key::Down => self.pick(rows, self.at + 1),
                 Key::Enter => self.go(t, rows, self.at),
+                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown | Key::Char(_) => {} // routed above, and no letter is ours
             }
         }
         for click in std::mem::take(&mut t.clicks).iter().filter(|c| !c.right && !c.release && !c.motion) {

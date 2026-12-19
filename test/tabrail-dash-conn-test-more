@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The connections panel's changes and edges, sourced by tabrail-dash-conn-test (its servers, helpers, stand-ins and $T): the
 # pair's port not held (red, down), a tunnel's process ending and another starting (the rows move), 40 hosts (the count, `+N
-# more`, all of them grown, the back mark, Esc), a press into the panel without the keyboard growing it, a press on a row
+# more`, all of them grown, the back mark, Esc), a press into the panel without the keyboard (it selects a row, nothing grows), a press on a row
 # showing its details, no ssh config (the pair, VPNs and sessions still show), and no child process ever forked per tick.
 lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g'; }
 xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
@@ -32,10 +32,10 @@ key k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k 
 click $(xy conn 6 1)
 check "a press on the pair's first row of the small panel while it holds the keyboard: not grown, ❯ and its details on it, the page as it was" \
   '[[ -z $(t display -p -t "$(pn conn)" "#{@dash_big}") && $(sel) == *jump* && $(last) == ":$pj bound · pid "* && $(lay) == "$L0" && $(at) == conn ]]'
-key M-e; click $(xy conn 6 3)
-check "a press into the panel without the keyboard: it has the keyboard ($(at)) and the page, and nothing was selected" \
-  '[[ $(at) == conn && -n $(t display -p -t "$(pn conn)" "#{@dash_big}") ]]'
-key k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k
+key M-e; click $(xy conn 6 2)
+check "a press into the panel without the keyboard: it has the keyboard ($(at)), nothing grown, the layout as it was, the dashboard still shown, and the press reached its program: ❯ on proxy-a" \
+  '[[ $(at) == conn && -z $(t display -p -t "$(pn conn)" "#{@dash_big}") && $(lay) == "$L0" && $(t display -p -t main: "#{window_id}") == "$(dw)" && $(sel) == *proxy-a* ]]'
+key M-o; key k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k k
 ln=$(scr | grep -n " tun-a " | cut -d: -f1); click $(xy conn 6 "$ln")
 check "a press on tun-a's row (line $ln) of the grown panel: ❯ and its details (its port bound) on that row, the page still its own" \
   '[[ $(sel) == *" tun-a "* && $(last) == *"pid "* && $(scr | tail -2 | tr "\n" " ") == *":$pa"*" bound"* && -n $(t display -p -t "$(pn conn)" "#{@dash_big}") ]]'

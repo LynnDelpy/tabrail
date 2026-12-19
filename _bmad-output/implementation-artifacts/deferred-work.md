@@ -456,3 +456,7 @@ status: open
 - source_spec: `_bmad-output/specs/spec-dashboard/stories/6-connections-panel.md`
   summary: Enter's details that outgrow half the connections panel (a long chain and several forwards in the narrow panel) are cut, with no mark; the grown panel has room for all.
   evidence: `conn/detail.rs` `tail` wraps at ` · ` into at most half the room and `fit` cuts a part wider than the pane; a `…` on the last row, or scrolling the block, would show that something is left.
+
+- source_spec: `_bmad-output/specs/spec-dashboard/stories/7-arrow-keys-between-panels.md`
+  summary: The agents panel waits its 500 ms with a key already pending: its loop ends in an unconditional `t.wait(500 ms)`, where the CI and connections panels skip it when `t.keys`, `t.clicks` or `t.notes` hold something.
+  evidence: AGENTS.md's panel-loop rule ("first look whether a key came in during its own asks"); a key that arrives during the agents panel's asks waits up to half a second, an arrow typed behind a move among them. Pre-existing, not caused by story 7.

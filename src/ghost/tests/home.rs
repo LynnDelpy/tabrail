@@ -44,7 +44,7 @@ fn a_spot_whose_row_went_since_falls_back_home() {
     assert_eq!(d.spot, Some(Spot::First("Zug".into())));
     let plain: Vec<String> = f.screen.lines.iter().map(|l| text(l)).collect();
     assert_eq!(lines.iter().map(|l| text(l)).collect::<Vec<_>>(), plain, "drawn at its own place");
-    let up = Click { right: false, release: true, motion: false, col: 5, row: 1 };
+    let up = Click { right: false, release: true, motion: false, col: 5, row: 1, with_in: false };
     assert!(left(&up, f.screen.rows.get(1), &f.tabs, &f.groups, &f.folded, &P, &mut Some(d)).is_empty());
     // first in Biel, then Biel folded: its header shows, the spot does not
     let mut d = at(Spot::First("Biel".into()));

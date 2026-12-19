@@ -2,6 +2,8 @@
 //! what tmux pushes (tab switched, added, renamed, closed, resized, and %paste-buffer-changed from
 //! `tabrail-tmux refresh`), so nothing is spawned while the sidebar runs. One tmux control connection
 //! serves all the sidebars of a session (hub.rs, reached by link.rs).
+mod focus;
+
 use crate::input::{keys::Key, Click};
 use crate::link::Link;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -27,6 +29,7 @@ pub struct Tmux {
     pub clicks: Vec<Click>,
     pub keys: Vec<Key>,
     pub notes: Vec<String>,
+    focus: focus::Focus, // which press gave the panel the keyboard
 }
 
 impl Tmux {
@@ -36,7 +39,7 @@ impl Tmux {
         let (tx, rx) = channel();
         let (reader, events) = (link.clone(), tx.clone());
         thread::spawn(move || reader.read(events));
-        Some(Tmux { link, rx, tx, clicks: vec![], keys: vec![], notes: vec![] })
+        Some(Tmux { link, rx, tx, clicks: vec![], keys: vec![], notes: vec![], focus: Default::default() })
     }
 
     /// Whether this sidebar's tab is shown: a hidden one is sent only what it follows (route.rs).
@@ -78,8 +81,16 @@ impl Tmux {
 
     fn keep(&mut self, event: Event) {
         match event {
-            Event::Click(c) => self.clicks.push(c),
-            Event::Key(k) => self.keys.push(k),
+            Event::Click(mut c) => {
+                self.focus.press(&mut c, self.clicks.len());
+                self.clicks.push(c);
+            }
+            Event::Key(k) => {
+                if k == Key::In {
+                    self.focus.gained(&mut self.clicks);
+                }
+                self.keys.push(k);
+            }
             Event::Note(line) => self.notes.push(line),
             Event::Lost(_) => self.notes.push(LOST.into()), // what it missed meanwhile: shown.rs asks again
             Event::Reply(_) => {}

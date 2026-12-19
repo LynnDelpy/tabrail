@@ -3,7 +3,95 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
-## 2026-12-16 (in progress)
+## 2026-12-18
+
+Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel), story 11 (the default git source), sidebar-keys story 1 (walk the tab list from the keyboard: Alt+arrows and the sidenav key table).
+
+- Dashboard arrow keys: `←` and `→`, and `↑` on a panel's first row or `↓` on its last, move the keyboard to the panel that
+  lies that way on the page (agents, CI, git and connections read them, btop gets the keyboard the same way); `j`, `k` and the
+  wheel stay in their panel, a grown panel moves nothing, and btop is left with Alt+e, the menu's `n` or a click.
+- **Check (arrow keys):** open the dashboard (Alt+v), `→` (CI), `↓` on its last row (btop), Alt+e (agents), `↓` on its last
+  row (connections), `↑` (agents); `j` on a last row and `k` on a first one stay in their panel, and btop reads its own arrows.
+- Dashboard row in the sidebar: the dashboard is one row of its own, ` ▦ dashboard`, right under the header and above every
+  group (no longer a tab in Default with a `· btop` or `· sleep` mark); it cannot be dragged or dropped on, its right-click
+  menu offers Close only, and Default shows no header for it.
+- **Check (dashboard row):** open the dashboard (Alt+v) and another tab: the row ` ▦ dashboard` is second in the sidebar, a click
+  on it and on the row under it goes where it says, drag it (nothing moves) and right-click it (Close only); rename a work tab
+  `dashboard` and it is an ordinary row.
+- CI run opened in place: a click on a CI row selects it (and gives the panel the keyboard), a second click on it or Enter opens the
+  run inside the panel: the run's line on top, its stages under it with the running one marked and its time counting, the URL on the
+  last row, refreshed every 5 s while it runs; `l` shows the end of its log (every escape sequence a log holds is cut out), `j`
+  and `k` scroll, Esc or `←` go back (log, stages, list) with the selection kept. The stages and the log come from the command
+  `@tabrail_ci_ctl` names (`CMD detail URL`, `CMD log URL`); without it the open run shows what the list has and `l` says how to
+  set it. A click into any dashboard panel now only gives it the keyboard (it no longer grows to the whole page): Alt+o, the menu's
+  `z` and Esc or the back mark are the ways to grow a panel and return.
+- **Check (CI click):** open the dashboard (Alt+v), click a CI row (it is selected, nothing grows), click it again (the run opens: the
+  list's fields, its URL last; set `@tabrail_ci_ctl` to a command that prints stages and a log to see them), `l`, Esc, Esc; click the
+  connections or agents panel (the keyboard moves there, the layout stays) and Alt+o to grow one.
+- Restart and stop CI runs from the dashboard: in the CI panel `r` restarts the selected run (or the open one) when it is over and `c`
+  stops one that runs or waits after `stop NAME? y/n` (`y` runs it, any other key cancels), by `@tabrail_ci_ctl`'s command as `CMD rerun
+  URL` or `CMD cancel URL` (the same command that reads the stages and the log): one at a time, never through a shell, 30 s and 15 s,
+  and a hidden page does not end it; its last line is on the last row (`NAME: failed (code N): …`, `NAME: timed out`), the list is read
+  again at once when it has ended. The wrong state says why and runs nothing. The command in your tmux.conf is
+  `~/Dev/vmConfig/tabrail-ci/ctl` (GitHub runs through `gh`).
+- **Check (restart and stop):** reload (Ctrl+Space `r`), then restart one of your own finished runs from the panel (`r`) and stop one that
+  runs (`c`, `y`); tmux's environment can differ from your shell's, so first run `tmux run-shell "~/Dev/vmConfig/tabrail-ci/ctl detail URL"`
+  once by hand with a run's URL.
+- Jenkins in the CI list: when `~/.config/tabrail/jenkins` names a Jenkins (`url=https://HOST`, and `view=NAME` lines for jobs in views), the CI
+  panel lists its builds after GitHub's: the ones that run (with their stage), the ones that wait in the queue and the ones that finished within
+  15 minutes (folders and multibranch projects two levels deep; `view=` narrows the finished ones only, the running and queued ones are the whole
+  Jenkins'); click one, Enter, `l`, `r` and `c` work on them as on a GitHub run (stages, log, restart of a build with its own parameters, stop;
+  a build waiting in the queue cannot be stopped from here). The credential is an API token of your own in `~/.netrc` (`machine HOST login USER password TOKEN`, mode
+  600), read by `curl` alone; Jenkins down costs only its rows. Nothing in tabrail changed: `~/Dev/vmConfig/tabrail-ci/{source,jenkins,ctl}`.
+- **Check (Jenkins):** make an API token (Jenkins, your user, Configure, API Token), add it to `~/.netrc` (`chmod 600`), write
+  `~/.config/tabrail/jenkins` with `url=` (the address Jenkins itself reports: Manage Jenkins, System, Jenkins URL) and, if your jobs live in views,
+  `view=` lines, then `~/Dev/vmConfig/tabrail-ci/source | head` must show Jenkins rows beside the GitHub ones; if a folder or view is missing, tell
+  the builder what `curl -g --netrc -s 'URL/api/json?tree=jobs[name,url]' | head` shows (the real layout is what the tests could not know); then
+  open a big build in the panel and press `l`: the log must come at once (only its tail is fetched), else say so.
+- Tunnels up and down from the dashboard: `u` and `d` on a connections row that is an ssh host of the config (a tunnel, the
+  jump host) run the command `@tabrail_conn_ctl` names as `CMD up NAME` or `CMD down NAME` (`u` only where it is down, `d`
+  only where it is up or degraded, and `d` asks `stop NAME? y/n` first: `y` runs it, any other key cancels). One command at a
+  time, never through a shell, 45 s up and 15 s down, and the page hidden or the panel gone does not stop it; its last line
+  is on the last row until the next key (`NAME: failed (code N): …`, `NAME: timed out`), the row itself still follows
+  `/proc`, read again at once when a command has ended. Other rows and the wrong state say so and run nothing. The command in
+  your tmux.conf is `~/Dev/vmConfig/tabrail-conn/ctl`.
+- **Check (tunnels up and down):** tmux's environment can differ from your shell's (`SSH_AUTH_SOCK`, your ssh agent): before
+  trusting `u`, start one tunnel by hand through tmux, `tmux run-shell "~/Dev/vmConfig/tabrail-conn/ctl up tun-NAME"`, then
+  `d` and `y` on it from the connections panel; `jump` needs your agent too, and a host that needs a password says
+  `run "tun NAME" in a shell`.
+- Git panel: the dashboard has a fifth panel, beside CI in the top row (agents, CI and git over connections and btop), the CI panel's
+  twin for your pull requests and repos: one line each, the pull requests first (review, failing, changes, approved, pending, open,
+  draft) and then the repos (dirty, ahead, behind, diverged), the oldest first, the counts in the title (`git  3 PRs · 1 dirty`);
+  `j`, `k`, the wheel and a click select, Enter shows the URL or path on the last row, nothing runs from the page. It reads the command
+  `@tabrail_git` names every `@tabrail_git_every` seconds (120) and keeps its rows while the command fails or hangs (`stale`, with an age).
+  Alt+e goes agents, CI, git, connections, btop; a dashboard open before this keeps its four panels until it is closed and opened again.
+- **Check (git panel):** set `@tabrail_git` to a command that prints a few lines (`pr<TAB>id<TAB>name<TAB>ref<TAB>review<TAB>EPOCH<TAB>URL`,
+  `repo<TAB>id<TAB>name<TAB>ref<TAB>dirty<TAB>EPOCH<TAB>/path`), open the dashboard (Alt+v): five panels, the git rows in their order
+  after one refresh, `→` from CI lands in git, Enter on a row shows its URL, Alt+o grows it and Esc gives the layout back; with the
+  option unset the panel says so and starts nothing.
+- Default git source: `~/Dev/vmConfig/tabrail-git/source` prints the git panel's lines for you: your open pull requests and the ones
+  waiting for your review (one `gh` call a refresh), the folders under `~/Dev` (or those listed in `tabrail-git/repos`) with changes
+  or unpushed or unmerged commits, and the counts for the title; `tmux.conf` sets `@tabrail_git` to it. Go live:
+  `git -C ~/Dev/vmConfig pull --ff-only`, then Ctrl+Space `r` (reloads tmux.conf), and close and open the dashboard if it was open before
+  the git panel existed. Folders whose config names a filter driver (git-crypt, a local git-lfs) are left out of the scan: list them in
+  `tabrail-git/repos` to show them. With no network the panel says `stale` and keeps the pull request rows and the counts, and the folders update.
+- **Check (git source):** `~/Dev/vmConfig/tabrail-git/source | head` shows your pull requests and repos before you open the dashboard
+  (`pr` lines, a `review` one for each that waits for you, `repo` lines with `dirty` or `ahead`, `stat` lines last). If none of your
+  pull requests shows, `@me` was not taken by the search: set `@tabrail_git` to
+  `TABRAIL_GIT_ME=YOUR_LOGIN ~/Dev/vmConfig/tabrail-git/source`. A repo you expect and do not see is left out for its filter driver
+  (the line on stderr says so): add its path to `~/Dev/vmConfig/tabrail-git/repos`.
+- Walking the tab list from the keyboard: Alt+Up and Alt+Down go to the previous and next tab of the current tab's group, Alt+Left and
+  Alt+Right to the first tab of the previous and next group, in the order the sidebar draws (the groups file's order, Default last,
+  a group's own tabs above its subgroups; a folded group is skipped by the group keys, a tab of an unknown group and the dashboard
+  are in no group). At an end nothing moves and a message says so. The key table `sidenav` does the same without an Alt key: Ctrl+Space
+  `s`, then the arrows or `k` `j` `h` `l`, Space folds or unfolds the current tab's group, Enter, Esc or `q` leave. Go live:
+  `git -C ~/Dev/vmConfig pull --ff-only` (the menu entry), then Ctrl+Space `r`.
+- **Check (tab keys):** reload (Ctrl+Space `r`), then press Alt+Down in a Claude tab: if it moves down the group, the direct keys reach
+  tmux; if nothing happens (Konsole, xrdp, or Claude Code takes the key) use Ctrl+Space `s` and the arrows instead, and rebind the four
+  keys in your tmux.conf after tabrail.tmux. Alt+Right at the last tab of a group goes to the first tab of the next one the sidebar
+  draws; fold a group with Ctrl+Space `s`, Space.
+
+## 2026-12-16
 
 Dashboard page: agents, running CI, connections and btop on one tab, keyboard-only (spec-dashboard). Merged: story 1 (the tab and its keys), story 2 (the agents panel), story 3 (the system panel), story 4 (the CI panel), story 5 (a panel takes the whole page), story 6 (the connections panel).
 

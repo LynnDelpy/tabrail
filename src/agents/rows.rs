@@ -3,7 +3,7 @@ use crate::draw::{fg, fit};
 use crate::model::Tab;
 use crate::status;
 
-const WAITS: usize = 25; // @claude_waits, the last of model::FIELDS
+const WAITS: usize = 25; // @claude_waits, in model::FIELDS (@dash follows it)
 
 pub struct Entry {
     pub window: String, // @4

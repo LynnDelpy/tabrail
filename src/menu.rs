@@ -5,7 +5,7 @@
 //! binding, so the sidebar keeps them as files ($XDG_RUNTIME_DIR/tabrail/SERVERPID-PANE-ROW.conf) and
 //! tmux.conf's right-button binding runs the one under the mouse. Item commands are tmux { } blocks;
 //! menus are rounded as set in tmux.conf.
-use crate::{draw::Row, model::Tab, timer::Timers};
+use crate::{draw::{pin, Row}, model::Tab, timer::Timers};
 use std::{collections::HashSet, env, fs, path::PathBuf};
 
 pub struct Place<'a> {
@@ -60,7 +60,14 @@ pub fn for_row(row: Option<&Row>, tabs: &[Tab], folded: &HashSet<String>, timers
                                                                 '#{{client_name}}' '{text}' {}\" }}", p.namer, p.pane.replace('%', "p"));
     // a new group: a tab (@id) moves into it, from elsewhere a new tab opens in it (the sidebar's pane)
     let new_group = |target: &str| format!("'New group…' g {}", namer("new", &target.replace('%', "p"), ""));
+    // tabrail-tmux close: the reader pane moves on before the tab closes
+    let close = |id: &str, name: &str| format!("Close x {{ confirm-before -p 'Close {name}? (y/n)' \
+                                               {{ run-shell -b '#{{@tabrail_dir}}/tabrail-tmux close {id}' }} }}");
     let (title, items) = match row {
+        Some(Row::Tab(id)) if pin::is(tabs, id) => { // the pinned dashboard (draw/pin.rs): Close only
+            let name = clean(tabs.iter().find(|t| &t.id == id).map_or("", |t| t.name.as_str()));
+            (name.clone(), vec![close(id, &name)])
+        }
         Some(Row::Tab(id)) => {
             let tab = tabs.iter().find(|t| &t.id == id);
             let name = clean(tab.map(|t| t.name.as_str()).unwrap_or(""));
@@ -72,9 +79,7 @@ pub fn for_row(row: Option<&Row>, tabs: &[Tab], folded: &HashSet<String>, timers
                 format!("'Move to group…' m {{ run-shell -b \"{} {id} '#{{client_name}}'\" }}", p.mover),
                 new_group(id),
                 "''".into(),
-                // tabrail-tmux close: the reader pane moves on before the tab closes
-                format!("Close x {{ confirm-before -p 'Close {name}? (y/n)' \
-                         {{ run-shell -b '#{{@tabrail_dir}}/tabrail-tmux close {id}' }} }}"),
+                close(id, &name),
             ])
         }
         Some(Row::Group(raw, ..)) => {

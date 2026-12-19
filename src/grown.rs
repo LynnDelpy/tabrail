@@ -1,4 +1,4 @@
-//! A dashboard panel that has the whole page (tabrail-dash grow; the agents and CI panels, agents.rs and ci.rs): its top
+//! A dashboard panel that has the whole page (tabrail-dash grow; the agents, CI and git panels, agents.rs, ci.rs and git.rs): its top
 //! row is the back mark, a left click on it or Esc gives the page back. tmux does the resizing (tabrail-dash shrink), the
 //! panel only asks, and learns it is grown from the pane option @dash_big, which it reads with its size.
 use crate::control::Tmux;

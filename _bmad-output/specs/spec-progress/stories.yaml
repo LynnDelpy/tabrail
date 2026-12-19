@@ -1,0 +1,28 @@
+- id: "1"
+  title: A tab's row shows what its pane reports
+  description: >-
+    tabrail-progress sets the pane option @progress, the model reads it and the
+    row draws a one-cell glyph with an optional percent (SPEC.md CAP-1).
+  invoke_dev_with: >-
+    The sidebar is 26 columns wide: a row without progress must stay byte for
+    byte what it is (the row and status tests). New names go at the end of
+    model.rs FIELDS. Display only in row.rs and status.rs.
+- id: "2"
+  title: The hub reads OSC 9;4 from pane output
+  description: >-
+    Measure first what %output costs the hub, then read OSC 9;4 in the hub and
+    set @progress as the helper does (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    Start after story 1 is merged. The measurement is part of the story: write
+    the numbers into the story notes; if the budget in SPEC.md breaks, stop and
+    report to the orchestrator instead of shipping a slower hub.
+- id: "3"
+  title: Downloads outside the terminal in the CI panel
+  description: >-
+    vmConfig tabrail-ci/downloads adds qBittorrent and Steam downloads as
+    running rows of the CI panel (SPEC.md CAP-3).
+  invoke_dev_with: >-
+    vmConfig only, plus README, CHANGELOG and the story file in tabrail (as
+    story 14 of spec-dashboard did Jenkins). Stub curl and a throwaway Steam
+    folder; no real qBittorrent, no real Steam. Independent of 1 and 2: it may
+    run first if the orchestrator says so.

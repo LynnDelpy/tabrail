@@ -5,7 +5,7 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-18 (in progress)
 
-Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel).
+Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel), story 11 (the default git source).
 
 - Dashboard arrow keys: `←` and `→`, and `↑` on a panel's first row or `↓` on its last, move the keyboard to the panel that
   lies that way on the page (agents, CI, git and connections read them, btop gets the keyboard the same way); `j`, `k` and the
@@ -69,6 +69,17 @@ Second dashboard release: arrow keys between panels, the dashboard as its own si
   `repo<TAB>id<TAB>name<TAB>ref<TAB>dirty<TAB>EPOCH<TAB>/path`), open the dashboard (Alt+v): five panels, the git rows in their order
   after one refresh, `→` from CI lands in git, Enter on a row shows its URL, Alt+o grows it and Esc gives the layout back; with the
   option unset the panel says so and starts nothing.
+- Default git source: `~/Dev/vmConfig/tabrail-git/source` prints the git panel's lines for you: your open pull requests and the ones
+  waiting for your review (one `gh` call a refresh), the folders under `~/Dev` (or those listed in `tabrail-git/repos`) with changes
+  or unpushed or unmerged commits, and the counts for the title; `tmux.conf` sets `@tabrail_git` to it. Go live:
+  `git -C ~/Dev/vmConfig pull --ff-only`, then Ctrl+Space `r` (reloads tmux.conf), and close and open the dashboard if it was open before
+  the git panel existed. Folders whose config names a filter driver (git-crypt, a local git-lfs) are left out of the scan: list them in
+  `tabrail-git/repos` to show them. With no network the panel says `stale` and keeps the pull request rows and the counts, and the folders update.
+- **Check (git source):** `~/Dev/vmConfig/tabrail-git/source | head` shows your pull requests and repos before you open the dashboard
+  (`pr` lines, a `review` one for each that waits for you, `repo` lines with `dirty` or `ahead`, `stat` lines last). If none of your
+  pull requests shows, `@me` was not taken by the search: set `@tabrail_git` to
+  `TABRAIL_GIT_ME=YOUR_LOGIN ~/Dev/vmConfig/tabrail-git/source`. A repo you expect and do not see is left out for its filter driver
+  (the line on stderr says so): add its path to `~/Dev/vmConfig/tabrail-git/repos`.
 - Walking the tab list from the keyboard: Alt+Up and Alt+Down go to the previous and next tab of the current tab's group, Alt+Left and
   Alt+Right to the first tab of the previous and next group, in the order the sidebar draws (the groups file's order, Default last,
   a group's own tabs above its subgroups; a folded group is skipped by the group keys, a tab of an unknown group and the dashboard

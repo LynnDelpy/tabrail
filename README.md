@@ -485,8 +485,11 @@ prints `tabrail VERSION` and `tabrail --help` the usage, both exit 0; any other 
 prints one line and exits 2 and sets nothing: neither turns a work pane into a sidebar (GitHub issue #96: `tabrail --version` once fell
 through to sidebar mode, marked the pane `@sidebar`, took the tab out of every sidebar, and the next `tabrail-tmux restart` respawned
 it as a sidebar and killed its shell). Only a sidebar that really starts sets `@sidebar` on its pane, and a restored sidebar, the
-foreground job of a shell that resurrect typed into, and one respawned in its own pane are not refused. A pane already marked wrongly is
-mended with `tmux set -pu -t %N @sidebar \; respawn-pane -k -t %N -c DIR '/usr/bin/zsh -l'`.
+foreground job of a shell that resurrect typed into, and one respawned in its own pane are not refused. A bare `tabrail` typed into a tab
+whose sidebar is gone still starts one, as that is what it is. A pane already marked wrongly is mended with
+`tmux set -pu -t %N @sidebar \; respawn-pane -k -t %N -c DIR '/usr/bin/zsh -l'`: do that before `tabrail-tmux restart`, which
+respawns every pane marked `@sidebar`, and a window with two of them has its sidebars refuse each other (find them with
+`tmux list-panes -a -F '#{pane_id} #{@sidebar} #{pane_current_command}'`: a mark on a shell is one).
 
 In `~/.tmux.conf`:
 

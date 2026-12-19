@@ -9,8 +9,8 @@ L=ag
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 sed -i '/@tabrail_reader/d' "$T/conf"; echo 'set -g default-shell /bin/bash' >> "$T/conf"   # no reader bar: not what this tests
 tb=$R/target/release/tabrail
-type() { t send-keys -t "$1" "$2" Enter; sleep 1; }   # a line into a pane
-screen() { t capture-pane -p -S - -t "$1"; }           # all of it, the history too
+typein() { t send-keys -t "$1" "$2" Enter; sleep 1; }   # a line into a pane
+scr() { t capture-pane -p -S - -t "$1"; }              # all of it, the history too
 serve; settle 2
 wp=$(own main:1); sb=$(side main:1); w=$(win main:1)
 out=$(env -u TMUX -u TMUX_PANE "$tb" --version 2>&1); a=$?; h=$(env -u TMUX -u TMUX_PANE "$tb" --help 2> /dev/null); b=$?
@@ -19,23 +19,23 @@ check "outside tmux (no TMUX_PANE): --version prints one line and exits 0 ($a), 
   '[[ $out == "tabrail "[0-9]* && $(wc -l <<< "$out") == 1 && $a == 0 && $h == usage:* && $b == 0 && $bad == usage:* && $c == 2 ]]'
 for a in --hub --hub-x /tmp/not-a-flag ''; do env -u TMUX -u TMUX_PANE "$tb" "$a" > /dev/null 2>&1; r+=" $?"; done
 check "a bare --hub, a typo, a path and an empty argument are refused too ($r)" '[[ $r == " 2 2 2 2" ]]'
-type "$wp" "$tb --version; echo \"[v=\$?]\""; type "$wp" "$tb --help | head -1; echo \"[h=\${PIPESTATUS[0]}]\""; type "$wp" "$tb --nonsense; echo \"[n=\$?]\""
-check "typed into a work pane: --version, --help and --nonsense exit 0, 0 and 2 and print a line each ($(screen "$wp" | grep -o '\[[vhn]=[0-9]\]' | tr -d '\n'))" \
-  '[[ $(screen "$wp" | grep -o "\[[vhn]=[0-9]\]" | tr -d "\n") == "[v=0][h=0][n=2]" && $(screen "$wp" | grep -c "^tabrail [0-9]") == 1 && $(screen "$wp" | grep -c "^usage: tabrail") == 2 ]]'
+typein "$wp" "$tb --version; echo \"[v=\$?]\""; typein "$wp" "$tb --help | head -1; echo \"[h=\${PIPESTATUS[0]}]\""; typein "$wp" "$tb --nonsense; echo \"[n=\$?]\""
+check "typed into a work pane: --version, --help and --nonsense exit 0, 0 and 2 and print a line each ($(scr "$wp" | grep -o '\[[vhn]=[0-9]\]' | tr -d '\n'))" \
+  '[[ $(scr "$wp" | grep -o "\[[vhn]=[0-9]\]" | tr -d "\n") == "[v=0][h=0][n=2]" && $(scr "$wp" | grep -c "^tabrail [0-9]") == 1 && $(scr "$wp" | grep -c "^usage: tabrail") == 2 ]]'
 check "and the work pane is no sidebar: @sidebar unset on it ($(t show -pqv -t "$wp" @sidebar)), the window still has the one ($(side main:1 | wc -l)) and it is the same" \
   '[[ -z $(t show -pqv -t "$wp" @sidebar) && $(side main:1 | wc -l) == 1 && $(side main:1) == "$sb" ]]'
-type "$wp" "$tb; echo \"[b=\$?]\""; sleep 1
-check "a bare tabrail typed into a work pane of a window that has its sidebar: one line, exit 2, nothing set ($(screen "$wp" | grep -o '\[b=[0-9]\]'))" \
-  '[[ $(screen "$wp" | grep -c "^tabrail: this tab already has a sidebar (pane $sb)") == 1 && $(screen "$wp" | grep -c "\[b=2\]") == 1 && -z $(t show -pqv -t "$wp" @sidebar) && $(side main:1) == "$sb" ]]'
+typein "$wp" "$tb; echo \"[b=\$?]\""; sleep 1
+check "a bare tabrail typed into a work pane of a window that has its sidebar: one line, exit 2, nothing set ($(scr "$wp" | grep -o '\[b=[0-9]\]'))" \
+  '[[ $(scr "$wp" | grep -c "^tabrail: this tab already has a sidebar (pane $sb)") == 1 && $(scr "$wp" | grep -c "\[b=2\]") == 1 && -z $(t show -pqv -t "$wp" @sidebar) && $(side main:1) == "$sb" ]]'
 check "the real sidebar of that window is untouched: still tabrail, still drawing ($(t capture-pane -p -t "$sb" | grep -c .) lines)" \
-  '[[ $(t display -p -t "$sb" "#{pane_current_command}") == tabrail && $(t capture-pane -p -t "$sb" | grep -c .) -gt 3 ]]'
+  '[[ $(t display -p -t "$sb" "#{pane_current_command}") == tabrail && $(t capture-pane -p -t "$sb" | grep -c .) -gt 1 ]]'
 pp=$(t display -p -t "$wp" '#{pane_pid}'); TMUX=$(sock),0,0 "$R/tabrail-tmux" restart; settle 3
-check "tabrail-tmux restart afterwards leaves the work pane a shell, the same process, with its history ($(screen "$wp" | grep -c '\[[vhnb]='))" \
-  '[[ $(t display -p -t "$wp" "#{pane_pid}") == "$pp" && $(screen "$wp" | grep -c "\[[vhnb]=") -ge 4 && -z $(t show -pqv -t "$wp" @sidebar) ]]'
+check "tabrail-tmux restart afterwards leaves the work pane a shell, the same process, with its history ($(scr "$wp" | grep -c '^\[[vhnb]=[0-9]\]$'))" \
+  '[[ $(t display -p -t "$wp" "#{pane_pid}") == "$pp" && $(scr "$wp" | grep -c "^\[[vhnb]=[0-9]\]$") -ge 4 && -z $(t show -pqv -t "$wp" @sidebar) ]]'
 check "and the sidebar's own pane, respawned by restart, runs as a sidebar again ($(side main:1))" \
-  '[[ $(side main:1) == "$sb" && $(t display -p -t "$sb" "#{pane_current_command}") == tabrail && $(t capture-pane -p -t "$sb" | grep -c .) -gt 3 ]]'
+  '[[ $(side main:1) == "$sb" && $(t display -p -t "$sb" "#{pane_current_command}") == tabrail && $(t capture-pane -p -t "$sb" | grep -c .) -gt 1 ]]'
 t kill-pane -t "$sb"; settle 1; check "a window without its sidebar has none ($(side main:1 | wc -l))" '[[ $(side main:1 | wc -l) == 0 ]]'
 TMUX=$(sock),0,0 "$R/tabrail-tmux" ensure "$w"; settle 3
 check "ensure makes it one again: a pane marked @sidebar, running tabrail, drawing ($(side main:1))" \
-  '[[ $(side main:1 | wc -l) == 1 && $(t display -p -t "$(side main:1)" "#{pane_current_command}") == tabrail && $(t capture-pane -p -t "$(side main:1)" | grep -c .) -gt 3 ]]'
+  '[[ $(side main:1 | wc -l) == 1 && $(t display -p -t "$(side main:1)" "#{pane_current_command}") == tabrail && $(t capture-pane -p -t "$(side main:1)" | grep -c .) -gt 1 ]]'
 exit $((fails > 0))

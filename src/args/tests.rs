@@ -1,5 +1,6 @@
 //! args.rs: which mode an argument list asks for, what the flags answer, and the rival sidebar in a window.
-use super::{answer, classify, rival, Mode};
+use super::{answer, classify, rival, say, Mode};
+use std::io::{self, Write};
 
 fn args(a: &[&str]) -> Vec<String> {
     a.iter().map(|s| s.to_string()).collect()
@@ -50,4 +51,23 @@ fn another_pane_marked_as_a_sidebar_is_a_rival_and_the_own_pane_is_not() {
     assert_eq!(rival("", "%5"), None, "tmux gave no answer: nothing to refuse by");
     assert_eq!(rival("$0 1234", "%5"), None);
     assert_eq!(rival("$0 1234 @1 %12 ", "%1"), Some("%12"), "an id that starts like the own one is another pane");
+}
+
+struct Closed;
+
+impl Write for Closed {
+    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+        Err(io::Error::from(io::ErrorKind::BrokenPipe))
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_message_is_one_write_and_a_closed_pipe_is_no_panic() {
+    let mut out = Vec::new();
+    say(&mut out, "one\ntwo");
+    assert_eq!(out, b"one\ntwo\n");
+    say(Closed, "nobody reads this"); // a `| head -1` that left: no panic, no other exit status
 }

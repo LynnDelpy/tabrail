@@ -6,6 +6,8 @@
 pub const USAGE: &str = "usage: tabrail [--version|--help]   (no argument: the sidebar of the tmux pane it runs in, started by tabrail-tmux)\n\
     other modes: --agents | --ci | --conn | --git | --corner | --hub SESSION SOCKET";
 
+use std::io::{self, Write};
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mode {
     Sidebar,
@@ -37,13 +39,18 @@ pub fn classify(args: &[String]) -> Mode {
     }
 }
 
+/// One write, errors ignored: a reader that closed its end (`tabrail --help | head -1`) is no reason to panic and exit with another status.
+pub fn say(mut out: impl Write, text: &str) {
+    let _ = out.write_all(format!("{text}\n").as_bytes());
+}
+
 /// What `--version`, `--help` and an unknown argument do: print the line and say the exit status (0, 0 and 2); none for a mode that runs.
 pub fn answer(mode: &Mode) -> Option<i32> {
     match mode {
-        Mode::Version => println!("tabrail {}", env!("CARGO_PKG_VERSION")),
-        Mode::Help => println!("{USAGE}"),
+        Mode::Version => say(io::stdout(), &format!("tabrail {}", env!("CARGO_PKG_VERSION"))),
+        Mode::Help => say(io::stdout(), USAGE),
         Mode::Unknown => {
-            eprintln!("{USAGE}");
+            say(io::stderr(), USAGE);
             return Some(2);
         }
         _ => return None,
@@ -60,7 +67,7 @@ pub fn rival<'a>(reply: &'a str, pane: &str) -> Option<&'a str> {
 
 /// The one line a second sidebar prints, and its exit status.
 pub fn refuse(other: &str) -> i32 {
-    eprintln!("tabrail: this tab already has a sidebar (pane {other})");
+    say(io::stderr(), &format!("tabrail: this tab already has a sidebar (pane {other})"));
     2
 }
 

@@ -11,7 +11,9 @@ Restore after a reboot (GitHub issue #96; spec-restore stories 1 to 3).
   any argument tabrail does not know prints the usage on stderr and exits 2, so the tab stays a tab. A bare `tabrail` typed into a tab
   that has its sidebar says so and exits 2. (Before, such a pane was marked as a sidebar, left every sidebar, and the next
   `tabrail-tmux restart` respawned it as one and killed its shell.) Go live:
-  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`; first mend a pane that the old
+  behaviour already turned into a sidebar (`tmux list-panes -a -F '#{pane_id} #{@sidebar} #{pane_current_command}'` shows a mark on a
+  shell; the repair is in the README), or its window's two sidebars refuse each other at the restart.
 - **Check (no sidebar in a work pane):** in a tab, `tabrail --version` prints a version line, `tabrail --verison` the usage with `echo $?`
   saying 2, and `tmux show -pqv @sidebar` prints nothing there: the tab is still in the sidebar, also after `tabrail-tmux restart`.
 

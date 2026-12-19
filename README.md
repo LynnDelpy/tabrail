@@ -584,8 +584,9 @@ finds no other tmux process of yours. It counts the lines of `ps -u UID -o "comm
 leaves out the server's own, and skips the restore when more than one is left; your own attach client is one. The hub's control
 client (`tmux -C attach-session`, one per session) was another, so the restore was skipped and the next autosave replaced the
 saved state with the one new tab. The hub now starts it under the name `tabrail-hub-tmux` (`CommandExt::arg0`): still the tmux
-executable (`/proc/PID/exe`), its arguments unchanged, but no command line of tabrail's starts with `tmux`, so continuum counts
-what it would count without tabrail (tmux names its process after the argument, so its `comm` reads `tabrail-hub-tmu`). Anything
+executable (`/proc/PID/exe`), its arguments unchanged, but no long-lived process of tabrail's has a command line starting with `tmux`, so continuum counts
+what it would count without tabrail's one long-lived tmux process (tmux names its process after the argument, so its `comm` reads
+`tabrail-hub-tmu`); the short `tmux` commands of tabrail's scripts show in a `ps` for their few milliseconds, as any script's do. Anything
 that looks for that client goes by `-f attach-session` or by its parent, the hub (`pgrep -P HUB`), never by a `tmux` prefix.
 A server with no session exits at once (`exit-empty on`), so a wrapper that runs `tmux start-server` and waits for the restore
 waits for nothing: a start script that owns the restore must set `exit-empty off` until the restore is done; none ships here.

@@ -10,9 +10,10 @@ Restore after a reboot (GitHub issue #96; spec-restore stories 1 to 3).
 - Saved tabs come back after a reboot: tmux-continuum restored nothing because it counted tabrail's own tmux client (the one
   tabrail keeps per session to hear tmux's notifications) as another tmux, skipped its restore, and the next autosave replaced
   the 21 saved tabs with one. That client now runs under the name `tabrail-hub-tmux`, so continuum counts what it counts without
-  tabrail. Go live: `git -C ~/Dev/tabrail pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
-- **Check (restore):** `ps -u $UID -o command | grep '^tmux'` shows your own tmux processes and no `-C attach-session` line (it
-  shows as `tabrail-hub-tmux -C attach-session ...`); after the next reboot, with `@continuum-restore on`, the tabs are back.
+  tabrail's one long-lived tmux process. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (restore):** `ps -u $UID -o command | grep '^tmux'` shows your own tmux processes and no `-C attach-session` line, and
+  `pgrep -af tabrail-hub-tmux` shows the hub's client, one line per session (for about three seconds after `tabrail-tmux restart` an
+  old hub may still show its old `tmux -C attach-session`); after the next reboot, with `@continuum-restore on`, the tabs are back.
 
 ## 2026-12-18
 

@@ -171,7 +171,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   tmux then names the process after it (`comm` is `tabrail-hub-tmu`, `/proc/PID/exe` still tmux), so find such a client by
   `-f attach-session` or by its parent pid, never by `^tmux` or `pgrep -x tmux`. Test continuum's count only through a `ps`
   filtered to the throwaway server's processes (their environment names the test's `TMUX_TMPDIR`): the raw pipeline sees the
-  user's live tmux too (`tabrail-hub-continuum-test`).
+  user's live tmux too (`tabrail-hub-continuum-test`). Only a long-lived client is hidden: a short `tmux` call of a script still shows
+  in a `ps` while it runs. Continuum's `another_tmux_server_running` (a late reload) compares the same count with `tmux list-clients`,
+  which counts control clients, so the rename can hide a second server there; nothing of ours uses it.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

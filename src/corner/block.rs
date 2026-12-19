@@ -3,9 +3,10 @@
 //! need. Colours: Catppuccin Mocha, as the sidebar's (draw.rs). A column is a character.
 use super::state::Item;
 
-pub const DIM: &str = "\x1b[38;2;108;112;134m";
-pub const TAGC: &str = "\x1b[38;2;180;190;254m";
-pub const HIGH: &str = "\x1b[38;2;243;139;168m";
+/// Dim, the tag's colour and a high item's, as the sidebar's palette has them (draw.rs).
+pub fn tones() -> (String, String, String) {
+    (crate::draw::fg("dim"), crate::draw::fg("current"), crate::draw::fg("wait"))
+}
 pub const OFF: &str = "\x1b[m";
 pub const MIN: i64 = 14; // the columns a corner needs, and takes small and grown
 pub const MAX: i64 = 40;
@@ -42,18 +43,19 @@ pub fn small(items: &[Item], w: usize) -> Option<(usize, Vec<String>)> {
         want = 2 + len(&tail);
     }
     want = want.min(w);
+    let (dim, tagc, high) = tones();
     let mut rows: Vec<String> = shown.iter().map(|it| {
-        let mark = match it.level.as_str() { "high" => format!("{HIGH}!"), "low" => format!("{DIM}↓"), _ => " ".into() };
+        let mark = match it.level.as_str() { "high" => format!("{high}!"), "low" => format!("{dim}↓"), _ => " ".into() };
         let tag = head(&it.tag, want.saturating_sub(2));
         let room = want as i64 - 4 - len(&tag) as i64;
         let txt = if room < 1 { String::new() } else if len(it.text()) as i64 > room {
             format!("{}…", head(it.text(), room as usize - 1))
         } else { it.text().to_string() };
         let fill = pad(want as i64 - 2 - len(&txt) as i64 - len(&tag) as i64);
-        format!("{mark} {DIM}{txt}{fill}{TAGC}{tag}{OFF}")
+        format!("{mark} {dim}{txt}{fill}{tagc}{tag}{OFF}")
     }).collect();
     if more > 0 {
-        rows.push(format!("{DIM}  {tail}{OFF}"));
+        rows.push(format!("{dim}  {tail}{OFF}"));
     }
     Some((want, rows))
 }

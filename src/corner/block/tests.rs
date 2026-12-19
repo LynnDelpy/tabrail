@@ -67,7 +67,8 @@ fn nothing_open_has_no_block() {
 #[test]
 fn the_colours_are_the_levels_and_the_tag() {
     let (_, rows) = small(&list(), 40).unwrap();
-    assert!(rows[0].starts_with(&format!("{HIGH}! {DIM}")) && rows[0].ends_with(&format!("{TAGC}infra{OFF}")));
+    let (dim, tagc, high) = tones();
+    assert!(rows[0].starts_with(&format!("{high}! {dim}")) && rows[0].ends_with(&format!("{tagc}infra{OFF}")));
     let low = small(&items(&[("low", "t", "later")]), 40).unwrap().1;
-    assert!(low[0].starts_with(&format!("{DIM}↓ ")));
+    assert!(low[0].starts_with(&format!("{dim}↓ ")));
 }

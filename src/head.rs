@@ -55,7 +55,7 @@ pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, 
 /// Its band in its guides' colour (tree.rs), brighter than the tint, dim for a group without one; all
 /// on it in dark #1e1e2e: the name, the time, the count, the ▷ and the +.
 pub fn lit(line: &str, tint: &str) -> String {
-    let (fore, dark) = ("\x1b[38;2;", rgb(38, "1e1e2e"));
+    let (fore, dark) = ("\x1b[38;2;", rgb(38, &crate::draw::hex("dark")));
     let start = format!("{}{}\x1b[1m", band(tint), fg("text")); // at the fold arrow, after the guides
     let Some(at) = line.find(&start) else { return line.into() };
     let mut parts = line[at + start.len()..].split(fore); // each further colour, up to its m

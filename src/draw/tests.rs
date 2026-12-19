@@ -32,3 +32,15 @@ fn home_comes_last_whenever_anything_is_written() {
         assert!(text.ends_with("\x1b[H"), "wrote {text:?} without homing the cursor");
     }
 }
+
+#[test]
+fn a_palette_setting_is_read_pair_by_pair_and_a_bad_colour_dropped() {
+    let set = super::parse("text=#E8E2DD, current=bfa2d6,busy=nope,dim=12345,done");
+    assert_eq!(set, vec![("text".to_string(), "e8e2dd".to_string()), ("current".to_string(), "bfa2d6".to_string())]);
+    assert!(super::parse("").is_empty());
+}
+
+#[test]
+fn without_a_palette_setting_the_colours_are_mocha() {
+    assert_eq!((super::hex("current"), super::hex("fail"), super::hex("anything")), ("b4befe".into(), "f38ba8".into(), super::DIM.to_string()));
+}

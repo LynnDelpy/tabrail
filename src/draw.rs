@@ -1,7 +1,7 @@
 //! One screen of the sidebar: the group tree (groups.rs) on the terminal's own background, guides
 //! connecting each subgroup to its parent two columns per level (tree.rs), a faint tint behind each
 //! group's row from its fold arrow and its timer after its name (head.rs), a parent's own tabs
-//! (row.rs) above its subgroups, the clock at the bottom. Colours: Catppuccin Mocha.
+//! (row.rs) above its subgroups, the clock at the bottom. Colours: Catppuccin Mocha, or TABRAIL_PALETTE's.
 use crate::groups::{self, Group};
 use crate::model::Tab;
 use crate::timer::Timers;
@@ -18,12 +18,28 @@ pub enum Row {
 
 pub(crate) const DIM: &str = "6c7086";
 
-pub(crate) fn fg(key: &str) -> String {
-    let hex = match key {
+/// A colour's hex: Catppuccin Mocha, or `TABRAIL_PALETTE`'s (`key=hex` pairs, comma separated; the keys
+/// text, current, tab, busy, pin, wait, done, dim and dark, the text on a lit header). Read once.
+pub(crate) fn hex(key: &str) -> String {
+    static SET: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    let set = SET.get_or_init(|| parse(&std::env::var("TABRAIL_PALETTE").unwrap_or_default()));
+    let key = match key { "text" | "current" | "tab" | "busy" | "pin" | "wait" | "done" | "dark" => key, "fail" => "wait", _ => "dim" };
+    if let Some((_, v)) = set.iter().find(|(k, _)| k == key) { return v.clone(); }
+    match key {
         "text" => "cdd6f4", "current" => "b4befe", "tab" => "a6adc8", "busy" => "f9e2af", "pin" => "94e2d5",
-        "wait" | "fail" => "f38ba8", "done" => "a6e3a1", _ => DIM,
-    };
-    rgb(38, hex)
+        "wait" => "f38ba8", "done" => "a6e3a1", "dark" => "1e1e2e", _ => DIM,
+    }.into()
+}
+
+/// The pairs of a palette setting; one that is not six hex digits is dropped.
+pub(crate) fn parse(set: &str) -> Vec<(String, String)> {
+    set.split(',').filter_map(|p| p.split_once('='))
+        .map(|(k, v)| (k.trim().to_string(), v.trim().trim_start_matches('#').to_lowercase()))
+        .filter(|(_, v)| v.len() == 6 && v.chars().all(|c| c.is_ascii_hexdigit())).collect()
+}
+
+pub(crate) fn fg(key: &str) -> String {
+    rgb(38, &hex(key))
 }
 
 pub(crate) fn rgb(layer: u8, hex: &str) -> String {

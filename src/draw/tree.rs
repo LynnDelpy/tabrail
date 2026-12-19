@@ -5,7 +5,7 @@
 //! further down, and a group's own tab rows │ under its arrow while shown subgroups follow them; else
 //! blank. Each guide in the tint, brightened, of the group whose subgroups it connects, on the
 //! sidebar's background: a top-level group without subgroups and its tabs have none.
-use crate::draw::{rgb, DIM};
+use crate::draw::{hex, rgb};
 use crate::groups::{parent, subtree, Group};
 use std::collections::HashSet;
 
@@ -77,10 +77,10 @@ fn lead(groups: &[Group], guides: &[Option<(char, usize)>], cols: usize) -> Lead
 /// or brighter halfway to white); dim for a group without a tint, or a black one.
 pub(crate) fn colour(tint: &str, layer: u8) -> String {
     let c = |i: usize| tint.strip_prefix('#')?.get(i..i + 2).and_then(|h| u32::from_str_radix(h, 16).ok());
-    let (Some(r), Some(g), Some(b)) = (c(0), c(2), c(4)) else { return rgb(layer, DIM) };
+    let (Some(r), Some(g), Some(b)) = (c(0), c(2), c(4)) else { return rgb(layer, &hex("dim")) };
     let max = r.max(g).max(b);
     let up = |v: u32| if max < 200 { v * 200 / max } else { v + (255 - v) / 2 };
-    rgb(layer, &if max == 0 { DIM.into() } else { format!("{:02x}{:02x}{:02x}", up(r), up(g), up(b)) })
+    rgb(layer, &if max == 0 { hex("dim") } else { format!("{:02x}{:02x}{:02x}", up(r), up(g), up(b)) })
 }
 
 #[cfg(test)]

@@ -486,8 +486,15 @@ set -g status off                          # optional: the sidebar shows tabs an
 set -g @tabrail_groups "$HOME/.config/tabrail/groups.conf"   # optional
 set -g @tabrail_todo "$HOME/.config/tabrail/todo"            # optional: the todo list's file
 set -goq @sidebar_width 26                 # optional: the starting width (-o: a reload keeps a dragged one)
+set-environment -g TABRAIL_PALETTE "text=e8e2dd,current=bfa2d6"   # optional: own colours, see below
 source-file ~/src/tabrail/tabrail.tmux
 ```
+
+The sidebar and the corner are drawn in Catppuccin Mocha. `TABRAIL_PALETTE` in tmux's global environment
+replaces single colours: `key=hex` pairs separated by commas, with the keys `text`, `current` (the current
+tab, a corner's tags), `tab`, `busy`, `pin` (a pinned tab), `wait` (waiting and failed), `done`, `dim` and `dark` (the text on a lit
+group header). A pair whose colour is not six hex digits is ignored, and a key left out keeps its Mocha colour.
+It is read at start, so run `tabrail-tmux restart` after a change.
 
 After a rebuild, `tabrail-tmux restart` restarts every sidebar; after an update, re-source tmux.conf
 as well (`tmux source-file ~/.tmux.conf`, prefix R where bound so), as the mouse bindings change with

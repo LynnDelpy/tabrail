@@ -174,6 +174,12 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   user's live tmux too (`tabrail-hub-continuum-test`). Only a long-lived client is hidden: a short `tmux` call of a script still shows
   in a `ps` while it runs. Continuum's `another_tmux_server_running` (a late reload) compares the same count with `tmux list-clients`,
   which counts control clients, so the rename can hide a second server there; nothing of ours uses it.
+- `tabrail` is the sidebar only when run with no argument (`src/args.rs` `classify`, the first thing `main` does; `usage: tabrail
+  [--version|--help]` and the panel modes): `--version`, `--help` and an unknown argument exit before anything touches tmux, and a sidebar that finds another pane of its window marked `@sidebar`
+  (the same `tmux display` that reads its ids) exits 2 without setting anything. Never refuse by `pane_start_command`: a restored
+  sidebar is the foreground job of a shell that resurrect typed into, so it has none, like a work pane. A pane marked `@sidebar` is
+  respawned as a sidebar by `tabrail-tmux restart` (its shell dies): a test of a flag typed into a work pane must check `@sidebar` and
+  that `restart` leaves the shell (`tabrail-args-test`).
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

@@ -5,6 +5,7 @@
 //! and every second for the timers and the clock; hidden, it draws nothing and asks tmux only what
 //! shown.rs needs. Each turn of its loop: turn.rs.
 mod agents;
+mod args;
 mod ci;
 mod conn;
 mod control;
@@ -35,34 +36,36 @@ mod timer;
 mod turn;
 mod width;
 
+use args::Mode;
 use control::Tmux;
 use std::os::unix::process::CommandExt;
 use std::{env, io::Write, path::Path, process::{Command, Stdio}, thread};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if let [_, flag, session, sock] = &args[..] {
-        if flag == "--hub" {
-            return hub::run(session, Path::new(sock)); // the session's one control connection (hub.rs)
-        }
-    }
-    match args.get(1).map(String::as_str) { // the dashboard's panels, each a mode of its own: agents.rs, ci.rs, conn.rs, git.rs
-        Some("--agents") => return agents::run(),
-        Some("--ci") => return ci::run(),
-        Some("--conn") => return conn::run(),
-        Some("--git") => return git::run(),
+    let mode = args::classify(&args); // first of all: an argument tabrail does not know is refused before anything touches tmux (args.rs)
+    if let Some(code) = args::answer(&mode) { std::process::exit(code) } // --version and --help: 0; an argument it does not know: 2
+    match mode {
+        Mode::Hub => return hub::run(&args[2], Path::new(&args[3])), // the session's one control connection (hub.rs)
+        Mode::Agents => return agents::run(), // the dashboard's panels, each a mode of its own: agents.rs, ci.rs, conn.rs, git.rs
+        Mode::Ci => return ci::run(),
+        Mode::Conn => return conn::run(),
+        Mode::Git => return git::run(),
         _ => {}
     }
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))
         .expect("binary lives in tabrail/target/release");
-    if args.get(1).map(String::as_str) == Some("--corner") {
+    if mode == Mode::Corner {
         return corner::run(dir); // a todo corner's own program (tabrail-corner run execs it)
     }
     let pane = env::var("TMUX_PANE").expect("runs inside a tmux pane");
     let paths = ["act", "move", "nest", "name", "timer", "colour", "groups"].map(|f| format!("{}/tabrail-{f}", dir.display()));
     let [helper, mover, nester, namer, timer, colourer, grouper] = paths.each_ref().map(String::as_str);
-    let ids = Command::new("tmux").args(["display", "-p", "-t", &pane, "#{session_id} #{pid} #{window_id}"])
+    let ids = Command::new("tmux").args(["display", "-p", "-t", &pane, "#{session_id} #{pid} #{window_id} #{P:#{?#{@sidebar},#{pane_id} ,}}"])
         .output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    if let Some(other) = args::rival(&ids, &pane) {
+        std::process::exit(args::refuse(other)); // this tab has a sidebar in another pane: a work pane is never turned into one
+    }
     let ids: Vec<&str> = ids.split(' ').chain(["0", ""]).collect();
     let (session, menus, view) = (ids[0], menu::Files::new(ids[1], &pane), shown::Shown::new(ids[0], ids[2]));
     let _ = Command::new("stty").args(["-icanon", "-echo"]).stdin(Stdio::inherit()).status();

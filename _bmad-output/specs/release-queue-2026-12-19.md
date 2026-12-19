@@ -23,3 +23,7 @@ merged. Lynn merges the release PR into main; nobody else pushes to main. Never 
 
 Run `/bmad-build _bmad-output/specs/spec-<name> <id>` for each, the full process (planning is done: implement, review, patch round).
 Optional at the very end: the `tabrail-dash-ci-test` diagnostic PR (branch `lde/dash-ci-test-parts`), only after Lynn merged release 2026-12-18.
+
+## Rule: vmConfig entries that name a file of this release
+
+A vmConfig PR whose entry names a file this release adds (restore story 3: `tabrail-claude-resume`) is opened by the builder and never merged by it. The spec chat merges and pulls it only when `test -x` of that file holds on Lynn's live ~/Dev/tabrail (she merged the release PR and pulled). Go-live order for her: pull tabrail, then vmConfig, build, `tabrail-tmux restart`, Ctrl+Space `r`.

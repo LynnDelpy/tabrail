@@ -645,7 +645,9 @@ is a function of the pane's shell and no script can call it (`->~/Dev/tabrail/ta
 
     set -g @resurrect-processes '... "~^claude( --(continue|resume)|$)->withproxy ~/Dev/tabrail/tabrail-claude-resume claude" ...'
 
-A missing or unreadable file, a pane without a line, a line that is no id: `--continue`, as before.
+A missing or unreadable file, a pane without a line, a line that is no id: `--continue`, as before. The save runs in tmux's
+environment and the helper in the pane's shell: if you set `XDG_STATE_HOME` or `CLAUDE_CONFIG_DIR`, set it for both, or the helper
+reads another file or looks for the transcripts elsewhere and the tabs get `--continue`.
 
 The reader bar idles while a restore runs, and learns of one from a mark, not from a process scan:
 tabrail.tmux also sets `@resurrect-hook-pre-restore-all` (unless it holds a command of yours), which

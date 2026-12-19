@@ -9,6 +9,12 @@
 if -F "#{||:#{!:#{@resurrect-hook-post-save-all}},#{||:#{==:#{@resurrect-hook-post-save-all},#{@tabrail_dir}/tabrail-groups-keep save},#{==:#{@resurrect-hook-post-save-all},#{@tabrail_dir}/tabrail-groups-keep save; #{@tabrail_dir}/tabrail-dash save}}}" {
   set -gF @resurrect-hook-post-save-all "#{@tabrail_dir}/tabrail-groups-keep save; #{@tabrail_dir}/tabrail-dash save; #{@tabrail_dir}/tabrail-claude-keep save"
 }
+# The conversation of each Claude tab goes to its pane before resurrect types anything: `tabrail-claude-keep load`
+# sets the pane option @resume_claude when every pane exists and the indices are exact (tabrail-claude-resume reads
+# it, when the pane's shell gets to the typed line). A hook set by hand is left alone.
+if -F "#{!:#{@resurrect-hook-pre-restore-pane-processes}}" {
+  set -gF @resurrect-hook-pre-restore-pane-processes "#{@tabrail_dir}/tabrail-claude-keep load"
+}
 # A restore marks itself for tabrail-reader, which idles while one runs: the pre hook stores the
 # restore script's pid ($$ in the shell that evals the hook; single quotes keep tmux off it), the
 # post hook clears it after the groups. A mark whose process is gone counts as no restore.

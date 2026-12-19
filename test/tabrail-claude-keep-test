@@ -62,19 +62,26 @@ check "save: none while a restore runs (@tabrail_restore names a live process) a
 "$R/tabrail-claude-keep" > /dev/null 2>&1; check "keep without an argument exits 2" '[[ $? == 2 ]]'
 check "withproxy is a function (no program on PATH), the stand-in claude the one that resolves" \
   '[[ -z $(type -P withproxy) && $(t send-keys -t "$p4" C-c "type -t withproxy; command -v claude" Enter; sleep 1; t capture-pane -p -t "$p4") == *function*"$T/bin/claude"* ]]'
-pp() { TMUX_PANE=$p4 "$R/tabrail-claude-resume" "$@"; }; cur=$(t display -p '#S:#I.#P'); mkdir -p "$CLAUDE_CONFIG_DIR/projects/-x"; : > "$CLAUDE_CONFIG_DIR/projects/-x/$A.jsonl"
-printf '%s\t%s\n' "$nm" "$A" > "$F"
-check "resume: the pane's id with its transcript: --resume ID ($(pp echo)); argv through exec, whatever the words ($(pp printf '[%s]' 'a b' '*' ';x'))" \
-  "[[ \$(pp echo) == '--resume $A' && \$(pp printf '[%s]' 'a b' '*' ';x') == '[a b][*][;x][--resume][$A]' ]]"
-printf '%s0\t%s\nx%s\t%s\n' "$nm" "$B" "$nm" "$B" > "$F"; r1=$(pp echo); printf '%s0\t%s\nx%s\t%s\n%s\t%s\n' "$nm" "$B" "$nm" "$B" "$nm" "$A" > "$F"; r2=$(pp echo)
-check "resume: the pane's name is matched whole ([$r1][$r2])" "[[ \$r1 == --continue && \$r2 == '--resume $A' ]]"
-printf '%s\t%s\n' "$cur" "$A" > "$F"; r1=$(env -u TMUX_PANE "$R/tabrail-claude-resume" echo); printf '%s\t%s\n' "$nm" "$A" > "$F"; r2=$(CLAUDE_CONFIG_DIR=$T/other pp echo)
-check "resume: no TMUX_PANE does not mean the current pane's line ([$r1]); the transcript is looked for in CLAUDE_CONFIG_DIR ([$r2])" '[[ $r1 == --continue && $r2 == --continue ]]'
-printf 'other:1.1\t%s\n' "$A" > "$F"; r1=$(pp echo); rm "$F"; r2=$(pp echo); printf '%s\t%s\n' "$nm" "$A" > "$F"; chmod 000 "$F"; r3=$(pp echo); chmod 644 "$F"
-check "resume: another pane's line, no file, an unreadable file (as root it reads): --continue ([$r1][$r2][$r3])" '[[ $r1 == --continue && $r2 == --continue && ( $r3 == --continue || $EUID == 0 ) ]]'
-printf '%s\t%s\n' "$nm" 'x; touch pwned' > "$F"; r1=$(cd "$T" && pp echo); printf '%s\t%s\n' "$nm" "$B" > "$F"; : > "$REJLOG"; pp rej
-check "resume: a line that is no id runs nothing ($r1); an id whose conversation is gone: --continue once ($(tr '\n' '|' < "$REJLOG"))" \
-  '[[ $r1 == --continue && ! -e $T/pwned && $(< "$REJLOG") == --continue ]]'
+o1=$(own main:1); o2=$(own main:2); n1=$(t display -p -t "$o1" '#S:#I.#P'); t set -p -t "$o2" @resume_claude keepme
+printf '%s\t%s\nnosuch:9.9\t%s\n%s\t%s\n' "$nm" "$A" "$B" "$n1" 'x; touch pwned' > "$F"; printf '%s\t%s' "$n5" "$B" >> "$F"; "$R/tabrail-claude-keep" load; rc=$?
+g() { t show -pqv -t "$1" @resume_claude; }
+check "load: each pane the file names gets its id ($(g "$p4") $(g "$p5"), the last line has no newline), a bad id and a pane that is gone are skipped ([$(g "$o1")], rc $rc), a pane not in the file keeps its own ([$(g "$o2")])" \
+  "[[ \$(g $p4) == $A && \$(g $p5) == $B && -z \$(g $o1) && $rc == 0 && \$(g $o2) == keepme && ! -e $T/pwned ]]"
+t set -pu -t "$p4" @resume_claude; t set -pu -t "$p5" @resume_claude; t set -pu -t "$o2" @resume_claude; rm -f "$F"; "$R/tabrail-claude-keep" load; r1=$?
+check "load without a file: nothing set, exit 0 ($r1)" '[[ $r1 == 0 && -z $(g "$p4") ]]'
+pp() { TMUX_PANE=$p4 "$R/tabrail-claude-resume" "$@"; }; mkdir -p "$CLAUDE_CONFIG_DIR/projects/-x"; : > "$CLAUDE_CONFIG_DIR/projects/-x/$A.jsonl"
+opt() { t set -p -t "$p4" @resume_claude "$1"; }   # what `load` leaves in the pane
+opt "$A"; r1=$(pp echo); r2=$(g "$p4"); opt "$A"; r3=$(pp printf '[%s]' 'a b' '*' ';x')
+check "resume: the pane's id with its transcript: --resume ID ($r1), the option read once (left [$r2]); argv through exec, whatever the words ($r3)" \
+  "[[ '$r1' == '--resume $A' && -z '$r2' && '$r3' == '[a b][*][;x][--resume][$A]' ]]"
+t set -p -t "$p5" @resume_claude "$A"; r1=$(pp echo); t set -pu -t "$p5" @resume_claude
+cp=$(t display -p '#{pane_id}'); t set -p -t "$cp" @resume_claude "$A"; r2=$(env -u TMUX_PANE "$R/tabrail-claude-resume" echo); t set -pu -t "$cp" @resume_claude
+opt "$A"; r3=$(CLAUDE_CONFIG_DIR=$T/other pp echo); t set -pu -t "$p4" @resume_claude
+check "resume: another pane's option is not this pane's ([$r1]), no TMUX_PANE is not the current pane ([$r2]), the transcript is looked for in CLAUDE_CONFIG_DIR ([$r3])" \
+  '[[ $r1 == --continue && $r2 == --continue && $r3 == --continue ]]'
+r1=$(pp echo); opt 'x; touch pwned'; r2=$(cd "$T" && pp echo); opt "$B"; : > "$REJLOG"; pp rej
+check "resume: no option: --continue ($r1); one that is no id runs nothing ($r2); an id whose conversation is gone: --continue once ($(tr '\n' '|' < "$REJLOG"))" \
+  '[[ $r1 == --continue && $r2 == --continue && ! -e $T/pwned && $(< "$REJLOG") == --continue ]]'
 "$R/tabrail-claude-resume" > /dev/null 2>&1; check "resume without a command exits 2" '[[ $? == 2 ]]'
 rm -f "$F"; source "$D/tabrail-claude-keep-test-hooks"
 source "$D/tabrail-claude-keep-test-restore"

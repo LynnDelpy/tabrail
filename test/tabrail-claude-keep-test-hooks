@@ -14,3 +14,6 @@ check "vmConfig's entry: withproxy first, then the helper, then claude ($ent)" \
   '[[ ${ent#*->} == "withproxy $R/tabrail-claude-resume claude" ]] && grep -qF "withproxy ~/Dev/tabrail/tabrail-claude-resume claude" "$T/vm/tmux.conf"'
 check "its match part takes claude, claude --resume ID, claude --continue (what a save records, the helper is gone by then), not the reader bar's claude -p" \
   '[[ claude =~ ($m) && "claude --resume x" =~ ($m) && "claude --continue" =~ ($m) && ! "claude -p --input-format stream-json" =~ ($m) ]]'
+rk=@resurrect-hook-pre-restore-pane-processes; t set -gu $rk; t source-file "$R/tabrail-resurrect.tmux"; e1=$(t show -gv $rk)
+t set -g $rk mine; t source-file "$R/tabrail-resurrect.tmux"; e2=$(t show -gv $rk)
+check "the pre-restore hook that gives each pane its conversation is set (load), one set by hand is left alone ($e1, $e2)" '[[ $e1 == "$R/tabrail-claude-keep load" && $e2 == mine ]]'

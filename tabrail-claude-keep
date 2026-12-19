@@ -2,9 +2,12 @@
 # Which Claude conversation each tab holds, across a tmux restart: resurrect restores a Claude pane with
 # `claude --continue`, which picks the newest conversation of the folder, so eight tabs in one folder
 # came back as one (GitHub issue #96). tabrail-resurrect.tmux wires the hook resurrect calls after a
-# save; also usable by hand:
+# save, and before it types a restore's commands; also usable by hand:
 #   save   write, for every pane that runs an interactive Claude, resurrect's name for the pane and
 #          the session id of Claude's record: SESSION:WINDOW.PANE, tab, id
+#   load   give each pane the file names the pane option @resume_claude ID, which tabrail-claude-resume
+#          reads. Resurrect calls it between creating every pane and typing into them: the names are exact
+#          then, and no sidebar that `tabrail-tmux ensure` splits in afterwards moves an id to another pane
 # The file: $XDG_STATE_HOME/tabrail/claude, else ~/.local/state/tabrail/claude, renamed into place, read
 # by tabrail-claude-resume. Claude's records are $CLAUDE_CONFIG_DIR/sessions/*.json, else
 # ~/.claude/sessions (`"tmux":"8:@31.%126"` ends in the pane id). A record is not trusted: it counts
@@ -58,8 +61,18 @@ save() {
   mv "$tmp" "$FILE" 2>/dev/null || rm -f "$tmp"
 }
 
+load() {
+  local name id
+  [[ -r $FILE ]] || return 0
+  while IFS=$'\t' read -r name id || [[ -n $name ]]; do
+    [[ -n $name && $id =~ ^[0-9a-f-]{36}$ ]] && tmux set -p -t "$name" @resume_claude "$id" 2> /dev/null
+  done < "$FILE"
+  true
+}
+
 case $1 in
   save) save ;;
-  *) echo "usage: tabrail-claude-keep save" >&2
+  load) load ;;
+  *) echo "usage: tabrail-claude-keep save | load" >&2
      exit 2 ;;
 esac

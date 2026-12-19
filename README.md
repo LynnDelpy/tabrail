@@ -492,7 +492,7 @@ source-file ~/src/tabrail/tabrail.tmux
 
 The sidebar and the corner are drawn in Catppuccin Mocha. `TABRAIL_PALETTE` in tmux's global environment
 replaces single colours: `key=hex` pairs separated by commas, with the keys `text`, `current` (the current
-tab, a corner's tags), `tab`, `busy`, `wait` (waiting and failed), `done`, `dim` and `dark` (the text on a lit
+tab, a corner's tags), `tab`, `busy`, `pin` (a pinned tab), `wait` (waiting and failed), `done`, `dim` and `dark` (the text on a lit
 group header). A pair whose colour is not six hex digits is ignored, and a key left out keeps its Mocha colour.
 It is read at start, so run `tabrail-tmux restart` after a change.
 

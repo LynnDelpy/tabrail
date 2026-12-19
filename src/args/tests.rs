@@ -18,7 +18,10 @@ fn no_argument_is_the_sidebar_and_each_mode_is_its_own() {
 #[test]
 fn a_mode_with_an_extra_argument_is_unchanged_but_the_hub_takes_exactly_its_two() {
     assert_eq!(classify(&args(&["tabrail", "--agents", "x", "y"])), Mode::Agents);
-    assert_eq!(classify(&args(&["tabrail", "--corner", "x"])), Mode::Corner);
+    for (flag, mode) in [("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--corner", Mode::Corner)] {
+        assert_eq!(classify(&args(&["tabrail", flag, "x"])), mode, "{flag}");
+    }
+    assert_eq!((classify(&args(&["tabrail", "--version", "x"])), classify(&args(&["tabrail", "--help", "x"]))), (Mode::Version, Mode::Help));
     assert_eq!(classify(&args(&["tabrail", "--hub"])), Mode::Unknown);
     assert_eq!(classify(&args(&["tabrail", "--hub", "$0"])), Mode::Unknown);
     assert_eq!(classify(&args(&["tabrail", "--hub", "$0", "/s", "extra"])), Mode::Unknown);

@@ -1,24 +1,28 @@
 #!/usr/bin/env bash
 # Tests for tabrail-nav (tabrail-keys.tmux: Alt+arrows) on a throwaway tmux server (tabrail-test-lib) with prefix None, every key a
-# real one sent to the outer server (no mouse event) and a synthetic groups file (grp-a with a subgroup grp-a1, grp-b, grp-c folded,
-# grp-d with no tab, grp-e with none of its own but a subgroup with one, Default last), tabs created in a scrambled order, one tab of a group the file lacks, a dashboard window and a
-# tab whose pane logs every key it gets: the order walked by Alt+Down and Alt+Right equal to the tab names the sidebar's own rows
-# show (capture-pane), not window_index's; the ends and their messages, the subgroup, the folded group, the unknown tab and the
-# dashboard, quick presses losing no move, no key reaching a pane, one list-windows and one select-window per move. The key table
-# is tabrail-nav-test-keys. One line per check, exits 1 if one failed.
+# real one sent to the outer server (no mouse event) and a synthetic groups file not in alphabetical order (grp-b, grp-a with a
+# subgroup, grp-c folded, grp-d with no tab, grp-e with none of its own over two levels of subgroup, a group named with # and %,
+# Default last), tabs created in a scrambled order, a tab with @dash 0 (a tab), one of a group the file lacks, a dashboard window,
+# a second session with the same groups and a tab whose pane logs every key it gets: the order walked by Alt+Down and Alt+Right,
+# with no fold, then with two folds (a folded parent over subgroups, a folded subgroup), equal to the tab names the sidebar's own
+# rows show (capture-pane), not window_index's; the ends and their messages, the folded, the empty and the unknown group, the dashboard,
+# quick presses losing no move, no key reaching a pane, one list-windows and one select-window per move, nothing but the four Alt
+# keys in the root table. The key table is tabrail-nav-test-keys. One line per check, exits 1 if one failed.
 L=nv; export LC_ALL=C.UTF-8
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
-printf '%s\n' 'grp-a #aa0000 ◆' '  grp-a1 #00aa00 ▲' 'grp-b #0000aa ●' 'grp-c #aaaa00 ■' 'grp-d #aa00aa ★' 'grp-e #aa5500 ✚' '  grp-e1 #55aa00 ✦' > "$T/groups.conf"
+printf '%s\n' 'grp-b #0000aa ●' 'grp-a #aa0000 ◆' '  grp-a1 #00aa00 ▲' 'grp-c #aaaa00 ■' 'grp-d #aa00aa ★' 'grp-e #aa5500 ✚' '  grp-e1 #55aa00 ✦' \
+  '    grp-e2 #0055aa ✧' 'grp-q#S%d #aaaaaa ✱' > "$T/groups.conf"
 printf '%s\n' "set -g @tabrail_groups $T/groups.conf" 'set -g prefix None' 'set -g default-shell /bin/bash' 'set -g @sidebar_fold grp-c' \
   'bind -n F12 switch-client -T sidenav' >> "$T/conf"   # F12: what the Ctrl+Space menu's entry does (vmConfig)
 cur() { t display -p -t main: '#{window_name}'; }
-mk() { t new-window -d -n "$1" -c "$T/work" ${3:+"$3"}; [[ -z $2 ]] || t set -w -t "main:=$1" @group "$2"; }   # NAME GROUP [COMMAND]
+mk() { t new-window -d -t "${4:-main}:" -n "$1" -c "$T/work" ${3:+"$3"}; [[ -z $2 ]] || t set -w -t "${4:-main}:=$1" @group "$2"; }   # NAME GROUP [COMMAND [SESSION]]
 msgs() { o capture-pane -p -t o | tail -1; }   # the one-second message on the client's last line
-mkey() { o send-keys -t o "$@"; sleep 0.3; }
+client() { t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_name}'; }
 key() { o send-keys -t o "$@"; settle 0.5; }
+mkey() { o send-keys -t o "$@"; sleep 0.3; }
 go() { t select-window -t "main:=$1"; settle 0.5; }
-drawn() { t capture-pane -p -t "$(side main:)" | grep -o 'tab-[a-z0-9]*' | xargs; }   # the sidebar's own rows, in order
+drawn() { t capture-pane -p -t "$(side main:)" | grep -o 'tab-[a-z0-9]*' | xargs; }   # the sidebar's own rows (the shown tab's), in order
 walk() {   # from tab $1: Alt+Down through its group, Alt+Right at its end, until nothing moves: every tab visited
   local r=() n i; go "$1"
   for ((i = 0; i < 20; i++)); do   # a bound: a walk that goes round in a circle is a failure, not a hang
@@ -26,35 +30,56 @@ walk() {   # from tab $1: Alt+Down through its group, Alt+Right at its end, unti
     key M-Right; [[ $(cur) == "$n" ]] && break
   done; echo "${r[*]}"
 }
+folds() { t set -g @sidebar_fold "$1"; settle 1.5; local d; d=$(drawn); echo "$d|$(walk "${d%% *}")"; }   # drawn|walked under these folds
 inner; t rename-window -t main:1 tab-b1; t set -w -t main:1 @group grp-b
-reader="bash -c 'while read -rsn1 c; do echo "[\$c]" >> $T/got; done'"   # a pane that logs every key it is sent
+reader="bash -c 'while read -rsn1 c; do echo \"[\$c]\" >> $T/got; done'"   # a pane that logs every key it is sent
 mk tab-a1 grp-a "$reader"; mk tab-d1 ''; mk tab-s1 grp-a1; mk tab-c1 grp-c; mk tab-x1 nogrp; mk tab-a2 grp-a; mk tab-b2 grp-b
-mk tab-e1 grp-e1; mk tab-s2 grp-a1; mk tab-d2 Default; mk tab-c2 grp-c; mk tab-a3 grp-a; mk dashboard ''; t set -w -t main:=dashboard @dash 1
+mk tab-z1 grp-b; t set -w -t main:=tab-z1 @dash 0; mk tab-e1 grp-e1; mk tab-f1 grp-e2; mk tab-q1 'grp-q#S%d'; mk tab-s2 grp-a1
+mk tab-d2 Default; mk tab-c2 grp-c; mk tab-a3 grp-a; mk dashboard ''; t set -w -t main:=dashboard @dash 1
+t new-session -d -s other -x 100 -y 30 -c "$T/work" -n ot-a1; t set -w -t other:=ot-a1 @group grp-a; mk ot-a2 grp-a '' other; mk ot-b1 grp-b '' other
 o -f /dev/null new -d -s o -x 160 -y 46 "TMUX= tmux -L tabrail-$L attach -t main; sleep 60"; o set -g status off; settle 4
-want="tab-a1 tab-a2 tab-a3 tab-s1 tab-s2 tab-b1 tab-b2 tab-e1 tab-d1 tab-d2"
-check "the sidebar draws the groups in the file's order, subgroup under its parent, Default last, no folded tab, none of the unknown group, the dashboard no tab: $(drawn)" '[[ $(drawn) == "$want" ]]'
-check "that is not window_index's order ($(t list-windows -F '#{window_name}' | grep -v 'x1\|c[12]\|dash' | xargs))" '[[ $(t list-windows -F "#{window_name}" | grep -v "x1\\|c[12]\\|dash" | xargs) != "$want" ]]'
-w=$(walk tab-a1); check "Alt+Down and Alt+Right from the first tab visit exactly the tabs the sidebar draws, in its order, and nothing else: $w" '[[ $w == "$want" ]]'
+want="tab-b1 tab-b2 tab-z1 tab-a1 tab-a2 tab-a3 tab-s1 tab-s2 tab-e1 tab-f1 tab-q1 tab-d1 tab-d2"
+check "the sidebar draws the groups in the file's order (b before a), subgroups under their parents, Default last, no folded tab, none of the unknown group, the @dash 0 tab and no dashboard: $(drawn)" '[[ $(drawn) == "$want" ]]'
+check "that is not window_index's order ($(t list-windows -t main -F '#{window_name}' | grep 'tab-' | grep -v 'x1\|c[12]' | xargs))" '[[ $(t list-windows -t main -F "#{window_name}" | grep tab- | grep -v "x1\\|c[12]" | xargs) != "$want" ]]'
+w=$(walk tab-b1); check "Alt+Down and Alt+Right from the first tab visit exactly the tabs the sidebar draws, in its order, and nothing else (none of the other session's): $w" '[[ $w == "$want" ]]'
 check "no key reached a pane (tab-a1 logs every key it gets, and the walk crossed it with the pane active)" '[[ ! -s $T/got ]]'
 go tab-a3; mkey M-Down; check "Alt+Down on the last own tab of a parent stays (the subgroup is another group), a message says so" '[[ $(cur) == tab-a3 && $(msgs) == *"last tab of grp-a"* ]]'
 go tab-a1; mkey M-Up; check "Alt+Up on the first tab stays, message" '[[ $(cur) == tab-a1 && $(msgs) == *"first tab of grp-a"* ]]'
+go tab-a3; key M-Up; check "Alt+Up in the middle of a group goes up ($(cur))" '[[ $(cur) == tab-a2 ]]'
+go tab-q1; mkey M-Down; check "a group named with #S and %d: the message shows it as it is (not as the session name and the day) ($(msgs))" '[[ $(msgs) == "last tab of grp-q#S%d" ]]'
 go tab-a2; key M-Right; check "Alt+Right: the first tab of the next group, the subgroup below ($(cur))" '[[ $(cur) == tab-s1 ]]'
-go tab-b2; key M-Left; check "Alt+Left from the next group: the first tab of the group before, not its last ($(cur))" '[[ $(cur) == tab-s1 ]]'
-go tab-a2; mkey M-Left; check "Alt+Left in the first group stays, message" '[[ $(cur) == tab-a2 && $(msgs) == *"first group"* ]]'
+go tab-e1; key M-Left; check "Alt+Left: the first tab of the group before (grp-a1's), not its last ($(cur))" '[[ $(cur) == tab-s1 ]]'
+go tab-b2; mkey M-Left; check "Alt+Left in the first group stays, message" '[[ $(cur) == tab-b2 && $(msgs) == *"first group"* ]]'
 go tab-d2; mkey M-Right; check "Alt+Right in the last group stays, message" '[[ $(cur) == tab-d2 && $(msgs) == *"last group"* ]]'
-go tab-b2; key M-Right; check "Alt+Right skips the folded group and the empty one, and a parent with no tab of its own: the subgroup's first tab ($(cur))" '[[ $(cur) == tab-e1 ]]'
-key M-Right; check "and on to Default ($(cur))" '[[ $(cur) == tab-d1 ]]'
-key M-Left; check "Alt+Left from Default: the first tab of the group before ($(cur))" '[[ $(cur) == tab-e1 ]]'
+go tab-s2; key M-Right; r=$(cur); key M-Right; r+=" $(cur)"; key M-Right; r+=" $(cur)"; key M-Left; r+=" $(cur)"
+check "Alt+Right skips the folded group, the empty one and a parent with no tab of its own: e1, f1, q1, then back to f1 ($r)" '[[ $r == "tab-e1 tab-f1 tab-q1 tab-f1" ]]'
 go tab-c1; key M-Down; check "tab keys work inside a folded group ($(cur))" '[[ $(cur) == tab-c2 ]]'
 key M-Right; check "Alt+Right from a folded group goes to the next group drawn ($(cur))" '[[ $(cur) == tab-e1 ]]'
-go tab-c2; key M-Left; check "Alt+Left from a folded group goes to the group drawn before it ($(cur))" '[[ $(cur) == tab-b1 ]]'
+go tab-c2; key M-Left; check "Alt+Left from a folded group goes to the group drawn before it ($(cur))" '[[ $(cur) == tab-s1 ]]'
 go tab-x1; mkey M-Down; check "a tab of a group the file lacks: tab keys say so and stay ($(cur))" '[[ $(cur) == tab-x1 && $(msgs) == *"no group here"* ]]'
-key M-Right; check "and Alt+Right from it goes to the first group ($(cur))" '[[ $(cur) == tab-a1 ]]'
-go dashboard; key M-Left; key M-Up; check "the dashboard: Alt+Left and Alt+Up stay ($(cur))" '[[ $(cur) == dashboard ]]'
-key M-Right; check "Alt+Right from the dashboard goes to the first tab of the first group ($(cur))" '[[ $(cur) == tab-a1 ]]'
-go tab-a1; o send-keys -t o M-Down M-Down; settle 1; check "two quick presses in one send-keys lose no move ($(cur))" '[[ $(cur) == tab-a3 ]]'
-tmux_=$(command -v tmux); mkdir "$T/cnt"; printf '#!/bin/sh\necho "$1" >> %s/calls\nexec %s "$@"\n' "$T" "$tmux_" > "$T/cnt/tmux"; chmod +x "$T/cnt/tmux"
-go tab-a1; : > "$T/calls"; [[ -S $(sock) ]] && TMUX=$(sock),0,0 PATH=$T/cnt:$PATH "$R/tabrail-nav" tab 1 "$(win main:=tab-a1)"; settle 0.5
+mkey M-Left; check "and Alt+Left says so" '[[ $(cur) == tab-x1 && $(msgs) == *"no group here"* ]]'
+key M-Right; check "and Alt+Right from it goes to the first group ($(cur))" '[[ $(cur) == tab-b1 ]]'
+go dashboard; mkey M-Down; check "the dashboard: Alt+Down says no group and stays ($(cur))" '[[ $(cur) == dashboard && $(msgs) == *"no group here"* ]]'
+mkey M-Up; mkey M-Left; check "and Alt+Up, Alt+Left stay ($(cur))" '[[ $(cur) == dashboard ]]'
+key M-Right; check "Alt+Right from the dashboard goes to the first tab of the first group ($(cur))" '[[ $(cur) == tab-b1 ]]'
+e=$'G\t0\tgrp-a\t◆\nW\t$0\t@1\t\t\tgrp-c\nW\t$0\t@2\t\tDefault\tgrp-c\nW\t$0\t@3\t\t\tgrp-c'   # the awk alone: tabrail's own hook gives every tab @group Default, a window with none is Default too
+check "an empty @group is Default, as the sidebar reads it: Alt+Down from a tab with none goes to the one named Default, and Space folds Default" \
+  '[[ $(awk -F "\t" -v cmd=tab -v dir=1 -v win=@1 -f "$R/tabrail-nav.awk" <<< "$e") == $(printf "select\t@2") && $(awk -F "\t" -v cmd=fold -v dir=0 -v win=@3 -f "$R/tabrail-nav.awk" <<< "$e") == $(printf "fold\tDefault") ]]'
+go tab-a1; o send-keys -t o M-Down M-Down; settle 1; r=$(cur); go tab-a1; o send-keys -t o M-Right M-Right; settle 1
+check "two quick presses in one send-keys lose no move: Alt+Down twice ($r), Alt+Right twice ($(cur))" '[[ $r == tab-a3 && $(cur) == tab-e1 ]]'
+[[ -S $(sock) ]] && TMUX=$(sock),0,0 "$R/tabrail-nav" tab 1 "$(win other:=ot-a1)"; r=$(t display -p -t other: '#{window_name}')
+TMUX=$(sock),0,0 "$R/tabrail-nav" group -1 "$(win other:=ot-a2)"; r+=" $(t display -p -t other: '#{window_name}') $(cur)"
+check "a second session with the same groups: its moves stay in it, the first is not touched ($r)" '[[ $r == "ot-a2 ot-b1 tab-e1" ]]'
+go tab-a1; TMUX=$(sock),0,0 "$R/tabrail-nav" bogus 1 "$(win main:=tab-a1)"; for a in "tab 0" "tab 2" "group 0" "group x" "group"; do TMUX=$(sock),0,0 "$R/tabrail-nav" $a "$(win main:=tab-a1)"; done
+check "a wrong verb or direction does nothing ($(cur))" '[[ $(cur) == tab-a1 ]]'
+mkdir "$T/cnt"; printf '#!/bin/sh\necho "$1" >> %s/calls\nexec %s "$@"\n' "$T" "$(command -v tmux)" > "$T/cnt/tmux"; chmod +x "$T/cnt/tmux"
+: > "$T/calls"; TMUX=$(sock),0,0 PATH=$T/cnt:$PATH "$R/tabrail-nav" tab 1 "$(win main:=tab-a1)"; settle 0.5
 check "a move is one list-windows, one select-window, and the one show of tabrail-groups ($(sort "$T/calls" | xargs))" '[[ $(sort "$T/calls" | xargs) == "list-windows select-window show" && $(cur) == tab-a2 ]]'
+check "the root table has the four Alt+arrows and no other arrow, no Shift binding, and the key file sets no hook" \
+  '[[ $(t list-keys -T root | awk "{print \$4}" | grep -E "^[A-Z]-(Up|Down|Left|Right)$|^(Up|Down|Left|Right)$" | sort | xargs) == "M-Down M-Left M-Right M-Up" ]] && ! grep -qE "set-hook|(^| )(M-)?S-" "$R/tabrail-keys.tmux"'
+f1=$(folds 'grp-a|grp-e'); check "a folded parent over subgroups and one over two levels (two names): the walk equals the sidebar, ${f1%%|*}" '[[ ${f1%%|*} == "tab-b1 tab-b2 tab-z1 tab-c1 tab-c2 tab-q1 tab-d1 tab-d2" && ${f1%%|*} == ${f1##*|} ]]'
+f2=$(folds 'grp-a1|grp-c|grp-e1'); check "folded subgroups, one with a subgroup of its own: the walk equals the sidebar, ${f2%%|*}" '[[ ${f2%%|*} == "tab-b1 tab-b2 tab-z1 tab-a1 tab-a2 tab-a3 tab-q1 tab-d1 tab-d2" && ${f2%%|*} == ${f2##*|} ]]'
+t set -g @sidebar_fold grp-c; settle 1.5; go tab-a1
+check "no key reached a pane in all of it, and no pane is in a mode (the helper prints nothing)" '[[ ! -s $T/got && $(t list-panes -a -F "#{pane_in_mode}" | grep -c 1) == 0 ]]'
 source "$D/tabrail-nav-test-keys"
 exit $((fails > 0))

@@ -6,7 +6,8 @@
 #   Alt+Left, Alt+Right   the first tab of the previous or next group that is drawn and not folded
 # The same moves from the key table sidenav, which needs no Alt key: enter it with `switch-client -T sidenav` (the Ctrl+Space
 # menu's `s`, in vmConfig's tmux-menu.conf). Up or k, Down or j, Left or h, Right or l move and stay in the table, Space folds
-# or unfolds this tab's group, Enter, Escape and q leave, and any other key leaves and is dropped (tmux's own rule for a table).
+# or unfolds this tab's group, Enter, Escape and q leave, and any other key leaves too (tmux's own rule for a table): one bound in
+# the root table, an Alt+arrow or Alt+0, then does what it does there, one bound nowhere is dropped.
 # run-shell without -b, as Alt+0: each press waits for the one before it, so the window it reads is the one the last move chose
 # (a background job reads a stale one when keys come fast, and loses a move).
 %hidden NAV="#{@tabrail_dir}/tabrail-nav"

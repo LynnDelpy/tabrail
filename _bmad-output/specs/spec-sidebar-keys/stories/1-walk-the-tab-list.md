@@ -2,7 +2,7 @@
 title: 'Walk the tab list from the keyboard'
 type: 'feature'
 created: '2026-12-18'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '8abb7e86e93cb0fc15d96fa044dbfd57ba83b213'
 route: ''
 review_loop_iteration: 0
@@ -60,9 +60,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tabrail-nav` (+ a sourced helper file if it passes 100 lines), `tabrail-keys.tmux`, one source line in `tabrail.tmux`.
-- [ ] `test/tabrail-nav-test` (+ `-keys`): the order against the sidebar rows, every key through the outer server, the table, fold, the ends, the dashboard.
-- [ ] `~/Dev/vmConfig/tmux-menu.conf` entry `s`; `README.md`, `AGENTS.md`, `CHANGELOG.md`.
+- [x] `tabrail-nav` (+ a sourced helper file if it passes 100 lines), `tabrail-keys.tmux`, one source line in `tabrail.tmux`.
+- [x] `test/tabrail-nav-test` (+ `-keys`): the order against the sidebar rows, every key through the outer server, the table, fold, the ends, the dashboard.
+- [x] `~/Dev/vmConfig/tmux-menu.conf` entry `s`; `README.md`, `AGENTS.md`, `CHANGELOG.md`.
 
 **Acceptance Criteria:**
 - Given groups, a subgroup, a folded group, an unknown-group tab, Default and a dashboard, then Alt+Down and Alt+Right visit exactly the tabs and groups the sidebar draws, in its order, with no mouse event; the unknown tab and the dashboard are never targets.
@@ -72,6 +72,43 @@ context:
 ## Verification
 
 **Commands:**
-- `./test/tabrail-nav-test`, `tabrail-jump-test`, `tabrail-tree-test`, `tabrail-subgroup-test`, `tabrail-dash-test`, `tabrail-perf-test 5 75`, one at a time, `sha256sum` of her groups file around each -- expected: no FAIL.
+- `./test/tabrail-nav-test`, `tabrail-jump-test`, `tabrail-tree-test`, `tabrail-subgroup-test`, `tabrail-nest-test`, `tabrail-groups-keep-test`, `tabrail-folder-test`, `tabrail-dash-test`, `tabrail-dash-arrows-test` (no bare arrow in the root table), `tabrail-perf-test 5 75`, one at a time, `sha256sum` of her groups file around each -- expected: no FAIL.
 
 **Check (for Lynn, in the CHANGELOG):** reload (Ctrl+Space `r`), then press Alt+Down in a Claude tab: if it moves down the group, the direct keys reach tmux; if nothing happens (Konsole, xrdp, or Claude Code takes the key) use Ctrl+Space `s`, and rebind the four keys in `tabrail-keys.tmux`'s copy in her `tmux.conf`.
+
+## Implementation Notes
+
+- **Process:** built inline from the spec; the order was proven against the sidebar before anything else (a walk compared with `capture-pane`); three read-only reviewers (blind, edge-case, verification-gap), one of which replayed the awk against a model of `src/draw/tree.rs` over 2,900 random cases (no mismatch); the vmConfig menu entry merged as vmConfig #64 and checked once by hand on a throwaway server that sources the real `tmux-menu.conf`: Ctrl+Space `s` shows the entry and the message, `Down Down Right Left` walk, Escape leaves, Space folds. Mutations of the helper (the race, landing in a folded group, in an empty one, the dashboard as a tab, a fold set ignored, a fold name split, a session filter, `Alt+Up`, `@dash 0`, Default's fold, the message escape, a root-bound key staying in the table) each make `tabrail-nav-test` fail.
+- **Files:** `tabrail-nav` (26 lines: one `list-windows -a` with the window, `@dash`, `@group` and the global `@sidebar_fold`, `tabrail-groups tree`, at most one `select-window`), `tabrail-nav.awk` (43: the order and the move), `tabrail-keys.tmux` (29: four root keys, the table `sidenav`), `tabrail.tmux` +3 lines (the source line; 115 lines), `test/tabrail-nav-test` and `-keys` (82 and 28 lines), README, AGENTS.md, CHANGELOG; the menu entry is in vmConfig.
+- **The order** is `src/draw.rs`'s and `draw/tree.rs`'s: the groups file's lines in order with Default last, a group shows while it or a group below it holds a tab, a folded group hides its subgroups and its own tabs, a group's own tabs in window order above its subgroups. A group key lands on the first tab of the next or previous group that is drawn, not folded and has a tab of its own; timers never change a landing (a group shown by a timer has no tab). From a tab in no group the next goes to the first group.
+- **Deviations from the frozen text:** (1) `run-shell` without `-b`, as Alt+0: with `-b` two keys in one `send-keys` read the same stale `#{window_id}` and a move is lost (a mutation of the test shows it); (2) the helper takes the client's name as an optional last argument for the message (a `display-message -c`); (3) the one `list-windows` is `-a` with the session id, so the awk keeps to the session of the current window; (4) the table's message while in it is part of the vmConfig menu entry, as the story says; (5) a key bound in the root table (an Alt+arrow, Alt+0) leaves the table and does its job there, only a key bound nowhere is dropped (the story's "any other key leaves and is dropped" holds for a stray key, and no key reaches a pane).
+- **Limits, not built:** `fold` toggles the current tab's own group even when that group is hidden under a folded ancestor (nothing changes on screen), and a group key never lands on a folded group, so a folded group is left and unfolded only by the mouse or Alt+digit (the story's assumption); a window linked into two sessions counts in both; a groups file with a repeated group name or an NBSP-indented line reads differently in the awk and in Rust (a malformed file); whether Alt+arrows reach tmux on her terminal is the CHANGELOG `Check:`.
+- **Perf (`tabrail-perf-test 5 75`, nothing else running, no hook added):** 5 tabs switch 10 ms (max 25), reader 24 ms, idle 0.08%; 75 tabs switch 28 ms (max 36), reader 37 ms, idle 0.65%, pss 52.4 MiB; the release tip earlier: 75 tabs switch 28 to 30 ms, idle 0.65 to 0.70%.
+- **Her groups file** was never read by a test: a synthetic one (`grp-a`, …), and its sha256 was the same around every test run.
+
+## Review Triage Log
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| a folded parent over subgroups, a folded subgroup, depth 2 and a multi-name fold were untested (gap: high) | high | patch | a depth-2 subgroup in the fixture, two fold walks (`grp-a|grp-e`, `grp-a1|grp-c|grp-e1`) each equal to the sidebar's rows |
+| the table's arrows were never shown to stay (the test re-entered before each), `Up` never moved up (gap) | medium | patch | one entry, `Down Down Up Right Left`, `j j k l h k`, and the story's `Down Down h Escape` in one go |
+| `tab -1` never moved mid-list (gap) | medium | patch | Alt+Up from the third tab |
+| two sessions: no test (gap) | medium | patch | a second session with the same groups; its moves stay in it |
+| quick presses only for Alt+Down (gap) | medium | patch | Alt+Right twice and two keys in the table in one `send-keys` |
+| nothing asserted no Shift, no bare arrow, no hook (gap) | medium | patch | the root table holds exactly the four Alt+arrows; the key file has no `set-hook` and no Shift |
+| messages for the dashboard and an unknown group's Alt+Left, Space on the dashboard (gap) | low | patch | each says `no group here`, nothing folds |
+| a key leaking into a pane checked once; no pane in a mode (gap) | low | patch | checked at the end too, and no pane in a mode |
+| `fold` of a subgroup and of a Default tab untested (gap) | low | patch | both fold by their own name and unfold again |
+| the groups file was in alphabetical order, `@dash 0` untested (gap) | low | patch | `grp-b` first; a tab with `@dash 0` is a tab |
+| `display-message` took a group name as a format: `C#`, `a%H`, `x#(cmd)` (blind, edge) | medium | patch | `#` and `%` doubled; a group named `grp-q#S%d` shows as it is |
+| `dir` and the verb were not validated: `tab 2`, `group 0`, a bogus verb moved something (edge) | low | patch | only `tab`/`group` with 1 or -1, and `fold`; a test |
+| `fold` came from the last window's line, not the current one's (blind) | low | patch | read from the current window's line |
+| from the dashboard with no group drawn `group 1` said `last group` (edge) | low | patch | `no group drawn` |
+| "any other key leaves and is dropped" is false for a key bound in the root table (blind) | low | patch | the docs say so; a test with Alt+Down in the table |
+| AGENTS.md's awk example (`name[ng++]`) was wrong (blind) | low | patch | `name[ng]` with `ng` unset |
+| my walk could loop for ever on a regression (found by a mutation) | medium | patch | bounded to 20 steps |
+| `fold` of a hidden group is invisible; no keyboard way back to a folded group (blind, edge) | low | document | the story's assumption; the notes |
+| a window linked into two sessions counts in both; a repeated group name or an NBSP in the file; a tab in `@group` (edge, blind) | low | reject | malformed or unused input |
+| the Ctrl+Space entry itself is not in the test (it is in vmConfig, private) (gap) | low | document | checked by hand on a throwaway server with the real menu file |
+| "pressed in btop": no test (gap) | low | document | a root binding is taken by tmux before any pane; the logging pane stands in |
+

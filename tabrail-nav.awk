@@ -4,13 +4,14 @@
 # a window whose group the file lacks is never drawn, the dashboard (@dash) is in no group.
 BEGIN { ng = n = nl = 0 }   # an uninitialized subscript would be the empty string, not 0
 $1 == "G" { name[ng] = $3; depth[ng++] = $2 + 0 }
-$1 == "W" { n++; ses[n] = $2; id[n] = $3; dash[n] = $4; grp[n] = $5; fold = $6 }
+$1 == "W" { n++; ses[n] = $2; id[n] = $3; dash[n] = $4; grp[n] = $5; fo[n] = $6 }
 function msg(s) { print "msg\t" s; exit }
 END {
   name[ng] = "Default"; depth[ng++] = 0
   for (i = 0; i < ng; i++) idx[name[i]] = i
   for (i = 1; i <= n; i++) if (id[i] == win) cur = i
   if (!cur) exit
+  fold = fo[cur]
   none = (dash[cur] != "" && dash[cur] != "0") || !((grp[cur] == "" ? "Default" : grp[cur]) in idx)
   g = none ? "" : (grp[cur] == "" ? "Default" : grp[cur])
   for (i = 1; i <= n; i++) {       # the session's tabs by group, in window order
@@ -37,6 +38,6 @@ END {
   pos = none ? -1 : idx[g]; to = ""
   if (dir > 0) { for (k = 1; k <= nl; k++) if (land[k] > pos) { to = land[k]; break } }
   else if (pos >= 0) for (k = nl; k >= 1; k--) if (land[k] < pos) { to = land[k]; break }
-  if (to == "") msg(dir > 0 ? "last group" : (none ? "no group here" : "first group"))
+  if (to == "") msg(dir > 0 ? (none ? "no group drawn" : "last group") : (none ? "no group here" : "first group"))
   print "select\t" tab[to, 1]
 }

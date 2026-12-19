@@ -139,7 +139,7 @@ grouped by project, with what each one is doing.
   `source-file tabrail.tmux` in tmux.conf. Where they do nothing (Alt+arrows are Claude Code's, Konsole's or xrdp's), the key table
   `sidenav` needs no Alt key: `switch-client -T sidenav` (Ctrl+Space `s` in vmConfig's menu), then Up or `k` and Down or `j` for tabs,
   Left or `h` and Right or `l` for groups, Space folds or unfolds the current tab's group, Enter, Escape or `q` leave, and any other
-  key leaves and is dropped. `test/tabrail-nav-test` compares the walk with the sidebar's own rows.
+  key leaves too (one bound in the root table, an Alt+arrow or Alt+0, then does its job, one bound nowhere is dropped). `test/tabrail-nav-test` compares the walk with the sidebar's own rows.
 - Dashboard (`tabrail-dash`): Alt+v from any tab opens the session's one dashboard tab, named `dashboard`
   and pinned as one row of the sidebar's own (below), with the sidebar and the reader bar as any tab has them and five panels (agents,
   CI, git, connections and system) laid out as `_bmad-output/specs/spec-dashboard/dashboard-layout.md` shows, the keyboard in

@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Tests for tabrail-panes (spec-split-tab 3: split, close and move between a tab's work panes) on a throwaway tmux server (tabrail-test-lib) with the
+# real sidebars, the reader bar in the tab shown (tab 1) and a slot in the others, prefix None. The Ctrl+Space menu's entries (vmConfig's
+# tmux-menu.conf) are root keys here, as nav-test's F12: F9 split side by side, F10 stacked, F8 close, F11 the table panes; real keys sent to the
+# outer server. The invariant, read before and after each action: the sidebar's and the bar's (or slot's) place and size, @sidebar_width and every
+# other tab's window_layout. Here: a split side by side and stacked (folder, keyboard), the close of the first, the middle and the last pane of
+# three and of two, side by side and stacked, in the tab with the bar and in one with a slot (the helper called for it), the work area filled by
+# what is left, a terminal resize with the tab split; then tabrail-panes-test-keys (the table, the edges, the refusals). Exits 1 if one failed.
+L=pn; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+{ printf '%s\n' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" 'set -g prefix None' 'bind -n F11 switch-client -T panes'
+  for k in F9:split-h F10:split-v F8:close; do
+    echo "bind -n ${k%%:*} run-shell \"#{@tabrail_dir}/tabrail-panes ${k##*:} '#{window_id}' '#{pane_id}' '#{client_name}'\""
+  done; } >> "$T/conf"
+serve
+key() { o send-keys -t o "$@"; settle "${KS:-0.6}"; }
+cw() { own "$1" | wc -l; }                                                              # a tab's content panes
+H() { [[ -S $(sock) ]] && TMUX=$(sock),0,0 "$R/tabrail-panes" "$@"; }                   # the helper, ACTION WINDOW PANE
+sg() { t list-panes -t "$1" -f '#{||:#{@sidebar},#{||:#{@reader},#{@reader_slot}}}' -F '#{?@sidebar,S,B}@#{pane_left},#{pane_top} #{pane_width}x#{pane_height}' | sort | xargs; }
+others() { local w; for w in $(t list-windows -F '#{window_id}'); do [[ $w == "$(win "$1")" ]] || t display -p -t "$w" '#{window_layout}'; done | md5sum | cut -c1-8; }
+snap() { echo "$(sg "$1") sw=$(t show -gv @sidebar_width 2>&1 | cut -c1-12) $(others "$1")"; }   # what no action may change
+box() {   # the box the content panes of tab $1 fill: left top right bottom
+  t list-panes -t "$1" -f '#{!:#{||:#{@sidebar},#{||:#{@reader},#{||:#{@reader_slot},#{@corner}}}}}' \
+    -F '#{pane_left} #{pane_top} #{e|+:#{pane_left},#{pane_width}} #{e|+:#{pane_top},#{pane_height}}' |
+    awk 'NR == 1 || $1 < a { a = $1 } NR == 1 || $2 < b { b = $2 } $3 > c { c = $3 } $4 > d { d = $4 } END { print a, b, c, d }'
+}
+act() { t display -p -t "$1" '#{pane_id}'; }
+t select-window -t main:1; settle 1; p1=$(own main:1); t send-keys -t "$p1" 'cd /usr' Enter; settle 0.5
+s0=$(snap main:1); b0=$(box main:1)
+key F9; p2=$(act main:1)
+check "split side by side (F9): a second pane to the right of the first, in its folder, the keyboard in it ($(cw main:1), $(t display -p -t "$p2" '#{pane_current_path}'))" \
+  '[[ $(cw main:1) == 2 && $p2 != "$p1" && $(t display -p -t "$p2" "#{pane_current_path}") == /usr && $(t display -p -t "$p1" "#{pane_left}") -lt $(t display -p -t "$p2" "#{pane_left}") ]]'
+check "the sidebar, the reader bar, @sidebar_width and the other tabs exactly as before ($s0)" '[[ $(snap main:1) == "$s0" && $(box main:1) == "$b0" ]]'
+key F10; p3=$(act main:1)
+check "stacked (F10) from the second: a third under it, the keyboard in it, as before again" \
+  '[[ $(cw main:1) == 3 && $p3 != "$p2" && $(t display -p -t "$p3" "#{pane_top}") -gt $(t display -p -t "$p2" "#{pane_top}") && $(snap main:1) == "$s0" ]]'
+o resize-window -t o -x 120 -y 36; settle 2; r1=$(sg main:1)
+for p in $(own main:1 | tail -n +2); do t kill-pane -t "$p"; done; settle 1; r2=$(sg main:1)
+check "terminal resized with the tab split in three: its sidebar and bar are those of the same tab not split, at the new size ($r1 / $r2)" '[[ $r1 == "$r2" && $r1 == *"B@0,32 120x4"* && $r1 == *"S@0,0 26x31"* ]]'
+o resize-window -t o -x 160 -y 46; settle 2
+check "resized back: the sidebar and the bar are as before the split ($(sg main:1))" '[[ $(sg main:1) == "${s0%% sw=*}" ]]'
+build() {   # tab $1 down to its first content pane, then up to $3 panes by action $2, each split off the newest
+  local p i; for p in $(own "$1" | tail -n +2); do t kill-pane -t "$p"; done; settle 0.5; p=$(own "$1" | head -1)
+  for ((i = 1; i < $3; i++)); do H "$2" "$(win "$1")" "$p"; settle 0.5; p=$(t display -p -t "$1" '#{pane_id}'); done
+}
+for tab in main:1 main:3; do
+  s0=$(snap "$tab"); b0=$(box "$tab")
+  for d in split-h split-v; do
+    bad=''
+    for n in 3 2; do for ((v = 1; v <= n; v++)); do
+      build "$tab" "$d" "$n"; victim=$(own "$tab" | sed -n "${v}p")
+      H close "$(win "$tab")" "$victim"; settle 0.7
+      [[ $(cw "$tab") == $((n - 1)) && $(box "$tab") == "$b0" && $(snap "$tab") == "$s0" ]] || bad+=" ${n}panes:${v}th($(cw "$tab") $(box "$tab") | $(snap "$tab"))"
+    done; done
+    check "$tab ($([[ $tab == main:1 ]] && echo 'the reader bar' || echo 'a slot')), $d: closing the 1st, 2nd and 3rd of three and the 1st and 2nd of two leaves the sidebar, the bar or slot, @sidebar_width and the other tabs as they were, the work area filled by what is left$bad" '[[ -z $bad ]]'
+  done
+done
+source "$D/tabrail-panes-test-keys"
+exit $((fails > 0))

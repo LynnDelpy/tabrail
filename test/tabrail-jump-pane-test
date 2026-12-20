@@ -42,7 +42,15 @@ t set -w -t main:=A @claude_multi "$c2"; jump A
 check "one Claude and a flag left naming a pane that is gone: the Claude ($(act A))" '[[ $(act A) == "$c1" ]]'
 t set -w -t main:=A @claude idle; t set -w -t main:=C @claude waiting; reset C; o send-keys -t o M-0; settle 0.8
 check "a tab of one pane: shown, no select-pane at all ($(t show -gv @psel)), as it was" '[[ $(cur) == C && $(t show -gv @psel) == 0 && $(t show -gv @wsel) == 1 ]]'
-t set -w -t main:=A @claude waiting; t set -w -t main:=C @claude idle; t select-window -t main:=A; t select-pane -t "$(own main:=A | head -1)"; settle 0.5
+mkdir "$T/cnt"; printf '#!/bin/sh\necho "$*" >> %s/calls\nexec %s "$@"\n' "$T" "$(command -v tmux)" > "$T/cnt/tmux"; chmod +x "$T/cnt/tmux"
+sid=$(t display -p -t main: '#{session_id}')
+jc() { reset "$1"; : > "$T/calls"; TMUX=$(sock),0,0 PATH=$T/cnt:$PATH "$R/tabrail-jump" "$sid" "$(win main:=shell)"; settle 0.5; }   # one jump, its tmux calls logged
+jc C; check "a tab of one pane: one list-panes and one select-window, no select-pane command ($(cut -c1-24 "$T/calls" | xargs))" \
+  '[[ $(grep -c "^select-window" "$T/calls") == 1 && $(grep -c select-pane "$T/calls") == 0 && $(grep -c "^list-panes" "$T/calls") == 1 ]]'
+t set -w -t main:=A @claude waiting; t set -w -t main:=C @claude idle; t set -w -t main:=A @claude_multi "$c1"; jc A
+check "a split tab: still one list-panes and one tmux call to move, the select-window and the select-pane together ($(grep -c . "$T/calls") calls)" \
+  '[[ $(grep -c "^select-window.* ; select-pane -t $c1" "$T/calls") == 1 && $(grep -c . "$T/calls") == 2 && $(act A) == "$c1" ]]'
+t set -wu -t main:=A @claude_multi; t select-window -t main:=A; t select-pane -t "$(own main:=A | head -1)"; settle 0.5
 t set -g @psel 0; t set -g @wsel 0; o send-keys -t o M-0; settle 0.8
 check "the current tab the only one waiting: nothing moves, as before ($(act A), $(t show -gv @psel) panes, $(t show -gv @wsel) windows selected)" \
   '[[ $(act A) == "$(own main:=A | head -1)" && $(t show -gv @psel) == 0 && $(t show -gv @wsel) == 0 ]]'

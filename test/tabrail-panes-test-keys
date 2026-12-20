@@ -40,3 +40,14 @@ w=$(win main:1); : > "$T/calls"; PATH=$T/cnt:$PATH H split-h "$w" "$(act main:1)
 check "a split is one list-panes and one split-window, a move one list-panes and one select-pane ($(sort "$T/calls" | xargs))" '[[ $(sort "$T/calls" | xargs) == "list-panes list-panes select-pane split-window" ]]'
 n=$(cw main:1); out=$(H bogus "$w" "$p1"; H split-h '@1;kill-server' "$p1"; H split-h "$w" '%1;kill-server'; H close '' ''; H left @999 %999; H close "$w" ' %1' 2>&1)
 check "a wrong action, a window or a pane that is no id, an id of nothing: nothing printed, nothing changed ($n panes), the server alive" '[[ -z $out && $(cw main:1) == "$n" && -n $(t list-sessions) ]]'
+va() {   # the verdict of tabrail-panes.awk for ACTION PANE on synthetic panes: id sidebar reader slot corner left top width height dash
+  local act=$1 pane=$2; shift 2; printf '%s\n' "$@" | tr ' ' '\t' | awk -v act="$act" -v pane="$pane" -f "$R/tabrail-panes.awk" | tr '\t' ' '
+}
+row=("s 1 0 0 0 0 0 26 40 0" "b 0 1 0 0 0 41 160 4 0" "p1 0 0 0 0 27 0 40 40 0" "p2 0 0 0 0 68 0 40 40 0" "p3 0 0 0 0 109 0 50 40 0")
+check "three panes in a row: right of the first is the second, not the third, left of the third the second, left of the first nothing (the sidebar is no pane): $(va right p1 "${row[@]}"), $(va left p3 "${row[@]}"), $(va left p1 "${row[@]}")" \
+  '[[ $(va right p1 "${row[@]}") == "select p2" && $(va left p3 "${row[@]}") == "select p2" && $(va left p1 "${row[@]}") == "msg no pane to the left" && $(va down p1 "${row[@]}") == "msg no pane below" ]]'
+dia=("s 1 0 0 0 0 0 26 40 0" "p1 0 0 0 0 27 0 30 10 0" "p2 0 0 0 0 27 11 30 29 0" "c 0 0 0 1 58 0 20 10 0" "p3 0 0 0 0 59 20 40 20 0")
+check "a pane that shares no row with this one is no neighbour to its right (a corner is no pane either): $(va right p1 "${dia[@]}"); but one sharing rows is: $(va right p2 "${dia[@]}")" \
+  '[[ $(va right p1 "${dia[@]}") == "msg no pane to the right" && $(va right p2 "${dia[@]}") == "select p3" ]]'
+check "the helper's code (comments aside) names no resize-pane, select-layout, move-pane or swap-pane and splits with no -f" \
+  '! sed "s/ *#.*//" "$R/tabrail-panes" "$R/tabrail-panes.awk" "$R/tabrail-panes.tmux" | grep -qE "resize-pane|select-layout|move-pane|swap-pane|split-window[^;]* -[a-z]*f"'

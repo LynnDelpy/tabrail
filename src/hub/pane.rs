@@ -14,7 +14,7 @@ pub struct Pane {
     last: Instant,                    // the last command for the option
     pub hold: Option<Report>,             // a report that came too soon after it
     pub waiting: bool,                    // a Wait::Set is on its way
-    pub off: Option<u64>,                 // switched off (the number of this time), until output from it shows it is on again
+    pub off: Option<(u64, Instant)>,      // switched off (the number of this time, and when), until output a while later shows it is on again
 }
 
 impl Pane {

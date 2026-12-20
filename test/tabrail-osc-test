@@ -1,52 +1,62 @@
 #!/usr/bin/env bash
-# Tests for the hub's reading of OSC 9;4 (spec-progress story 2: src/hub/out.rs, watch.rs, osc.rs, flood.rs) on a throwaway tmux server
-# (tabrail-test-lib) with the real sidebars and hub. A program's sequence is written to its pane's tty, which is what the program's own
-# output is to tmux: set, cut over two lines, ended by BEL or ST, cleared, another OSC or a malformed one, a 100-byte garbage OSC, a pane
-# running claude (not watched), a pane that is gone, bytes that are no UTF-8, reports faster than twice a second (the last one stands, a clear
-# is not lost) and a pane that floods (the sidebars answer, the pane is read again after its back-off). The hub is never restarted by any of it.
-# Rows are read by polling; one line per check, exits 1 if one failed.
+# Tests for the hub's reading of OSC 9;4 (spec-progress story 2: src/hub/out.rs, watch.rs, pane.rs, osc.rs, flood.rs) on a throwaway tmux server
+# (tabrail-test-lib) with the real sidebars and hub. A program's sequence is written to its pane's tty, which is what the program's own output is to
+# tmux: set, cut over lines, ended by BEL or ST, a percent over 100 or none, cleared, another OSC or a malformed one or a 100-byte garbage one, a
+# pane running claude (not watched), a pane that is gone, bytes that are no UTF-8, reports faster than twice a second (the last one stands, a clear is
+# not lost) and a pane that floods (the sidebars keep answering, the pane is read again once its window is quiet). The hub is never restarted by any of it.
+# Rows and options are read by polling; one line per check, exits 1 if one failed.
 L=os
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 echo "set -g default-command 'bash --norc --noprofile'" >> "$T/conf"
 serve; export TMUX=$(sock),0,0; [[ -S $(sock) ]] || exit 1
-wp=$(own main:1); cp=$(own main:2); fp=$(own main:3); ttyof() { t display -p -t "$1" '#{pane_tty}'; }
-wt=$(ttyof "$wp"); ct=$(ttyof "$cp")
+t new-window -d -t main:4 -c "$T/work"; until [[ -n $(side main:4) ]]; do sleep 0.3; done   # a tab to switch to: not the one with claude, whose row is its own
+wp=$(own main:1); cp=$(own main:2); fp=$(own main:3)
+ttyof() { t display -p -t "$1" '#{pane_tty}'; }
+wt=$(ttyof "$wp"); ct=$(ttyof "$cp"); ft=$(ttyof "$fp")
 opt() { t show -pqv -t "${1:-$wp}" @progress; }
 row() { t capture-pane -p -t "$(side main:1)" | grep '❯' | cut -c4-; }
 has() { local i; for i in {1..20}; do [[ $(row) == $1 ]] && return 0; sleep 0.25; done; return 1; }
-opt_is() { local i; for i in {1..24}; do [[ $(opt "${3:-$wp}") == $1 ]] && return 0; sleep 0.25; done; [[ $2 == none ]]; }   # polls: within a second or so
+opt_is() { local i; for i in {1..24}; do [[ $(opt "${2:-$wp}") == $1 ]] && return 0; sleep 0.25; done; return 1; }   # polls: a second or so
 hubpid() { grep -laF -- "/$(t display -p '#{pid}')-hub-" /proc/[0-9]*/cmdline 2>/dev/null | awk -F/ '{ print $3 }' | head -1; }
-tty() { printf "$1" > "$wt"; }    # what a program prints in the work pane
+emit() { printf "$1" > "$wt"; }    # what a program prints in the work pane
 t send-keys -t "$wp" 'sleep 600' Enter; t send-keys -t "$cp" 'exec -a claude sleep 600' Enter; settle 2
-hub=$(hubpid)
-check "the sidebar's hub runs with its tmux client, without no-output (a hub of this server: ${hub:-none})" '[[ -n $hub ]] && ! grep -qa no-output /proc/$(ps -o pid= --ppid "$hub" | head -1 | tr -d " ")/cmdline'
-n=$(date +%s); tty '\033]9;4;1;57\007'; opt_is '1;57;*'; v=$(opt); has '*▅ 57%'; r=$(row)
+hub=$(hubpid); cli=$(ps -o pid= --ppid "$hub" 2> /dev/null | head -1 | tr -d ' ')
+check "the hub has its tmux client, which asks for output (no no-output): hub ${hub:-none}, client ${cli:-none}: $(tr '\0' ' ' < "/proc/${cli:-0}/cmdline" 2> /dev/null)" \
+  '[[ -n $hub && -n $cli ]] && ! grep -qa no-output "/proc/$cli/cmdline"'
+n=$(date +%s); emit '\033]9;4;1;57\007'; opt_is '1;57;*'; v=$(opt); has '*▅ 57%'; r=$(row)
 check "printf of OSC 9;4;1;57 in a pane (BEL): the option reads 1;57;EPOCH (${v%;*}, ${v##*;} is now) and the row ▅ 57% ([$r])" '[[ $v == 1\;57\;* && $(( ${v##*;} - n )) -le 5 && $r == *"▅ 57%" ]]'
-tty '\033]9;4;1;60\033\\'; opt_is '1;60;*'; v1=$(opt)
-tty '\033]9;4;1;'; sleep 0.4; tty '6'; sleep 0.4; tty '5\007'; opt_is '1;65;*'; v2=$(opt)
+emit '\033]9;4;1;60\033\\'; opt_is '1;60;*'; v1=$(opt)
+emit '\033]9;4;1;'; sleep 0.4; emit '6'; sleep 0.4; emit '5\007'; opt_is '1;65;*'; v2=$(opt)
 check "the ST ends one too ($v1), and one cut over three lines is read whole ($v2)" '[[ $v1 == 1\;60\;* && $v2 == 1\;65\;* ]]'
-tty '\033]9;4;1;300\007'; opt_is '1;100;*'; v1=$(opt); tty '\033]9;4;3\007'; opt_is '3;100;*'; v2=$(opt); sleep 1; tty '\033]9;4;2;9\007'; opt_is '2;9;*'; v3=$(opt)
+emit '\033]9;4;1;300\007'; opt_is '1;100;*'; v1=$(opt); sleep 0.6; emit '\033]9;4;3\007'; opt_is '3;100;*'; v2=$(opt); sleep 0.6; emit '\033]9;4;2;9\007'; opt_is '2;9;*'; v3=$(opt)
 check "a percent over 100 is 100 ($v1), none keeps it ($v2), state 2 with 9 ($v3)" '[[ $v1 == 1\;100\;* && $v2 == 3\;100\;* && $v3 == 2\;9\;* ]]'
-tty '\033]9;4;0\007'; opt_is '' none; has '*[^▁-█✗◌⏸]'; r=$(row)
+sleep 0.6; emit '\033]9;4;0\007'; opt_is ''; has '*work*' || has '*sleep*'; r=$(row)
 check "\\e]9;4;0\\a unsets the option ([$(opt)]) and the row is as before ([$r])" '[[ -z $(opt) && $r != *[▁-█✗◌⏸]* ]]'
-tty '\033]0;title\007\033]9;4;7\007\033]9;4;1;x\007\033]9;4;1;5;5\007\033]9;9;1;5\007'; tty "\\033]9;4;1;5;$(printf 'z%.0s' {1..100})\\007"; sleep 1.5; v1=$(opt)
+emit '\033]0;title\007\033]9;4;7\007\033]9;4;1;x\007\033]9;4;1;5;5\007\033]9;9;1;5\007'; emit "\\033]9;4;1;5;$(printf 'z%.0s' {1..100})\\007"; sleep 1.5; v1=$(opt)
 check "another OSC, a state 7, malformed ones and a 100-byte garbage OSC set nothing ([$v1])" '[[ -z $v1 ]]'
-tty '\033]0;title\007\033]9;4;1;70\007'; opt_is '1;70;*'; v1=$(opt); tty '\033]9;4;0\007'; opt_is '' none
+emit '\033]0;title\007\033]9;4;1;70\007'; opt_is '1;70;*'; v1=$(opt); sleep 0.6; emit '\033]9;4;0\007'; opt_is ''
 check "and the scan went on past them: a report right behind another OSC is set ($v1)" '[[ $v1 == 1\;70\;* ]]'
-tty '\033]9;4;1;11\007'; tty '\033]9;4;1;22\007'; tty '\033]9;4;1;33\007'; tty '\033]9;4;1;44\007'; sleep 1.5; v1=$(opt); tty '\033]9;4;1;55\007\033]9;4;0\007'; sleep 1.5; v2=$(opt)
-check "reports faster than twice a second: the last one stands ($v1), and a clear that came right behind one is not lost ([$v2])" '[[ $v1 == 1\;44\;* && -z $v2 ]]'
-printf '\xff\xfe\xc3\n\033]9;4;1;12\007\xff\n' > "$wt"; opt_is '1;12;*'; v1=$(opt); tty '\033]9;4;0\007'
-check "bytes that are no UTF-8 in the output: the hub lives on ($(hubpid), was $hub) and read the sequence between them ($v1)" '[[ $(hubpid) == "$hub" && $v1 == 1\;12\;* ]]'
-printf '\033]9;4;1;40\007' > "$ct"; sleep 1.5; v1=$(opt "$cp"); t send-keys -t "$cp" C-c; printf '\033]9;4;1;41\007' > "$(ttyof "$fp")"; opt_is '1;41;*' none "$fp"
-check "a pane running claude is not watched ([$v1], its command $(t display -p -t "$cp" '#{pane_current_command}')), a shell's pane beside it is" '[[ -z $v1 && $(opt "$fp") == 1\;41\;* ]]'
-t set -pu -t "$fp" @progress
-t split-window -d -t "$wp"; gone=$(t list-panes -t main:1 -F '#{pane_id}' | tail -1); gt=$(ttyof "$gone"); printf '\033]9;4;1;5\007' > "$gt"; t kill-pane -t "$gone"; sleep 1; tty '\033]9;4;1;80\007'; opt_is '1;80;*'; v1=$(opt)
+sleep 0.6; for p in 11 22 33 44; do emit "\\033]9;4;1;$p\\007"; done; sleep 1.5; v1=$(opt); emit '\033]9;4;1;55\007\033]9;4;0\007'; sleep 1.5; v2=$(opt)
+check "reports faster than twice a second: the last one stands ($v1), and a clear right behind one is not lost ([$v2])" '[[ $v1 == 1\;44\;* && -z $v2 ]]'
+printf '\xff\xfe\xc3\n\033]9;4;1;12\007\xff\n' > "$wt"; opt_is '1;12;*'; v1=$(opt); sleep 0.6; emit '\033]9;4;0\007'
+check "bytes that are no UTF-8 in the output: the hub lives on ($(hubpid), was $hub) and the sequence between them is read ($v1)" '[[ $(hubpid) == "$hub" && $v1 == 1\;12\;* ]]'
+printf '\033]9;4;1;40\007' > "$ct"; sleep 1.5; v1=$(opt "$cp"); k=$(t display -p -t "$cp" '#{pane_current_command}'); t send-keys -t "$cp" C-c
+printf '\033]9;4;1;41\007' > "$ft"; opt_is '1;41;*' "$fp"; v2=$(opt "$fp")
+check "a pane running claude is not watched ([$v1], its command is $k), a shell's pane is ($v2)" '[[ -z $v1 && $k == claude && $v2 == 1\;41\;* ]]'
+t set -pu -t "$fp" @progress; t split-window -d -t "$wp"; gone=$(t list-panes -t main:1 -F '#{pane_id}' | tail -1)
+printf '\033]9;4;1;5\007' > "$(ttyof "$gone")"; t kill-pane -t "$gone"; sleep 1; emit '\033]9;4;1;80\007'; opt_is '1;80;*'; v1=$(opt)
 check "a pane that is gone before the hub acts on its report: nothing breaks ($(hubpid), then $v1)" '[[ $(hubpid) == "$hub" && $v1 == 1\;80\;* ]]'
-tty '\033]9;4;0\007'; settle 1
-ft=$(ttyof "$fp"); t send-keys -t "$fp" 'yes' Enter; sleep 3.5; t send-keys -t "$fp" C-c; s=0 m=0
-for k in 1 2 3 4 5; do t select-window -t ":$((k % 2 + 1))"; us=$EPOCHREALTIME; until [[ $(o capture-pane -p -t o) == *"❯ "* ]]; do break; done; t select-window -t :1; done
-tab_ok=$(row); settle 1
-check "a pane that floods for 3 seconds: the hub lives on ($(hubpid)) and the sidebar answers ([$tab_ok])" '[[ $(hubpid) == "$hub" && -n $tab_ok ]]'
-sleep 8; printf '\033]9;4;1;90\007' > "$ft"; opt_is '1;90;*' none "$fp"; v1=$(opt "$fp")
-check "after its back-off the flooding pane is read again: a report from it is set ($v1)" '[[ $v1 == 1\;90\;* ]]'
+sleep 0.6; emit '\033]9;4;0\007'; t set -pu -t "$fp" @progress
+n=0; hop() {   # a switch to tab $1 and the ms until its row has the ❯: the sidebar's redraw
+  local w=tab$1-$((n += 1)) a b; t rename-window -t "main:$1" "$w"; sleep 0.3; a=${EPOCHREALTIME/[.,]/}; t select-window -t "main:$1"
+  until [[ $(o capture-pane -p -t o) == *"❯ $w"* ]]; do b=${EPOCHREALTIME/[.,]/}; (( b - a > 8000000 )) && break; done; b=${EPOCHREALTIME/[.,]/}; echo $(( (b - a) / 1000 ))
+}
+calm=$(hop 4); t select-window -t main:1; t send-keys -t "$fp" 'yes' Enter; sleep 4; late=''
+for k in 1 2 3 4 5 6 7 8; do late+="$(hop 4) "; t select-window -t main:1; done
+ms=$(printf '%s\n' $late | sort -n | tail -1)
+check "a pane floods (yes): after the guard has switched it off the sidebars answer as before (a switch took $calm ms before, at most $ms ms in the flood: $late), the hub lives on ($(hubpid))" \
+  '[[ $(hubpid) == "$hub" && $ms -lt $((calm + 700)) ]]'
+t send-keys -t "$fp" C-c; sleep 5   # quiet: the pane is asked after every second, and what it prints itself would keep its window busy
+printf '\033]9;4;1;91\007' > "$ft"; opt_is '1;91;*' "$fp"; v1=$(opt "$fp")
+check "once its window is quiet the flooding pane is read again: a report from it is set ([$v1])" '[[ $v1 == 1\;91\;* ]]'
 exit $((fails > 0))

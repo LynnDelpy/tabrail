@@ -42,7 +42,7 @@ if [[ -r $helpers ]]; then
     '[[ $(plugin number_tmux_processes_except_current_server) == 1 ]] && ! plugin another_tmux_server_running_on_startup'
 else echo "skip the plugin is not installed here: only the copy of its pipeline ran"; fi
 check "the hub's client is still the tmux executable ($(readlink /proc/${c:-0}/exe 2> /dev/null)) with its arguments, under the name tabrail-hub-tmux (tmux names its process after it: comm $(cat /proc/${c:-0}/comm 2> /dev/null), nothing here goes by comm): $(tr '\0' ' ' < /proc/${c:-0}/cmdline 2> /dev/null)" \
-  '[[ -n $c && $(basename "$(readlink /proc/$c/exe)") == tmux && $(tr "\0" " " < /proc/$c/cmdline) == "tabrail-hub-tmux -C attach-session -f ignore-size,no-output -t $(t display -p -t main: "#{session_id}") " ]]'
+  '[[ -n $c && $(basename "$(readlink /proc/$c/exe)") == tmux && $(tr "\0" " " < /proc/$c/cmdline) == "tabrail-hub-tmux -C attach-session -f ignore-size -t $(t display -p -t main: "#{session_id}") " ]]'
 t new-session -d -s two -c "$T/work"; within '[[ $(wc -w <<< "$(hubs)") == 2 && $(wc -w <<< "$(cl)") == 2 ]]' 50
 check "a second session has its own hub ($(wc -w <<< "$(hubs)") hubs, $(wc -w <<< "$(cl)") clients) and the count is still 1 ($(others))" 'within "[[ \$(wc -w <<< \"\$(hubs)\") == 2 && \$(wc -w <<< \"\$(cl)\") == 2 && \$(others) == 1 ]]" 25'
 exit $((fails > 0))

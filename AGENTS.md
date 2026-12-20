@@ -223,6 +223,19 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   the pane id in a command is checked as `%N`. An apostrophe in a comment of `tabrail-jump`'s inline awk program is the trap above (`tabrail-panes.awk` is a file, run with `-f`). `tabrail.tmux` is over 100 lines:
   one `source-file` line more, nothing else. Menu keys of vmConfig are plain letters (no Shift, no AltGr on the Swiss layout): `v b k p` are the panes' (named in its
   comment line; the others are `g o f w t Tab d n z s c m x y e r`).
+- The hub reads the panes' output (`src/hub/out.rs`, `watch.rs`, `pane.rs`, `osc.rs`, `flood.rs`): its tmux client no longer asks for `no-output`, which wins over
+  `refresh-client -A '%N:on'` on tmux 3.8 (probed: accepted, nothing arrives). `%output %N DATA` carries a pane's bytes raw above 0x7f, so read the pipe as bytes
+  (`read_until`), never `lines()`, whose first non-UTF-8 line would end the reader and with it the hub; an unquoted `%N` in a control command is a parse error
+  (`'%12'`). The reader scans a line where it reads it: never queue, forward or write `%output`. tmux queues a control client's notifications and replies *behind*
+  the output it holds for it, so a flooding pane (`yes`; about 13 MB/s reaches the hub, 100+ MB/s is produced) delays every sidebar's redraw by seconds for as long as it runs, and
+  off/on is the only lever: `flood.rs` switches a pane that sends over 1 MiB/s for two seconds off, and `watch.rs` switches it on when `window_activity` of its window
+  is over a second old (`if -F -t %N '#{e|<:#{window_activity},T}' "refresh-client -A '%N:on'"` with T a second ago, computed by the hub) or after a minute; switching a flooding pane
+  on at once costs the sidebars a stall each time, tmux having its backlog ready (0.6 to 0.9 s, and a faster guard does not shorten the first one: 50 ms, 200 ms and 1 s
+  were the same). A test that checks the pane is read again must not write to its tty while it waits: that is output, and keeps its window busy.
+  An `if` in control mode is answered twice when its condition holds (once for the `if`, once for the command it runs): the hub's own commands (`State::own`) are
+  followed by `display-message -p tabrail-sync`, and every reply up to that marker's is the hub's, so no sidebar's reply is taken for one. The control client process
+  itself does no work (tmux passes its stdin and stdout descriptors to the server, which writes the output into the hub's pipe): its CPU in a `ps` is zero, the cost
+  is the server's and the hub's. `tabrail-osc-test` writes a program's output to its pane's tty (what the program's own output is to tmux).
 - A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane
   with an interactive record whose process runs under the pane's shell; none while `@tabrail_restore` names a live restore), `tabrail-claude-keep load`
   (the `pre-restore-pane-processes` hook: the pane option `@resume_claude` per line of the file, while every pane exists and the indices are exact: a

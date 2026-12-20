@@ -75,3 +75,6 @@ fn run(acts: Vec<Act>, up: &Sender<Up>, watch: &Arc<Mutex<Watch>>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

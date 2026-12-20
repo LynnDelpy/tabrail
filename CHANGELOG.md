@@ -51,6 +51,14 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
   `tabrail-progress run -- false` leaves a red `✗` for 10 seconds and the exit status is still 1 (`echo $?`); and with `sleep 60`
   running in one pane, `tabrail-progress --pane %N 1 40` from another (`%N`: `tmux display -p -t THATPANE '#{pane_id}'`) shows `▄ 40%` on the first
   pane's tab until the sleep ends (a report from an idle shell ends after 3 seconds, as a shell's does).
+- A program that reports its progress with OSC 9;4 (pacman and systemd tools, curl wrappers) shows on its tab's row without a wrapper: the hub reads it from the
+  pane's output and sets the same mark as `tabrail-progress` (`printf '\e]9;4;1;57\a'` gives 57%, `printf '\e]9;4;0\a'` clears it); a `claude` pane keeps its own state. The hub no
+  longer asks tmux to leave out pane output, so a pane that floods (`yes`, `cat` of a big file) has its output switched off for as long as it floods, or the sidebars
+  would wait for it; the first moment of such a flood can hold two tab switches back for about half a second. Go live:
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (OSC 9;4):** in a tab, `bash -c "printf '\e]9;4;1;57\a'; exec sleep 60"` shows `▅ 57%` on its row within a second, and
+  `bash -c "printf '\e]9;4;1;57\a\e]9;4;0\a'; exec sleep 60"` shows no mark; in another pane `yes` for a minute (Ctrl+C ends it), and switching tabs meanwhile stays
+  as quick as before once the first moment is over; `pgrep -af tabrail-hub-tmux` shows `-f ignore-size` and no `no-output`.
 - A tab split into panes is still one row, with a count: `tmux split-window` in a tab (the sidebar and the reader bar stay where they are) gives its row
   `▥2` after the name (`▥3`, up to `▥+` from ten panes), and a Claude running in a pane that is not the active one now gives the row its state
   (`● waits`, `✓ 3m`, `✎ 2m`) and Alt+0 and the agents panel find the tab. Name, program and progress are still the active pane's; a tab of one pane is

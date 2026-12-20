@@ -7,6 +7,9 @@ use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::process::ChildStdin;
 
+const SYNC: &str = "display-message -p tabrail-sync";
+const SYNC_REPLY: &str = "tabrail-sync";
+
 struct Peer {
     out: UnixStream,
     view: View,
@@ -52,16 +55,24 @@ impl State {
         let _ = writeln!(self.tmux, "{cmd}").and_then(|_| self.tmux.flush());
     }
 
-    /// A command of the hub's own (the sidebars never see its reply): `asked` holds 0 for it, which no sidebar is, and the queue and
-    /// the write stay one step.
+    /// A command of the hub's own (the sidebars never see its replies): tmux answers a command with one reply, an `if` with two when its condition
+    /// holds (each command it runs has one), so a marker command follows it, and `asked` holds one 0, which no sidebar is, until the marker's reply
+    /// comes. The two lines are written under one lock: no sidebar's command is between them.
     pub fn own(&mut self, cmd: &str) {
         self.asked.push_back(0);
-        let _ = writeln!(self.tmux, "{cmd}").and_then(|_| self.tmux.flush());
+        let _ = writeln!(self.tmux, "{cmd}\n{SYNC}").and_then(|_| self.tmux.flush());
     }
 
     /// The oldest command's reply goes to the sidebar that sent it, if it is still there.
     pub fn reply(&mut self, lines: &[String]) {
-        let Some(id) = self.asked.pop_front() else { return };
+        let Some(&id) = self.asked.front() else { return };
+        if id == 0 {
+            if lines == [SYNC_REPLY] {
+                self.asked.pop_front();
+            }
+            return; // a reply of the hub's own command, or the marker's: the end of it
+        }
+        self.asked.pop_front();
         let text: String = lines.iter().map(|l| format!("r {l}\n")).chain(["e\n".to_string()]).collect();
         self.send(id, &text);
     }

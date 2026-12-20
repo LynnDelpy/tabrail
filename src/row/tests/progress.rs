@@ -6,7 +6,7 @@ use crate::model::Tab;
 use crate::row::tab;
 
 /// The row at `width` and `now` as it shows: escape sequences dropped.
-fn at(t: &Tab, lead: &Lead, width: usize, now: i64) -> String {
+pub(super) fn at(t: &Tab, lead: &Lead, width: usize, now: i64) -> String {
     let (mut out, mut chars) = (String::new(), tab(t, lead, width, now).chars().collect::<Vec<_>>().into_iter());
     while let Some(c) = chars.next() {
         if c == '\x1b' {
@@ -19,7 +19,7 @@ fn at(t: &Tab, lead: &Lead, width: usize, now: i64) -> String {
 }
 
 /// A work pane whose tab is named `abcdefghijklmnop`, `make` in it, reporting `raw` at 0.
-fn busy(raw: &str) -> Tab {
+pub(super) fn busy(raw: &str) -> Tab {
     made(&[(17, "make"), (27, raw)])
 }
 

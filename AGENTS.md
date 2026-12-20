@@ -182,12 +182,17 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   sidebar is the foreground job of a shell that resurrect typed into, so it has none, like a work pane. A pane marked `@sidebar` is
   respawned as a sidebar by `tabrail-tmux restart` (its shell dies): a test of a flag typed into a work pane must check `@sidebar` and
   that `restart` leaves the shell (`tabrail-args-test`).
-- A pane that reports progress (`tabrail-progress`, `@progress`) ends it with its program: the sidebar clears it when the pane's command is a shell again for over 3 s
-  (10 for an error: a failed `run` leaves its `✗` to be read), or nothing was reported for 5 min (`src/progress.rs`). tmux's `pane_current_command` is the name of the process leading
-  the foreground group, so a bash script is `bash`, a shell, and its report ends after 3 s: `run` re-execs itself under its command's own name (this script's, for a shell) and
-  stamps the report every minute (`TABRAIL_PROGRESS_BEAT`). A row is composed from `progress::mark` in `row.rs`, never inside `status::status`, which the agents panel calls too;
-  a tab with no progress adds not a byte (the pinned rows in `row/tests.rs`), and `dash` is in progress.rs's own list of shells, not in `name::shell`, whose list makes the program mark.
-  A test that wants a report to stay keeps a non-shell in the foreground (`sleep 600`) and reports with `--pane`; the age rules need `now`, so they are `cargo test`s.
+- A pane that reports progress (`tabrail-progress`, `@progress`) is hidden, never unset, by the sidebar when its program ends: the pane's command is a shell again for over 3 s
+  (10 for an error), or nothing was reported for 5 min, or the stamp is over 60 s ahead (`src/progress.rs`). Only a writer unsets the option, so a report left by a script that died
+  shows again when a non-shell starts in the pane within the 5 minutes: `run` unsets a failure itself after 10 s. tmux's `pane_current_command` is the name of the process leading
+  the foreground group, so a bash script is `bash`, a shell, and its report ends after 3 s: `run` re-execs itself under its command's own name (this script's, for a shell, or a
+  name that starts with `-`: a basename of `rbash` or `-x` changes how bash acts) and stamps the report every minute (`TABRAIL_PROGRESS_BEAT`, 1 to 299). `$TMUX_PANE` without `$TMUX`
+  names a pane of the default server: the helper takes no implicit pane then. A row is composed from `progress::mark` in `row.rs`, never inside `status::status`, which the agents
+  panel calls too; a tab with no progress adds not a byte (the pinned rows in `row/tests.rs`), and `dash` is in progress.rs's own list of shells, not in `name::shell`, whose list
+  makes the program mark. The sidebar draws with autowrap ON: every row ends with `\e[K` (`draw.rs`), which with `?7l` would erase the last column of a full row (tried: the glyph's
+  cell vanished), so a row measured too short by `chars().count()` (wide characters) spills; nothing here fixes that. A test that wants a report to stay keeps a non-shell in the
+  foreground (`sleep 600`) and reports with `--pane`; the age rules need `now`, so they are `cargo test`s; a stand-in `tmux` for a test goes in a folder of its own: the lib's `$T/stub`
+  is first on PATH for the whole test.
 - A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane
   with an interactive record whose process runs under the pane's shell; none while `@tabrail_restore` names a live restore), `tabrail-claude-keep load`
   (the `pre-restore-pane-processes` hook: the pane option `@resume_claude` per line of the file, while every pane exists and the indices are exact: a

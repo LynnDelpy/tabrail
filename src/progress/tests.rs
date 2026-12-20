@@ -16,6 +16,7 @@ fn show(raw: &str, command: &str, now: i64) -> Option<(char, Option<u8>, &'stati
 fn each_state_has_its_glyph_percent_and_colour() {
     assert_eq!(show("1;42;1000", "make", 1000), Some(('▄', Some(42), "busy")));
     assert_eq!(show("2;42;1000", "make", 1000), Some(('✗', Some(42), "fail")), "an error keeps the last percent");
+    assert_eq!(show("2;0;1000", "make", 1000), Some(('✗', None, "fail")), "or none, where none was ever known");
     assert_eq!(show("3;42;1000", "make", 1000), Some(('◌', None, "busy")), "indeterminate has none to show");
     assert_eq!(show("4;42;1000", "make", 1000), Some(('⏸', Some(42), "dim")));
 }
@@ -23,7 +24,7 @@ fn each_state_has_its_glyph_percent_and_colour() {
 #[test]
 fn the_bar_has_eight_steps_from_the_percent() {
     let glyph = |p: u8| show(&format!("1;{p};1000"), "make", 1000).unwrap().0;
-    assert_eq!([0, 12, 13, 25, 37, 38, 50, 62, 75, 87, 88, 99, 100].map(glyph).iter().collect::<String>(), "▁▁▂▃▃▄▅▅▇▇███");
+    assert_eq!([0, 12, 13, 25, 37, 38, 50, 62, 63, 74, 75, 87, 88, 99, 100].map(glyph).iter().collect::<String>(), "▁▁▂▃▃▄▅▅▆▆▇▇███");
     let all: std::collections::BTreeSet<char> = (0..=100).map(glyph).collect();
     assert_eq!(all.len(), 8, "every step is used");
 }
@@ -60,6 +61,10 @@ fn nothing_reported_for_5_minutes_ends_it_whatever_runs() {
 }
 
 #[test]
-fn a_report_stamped_ahead_is_new() {
+fn a_report_stamped_ahead_is_new_up_to_a_minute() {
     assert!(show("1;42;1060", "zsh", 1000).is_some(), "a clock that moved back: not older than anything");
+    for command in ["zsh", "make"] {
+        assert_eq!(show("1;42;1061", command, 1000), None, "{command}: further ahead (milliseconds, a clock far off) it would never end");
+        assert_eq!(show("1;50;1797732127000", command, 1000), None, "{command}");
+    }
 }

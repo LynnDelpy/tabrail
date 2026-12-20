@@ -93,17 +93,22 @@ grouped by project, with what each one is doing.
   (`@claude_at`) and has held for 3 seconds, so the turn being reported is never mistaken for its end;
   a failed turn is never overridden. Display only: the sidebar writes no `@claude` option.
 - Progress, in front of the status: a program that reports how far it is shows a one-cell glyph and the percent at the right edge of its tab's row:
-  `▁▂▃▄▅▆▇█` for the percent (eight steps, rounded down), a red `✗` for an error (the last percent kept), `◌` for no percent known, `⏸` paused, then
-  ` 42%` where the name keeps 8 characters (before the program text does: glyph, percent, program, the rest of the name); a Claude tab keeps its Claude
-  state to the right of it. A pane reports with `tabrail-progress STATE [PERCENT]` (STATE as OSC 9;4: 0 clear, 1 normal, 2 error, 3 indeterminate, 4
-  paused; `--pane %N` for a script that acts for another pane), which sets the pane option `@progress` to `STATE;PERCENT;EPOCH`; the sidebar reads it
-  with the rest of the tab's fields and draws within its own refresh (nothing is written by it). It ends with the work: `tabrail-progress 0`, the pane's
-  program a shell again (`sh bash zsh fish dash`) for over 3 seconds (over 10 for an error, which `run` leaves to be read), or nothing reported for 5
-  minutes. `tabrail-progress run -- CMD...` shows `◌` while CMD runs and clears it at its end with CMD's exit status as it was (a failed one shows `✗` for 10
-  seconds; Ctrl+C and TERM clear it); it leads the pane under CMD's own name, since tmux names a pane's program after the process leading its foreground
-  group and a bash script is a shell to the sidebar, and it stamps the report anew every minute, or a long build would end at 5 minutes. A script that
-  reports without `run` is a shell too: it must report at least every 3 seconds. Outside tmux `run` is the command alone. A program that stops only its own
-  process (Ctrl+Z in some) hangs under any wrapper.
+  `▁▂▃▄▅▆▇█` for the percent (eight steps, rounded down), a red `✗` for an error (with the last percent, if one was known), `◌` for no percent known, `⏸`
+  paused, then ` 42%` where the name keeps 8 characters (before the program text does: glyph, percent, program, the rest of the name); a Claude tab keeps its
+  Claude state to the right of it. A pane reports with `tabrail-progress STATE [PERCENT]` (STATE as OSC 9;4: 0 clear, 1 normal, 2 error, 3 indeterminate, 4
+  paused; `--pane %N` for a script that acts for another pane; without `$TMUX` it does nothing), which sets the pane option `@progress` to
+  `STATE;PERCENT;EPOCH`; the sidebar reads it with the rest of the tab's fields and draws it within its own refresh, and writes nothing. It hides the
+  report when the work is over: `tabrail-progress 0`, the pane's program a shell again (`sh bash zsh fish dash`) for over 3 seconds (10 for an error), or
+  nothing reported for 5 minutes (a report stamped over a minute ahead is none); the option itself stays until something unsets it, so a report that a
+  script left behind shows again when another program (not a shell) starts in that pane within the 5 minutes. `tabrail-progress run -- CMD...` shows `◌`
+  while CMD runs and clears it at its end with CMD's exit status as it was (a failure shows `✗` for 10 seconds and then unsets the option; Ctrl+C and TERM,
+  exit 130 and 143, clear it without a `✗`); it leads the pane under CMD's own name (this script's for a shell), since tmux names a pane's program after the
+  process leading its foreground group and a bash script is a shell to the sidebar, and it stamps the report anew every minute, or a long build would end at
+  5 minutes. A script that reports without `run` is a shell too: it must report at least every 3 seconds. Outside tmux `run` is the command alone, and so is
+  a `run` inside a `run` of the same pane; two at once share the one option. CMD is a program, not a shell function. A TERM to the wrapper alone leaves CMD
+  running. The row follows the tab's active content pane: a report from another pane of a split tab shows while that pane has the focus. The option is the
+  pane's: set on the window or globally it shows on every pane, and `tabrail-progress 0` does not unset it there. A program that stops only its own process
+  (Ctrl+Z in some) hangs under any wrapper. A name of wide characters (emoji, CJK) is measured in characters, as the whole row is.
 - Mouse: click a tab to go there; drag it off its row and its ghost (its row in reverse video, after the
   guides of the group it would join, that group's header lit) sits at the pointer's row, the list
   opened around it: right under a tab it lands right after that tab in its group, under a group's

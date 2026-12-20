@@ -21,14 +21,17 @@ fn shell(command: &str) -> bool {
 /// The mark of `tab` at `now` (epoch seconds), none for a tab that reports nothing, or no longer.
 pub fn mark(tab: &Tab, now: i64) -> Option<Mark> {
     let p = tab.progress.as_ref()?;
-    let age = now - p.at;   // a report stamped ahead (a clock that moved back) has a negative one: it is new
+    let age = now - p.at;
+    if age < -60 {
+        return None;   // stamped over a minute ahead (milliseconds, a clock far off): it would never end
+    }
     if age > 300 || (shell(tab.field(17)) && age > if p.state == 2 { 10 } else { 3 }) {
         return None;
     }
     let bar = BARS[(usize::from(p.percent) * 8 / 100).min(7)];
     Some(match p.state {
         1 => Mark { glyph: bar, percent: Some(p.percent), kind: "busy" },
-        2 => Mark { glyph: '✗', percent: Some(p.percent), kind: "fail" },
+        2 => Mark { glyph: '✗', percent: Some(p.percent).filter(|p| *p > 0), kind: "fail" },   // 0: none was ever known
         3 => Mark { glyph: '◌', percent: None, kind: "busy" },
         _ => Mark { glyph: '⏸', percent: Some(p.percent), kind: "dim" },
     })

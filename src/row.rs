@@ -15,7 +15,10 @@ pub fn tab(tab: &Tab, lead: &Lead, width: usize, now: i64) -> String {
     let (state, kind) = status::status(tab, now);
     let state = if state.is_empty() { state } else { format!(" {state}") };
     let mark = progress::mark(tab, now);
-    let glyph = mark.as_ref().map_or(String::new(), |m| format!(" {}", m.glyph));
+    let glyph = mark.as_ref().map(|m| format!(" {}", m.glyph));
+    // the glyph only where the marker, the status and it fit: a row dragged very narrow never gets wider than it was
+    let glyph = glyph.filter(|g| lead.cols + lead.pad + 2 + len(&state) + len(g) <= width).unwrap_or_default();
+    let mark = mark.filter(|_| !glyph.is_empty());
     let fixed = lead.cols + lead.pad + 2 + len(&tab.name).min(8);
     let pct = mark.as_ref().and_then(|m| m.percent).map(|p| format!(" {p}%"));
     let pct = pct.filter(|p| fixed + len(&state) + len(&glyph) + len(p) <= width).unwrap_or_default();

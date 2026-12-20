@@ -5,7 +5,7 @@ use super::{lock, watch::{Act, Watch}};
 use crate::control::Event;
 use std::io::{BufRead, BufReader, Read};
 use std::sync::{mpsc::Sender, Arc, Mutex};
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use std::thread;
 
 pub enum Up {
@@ -55,22 +55,31 @@ pub fn read(out: impl Read, up: Sender<Up>, watch: Arc<Mutex<Watch>>) {
 /// `%12 DATA` of a `%output` line.
 fn output(rest: &[u8], up: &Sender<Up>, watch: &Arc<Mutex<Watch>>) {
     let Some(sp) = rest.iter().position(|&b| b == b' ') else { return };
-    let acts = lock(watch).line(&rest[..sp], &rest[sp + 1..], Instant::now());
+    let acts = lock(watch).line(&rest[..sp], &rest[sp + 1..], Instant::now(), epoch());
     run(acts, up, watch);
 }
 
-/// The commands go to tmux now, a wait in a thread of its own (a short one, its stack small) that goes on from what the wait leads to.
+fn epoch() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// The commands go to tmux now, a wait in a thread of its own (a short one, its stack small) that goes on from what the wait leads to; a wait
+/// that finds no thread is put right at once (Watch::abandon).
 fn run(acts: Vec<Act>, up: &Sender<Up>, watch: &Arc<Mutex<Watch>>) {
     for act in acts {
         match act {
             Act::Cmd(cmd) => drop(up.send(Up::Cmd(cmd))),
             Act::After(pause, w) => {
-                let (up, watch) = (up.clone(), watch.clone());
-                let _ = thread::Builder::new().stack_size(64 * 1024).spawn(move || {
+                let (up2, watch2, w2) = (up.clone(), watch.clone(), w.clone());
+                let started = thread::Builder::new().stack_size(64 * 1024).spawn(move || {
                     thread::sleep(pause);
-                    let acts = lock(&watch).wait(w, Instant::now());
-                    run(acts, &up, &watch);
+                    let acts = lock(&watch2).wait(w2, Instant::now(), epoch());
+                    run(acts, &up2, &watch2);
                 });
+                if started.is_err() {
+                    let acts = lock(watch).abandon(w);
+                    run(acts, up, watch);
+                }
             }
         }
     }

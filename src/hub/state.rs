@@ -7,8 +7,7 @@ use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::process::ChildStdin;
 
-const SYNC: &str = "display-message -p tabrail-sync";
-const SYNC_REPLY: &str = "tabrail-sync";
+const SYNC: &str = "display-message -p tabrail-sync"; // answered by the one line `tabrail-sync`
 
 struct Peer {
     out: UnixStream,
@@ -55,8 +54,8 @@ impl State {
         let _ = writeln!(self.tmux, "{cmd}").and_then(|_| self.tmux.flush());
     }
 
-    /// A command of the hub's own, its replies for nobody: an `if` whose condition holds is answered twice, so a marker command follows it, and
-    /// `asked` holds one 0 (no sidebar is) until the marker's reply. Both lines go under one lock: no sidebar's command is between them.
+    /// A command of the hub's own, its replies for nobody: an `if` whose condition holds is answered twice, so a marker follows it, and `asked`
+    /// holds one 0 (no sidebar is) until the marker's reply. Both lines go under one lock: no sidebar's command is between them.
     pub fn own(&mut self, cmd: &str) {
         self.asked.push_back(0);
         let _ = writeln!(self.tmux, "{cmd}\n{SYNC}").and_then(|_| self.tmux.flush());
@@ -66,7 +65,7 @@ impl State {
     pub fn reply(&mut self, lines: &[String]) {
         let Some(&id) = self.asked.front() else { return };
         if id == 0 {
-            if lines == [SYNC_REPLY] {
+            if lines == ["tabrail-sync"] {
                 self.asked.pop_front();
             }
             return; // a reply of the hub's own command, or the marker's: the end of it

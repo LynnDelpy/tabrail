@@ -4,12 +4,13 @@
 # tmux: set, cut over lines, ended by BEL or ST, a percent over 100 or none, cleared, another OSC or a malformed one or a 100-byte garbage one, a
 # pane running claude (not watched), a pane that is gone, bytes that are no UTF-8, reports faster than twice a second (the last one stands, a clear is
 # not lost) and a pane that floods (the sidebars keep answering, the pane is read again once its window is quiet). The hub is never restarted by any of it.
+# The hub's replies are checked against a client of its own socket while reports (their `if` answered twice) run; no output byte reaches a file.
 # Rows and options are read by polling; one line per check, exits 1 if one failed.
-L=os
+L=os; export LC_ALL=C.UTF-8
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 echo "set -g default-command 'bash --norc --noprofile'" >> "$T/conf"
 serve; export TMUX=$(sock),0,0; [[ -S $(sock) ]] || exit 1
-t new-window -d -t main:4 -c "$T/work"; until [[ -n $(side main:4) ]]; do sleep 0.3; done   # a tab to switch to: not the one with claude, whose row is its own
+t new-window -d -t main:4 -c "$T/work"; for _ in {1..60}; do [[ -n $(side main:4) ]] && break; sleep 0.3; done   # a tab to switch to: not the one with claude, whose row is its own
 wp=$(own main:1); cp=$(own main:2); fp=$(own main:3)
 ttyof() { t display -p -t "$1" '#{pane_tty}'; }
 wt=$(ttyof "$wp"); ct=$(ttyof "$cp"); ft=$(ttyof "$fp")
@@ -17,7 +18,7 @@ opt() { t show -pqv -t "${1:-$wp}" @progress; }
 row() { t capture-pane -p -t "$(side main:1)" | grep '❯' | cut -c4-; }
 has() { local i; for i in {1..20}; do [[ $(row) == $1 ]] && return 0; sleep 0.25; done; return 1; }
 opt_is() { local i; for i in {1..24}; do [[ $(opt "${2:-$wp}") == $1 ]] && return 0; sleep 0.25; done; return 1; }   # polls: a second or so
-hubpid() { grep -laF -- "/$(t display -p '#{pid}')-hub-" /proc/[0-9]*/cmdline 2>/dev/null | awk -F/ '{ print $3 }' | head -1; }
+hubpid() { pgrep -f -- "--hub .*/$(t display -p '#{pid}')-hub-" | head -1; }
 emit() { printf "$1" > "$wt"; }    # what a program prints in the work pane
 t send-keys -t "$wp" 'sleep 600' Enter; t send-keys -t "$cp" 'exec -a claude sleep 600' Enter; settle 2
 hub=$(hubpid); cli=$(ps -o pid= --ppid "$hub" 2> /dev/null | head -1 | tr -d ' ')
@@ -47,15 +48,34 @@ t set -pu -t "$fp" @progress; t split-window -d -t "$wp"; gone=$(t list-panes -t
 printf '\033]9;4;1;5\007' > "$(ttyof "$gone")"; t kill-pane -t "$gone"; sleep 1; emit '\033]9;4;1;80\007'; opt_is '1;80;*'; v1=$(opt)
 check "a pane that is gone before the hub acts on its report: nothing breaks ($(hubpid), then $v1)" '[[ $(hubpid) == "$hub" && $v1 == 1\;80\;* ]]'
 sleep 0.6; emit '\033]9;4;0\007'; t set -pu -t "$fp" @progress
-n=0; hop() {   # a switch to tab $1 and the ms until its row has the ❯: the sidebar's redraw
-  local w=tab$1-$((n += 1)) a b; t rename-window -t "main:$1" "$w"; sleep 0.3; a=${EPOCHREALTIME/[.,]/}; t select-window -t "main:$1"
+hs=$(ls "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$(t display -p '#{pid}')-hub-"*.sock | head -1)
+( for i in {1..40}; do for pp in "$wt" "$ct" "$ft"; do printf "\\033]9;4;1;$((i + 40))\\007" > "$pp"; done; sleep 0.1; done ) &
+bad=$(python3 -I - "$hs" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(sys.argv[1]); f = s.makefile("rw", newline="\n")
+f.write("H %0 @0\n"); f.flush(); bad = 0
+for i in range(100):
+    f.write("C display-message -p MARK%d\n" % i); f.flush(); lines = []
+    while (l := f.readline().rstrip("\n")) != "e":
+        if not l.startswith("n "): lines.append(l)
+    bad += lines != ["r MARK%d" % i]
+    time.sleep(0.04)
+print(bad)
+PY
+); wait; emit '\033]9;4;0\007'; printf '\033]9;4;0\007' > "$ct"; printf '\033]9;4;0\007' > "$ft"
+check "while reports run (a command each, an if answered twice) a client of the hub's socket gets exactly its own reply to each of 100 commands, in order (wrong: ${bad:-no answer})" '[[ $bad == 0 ]]'
+emit 'OSCTOKEN-4711\r\n'; sleep 1
+check "no output byte is written to a file: the token is in no file of the test's folder or the hub's runtime folder, and the hub holds no file open but its lock" \
+  '! grep -rqF -D skip OSCTOKEN-4711 "$T" "${XDG_RUNTIME_DIR:-/tmp}/tabrail" 2> /dev/null && [[ -z $(ls -l "/proc/$hub/fd" | grep -v "socket:\|pipe:\|/dev/null\|[.]lock" | grep -- "-> /") ]]'
+hop() {   # a switch to tab $1 and the ms until its row has the ❯: the sidebar's redraw
+  local w=tab$1-$RANDOM a b; t rename-window -t "main:$1" "$w"; sleep 0.3; a=${EPOCHREALTIME/[.,]/}; t select-window -t "main:$1"
   until [[ $(o capture-pane -p -t o) == *"❯ $w"* ]]; do b=${EPOCHREALTIME/[.,]/}; (( b - a > 8000000 )) && break; done; b=${EPOCHREALTIME/[.,]/}; echo $(( (b - a) / 1000 ))
 }
-calm=$(hop 4); t select-window -t main:1; t send-keys -t "$fp" 'yes' Enter; sleep 4; late=''
+calm=$(for _ in 1 2 3; do hop 4; t select-window -t main:1; done | sort -n | tail -1); t send-keys -t "$fp" 'yes' Enter; sleep 4; late=''; r0=$(awk '/^rchar/ { print $2 }' "/proc/$hub/io")
 for k in 1 2 3 4 5 6 7 8; do late+="$(hop 4) "; t select-window -t main:1; done
-ms=$(printf '%s\n' $late | sort -n | tail -1)
-check "a pane floods (yes): after the guard has switched it off the sidebars answer as before (a switch took $calm ms before, at most $ms ms in the flood: $late), the hub lives on ($(hubpid))" \
-  '[[ $(hubpid) == "$hub" && $ms -lt $((calm + 700)) ]]'
+ms=$(printf '%s\n' $late | sort -n | tail -1); r1=$(awk '/^rchar/ { print $2 }' "/proc/$hub/io")
+check "a pane floods (yes): after the guard has switched it off the sidebars answer as before (a switch took at most $calm ms before, $ms ms in the flood: $late), the hub reads next to nothing of it ($(( (r1 - r0) / 1024 )) KiB over the switches, a flood that is on is some 13 MB/s) and lives on ($(hubpid))" \
+  '[[ $(hubpid) == "$hub" && $ms -lt $((calm + 700)) && $((r1 - r0)) -lt 4194304 ]]'
 t send-keys -t "$fp" C-c; sleep 5   # quiet: the pane is asked after every second, and what it prints itself would keep its window busy
 printf '\033]9;4;1;91\007' > "$ft"; opt_is '1;91;*' "$fp"; v1=$(opt "$fp")
 check "once its window is quiet the flooding pane is read again: a report from it is set ([$v1])" '[[ $v1 == 1\;91\;* ]]'

@@ -35,30 +35,6 @@ fn replies_go_to_the_sidebar_that_asked_in_the_order_it_asked() {
 }
 
 #[test]
-fn replies_of_the_hubs_own_command_whatever_their_number_are_dropped_up_to_its_marker_and_shift_nobody_else() {
-    let (mut st, (a, a_end)) = (state(), sidebar());
-    let ia = st.join(a);
-    st.command(ia, "x");
-    st.own("if -F 1 \"refresh-client -A '%3:on'\""); // an if whose condition holds: two replies, then the marker's
-    st.command(ia, "y");
-    st.reply(&["x".to_string()]);
-    st.reply(&[]);
-    st.reply(&[]);
-    st.reply(&["tabrail-sync".to_string()]);
-    st.reply(&["y".to_string()]);
-    assert_eq!(got(&a_end, 4), ["r x", "e", "r y", "e"]);
-}
-
-#[test]
-fn the_hubs_own_command_and_its_marker_are_written_together() {
-    let mut cat = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("cat");
-    let (stdin, stdout) = (cat.stdin.take().expect("piped"), cat.stdout.take().expect("piped"));
-    State::new(stdin).own("set -pu -t '%3' @progress");
-    let lines: Vec<String> = BufReader::new(stdout).lines().take(2).map_while(Result::ok).collect();
-    assert_eq!(lines, ["set -pu -t '%3' @progress", "display-message -p tabrail-sync"]);
-}
-
-#[test]
 fn the_reply_of_a_sidebar_that_left_is_dropped_and_shifts_nobody_else() {
     let (mut st, (a, _a_end), (b, b_end)) = (state(), sidebar(), sidebar());
     let (ia, ib) = (st.join(a), st.join(b));
@@ -99,3 +75,5 @@ fn when_tmux_is_gone_every_sidebar_is_told() {
     st.gone();
     assert_eq!((got(&a_end, 1), got(&b_end, 1)), (vec!["x".to_string()], vec!["x".to_string()]));
 }
+
+mod own;

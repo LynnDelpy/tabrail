@@ -42,3 +42,20 @@ fn a_report_split_over_two_lines_and_two_panes_apart() {
     assert!(got[0].contains("-t '%2'") && got[0].contains("@progress '1;9;"), "{got:?}");
     assert!(got[1].contains("-t '%1'") && got[1].contains("@progress '1;25;"), "{got:?}");
 }
+
+#[test]
+fn a_line_over_the_buffer_with_a_report_across_its_edge_is_read_whole() {
+    let mut line = b"%output %4 ".to_vec();
+    line.extend(std::iter::repeat_n(b'x', 65536 - line.len() - 4)); // the sequence starts four bytes before the 64 KiB the reader buffers
+    line.extend_from_slice(b"\\033]9;4;1;33\\007");
+    line.extend(std::iter::repeat_n(b'y', 6000));
+    line.push(b'\n');
+    let got = run_on(&line);
+    assert!(got.len() == 2 && got[0].contains("-t '%4'") && got[0].contains("@progress '1;33;"), "{got:?}");
+}
+
+#[test]
+fn output_inside_the_attach_block_is_no_output_and_a_reply_with_raw_bytes_is_one_reply() {
+    let got = run_on(b"%begin 1 1 0\n%output %7 \\033]9;4;1;5\\007\n%end 1 1 0\n%begin 2 2 1\nfine \xff\xfe\n%end 2 2 1\n");
+    assert_eq!(got, ["r:fine \u{fffd}\u{fffd}", "gone"]);
+}

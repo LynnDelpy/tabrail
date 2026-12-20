@@ -5,8 +5,7 @@ use super::{made, pad};
 use crate::draw::tree::Lead;
 use crate::model::{tabs, Tab, FIELDS};
 
-/// A window of `n` panes, the active one with `facts` (field index, value) as `made` has it, the others running `others`: the first of
-/// them gets the Claude of a window whose active pane is a shell.
+/// A window of `n` panes, the active one with `facts` (field index, value) as `made` has it, the others running `others`.
 fn split(n: usize, facts: &[(usize, &str)], others: &str) -> Tab {
     let one = made(facts);
     let lines: Vec<String> = (0..n).map(|i| {
@@ -59,15 +58,18 @@ fn a_split_tab_row_is_dim_after_the_name_byte_for_byte() {
 
 #[test]
 fn the_count_never_makes_a_narrow_row_wider_than_it_was() {
-    for cols in [0, 1, 2, 5] {
-        for pad_ in [0, 1, 4] {
+    for cols in 0..=5 {
+        for pad_ in 0..=4 {
             for width in 8..=26 {
                 let lead = Lead { text: "x".repeat(cols), cols, pad: pad_ };
-                for (n, raw) in [(2, ""), (10, "1;42;0"), (3, "2;0;0")] {
+                for (n, raw) in [(2, ""), (10, "1;42;0"), (3, "2;0;0"), (2, "3;0;0")] {
                     let facts = [(7, "thinking"), (8, "0"), (17, "claude"), (27, raw)];
                     let (with, without) = (at(&split(n, &facts, "zsh"), &lead, width, 5), at(&made(&facts), &lead, width, 5));
-                    assert!(with.chars().count() <= without.chars().count(), "{n} panes, cols {cols} pad {pad_} width {width}");
-                    assert_eq!(with.chars().count(), without.chars().count(), "a row is as wide as it was");
+                    assert_eq!(with.chars().count(), without.chars().count(), "{n} panes, cols {cols} pad {pad_} width {width}: as wide as it was");
+                    for g in ['▁', '▄', '✗', '◌'] {   // the count never takes the glyph's room, nor the percent's: they come first
+                        assert_eq!(with.contains(g), without.contains(g), "{n} panes, {raw}, cols {cols} pad {pad_} width {width}: {with:?} {without:?}");
+                    }
+                    assert_eq!(with.contains('%'), without.contains('%'), "{n} panes, {raw}, cols {cols} pad {pad_} width {width}: the percent");
                 }
             }
         }

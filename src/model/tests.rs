@@ -46,13 +46,22 @@ fn claude_in_the_inactive_pane_is_found_whichever_line_comes_first() {
 }
 
 #[test]
-fn the_active_claude_is_the_record_pane_else_the_first_one() {
+fn the_record_pane_is_the_only_one_that_runs_claude_none_for_two() {
+    let t = one(&[pane("1", "%1", false, "claude", &[]), pane("1", "%2", true, "zsh", &[])]);
+    assert_eq!((t.panes, t.record_pane()), (2, "%1"));
     let t = one(&[pane("1", "%1", false, "claude", &[]), pane("1", "%2", true, "claude", &[])]);
-    assert_eq!((t.panes, t.record_pane()), (2, "%2"));
-    let t = one(&[pane("1", "%1", false, "claude", &[]), pane("1", "%2", false, "claude", &[]), pane("1", "%3", true, "zsh", &[])]);
-    assert_eq!((t.panes, t.record_pane()), (3, "%1"));
+    assert_eq!((t.claude_any, t.record_pane()), (true, ""), "two claudes: the window's @claude* are the last writer's, no record fits");
     let t = one(&[pane("1", "%1", false, "claude-code", &[]), pane("1", "%2", true, "zsh", &[])]);
     assert!(!t.claude_any, "only a command that is claude");
+}
+
+#[test]
+fn progress_is_the_active_panes_whichever_line_comes_first() {
+    let report = [(27, "1;42;0")];
+    let (idle, busy) = (pane("1", "%1", false, "zsh", &report), pane("1", "%2", true, "zsh", &[]));
+    assert!(one(&[idle.clone(), busy.clone()]).progress.is_none() && one(&[busy, idle]).progress.is_none(), "an inactive pane's report is not shown");
+    let (idle, busy) = (pane("1", "%1", false, "zsh", &[]), pane("1", "%2", true, "zsh", &report));
+    assert!(one(&[idle.clone(), busy.clone()]).progress.is_some() && one(&[busy, idle]).progress.is_some());
 }
 
 #[test]

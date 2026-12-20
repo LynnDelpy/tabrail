@@ -53,8 +53,8 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
   pane's tab until the sleep ends (a report from an idle shell ends after 3 seconds, as a shell's does).
 - A tab split into panes is still one row, with a count: `tmux split-window` in a tab (the sidebar and the reader bar stay where they are) gives its row
   `▥2` after the name (`▥3`, up to `▥+` from ten panes), and a Claude running in a pane that is not the active one now gives the row its state
-  (`● waits`, `✓ 3m`, `… ✎ 2m`) and Alt+0 and the agents panel find the tab. Name, program and progress are still the active pane's; a tab of one pane is
-  exactly what it was. With two Claudes in one tab the row shows the state the hook wrote last (the most urgent one is the next story). Go live:
+  (`● waits`, `✓ 3m`, `✎ 2m`) and Alt+0 and the agents panel find the tab. Name, program and progress are still the active pane's; a tab of one pane is
+  exactly what it was. With two Claudes in one tab the row shows the state the hook wrote last, not yet the most urgent one. Go live:
   `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
 - **Check (split tab):** in a tab run `tmux split-window -h`: the row gets `▥2` after its name and the sidebar does not move; `tmux kill-pane` in the new
   pane takes the mark away and the tab stays; start `claude` in one pane and click the other: the row still shows Claude's state, and Alt+0 from another tab

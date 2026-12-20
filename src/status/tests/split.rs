@@ -38,3 +38,9 @@ fn a_claude_state_comes_before_the_active_shells_own_timer() {
     assert_eq!(two("make", "claude", "waiting", &[(11, "1"), (12, "100")]), ("● waits".into(), "wait"));
     assert_eq!(two("make", "zsh", "waiting", &[(11, "1"), (12, "100")]), ("⏱ 15m".into(), "busy"));
 }
+
+#[test]
+fn two_claudes_show_the_one_state_the_window_has() {
+    assert_eq!(two("claude", "claude", "waiting", &[]), ("● waits".into(), "wait"));   // the hook's last write; the most urgent one is story 2's
+}
+

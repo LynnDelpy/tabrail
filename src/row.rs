@@ -23,7 +23,7 @@ pub fn tab(tab: &Tab, lead: &Lead, width: usize, now: i64) -> String {
     let pct = mark.as_ref().and_then(|m| m.percent).map(|p| format!(" {p}%"));
     let pct = pct.filter(|p| fixed + len(&state) + len(&glyph) + len(p) <= width).unwrap_or_default();
     let shown = format!("{glyph}{pct}");
-    let count = count(tab.panes).filter(|c| fixed + len(&state) + len(&shown) + len(c) <= width).unwrap_or_default();
+    let count = panes_mark(tab.panes).filter(|c| fixed + len(&state) + len(&shown) + len(c) <= width).unwrap_or_default();
     let least = fixed + 1 + len(&tab.program) + len(&state) + len(&shown) + len(&count);
     let prog = if tab.program.is_empty() || least > width { String::new() } else { format!(" {}", tab.program) };
     let full = format!("{}{} {}", " ".repeat(lead.pad), if tab.current { '❯' } else { ' ' }, tab.name);
@@ -38,7 +38,7 @@ pub fn tab(tab: &Tab, lead: &Lead, width: usize, now: i64) -> String {
 }
 
 /// ` ▥2`: the panes of a split tab (two or more), `▥+` from ten, dimmed after the name like the program; none for a tab of one.
-fn count(panes: usize) -> Option<String> {
+fn panes_mark(panes: usize) -> Option<String> {
     (panes >= 2).then(|| if panes < 10 { format!(" ▥{panes}") } else { " ▥+".into() })
 }
 

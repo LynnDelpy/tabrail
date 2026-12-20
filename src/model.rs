@@ -29,7 +29,7 @@ pub struct Tab {
     pub progress: Option<Progress>,    // what its pane reports (`@progress`, tabrail-progress), as the row draws it: progress.rs
     pub panes: usize,                  // its content panes (the dashboard's panels too): the row shows a count from two, row.rs
     pub claude_any: bool,              // claude runs in one of them, whichever is active: status.rs, Alt+0 (tabrail-jump)
-    claude_pane: String,               // that pane, the active one before the first: for the record
+    claude_pane: String,               // that pane where it is the only one that does ("" for two or more): for the record
     f: Vec<String>,
 }
 
@@ -38,7 +38,7 @@ impl Tab {
         &self.f[15]
     }
 
-    /// The pane whose session record says what Claude does (record.rs): the one that runs it, else the active one.
+    /// The pane whose session record says what Claude does (record.rs): the only one that runs it, none for two, else the active one.
     pub fn record_pane(&self) -> &str {
         if self.claude_any { &self.claude_pane } else { self.pane() }
     }
@@ -50,20 +50,20 @@ impl Tab {
 }
 
 /// One Tab per window from `list-panes -F` lines (FIELDS joined by tabs): its content pane, the active one if there
-/// are several, and how many there are and which runs claude; sidebar, reader, reader slot and corner panes are skipped.
+/// are several, and how many there are and how many run claude; sidebar, reader, reader slot and corner panes are skipped.
 pub fn tabs(lines: &[String]) -> Vec<Tab> {
     let mut by_window: BTreeMap<u32, Tab> = BTreeMap::new();
-    let mut seen: BTreeMap<u32, (usize, String)> = BTreeMap::new();   // per window: its panes and its claude pane
+    let mut seen: BTreeMap<u32, (usize, usize, String)> = BTreeMap::new();   // per window: its panes, how many run claude, the last
     for line in lines {
         let f: Vec<String> = line.split('\t').map(str::to_string).collect();
         if f.len() < FIELDS.len() || f[5] == "1" || f[21] == "1" || f[22] == "1" || f[23] == "1" {
             continue;
         }
         let index = f[1].parse().unwrap_or(0);
-        let (n, claude) = seen.entry(index).or_default();
+        let (n, claudes, last) = seen.entry(index).or_default();
         *n += 1;
-        if f[17] == "claude" && (claude.is_empty() || f[6] == "1") {
-            *claude = f[15].clone();
+        if f[17] == "claude" {
+            (*claudes, *last) = (*claudes + 1, f[15].clone());
         }
         if by_window.contains_key(&index) && f[6] != "1" {
             continue;
@@ -81,8 +81,8 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
         by_window.insert(index, tab);
     }
     for (index, tab) in &mut by_window {
-        let (n, claude) = &seen[index];
-        (tab.panes, tab.claude_any, tab.claude_pane) = (*n, !claude.is_empty(), claude.clone());
+        let (n, claudes, last) = &seen[index];
+        (tab.panes, tab.claude_any, tab.claude_pane) = (*n, *claudes > 0, if *claudes == 1 { last.clone() } else { String::new() });
     }
     by_window.into_values().collect()
 }

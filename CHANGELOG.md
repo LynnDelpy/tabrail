@@ -5,7 +5,7 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-19 (in progress)
 
-Third release: saved tabs come back after a reboot (GitHub issue #96), a progress mark on a tab's row (#95) and a tab's work area split into panes (#94) (spec-restore, spec-progress, spec-split-tab). Merged: restore story 1 (tmux-continuum no longer counts the hub's tmux client, so its restore runs), restore story 2 (`tabrail --version` or a typo no longer turns a work pane into a sidebar).
+Third release: saved tabs come back after a reboot (GitHub issue #96), a progress mark on a tab's row (#95) and a tab's work area split into panes (#94) (spec-restore, spec-progress, spec-split-tab). Merged: restore story 1 (tmux-continuum no longer counts the hub's tmux client, so its restore runs), restore story 2 (`tabrail --version` or a typo no longer turns a work pane into a sidebar), restore story 3 (a restored Claude tab resumes its own conversation).
 
 - Saved tabs come back after a reboot: tmux-continuum restored nothing because it counted tabrail's own tmux client (the one
   tabrail keeps per session to hear tmux's notifications) as another tmux, skipped its restore, and the next autosave replaced

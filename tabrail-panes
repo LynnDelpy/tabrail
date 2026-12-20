@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Split, close and move between the panes of a tab's work area from the keyboard (tabrail-panes.tmux: the key table panes; vmConfig's
+# Ctrl+Space menu has the entries). ACTION is split-h (a pane beside), split-v (one under), close, left, right, up or down, of the
+# active content pane (PANE is the pane the key came from: a sidebar, reader, slot or corner holding the keyboard makes a split act on the
+# tab's first content pane, a move go to it and a close refuse). Content panes only, never the sidebar, the reader bar, a slot or a corner;
+# only split-window, kill-pane and select-pane are used, never a resize or a layout command, so the sidebar and the bar stay as they are
+# (AGENTS.md: resize-pane -x climbs to the sidebar's split). A dashboard, the last pane and an edge are refused with a one-second message on
+# CLIENT. One list-panes to look (tabrail-panes.awk decides), one tmux call to act; prints nothing, exits 0, anything else does nothing.
+D=$(dirname "$(readlink -f "$0")")
+act=$1 win=$2 pane=$3 client=$4
+case $act in split-h | split-v | close | left | right | up | down) ;; *) exit 0 ;; esac
+[[ $win =~ ^@[0-9]+$ && $pane =~ ^%[0-9]+$ ]] || exit 0   # ids as tmux makes them: they go into a command below
+f=$'#{pane_id}\t#{@sidebar}\t#{@reader}\t#{@reader_slot}\t#{@corner}\t#{pane_left}\t#{pane_top}\t#{pane_width}\t#{pane_height}\t#{@dash}\t#{window_zoomed_flag}'
+verdict=$(tmux list-panes -t "$win" -F "$f" 2> /dev/null | awk -v act="$act" -v pane="$pane" -f "$D/tabrail-panes.awk")
+IFS=$'\t' read -r verb arg keep <<< "$verdict"
+case $verb in
+  msg) arg=${arg//\#/##}; arg=${arg//%/%%}   # no format and no strftime, as tabrail-nav
+       tmux display-message ${client:+-c "$client"} -d 1000 "$arg" ;;
+  split) tmux split-window "-${act: -1}" -t "$arg" -c '#{pane_current_path}' ||   # no room: a pane too small to split
+           tmux display-message ${client:+-c "$client"} -d 1000 'no room to split' ;;
+  kill) tmux select-pane -t "$keep" \; kill-pane -t "$arg" ;;
+  select) tmux select-pane -t "$arg" ;;
+esac 2> /dev/null
+exit 0

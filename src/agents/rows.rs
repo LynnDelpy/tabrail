@@ -7,6 +7,7 @@ const WAITS: usize = 25; // @claude_waits, in model::FIELDS (@dash follows it)
 
 pub struct Entry {
     pub window: String, // @4
+    pub pane: String,   // %9: the Claude pane Enter gives the keyboard (`Tab::jump_pane`), empty for a tab of one pane
     pub(super) state: String,      // what the sidebar's row says right of the name
     pub(super) kind: &'static str, // and its colour
     pub(super) group: String,
@@ -22,7 +23,7 @@ pub fn list(tabs: &[Tab], now: i64) -> Vec<Entry> {
         let (state, kind) = status::status(t, now);
         let tier = match kind { "wait" => 0, "done" | "fail" => 1, "busy" => 2, _ => 3 };
         let waits = t.field(WAITS).parse().unwrap_or(u64::MAX);
-        ((tier, waits), Entry { window: t.id.clone(), state: clean(&state), kind, group: clean(&t.group), topic: clean(&t.name) })
+        ((tier, waits), Entry { window: t.id.clone(), pane: t.jump_pane().to_string(), state: clean(&state), kind, group: clean(&t.group), topic: clean(&t.name) })
     }).collect();
     rows.sort_by_key(|(key, _)| *key);
     rows.into_iter().map(|(_, e)| e).collect()

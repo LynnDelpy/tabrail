@@ -106,8 +106,9 @@ bind & confirm-before -p "kill-window #W? (y/n)" {
 # The dashboard tab (tabrail-dash): Alt+v opens it and goes back, Alt+e moves its keyboard between panels
 source-file -F "#{@tabrail_dir}/tabrail-dash.tmux"
 
-# Walking the tab list from the keyboard: Alt+arrows and the key table sidenav (tabrail-nav)
+# Walking the tab list from the keyboard: Alt+arrows and the key table sidenav (tabrail-nav); the key table panes splits, closes and moves between panes (tabrail-panes)
 source-file -F "#{@tabrail_dir}/tabrail-keys.tmux"
+source-file -F "#{@tabrail_dir}/tabrail-panes.tmux"
 
 # The hooks tmux-resurrect calls: each tab's group across a restart, the restore's mark for the reader
 source-file -F "#{@tabrail_dir}/tabrail-resurrect.tmux"

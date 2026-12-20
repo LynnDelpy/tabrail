@@ -65,9 +65,9 @@ t new -d -s two -n X -c "$T/work" 'exec -a claude sleep 1d'; state X waiting 1 t
 mark R @reader; mark S @reader_slot; mark K @corner; settle   # the slot after every ensure: it removes slots
 t select-pane -t "$(side main:=H)"   # H's sidebar active, claude its only own pane
 s=$(alone G)
-check "claude in G's first pane, a shell active: counted, first ($s)" \
-  '[[ $s == "G B A J" && $(panes G) == *"0claude "* && $(panes G) != *"1claude"* ]]'
-s=$(alone M); check "claude in M's second pane, a shell first and active: counted too ($s)" '[[ $s == "M B A J" && $(panes M) == *"1bash 0claude"* ]]'
+check "claude in G's first pane, a shell active: counted, first, and the Claude has the keyboard now ($s)" \
+  '[[ $s == "G B A J" && $(panes G) == *"1claude "* && $(panes G) != *"0claude"* ]]'
+s=$(alone M); check "claude in M's second pane, a shell first and active: counted too, and the Claude has the keyboard ($s)" '[[ $s == "M B A J" && $(panes M) == *"0bash 1claude"* ]]'
 s=$(alone R)
 check "claude active in a pane marked @reader: not counted ($s)" \
   '[[ $s == "B A J C" && $(panes R "#{@reader}") == *"1claude1 "* ]]'

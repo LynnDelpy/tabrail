@@ -48,11 +48,11 @@ for tab in main:1 main:3; do
   for d in split-h split-v; do
     bad=''
     for n in 3 2; do for ((v = 1; v <= n; v++)); do
-      build "$tab" "$d" "$n"; victim=$(own "$tab" | sed -n "${v}p")
+      build "$tab" "$d" "$n"; victim=$(own "$tab" | sed -n "${v}p"); keep=$(own "$tab" | sed -n "$(( v > 1 ? v - 1 : 2 ))p")   # the keyboard goes to the one before it, else the one after
       H close "$(win "$tab")" "$victim"; settle 0.7
-      [[ $(cw "$tab") == $((n - 1)) && $(box "$tab") == "$b0" && $(snap "$tab") == "$s0" ]] || bad+=" ${n}panes:${v}th($(cw "$tab") $(box "$tab") | $(snap "$tab"))"
+      [[ $(cw "$tab") == $((n - 1)) && $(box "$tab") == "$b0" && $(snap "$tab") == "$s0" && $(act "$tab") == "$keep" ]] || bad+=" ${n}panes:${v}th($(cw "$tab") $(box "$tab") | $(snap "$tab") | $(act "$tab") not $keep)"
     done; done
-    check "$tab ($([[ $tab == main:1 ]] && echo 'the reader bar' || echo 'a slot')), $d: closing the 1st, 2nd and 3rd of three and the 1st and 2nd of two leaves the sidebar, the bar or slot, @sidebar_width and the other tabs as they were, the work area filled by what is left$bad" '[[ -z $bad ]]'
+    check "$tab ($([[ $tab == main:1 ]] && echo 'the reader bar' || echo 'a slot')), $d: closing the 1st, 2nd and 3rd of three and the 1st and 2nd of two gives the keyboard to the pane before it (the first: the one after) and leaves the sidebar, the bar or slot, @sidebar_width and the other tabs as they were, the work area filled by what is left$bad" '[[ -z $bad ]]'
   done
 done
 source "$D/tabrail-panes-test-keys"

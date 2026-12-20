@@ -49,7 +49,11 @@ jc C; check "a tab of one pane: one list-panes and one select-window, no select-
   '[[ $(grep -c "^select-window" "$T/calls") == 1 && $(grep -c select-pane "$T/calls") == 0 && $(grep -c "^list-panes" "$T/calls") == 1 ]]'
 t set -w -t main:=A @claude waiting; t set -w -t main:=C @claude idle; t set -w -t main:=A @claude_multi "$c1"; jc A
 check "a split tab: still one list-panes and one tmux call to move, the select-window and the select-pane together ($(grep -c . "$T/calls") calls)" \
-  '[[ $(grep -c "^select-window.* ; select-pane -t $c1" "$T/calls") == 1 && $(grep -c . "$T/calls") == 2 && $(act A) == "$c1" ]]'
+  '[[ $(grep -c "^select-window.* ; select-pane -Z -t $c1" "$T/calls") == 1 && $(grep -c . "$T/calls") == 2 && $(act A) == "$c1" ]]'
+reset A; t resize-pane -Z -t "$(own main:=A | head -1)"; o send-keys -t o M-0; settle 0.8
+check "a tab zoomed on its shell stays zoomed, the zoom going to its Claude with the keyboard ($(act A) of $c1, zoom $(t display -p -t main:=A '#{window_zoomed_flag}'))" \
+  '[[ $(cur) == A && $(act A) == "$c1" && $(t display -p -t main:=A "#{window_zoomed_flag}") == 1 ]]'
+t resize-pane -Z -t main:=A
 t set -wu -t main:=A @claude_multi; t select-window -t main:=A; t select-pane -t "$(own main:=A | head -1)"; settle 0.5
 t set -g @psel 0; t set -g @wsel 0; o send-keys -t o M-0; settle 0.8
 check "the current tab the only one waiting: nothing moves, as before ($(act A), $(t show -gv @psel) panes, $(t show -gv @wsel) windows selected)" \

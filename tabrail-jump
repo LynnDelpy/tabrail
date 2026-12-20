@@ -41,7 +41,7 @@ done
 win=${next%% *} pane=${next#* }
 [[ -n $win && $win != "$current" ]] || exit 0
 if [[ $pane =~ ^%[0-9]+$ ]]; then   # a pane id as tmux names it, from its own reply
-  tmux select-window -t "$session:$win" \; select-pane -t "$pane" 2>/dev/null
+  tmux select-window -t "$session:$win" \; select-pane -Z -t "$pane" 2>/dev/null
 else
   tmux select-window -t "$session:$win" 2>/dev/null
 fi

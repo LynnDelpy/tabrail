@@ -48,7 +48,7 @@ fn odd_records() {
 }
 
 #[test]
-fn a_tabs_record_is_its_claude_panes_the_only_one_or_none() {
+fn a_tabs_record_is_its_claude_panes_the_only_one_the_flags_or_none() {
     use crate::model::{tabs, FIELDS};
     let line = |id: &str, command: &str, active: &str| {
         let mut f = vec![""; FIELDS.len()];
@@ -65,7 +65,7 @@ fn a_tabs_record_is_its_claude_panes_the_only_one_or_none() {
     assert_eq!(rec(&[line("%1", "claude", "1"), line("%2", "claude", "0")]), None, "two claudes, no flag: neither's record");
     let flagged = |id: &str| [("%1", "claude", "1"), ("%2", "claude", "0")].map(|(p, c, a)| {
         let mut f: Vec<String> = line(p, c, a).split('\t').map(String::from).collect();
-        f[28] = id.into();
+        f[crate::model::MULTI] = id.into();
         f.join("\t")
     });
     assert_eq!(rec(&flagged("%2")), Some(("busy".into(), 6)), "two claudes: the one the hook's flag names, though the other is active");

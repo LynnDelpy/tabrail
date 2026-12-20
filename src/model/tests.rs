@@ -48,7 +48,7 @@ fn claude_in_the_inactive_pane_is_found_whichever_line_comes_first() {
 }
 
 #[test]
-fn the_record_pane_is_the_only_one_that_runs_claude_none_for_two() {
+fn the_record_pane_is_the_only_one_that_runs_claude_and_none_for_two_without_a_flag() {
     let t = one(&[pane("1", "%1", false, "claude", &[]), pane("1", "%2", true, "zsh", &[])]);
     assert_eq!((t.panes, t.record_pane()), (2, "%1"));
     let t = one(&[pane("1", "%1", false, "claude", &[]), pane("1", "%2", true, "claude", &[])]);

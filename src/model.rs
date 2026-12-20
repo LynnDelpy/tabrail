@@ -13,6 +13,8 @@ pub const FIELDS: [&str; 29] = [
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
     "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash", "@progress", "@claude_multi",
 ];   // new names go at the end: the indexes above are read by number (status.rs, name.rs)
+pub const MULTI: usize = 28;   // @claude_multi, the hook's flag (tab.rs)
+const _: () = assert!(matches!(FIELDS[MULTI].as_bytes(), b"@claude_multi"));
 
 /// The command that lists the tabs' own panes of `session` with FIELDS, the sidebar's and the agents panel's: those
 /// panes only, as tmux reads /proc (current command and path) for these alone.

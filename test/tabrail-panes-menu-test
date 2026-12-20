@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Test for the Ctrl+Space menu's pane entries in vmConfig's tmux-menu.conf (spec-split-tab 3) on a throwaway tmux server (tabrail-test-lib) that sources that
+# very file ($TABRAIL_VMCONFIG/tmux-menu.conf, else ~/Dev/vmConfig's; read, never written), every key a real one sent to the outer server: no letter is used by two
+# entries, the comment line names v b k p, `v` splits side by side in the pane's folder with the keyboard in the new one, `b` stacked, `k` asks (n keeps the pane,
+# y closes it), `p` enters the key table panes and `h` moves, Escape leaves, the sidebar and the bar never move. A vmConfig without the entries skips. Exits 1 if one failed.
+L=pm; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+M=${TABRAIL_VMCONFIG:-$HOME/Dev/vmConfig}/tmux-menu.conf
+grep -q 'tabrail-panes split-h' "$M" 2> /dev/null || { echo "skip: $M has no pane entries yet (vmConfig's PR is not merged here)"; exit 0; }
+printf '%s\n' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "source-file $M" >> "$T/conf"
+serve
+key() { o send-keys -t o "$@"; settle 0.8; }
+cw() { own "$1" | wc -l; }
+tbl() { t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_key_table}'; }
+sg() { t list-panes -t "$1" -f '#{||:#{@sidebar},#{||:#{@reader},#{@reader_slot}}}' -F '#{pane_id}@#{pane_left},#{pane_top} #{pane_width}x#{pane_height}' | sort | xargs; }
+t select-window -t main:1; settle 1; p1=$(own main:1); s0=$(sg main:1); t send-keys -t "$p1" 'cd /usr' Enter; settle 0.5
+dups=$(grep -oP '^\s+"[^"]*"\s+\K\S+' "$M" | sort | uniq -d | xargs); named=$(grep -c "v b k p" "$M")
+check "no letter is used by two entries ($dups), and the comment line names the panes' v b k p ($named line)" '[[ -z $dups && $named -ge 1 ]]'
+key C-Space; key v; p2=$(t display -p -t main:1 '#{pane_id}')
+check "C-Space v: a pane beside the first, in its folder, the keyboard in it, the sidebar and bar as they were ($(cw main:1) panes)" \
+  '[[ $(cw main:1) == 2 && $p2 != "$p1" && $(t display -p -t "$p2" "#{pane_current_path}") == /usr && $(sg main:1) == "$s0" ]]'
+key C-Space; key b; check "C-Space b: a third under the active one ($(cw main:1) panes), as before" '[[ $(cw main:1) == 3 && $(sg main:1) == "$s0" ]]'
+key C-Space; key k; pr=$(o capture-pane -p -t o | tail -1 | sed 's/ *$//'); key n
+check "C-Space k asks first ($pr), n keeps the pane ($(cw main:1))" '[[ $pr == *"close"*"(y/n)" && $(cw main:1) == 3 ]]'
+key C-Space; key k; key y; check "and y closes it ($(cw main:1)), the sidebar and the bar as before" '[[ $(cw main:1) == 2 && $(sg main:1) == "$s0" ]]'
+a=$(t display -p -t main:1 '#{pane_id}'); key C-Space; key p; k1=$(tbl); key h; b=$(t display -p -t main:1 '#{pane_id}'); key Escape
+check "C-Space p enters the table ($k1), h moves ($a to $b), Escape leaves ($(tbl))" '[[ $k1 == panes && $a != "$b" && $(tbl) == root ]]'
+exit $((fails > 0))

@@ -25,7 +25,7 @@ impl Tab {
     /// content panes that runs claude: the window's `@claude*` are its pane's, so is its session record. A flag left by
     /// a Claude that has gone, or an id of another window, names nothing.
     fn winner(&self) -> Option<&str> {
-        self.claude.iter().map(String::as_str).find(|p| *p == self.field(28))
+        self.claude.iter().map(String::as_str).find(|p| *p == self.field(super::MULTI))
     }
 
     /// The pane whose session record says what Claude does (record.rs): the only one that runs it, the winner of two or

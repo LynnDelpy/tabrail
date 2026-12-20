@@ -196,7 +196,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - A tab is one row per window, a split tab too (`model::tabs`): the fields, name, program and progress are the active content pane's, and the row adds
   `panes` (content panes: not `@sidebar`, `@reader`, `@reader_slot`, `@corner`; a dashboard counts its panels but its pinned row draws no mark) and
   `claude_any` (some content pane runs `claude`: `status.rs` and `agents/rows.rs` read it where they read the active pane's command before, and
-  `tabrail-jump`'s awk (`cl[$2]`) re-derives the same rule: change both together, `tabrail-jump-test` and `tabrail-split-test` compare them;
+  `tabrail-jump`'s awk (`cl[$2]`) re-derives the same rule: change both together, `tabrail-jump-test`, `tabrail-split-test` and `tabrail-jump-pane-test` (the pane a jump gives the keyboard to: `Tab::jump_pane`) compare them;
   `Tab::record_pane()` (model/tab.rs) is the pane whose session record corrects the state: the only one that runs claude, the winner of two or more (the pane
   `@claude_multi` names when it is one of the window's claude panes: the window's `@claude*` are its pane's, a record is judged against them; a flag that
   names none gives none, a record of the other Claude would correct the wrong state), the active pane's with no claude, and `Tab::jump_pane()` the pane a jump
@@ -220,9 +220,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   bar or slot, `@sidebar_width` and every other tab stay as they were: `tabrail-panes-test` compares them with `window_layout` and the panes' sizes. A close selects
   the pane before the dead one first (else tmux hands the keyboard to the pane that had it last, `tabrail-panes-test` pins which one), a move picks the nearest pane that
   shares rows or columns by geometry (as the dashboard's `tabrail-dash-go` does: tmux's own `select-pane -L` can land in the sidebar, and undoing that is two focus changes),
-  the pane id in a command is checked as `%N`. An apostrophe in a comment of the awk program is its own trap (the pitfall above). `tabrail.tmux` is over 100 lines:
-  one `source-file` line more, nothing else. Menu keys of vmConfig are plain letters (no Shift, no AltGr on the Swiss layout): `v b k p` are the panes' (listed in its
-  comment line, with `g o f w t Tab d n z s c m x y e r`).
+  the pane id in a command is checked as `%N`. An apostrophe in a comment of `tabrail-jump`'s inline awk program is the trap above (`tabrail-panes.awk` is a file, run with `-f`). `tabrail.tmux` is over 100 lines:
+  one `source-file` line more, nothing else. Menu keys of vmConfig are plain letters (no Shift, no AltGr on the Swiss layout): `v b k p` are the panes' (named in its
+  comment line; the others are `g o f w t Tab d n z s c m x y e r`).
 - A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane
   with an interactive record whose process runs under the pane's shell; none while `@tabrail_restore` names a live restore), `tabrail-claude-keep load`
   (the `pre-restore-pane-processes` hook: the pane option `@resume_claude` per line of the file, while every pane exists and the indices are exact: a

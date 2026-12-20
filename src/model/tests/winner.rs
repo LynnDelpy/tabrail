@@ -2,7 +2,7 @@
 //! flag), and the single-Claude and one-pane cases, which stay as they were.
 use super::{one, pane};
 
-const MULTI: usize = 28;
+use crate::model::MULTI;
 
 fn claude(win: &str, id: &str, flag: &str) -> String {
     pane(win, id, false, "claude", &[(MULTI, flag)])

@@ -62,7 +62,7 @@ impl Select {
         if let Some(r) = rows.get(row).filter(|r| is_id(&r.window)) {
             t.ask(&format!("select-window -t {}", r.window));
             if is_pane(&r.pane) {   // one command a reply (control mode), the window first
-                t.ask(&format!("select-pane -t {}", r.pane));
+                t.ask(&format!("select-pane -Z -t {}", r.pane));
             }
         }
     }

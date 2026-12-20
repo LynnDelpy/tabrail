@@ -10,13 +10,14 @@ D=$(dirname "$(readlink -f "$0")")
 act=$1 win=$2 pane=$3 client=$4
 case $act in split-h | split-v | close | left | right | up | down) ;; *) exit 0 ;; esac
 [[ $win =~ ^@[0-9]+$ && $pane =~ ^%[0-9]+$ ]] || exit 0   # ids as tmux makes them: they go into a command below
-f=$'#{pane_id}\t#{@sidebar}\t#{@reader}\t#{@reader_slot}\t#{@corner}\t#{pane_left}\t#{pane_top}\t#{pane_width}\t#{pane_height}\t#{@dash}'
+f=$'#{pane_id}\t#{@sidebar}\t#{@reader}\t#{@reader_slot}\t#{@corner}\t#{pane_left}\t#{pane_top}\t#{pane_width}\t#{pane_height}\t#{@dash}\t#{window_zoomed_flag}'
 verdict=$(tmux list-panes -t "$win" -F "$f" 2> /dev/null | awk -v act="$act" -v pane="$pane" -f "$D/tabrail-panes.awk")
 IFS=$'\t' read -r verb arg keep <<< "$verdict"
 case $verb in
   msg) arg=${arg//\#/##}; arg=${arg//%/%%}   # no format and no strftime, as tabrail-nav
        tmux display-message ${client:+-c "$client"} -d 1000 "$arg" ;;
-  split) tmux split-window "-${act: -1}" -t "$arg" -c '#{pane_current_path}' ;;
+  split) tmux split-window "-${act: -1}" -t "$arg" -c '#{pane_current_path}' ||   # no room: a pane too small to split
+           tmux display-message ${client:+-c "$client"} -d 1000 'no room to split' ;;
   kill) tmux select-pane -t "$keep" \; kill-pane -t "$arg" ;;
   select) tmux select-pane -t "$arg" ;;
 esac 2> /dev/null

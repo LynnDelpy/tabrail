@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # tabrail-panes-test, second half (sourced, its helpers): the key table panes on the same server: its keys and no root key of its own, the splits
-# and the close that stay in it, the moves among a split tab's panes (never into the sidebar or the bar, a message at an edge), a key that leaves
+# and the close that stay in it, the moves among a split tab's panes (never into the sidebar or the bar, the tie of two equally near ones, a message at an edge), a key that leaves
 # and one that is dropped, the sidebar holding the keyboard, the dashboard refusing, the last pane, hostile arguments, the calls one action makes.
 tbl() { t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_key_table}'; }   # the shown client's key table
 msg() { o capture-pane -p -t o | tail -1 | sed 's/ *$//'; }
@@ -44,6 +44,10 @@ n=$(cw main:1); out=$(H bogus "$w" "$p1"; H split-h '@1;kill-server' "$p1"; H sp
 check "a wrong action, a window or a pane that is no id, an id of nothing: nothing printed, nothing changed ($n panes), the server alive" '[[ -z $out && $(cw main:1) == "$n" && -n $(t list-sessions) ]]'
 for i in {1..12}; do KS=0.3 key F9; done; m=$(msg)
 check "split on split until tmux has no room: the last one is refused with a message ($m, $(cw main:1) panes)" '[[ $m == "no room to split" ]]'
+build main:1 split-h 1; q1=$(own main:1); w=$(win main:1); H split-h "$w" "$q1"; settle 0.5; q3=$(act main:1)
+t split-window -d -v -l 70% -t "$q1"; settle 0.5; q2=$(own main:1 | sed -n 2p); H left "$w" "$q3"; settle 0.5   # beside the first and the taller second, the second after the first
+check "two panes equally near on the left of a taller third: left goes to the one that shares the most rows (the second, after the first in the window's order), not the first ($(act main:1) of $q1 $q2)" \
+  '[[ $(own main:1 | xargs) == "$q1 $q2 $q3" && $(t display -p -t "$q2" "#{pane_height}") -gt $(t display -p -t "$q1" "#{pane_height}") && $(act main:1) == "$q2" ]]'
 va() {   # the verdict of tabrail-panes.awk for ACTION PANE on synthetic panes: id sidebar reader slot corner left top width height dash
   local act=$1 pane=$2; shift 2; printf '%s\n' "$@" | tr ' ' '\t' | awk -v act="$act" -v pane="$pane" -f "$R/tabrail-panes.awk" | tr '\t' ' '
 }
@@ -53,5 +57,7 @@ check "three panes in a row: right of the first is the second, not the third, le
 dia=("s 1 0 0 0 0 0 26 40 0" "p1 0 0 0 0 27 0 30 10 0" "p2 0 0 0 0 27 11 30 29 0" "c 0 0 0 1 58 0 20 10 0" "p3 0 0 0 0 59 20 40 20 0")
 check "a pane that shares no row with this one is no neighbour to its right (a corner is no pane either): $(va right p1 "${dia[@]}"); but one sharing rows is: $(va right p2 "${dia[@]}")" \
   '[[ $(va right p1 "${dia[@]}") == "msg no pane to the right" && $(va right p2 "${dia[@]}") == "select p3" ]]'
+tie=("s 1 0 0 0 0 0 26 40 0" "l1 0 0 0 0 27 0 39 10 0" "l2 0 0 0 0 27 11 39 19 0" "r 0 0 0 0 67 0 40 30 0")
+check "the same gap, the rows shared decide: left of r is l2 (19 rows) and not l1 (10): $(va left r "${tie[@]}")" '[[ $(va left r "${tie[@]}") == "select l2" ]]'
 check "the helper's code (comments aside) names no resize-pane, select-layout, move-pane or swap-pane and splits with no -f" \
   '! sed "s/ *#.*//" "$R/tabrail-panes" "$R/tabrail-panes.awk" "$R/tabrail-panes.tmux" | grep -qE "resize-pane|select-layout|move-pane|swap-pane|split-window[^;]* -[a-z]*f"'

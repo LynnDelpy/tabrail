@@ -95,5 +95,4 @@ fn rows_without_progress_byte_for_byte_as_before() {
                "\x1b[38;2;166;173;200m   abcdefghijklmnop\x1b[0m\x1b[38;2;108;112;134m       \x1b[38;2;108;112;134m\x1b[0m");
 }
 
-mod layout;
-mod progress;
+mod count; mod layout; mod progress;

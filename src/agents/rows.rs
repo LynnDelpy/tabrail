@@ -13,12 +13,12 @@ pub struct Entry {
     pub(super) topic: String,
 }
 
-/// The tabs whose content pane runs claude, in tiers: waiting, done or failed, working, idle, by what the
+/// The tabs with a content pane that runs claude, in tiers: waiting, done or failed, working, idle, by what the
 /// row reads (the sidebar's own status, the session record's correction included, so a row sits where it
 /// reads). In a tier by @claude_waits, the oldest first (none: last), then by window index, the order the
 /// tabs come in. Alt+0 (tabrail-jump) walks the first two tiers by the raw @claude, as the hook wrote it.
 pub fn list(tabs: &[Tab], now: i64) -> Vec<Entry> {
-    let mut rows: Vec<((u8, u64), Entry)> = tabs.iter().filter(|t| t.field(17) == "claude").map(|t| {
+    let mut rows: Vec<((u8, u64), Entry)> = tabs.iter().filter(|t| t.claude_any).map(|t| {
         let (state, kind) = status::status(t, now);
         let tier = match kind { "wait" => 0, "done" | "fail" => 1, "busy" => 2, _ => 3 };
         let waits = t.field(WAITS).parse().unwrap_or(u64::MAX);

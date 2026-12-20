@@ -92,3 +92,5 @@ fn it_is_drawn_while_default_is_folded_and_the_drop_code_refuses_it_as_source_an
     assert!(drop("@4", Some(&Spot::After("@3".into())), &ts).is_empty(), "nothing drops after it");
     assert!(!drop("@4", Some(&Spot::First("Work".into())), &ts).is_empty(), "an ordinary drop to another group still sends");
 }
+
+mod panels;

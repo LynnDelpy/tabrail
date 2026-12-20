@@ -193,6 +193,20 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   cell vanished), so a row measured too short by `chars().count()` (wide characters) spills; nothing here fixes that. A test that wants a report to stay keeps a non-shell in the
   foreground (`sleep 600`) and reports with `--pane`; the age rules need `now`, so they are `cargo test`s; a stand-in `tmux` for a test goes in a folder of its own: the lib's `$T/stub`
   is first on PATH for the whole test.
+- A tab is one row per window, a split tab too (`model::tabs`): the fields, name, program and progress are the active content pane's, and the row adds
+  `panes` (content panes: not `@sidebar`, `@reader`, `@reader_slot`, `@corner`; a dashboard counts its panels but its pinned row draws no mark) and
+  `claude_any` (some content pane runs `claude`: `status.rs` and `agents/rows.rs` read it where they read the active pane's command before, and
+  `tabrail-jump`'s awk (`cl[$2]`) re-derives the same rule: change both together, `tabrail-jump-test` and `tabrail-split-test` compare them;
+  `record_pane()` is the pane whose session record corrects the state: the only one that runs claude, none for two (the window's `@claude*` are one
+  of theirs, a record is judged against them), the active pane's with no claude; `record::attach` is the one lookup, frame.rs and agents.rs call it). The mark
+  `▥N` (`▥+` from ten) is dimmed after the name, in `row.rs`'s width rules after the progress glyph and percent and before the program, only where the
+  name keeps 8 characters; a one-pane tab is byte for byte as before. `tabs()` counts in a map of its own: the Tab is replaced when the active pane's
+  line comes after another pane's, so a count kept on it would be lost. A test that wants a Claude pane's `pane_current_command` to read `claude` uses
+  `exec -a claude sleep 1d` (a script named `claude` reads `bash`). With two Claudes in one window `@claude*` are whichever wrote last, and one
+  `SessionEnd` clears them for both (the hook is vmConfig's: the most urgent state is not picked yet). Claude's state in a split tab comes before the
+  active pane's own timer (`status()` returns early), Alt+0 selects the window and not the pane, and a pane is counted from the moment tmux creates it:
+  the sidebar, slot and corner of a new tab are marked by a later call, so a new tab can show `▥2` for a tick. While the sidebar holds the keyboard no
+  content pane is active and `tabs()` keeps the first one's line.
 - A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane
   with an interactive record whose process runs under the pane's shell; none while `@tabrail_restore` names a live restore), `tabrail-claude-keep load`
   (the `pre-restore-pane-processes` hook: the pane option `@resume_claude` per line of the file, while every pane exists and the indices are exact: a

@@ -4,6 +4,7 @@
 //! working, `idle` one at its prompt, `waiting` one asking. A tab's Claude that moved its chat to the
 //! background shows that session: the record with `jobId` equal to its `parkedJobId`. No hook fires
 //! when any of this changes, so the records are read on every redraw, like the timers.
+use crate::model::Tab;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::{env, fs};
@@ -21,6 +22,11 @@ pub fn read() -> HashMap<String, (String, i64)> {
         .filter_map(|e| fs::read_to_string(e.path()).ok())
         .collect();
     parse(&records)
+}
+
+/// Each tab's record, that of the pane that runs its Claude (`Tab::record_pane`), for frame.rs and agents.rs alike.
+pub fn attach(tabs: &mut [Tab], records: &HashMap<String, (String, i64)>) {
+    tabs.iter_mut().for_each(|tab| tab.record = records.get(tab.record_pane()).cloned());
 }
 
 /// Each record with a tmux pane (`"tmux":"8:@69.%209"`): its own status, or the status of the session

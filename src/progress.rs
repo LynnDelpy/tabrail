@@ -4,6 +4,21 @@
 //! clearing, which `tabrail-progress run` keeps from happening to a long build by stamping the option anew).
 use crate::model::Tab;
 
+/// `@progress`, `STATE;PERCENT;EPOCH`: state 1 normal, 2 error, 3 indeterminate, 4 paused (OSC 9;4; 0 is no option), percent 0 to 100.
+pub struct Progress {
+    pub state: u8,
+    pub percent: u8,
+    pub at: i64,
+}
+
+/// The option's value, strictly: anything else (a state outside 1 to 4, a percent over 100, a sign, a fourth word) is no progress.
+pub fn parse(raw: &str) -> Option<Progress> {
+    let num = |s: &str| (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse::<i64>().ok()).flatten();
+    let mut w = raw.split(';');
+    let (state, percent, at) = (num(w.next()?)?, num(w.next()?)?, num(w.next()?)?);
+    ((1..=4).contains(&state) && percent <= 100 && w.next().is_none()).then(|| Progress { state: state as u8, percent: percent as u8, at })
+}
+
 const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
 
 /// The glyph (all of one cell), the percent where the state has one, and the colour key of draw::fg.

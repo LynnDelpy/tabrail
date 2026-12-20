@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Tests for a split tab (spec-split-tab 1: src/model.rs counts a window's content panes, row.rs draws the count, status.rs and tabrail-jump
+# find claude in any of them) on a throwaway tmux server (tabrail-test-lib), the sidebars the real ones: a tab with a sidebar, the reader bar or a
+# slot is still one pane and has no mark; a work pane split off makes `▥2` on the same one row, three `▥3`, ten `▥+`, the sidebar not a pixel
+# wider; a stand-in Claude (exec -a claude sleep 1d) in the inactive pane gives the row Claude's state (the pane active either way), the row
+# still 26 wide; Alt+0 finds that tab; a killed Claude pane takes the state and the mark away; closing one of two work panes keeps the tab
+# (tabrail-tmux reap, by kill-pane and by the shell exiting), closing the last closes it. Rows are read by polling. One line per check, exits 1 if one failed.
+L=split; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+printf '%s\n' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" >> "$T/conf"   # exec -a; no hooks of hers
+serve
+for n in 1:solo 2:pair 3:trio; do t rename-window -t "main:${n%:*}" "${n#*:}"; done; settle 1
+rows() { t capture-pane -p -t "$(side main:1)"; }
+row() { rows | grep -m1 -- " $1" | sed -E 's/^[^a-z]*//'; }   # tab NAME's row from its name on
+has() { local i; for i in {1..28}; do [[ $(row "$1") == $2 ]] && return 0; sleep 0.25; done; return 1; }   # polls: the sidebar draws within a second
+becomes() { local i; for i in {1..28}; do [[ $(cur) == $1 ]] && return 0; sleep 0.25; done; return 1; }   # the shown tab is NAME
+cur() { t display -p -t main: '#{window_name}'; }
+sw() { t display -p -t "$(side "$1")" '#{pane_width}x#{pane_height}'; }
+cl() { t split-window -d -t "$1" -c "$T/work" "exec -a ${2:-claude} sleep 1d"; }   # a stand-in Claude (or another name) in a new inactive pane
+cpane() { t list-panes -t "main:=$1" -F '#{pane_id} #{pane_current_command}' | awk '$2 == "claude" { print $1 }'; }
+more() {   # N more work panes of tab $1, each split off the last, side by side and stacked in turn
+  local i d; for i in $(seq "$2"); do d=-h; ((i % 2)) || d=-v; t split-window -t "$(own "$1" | tail -1)" $d -c "$T/work" 2> /dev/null; done
+}
+
+check "one work pane a tab, whatever else it holds (tab 1 the reader bar, tabs 2 and 3 a slot, each its sidebar, $(marked)): no mark ($(rows | grep -c '▥'))" \
+  '[[ $(marked) == "1 1 1 " && $(rows | grep -c "▥") == 0 && $(rows | grep -cE " (solo|pair|trio)") == 3 && $(row pair) == pair ]]'
+a0=$(at); s1=$(sw main:1); t split-window -h -t "$(own main:1)" -c "$T/work"; has solo '*▥2'; settle 1
+check "the shown tab split (its row has the ❯): ▥2 on it, the sidebar and the reader bar where they were ($(at) / $a0, $(sw main:1))" \
+  '[[ $(rows | grep -m1 " solo") == *"❯ solo ▥2" && $(at) == "$a0" && $(sw main:1) == "$s1" && $(rows | grep -c "▥") == 1 ]]'
+t kill-pane -t "$(own main:1 | tail -1)"; has solo solo
+s0=$(sw main:2); t split-window -h -t "$(own main:2)" -c "$T/work"; has pair '*▥2'
+check "a work pane split off: still one row, with the mark 2 after the name ($(row pair)), no other row has one, the sidebar the size it was ($s0 $(sw main:2))" \
+  '[[ $(row pair) == "pair ▥2" && $(rows | grep -c " pair") == 1 && $(rows | grep -c "▥") == 1 && $(own main:2 | wc -l) == 2 && $(sw main:2) == "$s0" ]]'
+t split-window -v -t "$(own main:2 | tail -1)" -c "$T/work"; has pair '*▥3'
+check "a third: ▥3 on the same row ($(row pair)); the tab beside it (solo) none" '[[ $(row pair) == "pair ▥3" && $(row solo) == solo && $(sw main:2) == "$s0" ]]'
+more main:2 7; has pair '*▥+'; big=$(row pair)
+for p in $(own main:2 | tail -n +2); do t kill-pane -t "$p"; done; has pair pair
+check "ten panes or more: ▥+ ($big after the splits); all but the first killed: the tab stays, no mark ($(row pair), $(tabs) tabs), the sidebar $s0" \
+  '[[ $big == "pair ▥+" && $(row pair) == pair && $(tabs) == 3 && $(own main:2 | wc -l) == 1 && $(sw main:2) == "$s0" ]]'
+
+cl "$(own main:3)"; t set -w -t main:=trio @claude waiting; t set -w -t main:=trio @claude_waits 100; has trio '*● waits'
+r=$(rows | grep -m1 " trio")
+check "claude in the inactive pane, a shell active: the row has Claude's state and the mark ($(row trio)), as wide as the sidebar to the status's last cell (${#r} of ${s0%x*})" \
+  '[[ $(row trio) == "trio ▥2"*"● waits" && ${#r} == ${s0%x*} && $(t list-panes -t main:=trio -f "#{pane_active}" -F "#{pane_current_command}") == bash ]]'
+t set -w -t main:=trio @claude done; t set -w -t main:=trio @claude_took 5s; has trio '*✓ 5s'; d=$(row trio)
+t select-pane -t "$(cpane trio)"; has trio '*✳*'; a=$(row trio)
+check "done, then claude's own pane active: the state the same, the program mark of the active pane's claude added ($d / $a)" \
+  '[[ $d == *"✓ 5s" && $(tr -s " " <<< "${a/ ✳/}") == "$(tr -s " " <<< "$d")" && $a == *✳* && $(t list-panes -t main:=trio -f "#{pane_active}" -F "#{pane_current_command}") == claude ]]'
+cl "$(own main:2)" claude-code; t set -w -t main:=pair @claude waiting; t set -w -t main:=pair @claude_waits 50   # not claude, though its name starts so
+t set -w -t main:=trio @claude waiting; t select-pane -t "$(own main:3 | head -1)"; t select-window -t main:1; settle 1
+o send-keys -t o M-0; becomes trio
+check "Alt+0 from tab 1: the tab whose claude runs in the inactive pane, a shell first and active ($(cur)), not pair's older waiting with a pane named claude-code" '[[ $(cur) == trio ]]'
+t select-window -t main:1; t set -wu -t main:=pair @claude; cp=$(cpane trio); [[ -n $cp ]] && t kill-pane -t "$cp"; has trio trio
+check "the claude pane killed, @claude left behind: no state, no mark ($(row trio))" '[[ -n $cp && $(row trio) == trio && $(own main:3 | wc -l) == 1 ]]'
+t kill-pane -t "$(t list-panes -t main:=pair -F '#{pane_id} #{pane_current_command}' | awk '$2 == "claude-code" { print $1 }')"; has pair pair
+
+n=$(tabs); t split-window -h -t "$(own main:2)" -c "$T/work"; has pair '*▥2'; two=$(row pair)
+t kill-pane -t "$(own main:2 | tail -1)"; has pair pair; settle 1
+check "one of two work panes killed ($two): the tab stays ($n, $(tabs) tabs), the mark goes ($(row pair))" '[[ $two == "pair ▥2" && $(tabs) == "$n" && $(row pair) == pair && $(own main:2 | wc -l) == 1 ]]'
+t split-window -h -t "$(own main:3)" -c "$T/work"; has trio '*▥2'; two=$(row trio)
+t send-keys -t "$(own main:3 | tail -1)" exit Enter; has trio trio; settle 1
+check "one of two work panes exits ($two): the tab stays ($n, $(tabs) tabs), the mark goes ($(row trio))" '[[ $two == "trio ▥2" && $(tabs) == "$n" && $(row trio) == trio && $(own main:3 | wc -l) == 1 ]]'
+t kill-pane -t "$(own main:2)"; for i in {1..20}; do [[ $(tabs) == $((n - 1)) ]] && break; sleep 0.25; done
+check "the last work pane killed: the tab closes as it did ($n, $(tabs) tabs)" '[[ $(tabs) == $((n - 1)) ]]'
+t send-keys -t "$(own main:=trio)" exit Enter; for i in {1..20}; do [[ $(tabs) == $((n - 2)) ]] && break; sleep 0.25; done; has solo solo
+check "the last work pane exits: the tab closes too ($(tabs) tabs), no row of either is left ($(rows | grep -cE ' (pair|trio)'), no mark: $(rows | grep -c '▥'))" \
+  '[[ $(tabs) == $((n - 2)) && $(rows | grep -cE " (pair|trio)") == 0 && $(rows | grep -c "▥") == 0 ]]'
+exit $((fails > 0))

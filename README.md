@@ -574,6 +574,27 @@ Optional inputs, shown when present:
   command: `set -g @tabrail_ci_ctl '<command>'` (the program and any leading arguments, split on blanks, run as `CMD detail URL`
   and `CMD log URL` by an open run, `CMD rerun URL` and `CMD cancel URL` by `r` and `c`, never through a shell; none: an open run shows
   what the list gave and `r` and `c` say so). `~/Dev/vmConfig/tabrail-ci/ctl` is that command for GitHub runs (`gh`).
+- Downloads outside the terminal in the CI panel (qBittorrent and Steam never send OSC 9;4, so no tab's row can show them):
+  `~/.config/tabrail/downloads` with `qbittorrent=URL` (the Web UI: `https://HOST[:PORT][/PATH]`, or `http://` for localhost, 127.x and `[::1]` only; no
+  user or password in it) and/or `steam=DIR` (a `steamapps` folder, usually `~/.local/share/Steam/steamapps`, `~/` for your home; other libraries are not
+  followed) makes `tabrail-ci/source` print their downloads after the GitHub and Jenkins rows (`tabrail-ci/downloads`): the id `qb:HASH` or `steam:APPID`, the
+  name, the ref `qBittorrent` or `Steam`, a stage such as `43% 2.1 of 4.9 GB 3 min` (the percent rounded down: 99 until a torrent is complete; sizes in
+  powers of 1024; the eta from qBittorrent), `running`, `queued` (waiting or paused), `passed` (done: only for 15 minutes after it completed, older ones are left
+  out) or `failed` (an error or missing files), and for qBittorrent the Web UI address you wrote as the link. The start of a row is when it was added, except a
+  `passed` row's (its completion) and a `failed` one's (its last activity): the panel keeps a finished run for 15 minutes from its start when it never saw it
+  run (the page was hidden, a restart), so these two are the times that make it show and then go. An address or folder the script cannot use is said on stderr
+  and ignored; nothing usable configured: the source's output is what it was. The downloads never change the exit status of `source`, which stays GitHub's
+  (and Jenkins') alone: a folder read or a local Web UI answering must not make the panel forget runs it could not refresh. qBittorrent is asked through
+  `curl -q` (`GET /api/v2/torrents/info`, no proxy, no redirect, one 8 s limit shared by all calls of the part and the Steam scan); a 403 makes a login with the
+  user and password of `~/.netrc` for that host (`machine HOST login USER password PASS`, its first entry as curl takes it, no quoted word; the file owner-only,
+  mode 600): the form goes to `curl` on its standard input, never in an argument or the environment, and the cookie into a mode-600 file of its own temp folder.
+  A login that fails is not tried again for 10 minutes (the time of the failure is in `$XDG_STATE_HOME/tabrail/downloads-login`): the panel asks every 30 s and
+  qBittorrent bans an address for a few wrong logins. Steam is read as data, with no network, files under 1 MB only: a manifest whose `StateFlags` has the
+  UpdateRunning (256) or Downloading (1048576) bit and not UpdatePaused (512) is a running download, its percent `BytesDownloaded` of `BytesToDownload`, its
+  start `LastUpdated` (when the game was last updated: a running update can read days old). **Unverified against the real programs**: neither was at hand, and
+  Valve publishes no table of the flags (the bits are the community's: `downloads-steam.jq` is the one place to change); a download that runs and shows no row
+  is told by `grep StateFlags` of its manifest. The panel's keys do nothing to a download: a Steam row has no address (the panel says so) and qBittorrent's is
+  no run `tabrail-ci/ctl` knows (`unknown run URL`): tabrail controls no download.
 - The reader pane: `set -g @tabrail_reader '~/Dev/vmConfig/journal-reader/start'`, the command it
   runs (here the agent journal's reader chat). Unset, tabrail starts no pane or slot and spawns
   nothing for it, and `tabrail-tmux ensure` removes the slots left. If its program ends, the next

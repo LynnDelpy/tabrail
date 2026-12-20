@@ -12,7 +12,7 @@ pub fn tab(tab: &Tab, lead: &Lead, width: usize, now: i64) -> String {
     // program left out where fewer than 8 of the name's characters (all of a shorter one) would show.
     // Progress (progress.rs) stands in front of the status: its glyph always, its percent, then the count of a split
     // tab's panes, then the program only where the name keeps those 8 (a tab with no progress and one pane adds nothing)
-    let (state, kind) = status::status(tab, now);
+    let (state, kind) = status::row_status(tab, now);
     let state = if state.is_empty() { state } else { format!(" {state}") };
     let mark = progress::mark(tab, now);
     let glyph = mark.as_ref().map(|m| format!(" {}", m.glyph));

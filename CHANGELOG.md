@@ -68,6 +68,17 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
 - **Check (most urgent Claude):** in a tab with two `claude` panes, let one ask for a permission and keep the other working: the row says `● waits` whichever pane
   is active; answer it and the row shows the other's `…` state; `tmux show -w @claude_multi` names the winner's pane while both run and nothing once one is left;
   close one pane and the next event of the other makes the row its own.
+- Split, close and move between a tab's panes from the keyboard: Ctrl+Space `v` splits the pane you are in beside itself (in its folder, the keyboard in the
+  new one), `b` splits it below, `k` closes it (after a yes/no, the last pane of a tab is refused: use Close), and `p` opens a key table: the arrows or `h j k l`
+  move to the nearest pane that way, `v` or `|` and `-` split, `x` closes, Enter, Escape or `q` leave. The sidebar, the reader bar and every other tab stay exactly
+  where they were (no resize is ever used), the sidebar and the bar are never entered, an edge says so in a message, and the dashboard is not split. Alt+0 and Enter or a
+  click on the agents panel's row now also give the keyboard to the tab's Claude in a split tab (the pane the hook names as the winner while two run, else the first), so
+  what you type after the jump reaches Claude; and with two Claudes the winner's session record corrects a state it no longer matches (Esc at a permission prompt no longer
+  pins the row until that Claude's next event). Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`, then
+  `git -C ~/Dev/vmConfig pull --ff-only` and reload the config (Ctrl+Space `r`) for the menu's four entries; the keys `v b k p` were free.
+- **Check (panes from the keyboard):** Ctrl+Space `v`: a pane beside, in the same folder, the row's count mark `▥2`, the sidebar and the bar not moved; Ctrl+Space `p`,
+  the arrows to move, `-` to split below, `x` to close, Escape to leave; at the last pane `x` says `the last pane: close the tab instead`; in the dashboard every key
+  says `the dashboard is not split`; with two `claude` panes in a tab and one waiting, Alt+0 from another tab lands in that Claude's pane.
 
 ## 2026-12-18
 

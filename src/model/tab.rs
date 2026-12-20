@@ -1,0 +1,52 @@
+//! One tab as the sidebar and the agents panel know it: the fields of its active content pane and what the window's panes add.
+use crate::progress::Progress;
+
+pub struct Tab {
+    pub id: String,
+    pub name: String,
+    pub program: String, // after the name: `· vim`, `✳` for claude, or nothing
+    pub current: bool,
+    pub group: String,   // empty for the dashboard: it is in none (its window keeps `@group Default`, the sidebar pins it, draw/pin.rs)
+    pub dash: bool,      // the session's dashboard tab (`@dash`, tabrail-dash)
+    pub record: Option<(String, i64)>, // what its Claude's session record says (record.rs), by frame.rs
+    pub progress: Option<Progress>,    // what its pane reports (`@progress`, tabrail-progress), as the row draws it: progress.rs
+    pub panes: usize,                  // its content panes (the dashboard's panels too): the row shows a count from two, row.rs
+    pub claude_any: bool,              // claude runs in one of them, whichever is active: status.rs, Alt+0 (tabrail-jump)
+    pub(super) claude: Vec<String>,    // those panes, in the order `list-panes` gives them
+    pub(super) f: Vec<String>,
+}
+
+impl Tab {
+    pub fn pane(&self) -> &str {
+        &self.f[15]
+    }
+
+    /// The pane the hook says is the winner while two or more Claudes run (`@claude_multi`), if it is one of this tab's
+    /// content panes that runs claude: the window's `@claude*` are its pane's, so is its session record. A flag left by
+    /// a Claude that has gone, or an id of another window, names nothing.
+    fn winner(&self) -> Option<&str> {
+        self.claude.iter().map(String::as_str).find(|p| *p == self.field(28))
+    }
+
+    /// The pane whose session record says what Claude does (record.rs): the only one that runs it, the winner of two or
+    /// more (none while no flag names one: a record of the wrong Claude would correct the window's state), else the active one.
+    pub fn record_pane(&self) -> &str {
+        match self.claude.len() {
+            0 => self.pane(),
+            1 => &self.claude[0],
+            _ => self.winner().unwrap_or(""),
+        }
+    }
+
+    /// The pane that takes the keyboard when a jump shows this tab (Alt+0, the agents panel's Enter), `""` for a tab of
+    /// one pane or none that runs claude: the winner, else the first pane that runs claude, as tabrail-jump's awk reads it.
+    pub fn jump_pane(&self) -> &str {
+        if self.panes < 2 { return ""; }
+        self.winner().or(self.claude.first().map(String::as_str)).unwrap_or("")
+    }
+
+    /// One of FIELDS by index, empty where a line was short: what status.rs and row.rs read.
+    pub(crate) fn field(&self, i: usize) -> &str {
+        self.f.get(i).map_or("", String::as_str)
+    }
+}

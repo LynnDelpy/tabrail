@@ -1,8 +1,10 @@
 //! model.rs: `tabs()` from synthetic `list-panes` lines: one Tab per window, its content panes counted, claude found in any.
 use super::{tabs, Tab, FIELDS};
 
+mod winner;
+
 /// One pane's line: window `win` (index), pane `id`, active or not, running `command`, and `flags` (field index, value).
-fn pane(win: &str, id: &str, active: bool, command: &str, flags: &[(usize, &str)]) -> String {
+pub(super) fn pane(win: &str, id: &str, active: bool, command: &str, flags: &[(usize, &str)]) -> String {
     let mut f = vec![""; FIELDS.len()];
     for (i, v) in [(0, "@w"), (1, win), (2, "work"), (3, "1"), (6, if active { "1" } else { "0" }), (15, id), (17, command),
                    (18, "/tmp"), (19, "0"), (20, "host")] {
@@ -14,7 +16,7 @@ fn pane(win: &str, id: &str, active: bool, command: &str, flags: &[(usize, &str)
     f.join("\t")
 }
 
-fn one(lines: &[String]) -> Tab {
+pub(super) fn one(lines: &[String]) -> Tab {
     let mut t = tabs(lines);
     assert_eq!(t.len(), 1);
     t.remove(0)

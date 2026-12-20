@@ -15,6 +15,20 @@ fn a_tab_whose_claude_runs_in_an_inactive_pane_is_a_row() {
     let rows = list(&both, 1000);
     assert_eq!(rows.len(), 1, "the tab with no claude is none");
     assert_eq!((rows[0].window.as_str(), rows[0].state.as_str()), ("1", "● waits"));
+    assert_eq!(rows[0].pane, "%2", "Enter gives the keyboard to that Claude's pane (Tab::jump_pane), the other tab's single pane none");
+}
+
+#[test]
+fn a_row_of_two_claudes_names_the_winner_and_a_one_pane_tab_names_no_pane() {
+    let line = |window: &str, id: &str, active: &str, multi: &str| {
+        let mut f = vec![String::new(); FIELDS.len()];
+        for (i, v) in [(0, window), (1, window), (2, "topic"), (4, "proj"), (6, active), (7, "waiting"), (15, id), (17, "claude"), (19, "0"), (25, "5"), (28, multi)] {
+            f[i] = v.to_string();
+        }
+        f.join("\t")
+    };
+    let rows = list(&tabs(&[line("1", "%1", "1", "%2"), line("1", "%2", "0", "%2"), line("2", "%3", "1", "")]), 1000);
+    assert_eq!(rows.iter().map(|r| (r.window.as_str(), r.pane.as_str())).collect::<Vec<_>>(), [("1", "%2"), ("2", "")]);
 }
 
 #[test]

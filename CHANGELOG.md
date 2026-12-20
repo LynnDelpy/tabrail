@@ -33,6 +33,16 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
   has two lines, `SESSION:WINDOW.PANE`, a tab and two different ids; after the reboot each tab shows its own conversation, not the folder's
   newest (two tabs of one folder showing the same conversation means the ids read as gone: Claude moved its `projects/*/ID.jsonl` transcripts),
   and `pgrep -a claude` shows `claude --resume ID` for each.
+- Downloads in the CI panel: qBittorrent's torrents and Steam's running updates, which never send OSC 9;4, show as rows of the CI panel after the
+  GitHub and Jenkins ones when `~/.config/tabrail/downloads` names them (`qbittorrent=URL`, `steam=DIR`: README), each with its name and a stage like
+  `43% 2.1 of 4.9 GB 3 min`; a finished one stays for 15 minutes from its completion; qBittorrent's login, if it asks, comes from `~/.netrc` and is not
+  retried for 10 minutes after a failure. Nothing in tabrail changed: `~/Dev/vmConfig/tabrail-ci/{source,downloads}`. Unverified against the real programs.
+  Go live: `git -C ~/Dev/vmConfig pull --ff-only`, write the config, and the next refresh of the panel (30 s) lists them.
+- **Check (downloads):** `qbittorrent=http://127.0.0.1:8080` (your Web UI) in `~/.config/tabrail/downloads`, a torrent downloading:
+  `~/Dev/vmConfig/tabrail-ci/source | tail -3` lists it with its percent, and the CI panel (open the dashboard with Alt+v, then →) shows it as a
+  running row; if the Web UI asks for a login, put `machine 127.0.0.1 login USER password PASS` in `~/.netrc` (`chmod 600`). Steam:
+  `steam=~/.local/share/Steam/steamapps`: while a game updates the same command lists it; if it does not, `grep StateFlags
+  ~/.local/share/Steam/steamapps/appmanifest_*.acf` shows the value it carries: tell the builder.
 
 ## 2026-12-18
 

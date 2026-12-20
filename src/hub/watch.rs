@@ -92,4 +92,6 @@ fn is_pane(s: &str) -> bool {
 }
 
 #[cfg(test)]
+mod floods;
+#[cfg(test)]
 mod tests;

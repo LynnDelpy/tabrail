@@ -55,9 +55,8 @@ impl State {
         let _ = writeln!(self.tmux, "{cmd}").and_then(|_| self.tmux.flush());
     }
 
-    /// A command of the hub's own (the sidebars never see its replies): tmux answers a command with one reply, an `if` with two when its condition
-    /// holds (each command it runs has one), so a marker command follows it, and `asked` holds one 0, which no sidebar is, until the marker's reply
-    /// comes. The two lines are written under one lock: no sidebar's command is between them.
+    /// A command of the hub's own, its replies for nobody: an `if` whose condition holds is answered twice, so a marker command follows it, and
+    /// `asked` holds one 0 (no sidebar is) until the marker's reply. Both lines go under one lock: no sidebar's command is between them.
     pub fn own(&mut self, cmd: &str) {
         self.asked.push_back(0);
         let _ = writeln!(self.tmux, "{cmd}\n{SYNC}").and_then(|_| self.tmux.flush());

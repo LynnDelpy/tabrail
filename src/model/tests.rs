@@ -50,7 +50,7 @@ fn the_record_pane_is_the_only_one_that_runs_claude_none_for_two() {
     let t = one(&[pane("1", "%1", false, "claude", &[]), pane("1", "%2", true, "zsh", &[])]);
     assert_eq!((t.panes, t.record_pane()), (2, "%1"));
     let t = one(&[pane("1", "%1", false, "claude", &[]), pane("1", "%2", true, "claude", &[])]);
-    assert_eq!((t.claude_any, t.record_pane()), (true, ""), "two claudes: the window's @claude* are the last writer's, no record fits");
+    assert_eq!((t.claude_any, t.record_pane()), (true, ""), "two claudes: the window's @claude* are the winner's, no record fits one of them");
     let t = one(&[pane("1", "%1", false, "claude-code", &[]), pane("1", "%2", true, "zsh", &[])]);
     assert!(!t.claude_any, "only a command that is claude");
 }

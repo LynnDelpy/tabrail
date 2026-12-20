@@ -54,11 +54,20 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
 - A tab split into panes is still one row, with a count: `tmux split-window` in a tab (the sidebar and the reader bar stay where they are) gives its row
   `▥2` after the name (`▥3`, up to `▥+` from ten panes), and a Claude running in a pane that is not the active one now gives the row its state
   (`● waits`, `✓ 3m`, `✎ 2m`) and Alt+0 and the agents panel find the tab. Name, program and progress are still the active pane's; a tab of one pane is
-  exactly what it was. With two Claudes in one tab the row shows the state the hook wrote last, not yet the most urgent one. Go live:
+  exactly what it was. Go live:
   `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
 - **Check (split tab):** in a tab run `tmux split-window -h`: the row gets `▥2` after its name and the sidebar does not move; `tmux kill-pane` in the new
   pane takes the mark away and the tab stays; start `claude` in one pane and click the other: the row still shows Claude's state, and Alt+0 from another tab
   goes to this one while it waits.
+- With two Claudes in one tab the row shows the state of the one that needs you most: waiting, failed, done, working, idle, the oldest turn first on a tie
+  (before, whichever Claude spoke last, and one finished session cleared the state of both). Each Claude now keeps its own state in the options of its
+  pane (`@pclaude*`) and the hook, in its one tmux call, makes the tab's `@claude*` those of the winner (vmConfig's `tmux-claude-state` and its new
+  `tmux-claude-state-winner.conf`); a tab with one Claude is written as before. An idle Claude in a pane that is not the active one now gives way, on the
+  sidebar row, to the active shell's `⏱`, `✗` or `✓`. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`, and
+  the vmConfig change (`git -C ~/Dev/vmConfig pull --ff-only`, nothing to restart: the hook runs per event; a Claude already running carries over at its next event; if another Claude of its tab already has pane options, its running turn may restart its clock).
+- **Check (most urgent Claude):** in a tab with two `claude` panes, let one ask for a permission and keep the other working: the row says `● waits` whichever pane
+  is active; answer it and the row shows the other's `…` state; `tmux show -w @claude_multi` names the winner's pane while both run and nothing once one is left;
+  close one pane and the next event of the other makes the row its own.
 
 ## 2026-12-18
 

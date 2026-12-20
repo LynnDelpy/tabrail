@@ -6,7 +6,7 @@ use crate::draw::tree::Lead;
 use crate::model::{tabs, Tab, FIELDS};
 
 /// A window of `n` panes, the active one with `facts` (field index, value) as `made` has it, the others running `others`.
-fn split(n: usize, facts: &[(usize, &str)], others: &str) -> Tab {
+pub(super) fn split(n: usize, facts: &[(usize, &str)], others: &str) -> Tab {
     let one = made(facts);
     let lines: Vec<String> = (0..n).map(|i| {
         let mut f: Vec<String> = (0..FIELDS.len()).map(|k| one.field(k).to_string()).collect();

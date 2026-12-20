@@ -53,8 +53,14 @@ pub fn status(tab: &Tab, now: i64) -> (String, &'static str) {
         "" => {}
         state => return (format!("{} {}", icon(state), ago(now - num(8))), "busy"),
     }
-    if tab.field(11) == "1" && now - num(12) >= 3 {
-        return (format!("⏱ {}", ago(now - num(12))), "busy");
+    own(tab, now)
+}
+
+/// What the active pane itself says: a long command's timer, the finished mark, a failed command.
+fn own(tab: &Tab, now: i64) -> (String, &'static str) {
+    let since = tab.field(12).parse::<i64>().unwrap_or(now);
+    if tab.field(11) == "1" && now - since >= 3 {
+        return (format!("⏱ {}", ago(now - since)), "busy");
     }
     if tab.field(10) == "1" {
         return ("✓".into(), "done");
@@ -63,6 +69,16 @@ pub fn status(tab: &Tab, now: i64) -> (String, &'static str) {
         return (format!("✗ {}", tab.field(14)), "fail");
     }
     (String::new(), "dim")
+}
+
+/// The sidebar row's status: `status`, except that an idle Claude in a pane that is not the active one gives way to
+/// what the active pane has to show (`own`); every other Claude state comes first. The agents panel calls `status`.
+pub fn row_status(tab: &Tab, now: i64) -> (String, &'static str) {
+    let claude = status(tab, now);
+    if claude.0 != "◇" || tab.field(7) != "idle" || tab.field(17) == "claude" {
+        return claude;
+    }
+    Some(own(tab, now)).filter(|o| !o.0.is_empty()).unwrap_or(claude)
 }
 
 #[cfg(test)]

@@ -27,3 +27,9 @@ Optional at the very end: the `tabrail-dash-ci-test` diagnostic PR (branch `lde/
 ## Rule: vmConfig entries that name a file of this release
 
 A vmConfig PR whose entry names a file this release adds (restore story 3: `tabrail-claude-resume`) is opened by the builder and never merged by it. The spec chat merges and pulls it only when `test -x` of that file holds on Lynn's live ~/Dev/tabrail (she merged the release PR and pulled). Go-live order for her: pull tabrail, then vmConfig, build, `tabrail-tmux restart`, Ctrl+Space `r`.
+
+## Amendments by the spec chat (2026-12-20, for Lynn's veto; the stories' frozen text is not edited)
+
+- Split story 1 turned round the old `tabrail-jump-test` check G (claude in a pane not active: not counted): the story's matrix says the tab is found, the old check said not. Accepted.
+- Split story 2 also makes `idle` give way: when the window's winning state is `idle` and the active pane is not the Claude, the row shows the active pane's own status (timer, failure) as before; every other Claude state still comes first. A separate commit with pinned tests (`status.rs`).
+- Split story 3 also makes Alt+0 and the agents panel's Enter select the Claude pane whose own `@claude` is the window's winner (after `select-window`), so an answer typed after the jump reaches that Claude.

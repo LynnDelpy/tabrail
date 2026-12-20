@@ -21,7 +21,7 @@ fn shell(command: &str) -> bool {
 /// The mark of `tab` at `now` (epoch seconds), none for a tab that reports nothing, or no longer.
 pub fn mark(tab: &Tab, now: i64) -> Option<Mark> {
     let p = tab.progress.as_ref()?;
-    let age = (now - p.at).max(0);   // a report stamped ahead (a clock that moved) is new
+    let age = now - p.at;   // a report stamped ahead (a clock that moved back) has a negative one: it is new
     if age > 300 || (shell(tab.field(17)) && age > if p.state == 2 { 10 } else { 3 }) {
         return None;
     }

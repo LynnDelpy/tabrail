@@ -67,3 +67,33 @@ fn a_top_level_tab_row_byte_for_byte_as_before_guides() { // baseline 76f52bc's 
     assert_eq!(tab(&vim("1270"), &pad(1), 26, 0),
                "\x1b[38;2;166;173;200m   abcdefghij\x1b[0m\x1b[38;2;108;112;134m · vim\x1b[38;2;243;139;168m ✗ 1270\x1b[0m");
 }
+
+/// A tab as model.rs reads it from `facts` (field index, value), by default the work pane of window 1.
+fn made(facts: &[(usize, &str)]) -> Tab {
+    let mut f = vec![""; FIELDS.len()];
+    for (i, v) in [(0, "@1"), (1, "1"), (2, "abcdefghijklmnop"), (3, "0"), (4, "egov"), (6, "1"), (15, "%1"), (18, "/tmp"), (19, "0"), (20, "host")] {
+        f[i] = v;
+    }
+    for &(i, v) in facts {
+        f[i] = v;
+    }
+    tabs(&[f.join("\t")]).remove(0)
+}
+
+/// The rows of a Claude tab, a tab with a timer and a bare tab, byte for byte as the release 2026-12-19 drew them (baseline 1990ee1):
+/// a tab without progress must stay what it was.
+#[test]
+fn rows_without_progress_byte_for_byte_as_before() {
+    let claude = made(&[(7, "thinking"), (8, "0"), (17, "claude")]);
+    let timer = made(&[(11, "1"), (12, "0"), (17, "make")]);
+    let bare = made(&[(17, "zsh")]);
+    assert_eq!(tab(&claude, &pad(1), 26, 100),
+               "\x1b[38;2;166;173;200m   abcdefghijklmnop\x1b[0m\x1b[38;2;108;112;134m ✳\x1b[38;2;249;226;175m … 1m\x1b[0m");
+    assert_eq!(tab(&timer, &pad(1), 26, 100),
+               "\x1b[38;2;166;173;200m   abcdefghijk\x1b[0m\x1b[38;2;108;112;134m · make\x1b[38;2;249;226;175m ⏱ 1m\x1b[0m");
+    assert_eq!(tab(&bare, &pad(1), 26, 100),
+               "\x1b[38;2;166;173;200m   abcdefghijklmnop\x1b[0m\x1b[38;2;108;112;134m       \x1b[38;2;108;112;134m\x1b[0m");
+}
+
+mod layout;
+mod progress;

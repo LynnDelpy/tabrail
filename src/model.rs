@@ -3,12 +3,12 @@
 use crate::{name, program};
 use std::collections::BTreeMap;
 
-pub const FIELDS: [&str; 27] = [
+pub const FIELDS: [&str; 28] = [
     "window_id", "window_index", "window_name", "window_active", "@group", "@sidebar",
     "pane_active", "@claude", "@claude_since", "@claude_took", "@finished",
     "pane_command_running", "pane_command_start_time", "pane_command_end_time",
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
-    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash",
+    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash", "@progress",
 ];   // new names go at the end: the indexes above are read by number (status.rs, name.rs)
 
 /// The command that lists the tabs' own panes of `session` with FIELDS, the sidebar's and the agents panel's: those
@@ -26,7 +26,23 @@ pub struct Tab {
     pub group: String,   // empty for the dashboard: it is in none (its window keeps `@group Default`, the sidebar pins it, draw/pin.rs)
     pub dash: bool,      // the session's dashboard tab (`@dash`, tabrail-dash)
     pub record: Option<(String, i64)>, // what its Claude's session record says (record.rs), by frame.rs
+    pub progress: Option<Progress>,    // what its pane reports (`@progress`, tabrail-progress), as the row draws it: progress.rs
     f: Vec<String>,
+}
+
+/// `@progress`, `STATE;PERCENT;EPOCH`: state 1 normal, 2 error, 3 indeterminate, 4 paused (OSC 9;4; 0 is no option), percent 0 to 100.
+pub struct Progress {
+    pub state: u8,
+    pub percent: u8,
+    pub at: i64,
+}
+
+/// The option's value, strictly: anything else (a state outside 1 to 4, a percent over 100, a sign, a fourth word) is no progress.
+fn progress(raw: &str) -> Option<Progress> {
+    let num = |s: &str| (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse::<i64>().ok()).flatten();
+    let mut w = raw.split(';');
+    let (state, percent, at) = (num(w.next()?)?, num(w.next()?)?, num(w.next()?)?);
+    ((1..=4).contains(&state) && percent <= 100 && w.next().is_none()).then(|| Progress { state: state as u8, percent: percent as u8, at })
 }
 
 impl Tab {
@@ -60,7 +76,8 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
             title: &f[16], command: &f[17], running: f[11] == "1", path: &f[18], host: &f[20],
         });
         let program = if dash { String::new() } else { program::mark(&name, &f[17]) }; // no mark for what its active panel runs
-        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, dash, record: None, f };
+        let progress = progress(&f[27]);
+        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, dash, record: None, progress, f };
         by_window.insert(index, tab);
     }
     by_window.into_values().collect()

@@ -64,7 +64,7 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
   pane (`@pclaude*`) and the hook, in its one tmux call, makes the tab's `@claude*` those of the winner (vmConfig's `tmux-claude-state` and its new
   `tmux-claude-state-winner.conf`); a tab with one Claude is written as before. An idle Claude in a pane that is not the active one now gives way, on the
   sidebar row, to the active shell's `⏱`, `✗` or `✓`. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`, and
-  the vmConfig change (`git -C ~/Dev/vmConfig pull --ff-only`, nothing to restart: the hook runs per event; a Claude already running carries over at its next event).
+  the vmConfig change (`git -C ~/Dev/vmConfig pull --ff-only`, nothing to restart: the hook runs per event; a Claude already running carries over at its next event; if another Claude of its tab already has pane options, its running turn may restart its clock).
 - **Check (most urgent Claude):** in a tab with two `claude` panes, let one ask for a permission and keep the other working: the row says `● waits` whichever pane
   is active; answer it and the row shows the other's `…` state; `tmux show -w @claude_multi` names the winner's pane while both run and nothing once one is left;
   close one pane and the next event of the other makes the row its own.

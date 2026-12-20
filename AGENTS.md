@@ -43,7 +43,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - tmux options the sidebar uses: pane `@sidebar` (this pane is a sidebar), `@reader` and `@reader_big`
   (the reader pane and whether it is grown; never `@sidebar`), `@corner` (a todo corner's floating
   pane, `tabrail-corner`; never `@sidebar`) and `@corner_big` (`big` or `detail`: that corner is
-  grown, and whether its detail rows are open), window
+  grown, and whether its detail rows are open), `@resume_claude` (the session id a restored pane's Claude resumes: `tabrail-claude-keep load`
+  sets it between resurrect creating every pane and typing into them, `tabrail-claude-resume` reads it once and unsets it; a pane option, never the
+  sidebar's window `@claude*` state), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
   its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30), `@tabrail_git` (the git panel's command, `src/git.rs`) and `@tabrail_git_every` (its seconds, 120), `@tabrail_ci_ctl` (the CI panel's control command: its words, then `detail`, `log`, `rerun` or `cancel` and the run's URL, as arguments of their own and never through a shell, read through the hub when a run is opened (`src/ci/open.rs`: `detail` and `log` are read jobs killed when the view is left) or a key `r` or `c` comes in (`src/ci/select/act.rs`: `rerun` and `cancel` run through `src/ctl.rs`, one at a time, in a session of its own, never killed by a hidden page)), `@tabrail_egress` (the connections panel's pair, `name:port` words, default `jump:5050 privoxy:8118`, `src/conn.rs`), `@tabrail_conn_ctl` (the command `u` and `d` on a connections row run as `CMD up|down NAME`, its words split on blanks and never through a shell, read through the hub at each key: `conn/select/act.rs`, `src/ctl.rs`),
@@ -180,6 +182,21 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   sidebar is the foreground job of a shell that resurrect typed into, so it has none, like a work pane. A pane marked `@sidebar` is
   respawned as a sidebar by `tabrail-tmux restart` (its shell dies): a test of a flag typed into a work pane must check `@sidebar` and
   that `restart` leaves the shell (`tabrail-args-test`).
+- A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane
+  with an interactive record whose process runs under the pane's shell; none while `@tabrail_restore` names a live restore), `tabrail-claude-keep load`
+  (the `pre-restore-pane-processes` hook: the pane option `@resume_claude` per line of the file, while every pane exists and the indices are exact: a
+  sidebar that `tabrail-tmux ensure` splits in before a slow shell reads its typed line moves the pane indices, and a lookup by name then at best
+  loses the id, with two Claude panes in a tab swaps them) and `tabrail-claude-resume CMD...` (typed by resurrect: vmConfig's entry is
+  `withproxy ~/Dev/tabrail/tabrail-claude-resume claude`, `withproxy` first because it is a zsh function no script can call). The helper **execs** Claude, `--resume ID` if `$CLAUDE_CONFIG_DIR/projects/*/ID.jsonl`
+  exists (the one assumption about Claude's files: existence only, a transcript is never opened; if Claude moves them every id reads as gone and
+  the tabs get `--continue`, silently), else `--continue`. Never keep the helper as Claude's parent (a fallback on the exit status needs one): Claude's
+  Ctrl+Z is a self-targeted SIGTSTP, so a parent that does not see the stop leaves the pane hung (zsh tracks the parent's pid only), the parent
+  makes tmux's `pane_current_command` (what `src/model.rs` reads for the `✳` and Claude's topic as the tab's name) `bash`, and the next save
+  records the helper, not `claude`. A test stand-in for `claude` is `exec -a "claude${*:+ $*}" cat` (a process whose `ps` args begin with `claude`;
+  tmux cuts argv[0] at the first space) that also writes the transcript, `withproxy` an exported bash function (never an executable on PATH), the
+  server's `default-command 'bash --norc --noprofile'` (her shells carry the real `withproxy` and hooks); a restored sidebar draws only while a client
+  shows its session, so read rows after `switch-client` (the restore leaves the outer client on the extra `boot` session). A test helper named `id`
+  shadows `id -u` in `test/tabrail-test-lib`'s `sock()`.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

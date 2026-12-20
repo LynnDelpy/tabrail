@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# What resurrect types for a Claude tab (vmConfig's @resurrect-processes entry, `withproxy HELPER claude`):
+# CMD... --resume ID with the id `tabrail-claude-keep load` gave this very pane (its pane option @resume_claude, set
+# before resurrect typed anything, so a pane whose index changed since, a sidebar split in by ensure, keeps its own
+# id), else CMD... --continue, today's way. The option is read once and unset. CMD is an argv, never run through eval,
+# and it is exec'd: nothing of this script stays between the pane's shell and Claude, so job control (Ctrl+Z is Claude
+# suspending its own pid), the pane's program name and the next save's command line (`claude --resume ID`) are Claude's
+# own. A wrapper like withproxy, a shell function of the user's, goes in front of this script (it is typed into the
+# pane's own shell) and its environment is inherited.
+# A conversation Claude cleaned up (cleanupPeriodDays) would fail `--resume`: the id counts only while its
+# transcript, $CLAUDE_CONFIG_DIR/projects/*/ID.jsonl (else ~/.claude), exists. Its existence, never its
+# content: if Claude ever moves it, every id reads as gone and the tabs get `--continue`, as before.
+# No option, an option that is no id: `--continue`.
+[[ $# -gt 0 ]] || { echo "usage: tabrail-claude-resume CMD..." >&2; exit 2; }
+
+id=   # no TMUX_PANE (an empty -t is the session's current pane, some other tab) or no tmux: --continue
+if [[ -n ${TMUX_PANE:-} && -n ${TMUX:-} ]]; then
+  id=$(tmux show -pqv -t "$TMUX_PANE" @resume_claude 2> /dev/null)
+  tmux set -pu -t "$TMUX_PANE" @resume_claude 2> /dev/null
+fi
+[[ $id =~ ^[0-9a-f-]{36}$ ]] && compgen -G "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/*/$id.jsonl" > /dev/null && exec "$@" --resume "$id"
+exec "$@" --continue

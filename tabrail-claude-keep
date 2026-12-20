@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Which Claude conversation each tab holds, across a tmux restart: resurrect restores a Claude pane with
+# `claude --continue`, which picks the newest conversation of the folder, so eight tabs in one folder
+# came back as one (GitHub issue #96). tabrail-resurrect.tmux wires the hook resurrect calls after a
+# save, and before it types a restore's commands; also usable by hand:
+#   save   write, for every pane that runs an interactive Claude, resurrect's name for the pane and
+#          the session id of Claude's record: SESSION:WINDOW.PANE, tab, id
+#   load   give each pane the file names the pane option @resume_claude ID, which tabrail-claude-resume
+#          reads. Resurrect calls it between creating every pane and typing into them: the names are exact
+#          then, and no sidebar that `tabrail-tmux ensure` splits in afterwards moves an id to another pane
+# The file: $XDG_STATE_HOME/tabrail/claude, else ~/.local/state/tabrail/claude, renamed into place, read
+# by tabrail-claude-resume. Claude's records are $CLAUDE_CONFIG_DIR/sessions/*.json, else
+# ~/.claude/sessions (`"tmux":"8:@31.%126"` ends in the pane id). A record is not trusted: it counts
+# only if its kind is interactive (the reader bar's `claude -p` is another, and its pane is marked
+# @reader), its id is 36 hex digits and dashes, its process runs somewhere under that pane's shell
+# (a stale record of an exited Claude, or of another server whose pane ids repeat, never joins a pane),
+# and it is the newest record of the pane; a name with a tab or a newline in it is dropped. No save while a
+# restore runs (@tabrail_restore) or when tmux fails or a line cannot be written: the file keeps what it has.
+DIR=${XDG_STATE_HOME:-$HOME/.local/state}/tabrail
+FILE=$DIR/claude
+SESSIONS=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions
+
+field() { [[ $2 =~ \"$1\":\"([^\"]*)\" ]] && printf %s "${BASH_REMATCH[1]}"; }   # the first string field `"key":"value"`, as src/record.rs reads it
+
+under() {   # does process $1 run below process $2? (a few steps up, never a loop; /proc, no fork)
+  local p=$1 s st pp n
+  for n in 1 2 3 4 5 6 7 8; do
+    [[ -r /proc/$p/stat ]] || return 1
+    s=$(< "/proc/$p/stat")
+    read -r st pp _ <<< "${s##*) }"   # after the command name, which may hold spaces: state, parent
+    [[ -z $pp || $pp == 0 ]] && return 1
+    [[ $pp == "$2" ]] && return 0
+    p=$pp
+  done
+  return 1
+}
+
+save() {
+  local tmp rec pane id pid f p pp n r panes
+  declare -A name shell seen
+  r=$(tmux show -gqv @tabrail_restore 2>/dev/null)
+  [[ -n $r && -d /proc/$r ]] && return 0   # a restore runs: the helpers it typed read the file, a save now would empty it
+  [[ -r /proc/$$/stat ]] || return 0   # no /proc, no tmux: the file stays as it is
+  panes=$(tmux list-panes -a -F '#{pane_id}	#{pane_pid}	#{session_name}:#{window_index}.#{pane_index}	#{@reader}' 2>/dev/null) || return 0
+  mkdir -p "$DIR" || return 0
+  while IFS=$'\t' read -r p pp n r; do
+    [[ -z $r && $n == ?*:*.* && -z ${name[$p]} ]] && { name[$p]=$n; shell[$p]=$pp; }   # a pane of two sessions (grouped): the first
+  done <<< "$panes"
+  tmp=$FILE.new.$$
+  : > "$tmp"
+  while IFS= read -r f; do
+    rec=$(< "$f") || continue
+    [[ $(field kind "$rec") == interactive ]] || continue
+    pane=$(field tmux "$rec"); pane=%${pane##*.%}
+    id=$(field sessionId "$rec"); pid=; [[ $rec =~ \"pid\":([0-9]+) ]] && pid=${BASH_REMATCH[1]}
+    [[ $pane =~ ^%[0-9]+$ && $id =~ ^[0-9a-f-]{36}$ && -n $pid && -n ${name[$pane]} && -z ${seen[$pane]} ]] || continue
+    under "$pid" "${shell[$pane]}" || continue
+    seen[$pane]=1
+    printf '%s\t%s\n' "${name[$pane]}" "$id" >> "$tmp" || { rm -f "$tmp"; return 0; }   # a full disk keeps the old file
+  done < <(ls -t "$SESSIONS"/*.json 2>/dev/null)
+  mv "$tmp" "$FILE" 2>/dev/null || rm -f "$tmp"
+}
+
+load() {
+  local name id
+  [[ -r $FILE ]] || return 0
+  while IFS=$'\t' read -r name id || [[ -n $name ]]; do
+    [[ -n $name && $id =~ ^[0-9a-f-]{36}$ ]] && tmux set -p -t "$name" @resume_claude "$id" 2> /dev/null
+  done < "$FILE"
+  true
+}
+
+case $1 in
+  save) save ;;
+  load) load ;;
+  *) echo "usage: tabrail-claude-keep save | load" >&2
+     exit 2 ;;
+esac

@@ -26,7 +26,7 @@ t source-file "$R/tabrail-resurrect.tmux"   # a server that loaded the version b
 a=$(t show -gv @resurrect-hook-post-save-all) b=$(t show -gv @resurrect-hook-post-restore-all)
 t set -g @resurrect-hook-post-save-all "$h save; mine"; t source-file "$R/tabrail-resurrect.tmux"
 check "an earlier version's resurrect hooks are replaced by ones that also call tabrail-dash; a hand-set one is left alone" \
-  '[[ $a == *"tabrail-dash save" && $b == *"tabrail-dash load"* && $(t show -gv @resurrect-hook-post-save-all) == "$h save; mine" ]]'
+  '[[ $a == *"tabrail-dash save; "*"tabrail-claude-keep save" && $b == *"tabrail-dash load"* && $(t show -gv @resurrect-hook-post-save-all) == "$h save; mine" ]]'
 t set -gu @resurrect-hook-post-save-all; t source-file "$R/tabrail-resurrect.tmux"
 t rename-window -t main:3 tab3; t rename-window -t main:2 dashboard   # tab 2: a work tab in a folder of that name
 t select-window -t main:3; settle

@@ -1,0 +1,40 @@
+# shellcheck shell=bash
+# A real tmux-resurrect save, kill-server and restore of Claude tabs, twice, sourced by tabrail-claude-keep-test (its
+# server, helpers, $T, $m the entry's match part): two tabs of one folder with a stand-in claude each and a third without
+# a record. Each restored pane runs claude --resume ITS id under withproxy, the third --continue, as the pane's first
+# child (the helper left nothing between the shell and Claude: tmux's pane_current_command, which src/model.rs reads, is
+# claude) and its sidebar row shows Claude's topic; the second cycle brings all three back again, so what a save records
+# of a restored pane is what the entry matches.
+t kill-window -t "$p4"; settle 1; : > "$STUBLOG"; rm -f "$CLAUDE_CONFIG_DIR"/sessions/* "$F"
+for i in 1 2 3; do pn[i]=$(own main:$i); nn[i]=$(t display -p -t "${pn[i]}" '#S:#I.#P'); done
+t send-keys -t "${pn[1]}" claude Enter; t send-keys -t "${pn[2]}" claude Enter; t send-keys -t "${pn[3]}" 'NOREC=1 claude' Enter; settle 2
+sid() { grep -F "${nn[$2]}"$'\t' "$T/saved.$1" | cut -f2; }   # CYCLE TAB
+cycle() {   # N TABS [DELAY]: the save, a new server (shells that take DELAY seconds to start, and a sidebar split into tab 4 as soon
+  t run-shell "$RES/save.sh quiet"; cp "$F" "$T/saved.$1"; k=$(t display -p '#{pid}'); t kill-server   # as the restore has typed, what ensure does)
+  for i in {1..50}; do [[ -d /proc/$k ]] || break; sleep 0.1; done
+  inner boot; o respawn-pane -k -t o "TMUX= tmux -L tabrail-$L attach -t boot; sleep 60"; settle 2
+  [[ -n $3 ]] && t set -g default-command "sh -c 'sleep $3; exec bash --norc --noprofile'"
+  : > "$STUBLOG"; t run-shell "$RES/restore.sh"; [[ -n $3 ]] && t split-window -hbf -d -t main:4
+  for i in {1..60}; do [[ $(tabs 2>/dev/null) == $2 ]] && break; sleep 0.5; done; settle $((${3:-0} + 6))
+}
+want() { printf '%s\n' "${nn[1]} --resume $(sid "$1" 1) | http://proxy.test:3128" "${nn[2]} --resume $(sid "$1" 2) | http://proxy.test:3128" "${nn[3]} $2 | http://proxy.test:3128"; }
+topics() { t switch-client -c "$(t list-clients -F '#{client_name}' | head -1)" -t main:1; settle 4; t capture-pane -p -t "$(side main:1)" | grep -c 'topic-main-[123]-1'; }
+check "before the save: two records, none for the pane that has no record" \
+  '[[ $(ls "$CLAUDE_CONFIG_DIR/sessions" | wc -l) == 2 ]]'
+cycle 1 3
+check "restore 1: each pane --resume its own id, the third --continue, all under withproxy ($(sort "$STUBLOG" | wc -l) lines)" \
+  '[[ $(sort "$STUBLOG") == "$(want 1 --continue | sort)" && $(sid 1 1) != "$(sid 1 2)" && -n $(sid 1 1) && -z $(sid 1 3) ]]'
+pc=; fc=; for i in 1 2 3; do p=$(own main:$i); pc+=" $(t display -p -t "$p" '#{pane_current_command}')"; fc+="[$(ps -o args= --ppid "$(t display -p -t "$p" '#{pane_pid}')")]"; done
+check "restore 1: the pane's first child is Claude itself, no helper left ($fc), named claude for tmux ($pc ), its tab's row in the restored sidebar shows its topic ($(topics) of 3)" \
+  '[[ $pc == " claude claude claude" && $fc == "[claude --resume $(sid 1 1)][claude --resume $(sid 1 2)][claude --continue]" && $(ps -eo args | grep -c "[t]abrail-claude-resume") == 0 && $(topics) == 3 ]]'
+cycle 2 3
+check "restore 2: the three panes --resume ids, the first two the same ones, the third the one its --continue got ($(sid 2 1) $(sid 2 2) $(sid 2 3))" \
+  '[[ $(sort "$STUBLOG") == "$(want 2 "--resume $(sid 2 3)" | sort)" && $(sid 2 1) == "$(sid 1 1)" && $(sid 2 2) == "$(sid 1 2)" && -n $(sid 2 3) ]]'
+l=$(awk -F'\t' '$1 == "pane" && $2 == "main" && $3 == 1 && $6 == 1 { print $NF }' "$T/resurrect/last"); l=${l#:}
+check "the line a save wrote for a restored pane ($l) matches the entry's match part" '[[ $l == "claude --resume "* && $l =~ ($m) ]]'
+w4=$(t new-window -d -P -F '#{window_id}' -c "$T/work" -t main:); settle 2; q1=$(own "$w4"); q2=$(t split-window -h -d -P -F '#{pane_id}' -t "$q1" -c "$T/work"); settle 1
+nn[4]=$(t display -p -t "$q1" '#S:#I.#P'); nn[5]=$(t display -p -t "$q2" '#S:#I.#P')
+t send-keys -t "$q1" claude Enter; t send-keys -t "$q2" claude Enter; settle 2; cycle 3 4 4
+fc=; for p in $(own main:4); do a=$(ps -o args= --ppid "$(t display -p -t "$p" '#{pane_pid}')"); [[ $a == claude* ]] && fc+="[$a]"; done   # in index order
+check "restore 3: two Claude panes in one tab, slow shells, a sidebar split in before they read their lines: each keeps its own id ($fc)" \
+  '[[ $fc == "[claude --resume $(sid 3 4)][claude --resume $(sid 3 5)]" && -n $(sid 3 4) && $(sid 3 4) != "$(sid 3 5)" ]]'

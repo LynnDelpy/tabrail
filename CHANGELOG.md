@@ -23,6 +23,16 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
   shell; the repair is in the README), or its window's two sidebars refuse each other at the restart.
 - **Check (no sidebar in a work pane):** in a tab, `tabrail --version` prints a version line, `tabrail --verison` the usage with `echo $?`
   saying 2, and `tmux show -pqv @sidebar` prints nothing there: the tab is still in the sidebar, also after `tabrail-tmux restart`.
+- A restored Claude tab resumes its own conversation: after a restore every Claude tab of a folder used to start `claude --continue`, the
+  newest conversation of the folder (eight tabs, one conversation). Every save now records which conversation each tab holds
+  (`tabrail-claude-keep`) and the restore starts `claude --resume ID` for it (`tabrail-claude-resume`); a tab without a record, or one whose
+  conversation Claude has cleaned up, gets `--continue` as before. Go live, in this order: `cd ~/Dev/tabrail && git pull --ff-only && cargo build
+  --release --offline && tabrail-tmux restart`, then `git -C ~/Dev/vmConfig pull --ff-only` (its entry names the helper the first brings), then
+  Ctrl+Space `r` (reloads tmux.conf: the new entry, and the save hook that now also keeps the conversations).
+- **Check (Claude tabs):** two Claude tabs in one folder with their own conversations: after the next save `cat ~/.local/state/tabrail/claude`
+  has two lines, `SESSION:WINDOW.PANE`, a tab and two different ids; after the reboot each tab shows its own conversation, not the folder's
+  newest (two tabs of one folder showing the same conversation means the ids read as gone: Claude moved its `projects/*/ID.jsonl` transcripts),
+  and `pgrep -a claude` shows `claude --resume ID` for each.
 
 ## 2026-12-18
 

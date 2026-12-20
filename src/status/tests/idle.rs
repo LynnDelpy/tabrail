@@ -42,6 +42,13 @@ fn a_record_that_says_agents_run_keeps_the_claudes_idle_row() {
 }
 
 #[test]
+fn only_an_idle_state_gives_way_not_a_working_one_the_record_calls_idle() {
+    let mut t = tab("make", "thinking", TIMER);
+    t.record = Some(("idle".into(), 950));   // Esc while it streamed: the turn ended without a hook
+    assert_eq!((row_status(&t, 1000), status(&t, 1000)), (("◇".into(), "dim"), ("◇".into(), "dim")));
+}
+
+#[test]
 fn the_row_and_the_agents_panel_differ_in_exactly_one_case() {
     let shells: [&[(usize, &str)]; 3] = [&[], TIMER, &[(10, "1"), (13, "1"), (14, "2")]];
     for state in ["waiting", "failed", "done", "thinking", "writing", "running", "reading", "searching", "delegating", "idle", ""] {

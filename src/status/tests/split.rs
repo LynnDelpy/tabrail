@@ -41,6 +41,6 @@ fn a_claude_state_comes_before_the_active_shells_own_timer() {
 
 #[test]
 fn two_claudes_show_the_one_state_the_window_has() {
-    assert_eq!(two("claude", "claude", "waiting", &[]), ("● waits".into(), "wait"));   // the hook's last write; the most urgent one is story 2's
+    assert_eq!(two("claude", "claude", "waiting", &[]), ("● waits".into(), "wait"));   // the window's, the most urgent Claude's (the hook picks it)
 }
 

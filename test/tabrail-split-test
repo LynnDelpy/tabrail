@@ -44,6 +44,8 @@ check "claude in the inactive pane, a shell active: the row has Claude's state a
   '[[ $(row trio) == "trio ▥2"*"● waits" && ${#r} == ${s0%x*} && $(t list-panes -t main:=trio -f "#{pane_active}" -F "#{pane_current_command}") == bash ]]'
 t set -w -t main:=trio @claude idle; has trio '*◇'
 check "idle in the inactive pane, the active shell with nothing to show: ◇ ($(row trio))" '[[ $(row trio) == "trio ▥2"*"◇" ]]'
+t set -w -t main:=trio @finished 1; has trio '*✓'; f=$(row trio); t set -wu -t main:=trio @finished
+check "idle in the inactive pane, the active shell's finished mark: ✓ ($f)" '[[ $f == "trio ▥2"*"✓" ]]'
 t set -p -t "$(cpane trio)" @pclaude thinking   # a pane's own @pclaude is the hook's, never read here: the tab's @claude stays what shows
 t set -w -t main:=trio @claude done; t set -w -t main:=trio @claude_took 5s; has trio '*✓ 5s'; d=$(row trio)
 t select-pane -t "$(cpane trio)"; has trio '*✳*'; a=$(row trio)

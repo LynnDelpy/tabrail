@@ -152,7 +152,7 @@ grouped by project, with what each one is doing.
   `● waits` before every tab where Claude is done (`✓ 3m`, with its turn's time; never the plain `✓`
   of a command that finished out of sight) or failed (`✗ 3m0s`, a turn that ended on an API error,
   which wants you as much as a finished one and shares that second place), each oldest first by when
-  Claude began to wait (`@claude_waits`, from the Claude state hook; a tab without it, or with one
+  Claude began to wait (`@claude_waits`, which nothing in vmConfig or here writes today, so every tab is last and ties go by index; a tab without it, or with one
   that is not a number, is last among the waiting, or among the done and failed); again for the next
   one, after the last back to the first. Only tabs with a work pane that runs `claude` count (any pane of a split tab, as for their
   status); it selects the tab, not the pane: the keyboard stays in the pane that was active there. With none but the tab shown, nothing happens.

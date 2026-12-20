@@ -52,6 +52,13 @@ impl State {
         let _ = writeln!(self.tmux, "{cmd}").and_then(|_| self.tmux.flush());
     }
 
+    /// A command of the hub's own (the sidebars never see its reply): `asked` holds 0 for it, which no sidebar is, and the queue and
+    /// the write stay one step.
+    pub fn own(&mut self, cmd: &str) {
+        self.asked.push_back(0);
+        let _ = writeln!(self.tmux, "{cmd}").and_then(|_| self.tmux.flush());
+    }
+
     /// The oldest command's reply goes to the sidebar that sent it, if it is still there.
     pub fn reply(&mut self, lines: &[String]) {
         let Some(id) = self.asked.pop_front() else { return };

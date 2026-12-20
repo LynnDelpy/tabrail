@@ -2,7 +2,8 @@
 title: 'The hub reads OSC 9;4 from pane output'
 type: 'feature'
 created: '2026-12-19'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '89734701556463047a249f19dc1ae048d51b4ddf'
 route: ''
 review_loop_iteration: 0
 context:

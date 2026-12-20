@@ -35,6 +35,19 @@ fn replies_go_to_the_sidebar_that_asked_in_the_order_it_asked() {
 }
 
 #[test]
+fn a_command_of_the_hubs_own_has_its_reply_dropped_and_shifts_nobody_else() {
+    let (mut st, (a, a_end)) = (state(), sidebar());
+    let ia = st.join(a);
+    st.command(ia, "x");
+    st.own("refresh-client -A '%3:off'");
+    st.command(ia, "y");
+    st.reply(&["x".to_string()]);
+    st.reply(&["its own".to_string()]);
+    st.reply(&["y".to_string()]);
+    assert_eq!(got(&a_end, 4), ["r x", "e", "r y", "e"]);
+}
+
+#[test]
 fn the_reply_of_a_sidebar_that_left_is_dropped_and_shifts_nobody_else() {
     let (mut st, (a, _a_end), (b, b_end)) = (state(), sidebar(), sidebar());
     let (ia, ib) = (st.join(a), st.join(b));

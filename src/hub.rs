@@ -5,11 +5,16 @@
 //! with `r LINE` lines and `e`, passes notifications on as `n LINE` and says `x` when tmux is gone. It
 //! ends three seconds after its last sidebar left; a second hub of the same socket ends at once (a lock
 //! on a file beside it, which the kernel lets go of with its holder).
+mod flood;
+mod osc;
 mod out;
+mod pane;
+mod side;
 mod state;
+mod watch;
 
-use crate::control::Event;
 use state::State;
+use watch::Watch;
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -20,8 +25,8 @@ use std::{fs, path::Path, thread, time::Duration};
 
 type Shared = Arc<Mutex<State>>;
 
-fn lock(state: &Shared) -> MutexGuard<'_, State> {
-    state.lock().unwrap_or_else(|e| e.into_inner())
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 pub fn run(session: &str, sock: &Path) {
@@ -34,40 +39,21 @@ pub fn run(session: &str, sock: &Path) {
     let _ = fs::set_permissions(sock, fs::Permissions::from_mode(0o600));
     // Named `tabrail-hub-tmux`: tmux-continuum restores after a reboot only if it finds no other process of the user whose command
     // starts with `tmux` besides the server (`ps -o command | grep ^tmux`), and this client is one. It is still the tmux executable.
-    let child = Command::new("tmux").arg0("tabrail-hub-tmux").args(["-C", "attach-session", "-f", "ignore-size,no-output", "-t", session])
+    let child = Command::new("tmux").arg0("tabrail-hub-tmux").args(["-C", "attach-session", "-f", "ignore-size", "-t", session])
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
     let Ok((stdin, stdout)) = child.map(|mut c| (c.stdin.take(), c.stdout.take())) else { return };
     let (Some(stdin), Some(stdout)) = (stdin, stdout) else { return };
     let state: Shared = Arc::new(Mutex::new(State::new(stdin)));
     let (tx, rx) = mpsc::channel();
-    thread::spawn(move || out::read(stdout, tx));
+    let watch = Arc::new(Mutex::new(Watch::default()));
+    thread::spawn(move || out::read(stdout, tx, watch));
     let (s, path, session) = (state.clone(), sock.to_path_buf(), session.to_string());
-    thread::spawn(move || tmux_side(rx, &s, &path, &session));
+    thread::spawn(move || side::run(rx, &s, &path, &session));
     for stream in listener.incoming().flatten() {
         let s = state.clone();
         let path = sock.to_path_buf();
         let _ = thread::Builder::new().stack_size(128 * 1024).spawn(move || serve(stream, &s, &path));
     }
-}
-
-/// What tmux says: replies and notifications on to the sidebars. When its client ends, the sidebars
-/// are told only if the session is gone too; a client killed or detached (`detach-client -a`) ends the
-/// hub alone, so that they dial a new one instead of every pane of the server losing its sidebar.
-fn tmux_side(rx: mpsc::Receiver<Event>, state: &Shared, sock: &Path, session: &str) {
-    for event in rx {
-        match event {
-            Event::Reply(lines) => lock(state).reply(&lines),
-            Event::Note(line) => lock(state).note(&line),
-            Event::Gone => break,
-            _ => {}
-        }
-    }
-    let alive = Command::new("tmux").args(["has-session", "-t", session]).stdout(Stdio::null()).stderr(Stdio::null())
-        .status().is_ok_and(|s| s.success());
-    if !alive {
-        lock(state).gone();
-    }
-    leave(sock);
 }
 
 fn leave(sock: &Path) -> ! {

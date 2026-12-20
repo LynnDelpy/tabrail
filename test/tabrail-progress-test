@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Tests for tabrail-progress and the row it makes (src/progress.rs, row.rs) on a throwaway tmux server (tabrail-test-lib), the sidebar the real one:
+# a bad call touches no server, the option's value, the glyph and percent of each state in the shown tab's row and no other row's, the shell and
+# the age rules (the age ones in cargo test), `run` (leads under its command's name, so the pane does not read as a shell; exit status as it was,
+# stdin of the tab, INT and TERM, the failed state for 10 seconds, the heartbeat). A program that reports stays the pane's foreground (sleep 600).
+# One line per check, exits 1 if one failed.
+L=pg
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"; echo "set -g default-command 'bash --norc --noprofile'" >> "$T/conf"
+serve; export TMUX=$(sock),0,0; [[ -S $(sock) ]] || exit 1
+tp=$R/tabrail-progress wp=$(own main:1)
+opt() { t show -pqv -t "$wp" @progress; }
+row() { t capture-pane -p -t "$(side main:1)" | grep '❯' | cut -c4-; }   # the shown tab's row
+typein() { t send-keys -t "$wp" "$1" Enter; }
+out() { t capture-pane -p -t "$wp" | grep . | tail -4 | tr '\n' ' '; }
+for bad in "9" "1 101" "x" "-1" "1 2 3" "1 1.5" "--pane abc 1" "--pane" "run" "" "1 -5" "5"; do
+  env -u TMUX -u TMUX_PANE TMUX_TMPDIR=$T/none TMUX_PANE=%0 "$tp" $bad > "$T/o" 2> "$T/e"; r+=" $?"; [[ -s $T/o && $(< "$T/e") == usage:* ]] && r+="!"; done
+check "a bad call (a state outside 0 to 4, a percent that is no number or over 100, a bad --pane, no command, too many words): the usage on stderr, exit 2, before it asks any server ($r)" \
+  '[[ $r == " 2 2 2 2 2 2 2 2 2 2 2 2" && -z $(opt) ]]'
+typein 'sleep 600'; settle 1
+"$tp" --pane "$wp" 1 42; v1=$(opt); "$tp" --pane "$wp" 2; v2=$(opt); "$tp" --pane "$wp" 3; v3=$(opt); "$tp" --pane "$wp" 4 7; v4=$(opt); "$tp" --pane "$wp" 1; v5=$(opt); n=$(date +%s)
+check "the option holds STATE;PERCENT;EPOCH, the percent kept by a state that gives none ($v1 $v2 $v3 $v4 $v5), the epoch now" \
+  '[[ $v1 == 1\;42\;* && $v2 == 2\;42\;* && $v3 == 3\;42\;* && $v4 == 4\;7\;* && $v5 == 1\;7\;* && $(( n - ${v5##*;} )) -le 5 ]]'
+"$tp" --pane "$wp" 1 42; settle 1.5; r1=$(row); "$tp" --pane "$wp" 2 42; settle 1.5; r2=$(row); "$tp" --pane "$wp" 3; settle 1.5; r3=$(row); "$tp" --pane "$wp" 4 7; settle 1.5; r4=$(row)
+check "the shown tab's row: ▄ 42%, a red ✗ 42%, ◌ with no percent, ⏸ 7% ([$r1] [$r2] [$r3] [$r4])" \
+  '[[ $r1 == *"▄ 42%" && $r2 == *"✗ 42%" && $r3 == *◌ && $r4 == *"⏸ 7%" ]]'
+"$tp" --pane "$wp" 2 42; settle 1.5; red=$(t capture-pane -p -e -t "$(side main:1)" | grep -c "38;2;243;139;168m ✗ 42%")
+check "one row of the sidebar has a glyph, the error's in the error colour ($red)" '[[ $(t capture-pane -p -t "$(side main:1)" | grep -c "[▁-█✗◌⏸]") == 1 && $red == 1 ]]'
+"$tp" --pane "$wp" 0; settle 1.5
+check "state 0 unsets the option and the row is as before ([$(row)])" '[[ -z $(opt) && $(row) != *[▁-█✗◌⏸]* ]]'
+"$tp" --pane "$wp" 1 60; settle 1.5; t send-keys -t "$wp" C-c; settle 6; r1=$(row)
+check "the pane's command a shell again for over 3 seconds: the row is as before, the option untouched (display only) ([$r1], [$(opt)])" '[[ $r1 != *[▁-█✗◌⏸]* && -n $(opt) ]]'
+"$tp" --pane "$wp" 0; typein "$tp run -- false; echo \"[\$?]\""; settle 2; r1=$(row); o1=$(opt); o=$(out)
+check "run -- false: exit status 1 as it was ($o), the error state (${o1%;*}) and its ✗ in the row for 10 seconds ([$r1]), gone after ($(sleep 10; settle 1.5; row))" \
+  '[[ $o == *"[1]"* && $o1 == 2\;0\;* && $r1 == *"✗ 0%"* && $(row) != *"✗"* ]]'
+typein "$tp run -- sh -c 'exit 7'; echo \"[\$?]\"; $tp run -- true; echo \"[\$?]\""; settle 3; o=$(out)
+check "run -- sh -c 'exit 7' keeps 7, run -- true keeps 0 and leaves nothing ($o)" '[[ $o == *"[7]"*"[0]"* && -z $(opt) ]]'
+typein "$tp run -- sleep 10"; settle 1.5; c1=$(t display -p -t "$wp" '#{pane_current_command}'); r1=$(row); settle 4.5; r2=$(row); settle 6; r3=$(row)
+check "run -- sleep 10: ◌ at 1 s and still at 6 s (the pane's command is $c1: it leads under its command's name, not bash), gone at the end ([$r1] [$r2] [$r3])" \
+  '[[ $c1 == sleep && $r1 == *◌ && $r2 == *◌ && $r3 != *◌* && -z $(opt) ]]'
+typein "$tp run -- bash -c 'sleep 6'"; settle 4.5; c1=$(t display -p -t "$wp" '#{pane_current_command}'); r1=$(row); settle 4
+check "run of a shell: it leads under this script's name ($c1) and the row holds ◌ past 3 seconds ([$r1])" '[[ $c1 == tabrail-progress && $r1 == *◌ ]]'
+typein "TABRAIL_PROGRESS_BEAT=1 $tp run -- sleep 6"; settle 1.5; e1=$(opt | cut -d';' -f3); settle 2.5; e2=$(opt | cut -d';' -f3); settle 4
+check "the wrapper stamps the report anew while it lives ($e1 then $e2: later), as the sidebar ends one nothing refreshed for 5 minutes" '[[ $e2 -gt $e1 ]]'
+typein "$tp run -- sleep 30"; settle 2; r1=$(row); t send-keys -t "$wp" C-c; settle 1.5; o=$(out)
+check "Ctrl+C reaches the command (the group's, as at a prompt): ◌ before ([$r1]), the line ends at ^C ($o), the option and the row cleared, no ✗ for an interrupted command ([$(row)])" \
+  '[[ $r1 == *◌ && $o == *"^C"* && -z $(opt) && $(row) != *[▁-█✗◌⏸]* ]]'
+typein "$tp run -- sleep 30"; settle 2; pid=$(pgrep -P "$(t display -p -t "$wp" '#{pane_pid}')"); sp=$(pgrep -P "$pid" -x sleep); kill -TERM "$pid"; settle 1.5; o1=$(opt); kill "$sp" 2> /dev/null
+check "a TERM on the wrapper clears the row at once ([$o1])" '[[ -z $o1 ]]'
+typein "$tp run -- head -n 1; echo \"[\$?]\""; settle 1.5; typein "hello"; settle 1.5; o=$(out)
+check "the command reads the tab's own input ($o)" '[[ $o == *hello*"[0]"* ]]'
+typein "$tp run -- sh -c \"$tp 1 55; sleep 4\""; settle 2.5; r1=$(row); settle 4; r2=$(row)
+check "a command that reports itself under run: its 55% shows, and ends with the command ([$r1] [$r2])" '[[ $r1 == *"55%" && $r2 != *"55%" && -z $(opt) ]]'
+typein "$tp run -- echo '\$(touch $T/pwned)'"; settle 1.5
+env -u TMUX -u TMUX_PANE "$tp" run -- sh -c 'exit 5' > "$T/o" 2>&1; rc=$?
+check "outside tmux run is the command alone ($rc, no output), and a word is never evaluated" '[[ $rc == 5 && ! -s $T/o && ! -e $T/pwned ]]'
+exit $((fails > 0))

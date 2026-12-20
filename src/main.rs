@@ -26,6 +26,7 @@ mod menu;
 mod model;
 mod name;
 mod program;
+mod progress;
 mod row;
 mod record;
 mod route;

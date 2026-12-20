@@ -2,7 +2,8 @@
 title: 'A tab's row shows what its pane reports'
 type: 'feature'
 created: '2026-12-19'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '1990ee19f5e496f65fe3d615665addeb841a34b6'
 route: ''
 review_loop_iteration: 0
 context:

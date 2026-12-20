@@ -43,7 +43,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - tmux options the sidebar uses: pane `@sidebar` (this pane is a sidebar), `@reader` and `@reader_big`
   (the reader pane and whether it is grown; never `@sidebar`), `@corner` (a todo corner's floating
   pane, `tabrail-corner`; never `@sidebar`) and `@corner_big` (`big` or `detail`: that corner is
-  grown, and whether its detail rows are open), `@resume_claude` (the session id a restored pane's Claude resumes: `tabrail-claude-keep load`
+  grown, and whether its detail rows are open), `@progress` (what a pane reports of its progress, `STATE;PERCENT;EPOCH`, `tabrail-progress`: field 27 of `model::FIELDS`, parsed strictly into `Tab.progress`, drawn by `row.rs` and `progress.rs` as a glyph in front of the status; a pane option, display only, nothing in the sidebar writes it), `@resume_claude` (the session id a restored pane's Claude resumes: `tabrail-claude-keep load`
   sets it between resurrect creating every pane and typing into them, `tabrail-claude-resume` reads it once and unsets it; a pane option, never the
   sidebar's window `@claude*` state), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
@@ -182,6 +182,12 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   sidebar is the foreground job of a shell that resurrect typed into, so it has none, like a work pane. A pane marked `@sidebar` is
   respawned as a sidebar by `tabrail-tmux restart` (its shell dies): a test of a flag typed into a work pane must check `@sidebar` and
   that `restart` leaves the shell (`tabrail-args-test`).
+- A pane that reports progress (`tabrail-progress`, `@progress`) ends it with its program: the sidebar clears it when the pane's command is a shell again for over 3 s
+  (10 for an error: a failed `run` leaves its `✗` to be read), or nothing was reported for 5 min (`src/progress.rs`). tmux's `pane_current_command` is the name of the process leading
+  the foreground group, so a bash script is `bash`, a shell, and its report ends after 3 s: `run` re-execs itself under its command's own name (this script's, for a shell) and
+  stamps the report every minute (`TABRAIL_PROGRESS_BEAT`). A row is composed from `progress::mark` in `row.rs`, never inside `status::status`, which the agents panel calls too;
+  a tab with no progress adds not a byte (the pinned rows in `row/tests.rs`), and `dash` is in progress.rs's own list of shells, not in `name::shell`, whose list makes the program mark.
+  A test that wants a report to stay keeps a non-shell in the foreground (`sleep 600`) and reports with `--pane`; the age rules need `now`, so they are `cargo test`s.
 - A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane
   with an interactive record whose process runs under the pane's shell; none while `@tabrail_restore` names a live restore), `tabrail-claude-keep load`
   (the `pre-restore-pane-processes` hook: the pane option `@resume_claude` per line of the file, while every pane exists and the indices are exact: a

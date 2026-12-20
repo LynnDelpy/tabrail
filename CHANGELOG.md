@@ -43,6 +43,14 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
   running row; if the Web UI asks for a login, put `machine 127.0.0.1 login USER password PASS` in `~/.netrc` (`chmod 600`). Steam:
   `steam=~/.local/share/Steam/steamapps`: while a game updates the same command lists it; if it does not, `grep StateFlags
   ~/.local/share/Steam/steamapps/appmanifest_*.acf` shows the value it carries: tell the builder.
+- A tab's row shows what its pane reports of its progress: `tabrail-progress 1 42` in a pane (or `tabrail-progress run -- CMD`, `◌` while CMD runs) puts a
+  one-cell bar glyph and ` 42%` at the right of that tab's row, in front of its status (`✗` red for an error, `◌` indeterminate, `⏸` paused); it ends with the
+  work: `tabrail-progress 0`, the shell back in the foreground, or 5 minutes without a report. A row with no progress is exactly what it was. Go live:
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (progress):** in a tab, `tabrail-progress run -- sleep 5`: its row shows `◌` at the right edge for the whole 5 seconds (not only 3), then none;
+  `tabrail-progress run -- false` leaves a red `✗` for 10 seconds and the exit status is still 1 (`echo $?`); and with `sleep 60`
+  running in one pane, `tabrail-progress --pane %N 1 40` from another (`%N`: `tmux display -p -t THATPANE '#{pane_id}'`) shows `▄ 40%` on the first
+  pane's tab until the sleep ends (a report from an idle shell ends after 3 seconds, as a shell's does).
 
 ## 2026-12-18
 

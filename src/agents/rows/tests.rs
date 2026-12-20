@@ -1,7 +1,6 @@
 //! agents/rows.rs: the order of the rows and what one reads. Now is 1000 throughout.
 use super::{line, list, none, screen, widths, Entry, WAITS};
-use crate::model::{tabs, Tab, FIELDS};
-use crate::status::status;
+use crate::{model::{tabs, Tab, FIELDS}, status::status};
 
 /// A tab: window INDEX named NAME in group GROUP, whose content pane runs COMMAND with @claude STATE
 /// (written at 900, `2m` took, working since 700) and @claude_waits WAITS (empty: unset).
@@ -98,3 +97,4 @@ fn a_sliver_of_a_pane_draws_without_panicking_and_keeps_its_height() {
         assert_eq!(screen(&[], (0, 0, false), (w, h)).len(), h, "{w}x{h}");
     }
 }
+mod split;

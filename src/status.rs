@@ -18,8 +18,8 @@ pub fn status(tab: &Tab, now: i64) -> (String, &'static str) {
         "writing" => "✎", "running" => "⚙", "reading" => "◎", "searching" => "⌕",
         "delegating" => "⧉", _ => "…",
     };
-    // Claude's state only while claude runs: a crashed Claude leaves its @claude behind
-    let claude = if tab.field(17) == "claude" { tab.field(7) } else { "" };
+    // Claude's state only while claude runs in one of the tab's panes: a crashed Claude leaves its @claude behind
+    let claude = if tab.claude_any { tab.field(7) } else { "" };
     if claude == "failed" {   // a turn that ended in an error: no record can contradict it, none runs
         return (format!("✗ {}", tab.field(9)), "fail");
     }

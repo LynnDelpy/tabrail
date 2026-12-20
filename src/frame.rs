@@ -71,7 +71,7 @@ impl Source<'_> {
         }
         let mut tabs = model::tabs(&t.ask(&self.list));
         let records = record::read(); // every redraw too: no hook fires when a record changes
-        tabs.iter_mut().for_each(|tab| tab.record = records.get(tab.pane()).cloned());
+        tabs.iter_mut().for_each(|tab| tab.record = records.get(tab.record_pane()).cloned());
         let conf = h.get(4).filter(|p| !p.is_empty()).map(PathBuf::from).unwrap_or(self.conf.clone());
         let groups = groups::read(&fs::read_to_string(conf).unwrap_or_default());
         let timers = timer::Timers::read(); // every redraw: tabrail-timer changes it from any sidebar

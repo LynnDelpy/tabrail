@@ -2,7 +2,8 @@
 title: 'A split tab is one row with a count'
 type: 'feature'
 created: '2026-12-19'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '58b4027b9c0a4f166f266b3f51bf2d80784a39f7'
 route: ''
 review_loop_iteration: 0
 context:

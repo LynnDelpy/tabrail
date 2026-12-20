@@ -2,7 +2,8 @@
 title: 'The most urgent Claude gives the tab its state'
 type: 'feature'
 created: '2026-12-19'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: 'f0dea8d0789edc5857b2887ba5bdbba4829a18bf'
 route: ''
 review_loop_iteration: 0
 context:

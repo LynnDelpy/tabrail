@@ -202,9 +202,13 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `▥N` (`▥+` from ten) is dimmed after the name, in `row.rs`'s width rules after the progress glyph and percent and before the program, only where the
   name keeps 8 characters; a one-pane tab is byte for byte as before. `tabs()` counts in a map of its own: the Tab is replaced when the active pane's
   line comes after another pane's, so a count kept on it would be lost. A test that wants a Claude pane's `pane_current_command` to read `claude` uses
-  `exec -a claude sleep 1d` (a script named `claude` reads `bash`). With two Claudes in one window `@claude*` are whichever wrote last, and one
-  `SessionEnd` clears them for both (the hook is vmConfig's: the most urgent state is not picked yet). Claude's state in a split tab comes before the
-  active pane's own timer (`status()` returns early), Alt+0 selects the window and not the pane, and a pane is counted from the moment tmux creates it:
+  `exec -a claude sleep 1d` (a script named `claude` reads `bash`). The hook (vmConfig's `tmux-claude-state`) gives each Claude its own state in
+  pane options `@pclaude*` and the window's `@claude*` the most urgent pane's (`tmux-claude-state-winner.conf`, sourced in the hook's one tmux call; the flag
+  `@claude_multi` is the winner's pane id while two Claudes run). Never write `@claude*` on a pane: a pane's own option shadows the window's in `list-panes`,
+  `list-windows`, `display` and the tree, so the active Claude's state would replace the winner's, and a pane inherits the window's, so a loop over panes
+  reads a shell's `@claude` as the window's. `if -F` takes a value that starts with `0` (`0s`) for false: ask `#{!=:VALUE,}`. Claude's state in a split tab
+  comes before the active pane's own timer, except `idle` (`status::row_status`: an idle Claude in a pane that is not active gives way to the shell's `⏱`,
+  `✗` or `✓`; `status::status`, which the agents panel calls, keeps it), Alt+0 selects the window and not the pane, and a pane is counted from the moment tmux creates it:
   the sidebar, slot and corner of a new tab are marked by a later call, so a new tab can show `▥2` for a tick. While the sidebar holds the keyboard no
   content pane is active and `tabs()` keeps the first one's line.
 - A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane

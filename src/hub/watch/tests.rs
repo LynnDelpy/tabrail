@@ -75,4 +75,5 @@ fn panes_are_kept_apart_and_a_bad_id_is_ignored() {
     }
 }
 
+mod backoff;
 mod holds;

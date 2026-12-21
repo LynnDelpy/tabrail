@@ -18,11 +18,12 @@ impl Watch {
                 acts
             }
             Wait::Check(id, time, n) => {
-                if !self.off_since(&id, time) {
+                let Some(p) = self.panes.get_mut(&id).filter(|p| p.off.map(|(t, _)| t) == Some(time)) else {
                     return vec![]; // it came on by itself, or went off again since
-                }
+                };
                 let on = format!("refresh-client -A '{id}:on'");
-                if n >= GIVE_UP {
+                if n >= p.wait {
+                    p.fell_back(now);
                     return vec![Act::Cmd(on)];
                 }
                 let quiet_before = epoch.saturating_sub(1);

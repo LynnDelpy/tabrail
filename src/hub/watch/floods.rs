@@ -45,7 +45,7 @@ fn the_checks_end_when_output_long_after_the_off_shows_it_is_on_and_a_new_flood_
 fn the_sixtieth_check_switches_it_on_whatever_it_does_and_the_one_before_asks() {
     let (mut w, t0) = (Watch::default(), Instant::now());
     let Act::After(_, Wait::Check(_, time, _)) = flood(&mut w, b"%3", t0, 0).remove(1) else { panic!() };
-    assert_eq!(GIVE_UP, 60);
+    assert_eq!(BASE, 60);
     assert!(matches!(w.wait(Wait::Check("%3".into(), time, 59), t0, EPOCH).as_slice(), [Act::Cmd(c), Act::After(..)] if c.starts_with("if -F")));
     let last = w.wait(Wait::Check("%3".into(), time, 60), t0, EPOCH);
     assert!(matches!(last.as_slice(), [Act::Cmd(c)] if c == "refresh-client -A '%3:on'"));

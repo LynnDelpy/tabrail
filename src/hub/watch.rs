@@ -1,12 +1,11 @@
 //! What the hub's reader (out.rs) keeps of each pane: its scanner (osc.rs), its flood guard (flood.rs) and what it last set as the pane's
 //! `@progress`, and the tmux commands a line of output leads to. A flood is switched off, and on again when its window has been quiet for a
-//! second (asked of tmux itself, by `window_activity`: a switched-off pane is silent, so the hub cannot see it), or after a minute: on again
-//! while it still floods costs the sidebars a stall each time (measured: 0.6 to 0.9 s).
-use super::pane::Pane;
+//! second (asked of tmux itself, by `window_activity`: a switched-off pane is silent, so the hub cannot see it), or after a minute, twice as long for each
+//! time it is flooding again within seconds of that (pane.rs): on again while it still floods costs the sidebars a stall each time (measured: 0.6 to 1.1 s).
+use super::pane::{Pane, BASE};
 use std::{collections::HashMap, time::{Duration, Instant}};
 
 const BACKLOG: Duration = Duration::from_secs(3); // what tmux had queued for a pane still arrives after its `off`: no sign that it is on
-const GIVE_UP: u32 = 60; // quiet checks, a second apart, before the pane is switched on whatever it does
 
 /// What out.rs does after a pause.
 #[derive(Clone)]
@@ -20,17 +19,28 @@ pub enum Act {
     After(Duration, Wait),
 }
 
-#[derive(Default)]
 pub struct Watch {
     panes: HashMap<String, Pane>,
     times: u64, // panes switched off so far
+    base: u32,  // the quiet checks of a first flood (`TABRAIL_FLOOD_WAIT`, for a test: seconds, 2 to 60)
+}
+
+impl Default for Watch {
+    fn default() -> Watch {
+        Watch { panes: HashMap::new(), times: 0, base: BASE }
+    }
 }
 
 impl Watch {
+    /// A Watch with the first wait of `TABRAIL_FLOOD_WAIT` (seconds, 2 to 60: for a test that cannot wait a minute), else 60.
+    pub fn from_env(v: Option<&str>) -> Watch {
+        Watch { base: v.and_then(|s| s.parse().ok()).filter(|n| (2..=BASE).contains(n)).unwrap_or(BASE), ..Watch::default() }
+    }
+
     /// One `%output` line of `pane` (`%12`), `epoch` the time now in seconds: the commands and waits it leads to.
     pub fn line(&mut self, pane: &[u8], data: &[u8], now: Instant, epoch: u64) -> Vec<Act> {
         let Some(id) = std::str::from_utf8(pane).ok().filter(|p| is_pane(p)) else { return vec![] };
-        let Watch { panes, times } = self;
+        let Watch { panes, times, base } = self;
         if !panes.contains_key(id) {
             if panes.len() > 2000 {
                 panes.retain(|_, p| p.off.is_some() || p.hold.is_some() || p.waiting); // closed panes leave their entry
@@ -56,6 +66,7 @@ impl Watch {
         if p.flood.add(data.len(), now) {
             *times += 1;
             p.off = Some((*times, now));
+            p.tripped(now, *base);
             acts.push(Act::Cmd(format!("refresh-client -A '{id}:off'")));
             acts.push(Act::After(Duration::from_secs(1), Wait::Check(id.to_string(), *times, 1)));
         }

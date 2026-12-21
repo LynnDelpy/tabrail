@@ -45,7 +45,7 @@ pub fn run(session: &str, sock: &Path) {
     let (Some(stdin), Some(stdout)) = (stdin, stdout) else { return };
     let state: Shared = Arc::new(Mutex::new(State::new(stdin)));
     let (tx, rx) = mpsc::channel();
-    let watch = Arc::new(Mutex::new(Watch::default()));
+    let watch = Arc::new(Mutex::new(Watch::from_env(std::env::var("TABRAIL_FLOOD_WAIT").ok().as_deref())));
     thread::spawn(move || out::read(stdout, tx, watch));
     let (s, path, session) = (state.clone(), sock.to_path_buf(), session.to_string());
     thread::spawn(move || side::run(rx, &s, &path, &session));

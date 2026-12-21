@@ -49,6 +49,18 @@ t set -wu -t "work:${idx[0]}" @group
 keep load
 check "load without a file leaves the tabs alone" "[[ -z \$(group work:${idx[0]}) ]]"
 
+w=$T/state/tabrail/width; width() { t show -gqv @sidebar_width; }
+t set -g @sidebar_width 31; keep save; t set -gu @sidebar_width
+check "save writes the sidebar width a border drag set" "[[ \$(< $w) == 31 ]]"
+keep load
+check "load sets it again" "[[ \$(width) == 31 ]]"
+t set -g @sidebar_width 26; keep load
+check "load sets it over the width a tmux.conf set: a restore gives back what was saved" "[[ \$(width) == 31 ]]"
+t set -gu @sidebar_width; keep save; keep load
+check "with none set the save keeps none, and load sets nothing" "[[ ! -e $w && -z \$(width) ]]"
+echo wide > "$w"; keep load
+check "a width that is no number is left alone" "[[ -z \$(width) ]]"
+
 "$R/tabrail-groups-keep" >/dev/null 2>&1; e=$?
 check "usage exits 2" "[[ $e == 2 ]]"
 

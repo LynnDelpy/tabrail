@@ -1,19 +1,37 @@
 #!/usr/bin/env bash
 # Every tab's group (its window option @group) across a tmux server restart: resurrect saves no user
 # options, so without this each tab comes back in Default and only the groups whose folders the groups
-# file names get theirs back (tabrail-tmux ensure). tabrail.tmux wires the two hooks resurrect calls;
-# also usable by hand:
-#   save   write the group of every tab that has one: session, window index, group, tab-separated
-#   load   give every tab without a group the one the file holds for its session and its index
+# file names get theirs back (tabrail-tmux ensure). The sidebars' width, which a border drag sets
+# (the global @sidebar_width), goes the same way, or a restored sidebar snaps back to the default.
+# tabrail.tmux wires the two hooks resurrect calls; also usable by hand:
+#   save   write the group of every tab that has one: session, window index, group, tab-separated; and
+#          the width, while one is set
+#   load   give every tab without a group the one the file holds for its session and its index; set the
+#          width the save had (over tmux.conf's: a restore gives back what was saved)
 # The file: $XDG_STATE_HOME/tabrail/groups, else ~/.local/state/tabrail/groups, renamed into place.
 # Windows keep their index across a restore, so session name and index are the key; a tab that has a
 # group already keeps it, which leaves a restore's own folder groups and later hand moves alone.
 DIR=${XDG_STATE_HOME:-$HOME/.local/state}/tabrail
 FILE=$DIR/groups
 
+save_width() {   # not while a restore runs: the width may not be back yet
+  local r w
+  r=$(tmux show -gqv @tabrail_restore 2>/dev/null)
+  [[ -n $r && -d /proc/$r ]] && return 0
+  w=$(tmux show -gqv @sidebar_width 2>/dev/null) || return 0
+  if [[ $w =~ ^[0-9]+$ ]]; then echo "$w" > "$DIR/width.new.$$" && mv "$DIR/width.new.$$" "$DIR/width"
+  else rm -f "$DIR/width"; fi
+}
+
+load_width() {
+  local w
+  [[ -r $DIR/width ]] && w=$(< "$DIR/width") && [[ $w =~ ^[0-9]+$ ]] && tmux set -g @sidebar_width "$w" 2>/dev/null
+}
+
 save() {
   local tmp
   mkdir -p "$DIR" || return 0
+  save_width
   tmp=$FILE.new.$$
   if tmux list-windows -a -F '#{session_name}	#{window_index}	#{@group}' 2>/dev/null |
        awk -F'\t' 'NF == 3 && $3 != "" && $3 != "Default"' > "$tmp"
@@ -23,6 +41,7 @@ save() {
 
 load() {
   local session index group
+  load_width
   [[ -r $FILE ]] || return 0
   while IFS=$'\t' read -r session index group; do
     [[ -z $session || -z $index || -z $group ]] && continue

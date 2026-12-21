@@ -603,18 +603,18 @@ Optional inputs, shown when present:
   helper). A pane whose program is `claude` is scanned and not acted on (it reports its own state): the same `if` that sets or unsets the option asks tmux.
   Its commands are the hub's own (`State::own`: each is followed by a marker command, because an `if` in control mode is answered twice when its condition
   holds, and no sidebar's reply may be taken for it). A pane that sends over 1 MiB a second for two seconds (`yes`, `cat` of a big file; `flood.rs`, which
-  counts the bytes as tmux sends them, escapes included) has its output switched off with `refresh-client -A '%N:off'`: tmux sends a control client its
+  counts the bytes as tmux sends them, escapes included) is paused with `refresh-client -A '%N:pause'` (never `off`: tmux stops
+  reading a pane every client has turned off, and with no terminal attached the hub is the only client, so the program would block on its write; a paused pane
+  is read on and only not sent, and `on` does not lift a pause). Why at all: tmux sends a control client its
   notifications behind the output it has queued, so a flood the hub drains at some 13 MB/s holds back every sidebar's redraw for as long as it runs (measured:
   10 s per tab switch). The reader then asks tmux once a second whether the pane's window has had no output for a second (`window_activity`, in the command
-  itself, as the hub cannot see a pane that is off) and switches it on again then, or when its wait is up: a minute, and twice as long each time it is flooding again within seconds of being switched on so (2, 4
-  and then 5 minutes; `pane.rs`), back to a minute once a flood is over. A flooding pane switched on costs the sidebars a stall each time (measured: `yes` for
-  450 s, one tab switch of about a second at 1, 63, 185 and 427 s, every other one 14 to 50 ms). Limits: the window's activity is the window's, so whatever writes in it after a flood (the program itself printing a line every second or more
-  often, another pane of the tab, and in the tab shown a sidebar row that counts seconds: a Claude or a command in its first minute) keeps the pane off until a
-  second passes without output or the wait is up, at most 5 minutes, and what the pane reports meanwhile is lost (measured after Ctrl+C: read again after 7 s
-  with nothing writing, after 62 s with one row counting seconds). A flood with pauses of a second or more is switched on at each pause and costs the first stall
-  again. The guard looks at one pane at a time (ten panes at 900 KB/s each trip nothing); tmux's `pause-after` would
+  itself, as a paused pane sends the hub nothing) and continues it (`:continue`) then, or when its wait is up: a minute, and twice as long each time it is flooding again within seconds of being continued so (2, 4
+  and then 5 minutes; `pane.rs`), back to a minute once a flood is over. A flooding pane that is continued costs the sidebars a stall each time. Limits: the window's activity is the window's, so whatever writes in it after a flood (the program itself printing a line every second or more
+  often, another pane of the tab, and in the tab shown a sidebar row that counts seconds: a Claude or a command in its first minute) keeps the pane paused until
+  a second passes without output or the wait is up, at most 5 minutes, and what the pane reports meanwhile is lost. A flood with gaps of a second or more is
+  continued at each gap and costs the first stall again. The guard looks at one pane at a time (ten panes at 900 KB/s each trip nothing); tmux's `pause-after` would
   bound the lag for them and is untried. If a program that sends OSC 9;4 itself runs under `tabrail-progress run`, the two write the option and the later one wins.
-  Cost at 75 tabs, measured once by a throwaway script (not `tabrail-perf-test`; the numbers are in the story's notes): the hub's idle CPU 0.020% of a core against 0.019% without the reading, its PSS and its tmux client's 0.2 MiB more (2.3 MiB against 2.15), eight panes streaming 4 KB/s each 0.038% against 0.019%, a flood 0.07% against 0.03% (the hub reads some 25 MB each time a flooding pane is on for its two seconds, at the start and when a wait is up, and nothing in between: the 170 KB/s of this phase are the start of the first of those); `tabrail-perf-test 5 75` switches with the same 27.5 ms median as before. A flood holds a tab switch back for 0.5 to 1.3 s when it starts (what tmux had queued) and again each time a wait is up.
+  Cost at 75 tabs, measured once by a throwaway script (not `tabrail-perf-test`; the numbers are in the story's notes): the hub's idle CPU 0.020% of a core against 0.019% without the reading, its PSS and its tmux client's 0.2 MiB more (2.3 MiB against 2.15), eight panes streaming 4 KB/s each 0.038% against 0.019%; `tabrail-perf-test 5 75` switches with the same 27.5 ms median as before.
 - Claude Code's state: a hook that sets the window options `@claude` (idle, thinking, writing, running,
   reading, searching, delegating, waiting, done, failed), `@claude_since` (epoch of the prompt),
   `@claude_took` (e.g. `3m12s`), `@claude_at` (epoch of that state, which the session records are

@@ -121,3 +121,15 @@ Three read-only reviewers (blind, edge-case, verification-gap) on the diff witho
 | the one-minute fallback switches a pane that still floods on again: a stall of about a second every 62 s (advisor, then measured: high) | high | patch | first documented; the spec owner asked for the back-off in this story (60 s doubled up to 5 min), built with unit tests and measured (above) |
 | a quiet switch-on within 10 s of a wait's end still doubled the next wait (advisor: medium) | medium | patch | the wait's end counts for one flood; unit test, failing before (240 for 60) |
 | "a shown tab's sidebar keeps the window busy, so a pane there stays off until its wait is up" (first build's notes and README; measured on the back-off build) | medium | patch | true while a row counts seconds (62 s after Ctrl+C with one), false for a quiet sidebar (7 s); README, AGENTS, the `CAP` comment and these notes say which |
+
+## `off` replaced by `pause`
+
+Found by the spec owner after the back-off build (tmux 3.8, no tabrail): a pane that every client has turned `off` is no longer read by tmux (`man tmux`, `refresh-client -A`), so the program blocks on its write. With no terminal attached the hub is the only client; the base never turned a pane off. Their probe: 38 writes in 4 s with the pane on, 0 with `off`, 38 again with a second control client; with `pause` 38 and no `%output`, `continue` resumes, `on` does not lift a pause.
+
+The guard now pauses (`refresh-client -A %N:pause`) and continues (`:continue`) on all three paths (quiet check, the wait's end, a wait that could not start). tmux's `%pause` and `%continue` lines are dropped in the reader (`out.rs`): `route.rs` would pass them to every shown sidebar. tmux writes them while it runs the command, so they can also sit inside the reply block of the hub's own command, which is discarded anyway. The checks still end by the `BACKLOG` rule or the wait, not by `%continue`. Test: `test/tabrail-osc-detached-test` (no terminal attached: a flooding program's counter keeps advancing), committed before the fix.
+
+**What this leaves stale above:** every stall time, the flood rows of the measurement table and the read-again times after Ctrl+C were measured with `off`. They stand for that build only and are to be measured again with `pause`.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| `off` blocks the flooding program when no terminal is attached (spec owner: high) | high | patch | `pause`/`continue`; a failing test first |

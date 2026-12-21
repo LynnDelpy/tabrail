@@ -58,6 +58,8 @@ fn a_long_osc_is_skipped_and_the_scan_goes_on() {
     assert_eq!(scan(&[&at_limit]), [rep(1, Some(100))]);
     let over = [b"\x1b]9;4;1;7".as_slice(), &[b'0'; 58], b"\x07"].concat();
     assert_eq!(scan(&[&over]), []);
+    let long_st = [b"\x1b]9;4;1;5;".as_slice(), &[b'z'; 100], b"\x1b\\\x1b]9;4;1;9\x1b\\"].concat(); // ended by ST: the same skip
+    assert_eq!(scan(&[&long_st]), [rep(1, Some(9))]);
 }
 
 #[test]

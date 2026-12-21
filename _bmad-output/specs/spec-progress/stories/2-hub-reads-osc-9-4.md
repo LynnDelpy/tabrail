@@ -2,7 +2,7 @@
 title: 'The hub reads OSC 9;4 from pane output'
 type: 'feature'
 created: '2026-12-19'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '89734701556463047a249f19dc1ae048d51b4ddf'
 route: ''
 review_loop_iteration: 0
@@ -49,9 +49,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] the measurement -- numbers in the story's notes (gate)
-- [ ] `src/hub/osc.rs` (+ tests), `src/hub/out.rs`, `src/hub.rs`, `src/hub/state.rs` -- scan, rate guard, set the option
-- [ ] `test/tabrail-osc-test`; perf run; README, AGENTS.md, CHANGELOG
+- [x] the measurement -- numbers in the story's notes (gate)
+- [x] `src/hub/osc.rs` (+ tests), `src/hub/out.rs`, `src/hub.rs`, `src/hub/state.rs` -- scan, rate guard, set the option
+- [x] `test/tabrail-osc-test`; perf run; README, AGENTS.md, CHANGELOG
 
 **Acceptance Criteria:**
 - Given a pane that prints OSC 9;4 sequences, when the hub runs, then its row shows and clears them as the helper's does, `claude` panes excluded.
@@ -61,3 +61,58 @@ context:
 
 **Commands:**
 - `cargo test`; `test/tabrail-osc-test`, `tabrail-hub-test`, `tabrail-progress-test`, `tabrail-perf-test 5 75`, `tabrail-perf-test-mem-test`, then every `test/*-test`, one at a time -- expected: no FAIL.
+
+## Implementation Notes
+
+- **The measurement (the gate, first):** a one-off script (not in the repo; `tabrail-perf-test` has no phase with output on) on a throwaway server built as `tabrail-perf-test` builds one, 75 tabs, tmux 3.8, 120 s to settle, then 60 s per phase: idle; eight panes each printing 3000 random bytes as base64 once a second (Claude-like, about 4 KB/s each); one pane running `yes` with 10 tab switches in it (3 s after it started). CPU is `schedstat` of every thread of the hub, of its tmux client and of the tmux server, as a share of one core; PSS from `smaps_rollup`; bytes read from the hub's `rchar`. Order head, base, base, head, one at a time, her groups file's hash unchanged. Head is the final code, base the release tip 8973470 (`no-output`):
+
+  | | base (two runs) | head (two runs) |
+  |---|---|---|
+  | hub CPU idle / idle again after the flood | 0.019, 0.019 / 0.019, 0.020 % | 0.020, 0.019 / 0.020, 0.021 % |
+  | hub CPU, eight panes streaming (read by the hub) | 0.020, 0.019 % (10 KB/s) | 0.039, 0.039 % (46 KB/s) |
+  | hub CPU, a flood (read by the hub) | 0.028, 0.029 % (13 KB/s) | 0.063, 0.068 % (154, 179 KB/s) |
+  | hub + client PSS idle (MiB) | 1.46+0.73, 1.47+0.73 | 1.62+0.75, 1.62+0.76 |
+  | hub + client PSS after the flood (MiB) | 1.51+0.73, 1.52+0.73 | 1.73+0.75, 1.74+0.76 |
+  | tmux server CPU idle / streaming | 0.65, 0.65 / 1.47, 1.54 % | 0.67, 0.67 / 1.80, 1.78 % |
+  | switch median / max in the flood (ms) | 35 / 48, 36 / 38 | 35 / 42, 36 / 46 |
+
+  The tmux client's CPU is 0 in every phase (tmux hands its stdin and stdout descriptors to the server, which writes the output into the hub's pipe: the cost is the server's, 0.3 points while eight panes stream, and the hub's). Gate: idle CPU +0.001 points (limit 0.05), PSS +0.17 MiB idle and +0.25 after a flood (limit 1): **inside, the story goes on.** `tabrail-perf-test 5 75`, head, base, base, head, base, head, head, base (each with her groups hash unchanged): switch median 28, 27, 27, 28 ms head against 27, 28, 30, 27 base, max 38, 34, 36, 36 against 39, 38, 46, 38, reader 36 to 37 against 36 to 39, hook 10.9 to 11.2 against 10.8 to 11.0. The perf run is of the code before `watch.rs` was split in two files (no change of behaviour).
+- **What tmux 3.8 does (probed on a throwaway server, a control client over a socket pair):** `no-output` wins over `refresh-client -A '%N:on'` (accepted, nothing arrives), so the hub drops it; without it every pane's output arrives as `%output %N DATA` (bytes under 32 and `\` as `\ooo`, bytes from 0x80 raw, so not always UTF-8); `%extended-output` only comes with `pause-after`, which is never on, so it is not handled; `refresh-client -A '%N:off'` works per pane when `no-output` is not set, and a pane switched on again delivers only what comes after; pane ids must be quoted (`'%12'`) in a control command. An `if` whose condition holds is answered with two `%begin/%end` blocks, which would shift every reply the hub's sidebars wait for: the hub's own commands are followed by `display-message -p tabrail-sync` and every reply up to that marker is the hub's.
+- **The flood, the real cost:** tmux queues a control client's notifications and replies *behind* the output it holds for it. A pane running `yes` reaches the hub at some 13 MB/s (100+ MB/s is produced), so every sidebar's redraw waits: without a guard a tab switch took 10 s. Switching the pane off after 2 hot seconds (over 1 MiB/s) brings the switch back to 14 to 26 ms after a one-time stall of 0.3 to 0.55 s on two switches (tmux's already queued backlog; the stall is the same for a guard of 50 ms, 200 ms and 1 s). Switching it on again at once costs 0.6 to 0.9 s each time, so it stays off until its window has had no output for a second (asked of tmux in the command itself, `window_activity`, once a second, up to a minute) or the minute is over.
+- **The change:** `src/hub/osc.rs` (the scanner: BEL and ST, across `%output` lines, another OSC and a malformed one skipped, over 64 bytes skipped, percent at most 100), `flood.rs` (the guard), `pane.rs` (what a pane has set, at most twice a second, the last report of a burst kept, a clear never lost, the same report again after a minute), `watch.rs` and `watch/waits.rs` (the panes, the commands and the pauses), `out.rs` (the reader now reads bytes, scans `%output` where it reads it and never queues, forwards or writes it), `side.rs` (the former `tmux_side`), `state.rs` (the `tabrail-sync` marker after the hub's own commands), `hub.rs` (no `no-output`). A pane is acted on through one command, `if -F -t '%N' '#{!=:#{pane_current_command},claude}' "set -p -t '%N' @progress 'S;P;EPOCH'"` (`set -pu` for a clear). Tests: 15 checks in `test/tabrail-osc-test` and unit tests in `osc/tests.rs`, `flood/tests.rs`, `watch/tests.rs`, `watch/tests/holds.rs`, `watch/floods.rs`, `out/tests.rs`, `state/tests.rs`, `state/tests/own.rs`; `test/tabrail-hub-continuum-test` expects the hub client's `-f ignore-size`.
+- **Where the frozen text is silent or differs, and what was built:** (1) "one quiet second" is a `window_activity` check once a second, which is the *window's* (a split tab's other panes and the sidebar's own ticking count), so in the tab that is shown a flooding pane stays off until the minute; the shell test floods a hidden tab, the one it can assert. (2) `claude` panes are scanned and not acted on: the exclusion is in the same `if` that sets and unsets, because the hub cannot know a pane's command at the moment of the output, and a pane that starts `claude` later must be left alone as well. (3) The flood guard counts the bytes as tmux sends them, the escapes included. (4) "Once per change of state or of percent in steps of one point and at most twice a second": a report inside the half second is held and the last one is set at its end, so the final value of a burst is never lost, and a clear of nothing is dropped except the first one of a pane (the hub cannot know that nothing is set before it has set or unset). (5) The percent a report leaves out is the last one the program reported (0 after a clear). (6) The `tabrail-sync` marker, above.
+- **Limits, documented:** no budget over several panes (ten panes at 900 KB/s each trip nothing: tmux's `pause-after`, untried, would bound the lag for them: the follow-up if that matters); a program that reports once and then works silently loses its mark after 5 minutes (the spec's assumption, as for the helper); a program that sends OSC 9;4 under `tabrail-progress run` fights it for the option; late output more than 3 s after an `off` ends the quiet checks (it could be a backlog tail; the guard fires again after two hot seconds); the shell tests cannot prove a pane's output is never written to a file beyond the token check (one token, the test's folder and the hub's runtime folder, and the hub's open files).
+- **Not done:** the mutation check. The harness (a script that changes one line in a copy of the tree and runs the tests for it, 36 mutants drafted) was refused twice by the auto-mode classifier and is not worked around: the three reviewers' verification-gap pass stands in for it, and the spec owner may run mutants of their own. A unit test of the hub (`hub::state::tests::a_sidebar_that_cannot_be_written_to_is_dropped`) failed twice in parallel `cargo test` runs of the work tree and not once in 300 runs alone nor in 24 full runs on the base or on this branch: not reproduced, not a change of this story (it is in `state.rs`, whose tests the story only split into two files).
+- **Verification:** `cargo test` 454 + 7 (hub:: tests new: scanner, guard, watch, reader, state); `test/tabrail-osc-test` 15 ok; the 51 `test/*-test` one at a time (50 ran; `tabrail-panes-menu-test` skips itself until vmConfig's pane-menu PR is merged) with her groups hash `d42e44bd9c47` unchanged around each, rc 0, none empty; `tabrail-perf-test 5 75` and the measurement above.
+
+## Review Triage Log
+
+Three read-only reviewers (blind, edge-case, verification-gap) on the diff without `_bmad-output`, one round.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| a held report (a clear too) is stranded when another report went out between the wait's start and its wake (blind, edge, gap: medium) | medium | patch | `Wait::Set` waits out the rest of the half second again; unit test with the sequence 0, 100, 520, 560 ms |
+| the 2000-pane clear forgets a pane that is off, so nothing switches it on (edge, blind, gap: medium) | medium | patch | closed panes only are dropped (`retain` off, held or waiting); unit test with 2010 panes |
+| the claude exclusion covered the set and not the clear, and the hub believed it had set what tmux skipped (blind, edge, gap: medium) | medium | patch | the clear has the same `if -F`; README says claude panes are scanned and not acted on, not "not watched" |
+| the kept percent: a clear did not forget it, a held report's percent was lost to the next one without (blind, edge, gap: medium) | medium | patch | `pct` is the last reported percent, 0 after a clear; unit tests for both |
+| `set: None` meant "unset" and "unknown": after a hub restart a clear was dropped (edge, blind: low-medium) | low | patch | `sure`: the first clear of a pane is always sent; unit test |
+| no test that the sidebars' replies are not taken for the hub's own, with a real `if` (gap, blind: medium) | medium | patch | `tabrail-osc-test`: a client of the hub's socket sends 100 commands while reports run, each must get exactly its own reply; state tests for an error reply and for two replies |
+| the flood chain pinned only by shape: the second before now, the 60 checks, the guard working (gap: medium) | medium | patch | unit tests (`window_activity` before epoch-1, check 59 asks, 60 switches on, the table), and `rchar` of the hub over the switches in a flood in the shell test (37 KiB, a flood that is on is 13 MB/s) |
+| the minute's repeat not pinned with a new stamp (gap: low-medium) | low | patch | the epoch is an argument; the test reads the stamp at 60 and 61 s |
+| a failed thread spawn left `waiting` set for good or a pane off (edge, gap, blind: low) | low | patch | `Watch::abandon`, unit test |
+| the scanner's state survived a pane being off (edge: low) | low | patch | reset when output shows the pane on again, unit test |
+| `window_activity` is the window's: in the tab shown the sidebar's own redraws (a ticking time) keep a flooding pane off until the minute (blind, edge: medium) | medium | document | README, AGENTS; the test floods a hidden tab, as the one that can be asserted |
+| late output after the off ends the checks, though it could be a backlog tail (edge, blind: low) | low | document | tmux's backlog was 0.5 s in the measurement and the guard fires again every two hot seconds; a comment names it |
+| the chain asks on after the pane came on, up to 60 times a flood (edge, blind: low) | low | reject | two short commands a second for a minute at most, after a flood |
+| no aggregate budget over the panes, escaped bytes counted, tmux's `pause-after` untried (blind, edge: medium design) | medium | document | README and AGENTS name them; `pause-after` bounds the lag and is the follow-up if ten panes at 900 KB/s turn out to matter |
+| README and AGENTS: the files table lacked two test files, the `@progress` bullet said nothing writes it, placeholders unquoted, `state.rs` at 101 lines (blind: low) | low | patch | all four |
+| the shell test's `hubpid` could match its own grep, `hop` counted in a subshell, an unbounded loop, a locale-dependent range, one calm sample (blind, gap: low) | low | patch | `pgrep -f` as `tabrail-hub-test` does, `$RANDOM`, bounded, `LC_ALL`, the slowest of three |
+| nothing pins that no output byte reaches a file (gap: low) | low | patch | a token in a pane's output is in no file of the test's folder or the hub's runtime folder, the hub holds no file but its lock |
+| the reader: a line over its buffer, `%output` text inside the attach block, a reply with raw bytes (gap: low) | low | patch | three unit tests in `out/tests.rs` |
+| `tabrail-progress run -- CMD` around a program that sends OSC 9;4 itself: the two fight (edge: low) | low | document | one line in the README |
+| a program that reports once and then works silently loses its mark at 5 minutes (blind: low) | low | document | the spec's assumption, as for the helper; the README claim reworded |
+| the cost has no test in the repo (gap, blind: low-medium) | low | document | measured by a one-off script (numbers in the notes); the README says so |
+| a long OSC ended by ST on the `over` path (gap: low) | low | patch | unit test |
+| the mutation check was not run: the auto-mode classifier denied the harness twice | note | skip | the three reviewers' verification-gap pass stands in for it; the spec owner may run its own mutants |
+| `watch.rs` (121 lines) and `watch/tests.rs` (110) over the file rule after the fixes (own) | low | patch | split: `watch/waits.rs`, `watch/tests/holds.rs`; no change of behaviour (`cargo test` and the shell suite on the split tree) |
+| `hub::state::tests::a_sidebar_that_cannot_be_written_to_is_dropped` failed in two parallel runs (own) | note | skip | 0 of 300 alone, 0 of 24 full runs on base and branch; not reproducible, reported to the spec owner |

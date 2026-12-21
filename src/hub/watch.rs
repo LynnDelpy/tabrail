@@ -61,60 +61,13 @@ impl Watch {
         }
         acts
     }
-
-    /// A pause is over.
-    pub fn wait(&mut self, w: Wait, now: Instant, epoch: u64) -> Vec<Act> {
-        match w {
-            Wait::Set(id) => {
-                let Some(p) = self.panes.get_mut(&id) else { return vec![] };
-                p.waiting = false;
-                let Some(r) = p.hold.take() else { return vec![] };
-                let mut acts: Vec<Act> = p.apply(&id, r, now, epoch).map(Act::Cmd).into_iter().collect();
-                if p.hold.is_some() {
-                    // another report went out meanwhile, and this one is too soon after it: wait out the rest, or the last report of a burst is lost
-                    p.waiting = true;
-                    acts.push(Act::After(p.rest(now), Wait::Set(id)));
-                }
-                acts
-            }
-            Wait::Check(id, time, n) => {
-                if !self.off_since(&id, time) {
-                    return vec![]; // it came on by itself, or went off again since
-                }
-                let on = format!("refresh-client -A '{id}:on'");
-                if n >= GIVE_UP {
-                    return vec![Act::Cmd(on)];
-                }
-                let quiet_before = epoch.saturating_sub(1);
-                vec![
-                    Act::Cmd(format!("if -F -t '{id}' '#{{e|<:#{{window_activity}},{quiet_before}}}' \"{on}\"")),
-                    Act::After(Duration::from_secs(1), Wait::Check(id, time, n + 1)),
-                ]
-            }
-        }
-    }
-
-    /// A wait that could not be started (no thread for it): its state is put right, and a pane that is off is switched on at once.
-    pub fn abandon(&mut self, w: Wait) -> Vec<Act> {
-        match w {
-            Wait::Set(id) => {
-                self.panes.get_mut(&id).iter_mut().for_each(|p| p.waiting = false);
-                vec![]
-            }
-            Wait::Check(id, time, _) if self.off_since(&id, time) => vec![Act::Cmd(format!("refresh-client -A '{id}:on'"))],
-            Wait::Check(..) => vec![],
-        }
-    }
-
-    fn off_since(&self, id: &str, time: u64) -> bool {
-        self.panes.get(id).is_some_and(|p| p.off.map(|(t, _)| t) == Some(time))
-    }
 }
 
 fn is_pane(s: &str) -> bool {
     s.strip_prefix('%').is_some_and(|n| !n.is_empty() && n.len() < 10 && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
+mod waits;
 #[cfg(test)]
 mod floods;
 #[cfg(test)]

@@ -43,7 +43,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - tmux options the sidebar uses: pane `@sidebar` (this pane is a sidebar), `@reader` and `@reader_big`
   (the reader pane and whether it is grown; never `@sidebar`), `@corner` (a todo corner's floating
   pane, `tabrail-corner`; never `@sidebar`) and `@corner_big` (`big` or `detail`: that corner is
-  grown, and whether its detail rows are open), `@progress` (what a pane reports of its progress, `STATE;PERCENT;EPOCH`, `tabrail-progress`: field 27 of `model::FIELDS`, parsed strictly into `Tab.progress`, drawn by `row.rs` and `progress.rs` as a glyph in front of the status; a pane option, display only, nothing in the sidebar writes it), `@resume_claude` (the session id a restored pane's Claude resumes: `tabrail-claude-keep load`
+  grown, and whether its detail rows are open), `@progress` (what a pane reports of its progress, `STATE;PERCENT;EPOCH`, `tabrail-progress`: field 27 of `model::FIELDS`, parsed strictly into `Tab.progress`, drawn by `row.rs` and `progress.rs` as a glyph in front of the status; a pane option, display only: the sidebar never writes it, `tabrail-progress` and the hub do (below)), `@resume_claude` (the session id a restored pane's Claude resumes: `tabrail-claude-keep load`
   sets it between resurrect creating every pane and typing into them, `tabrail-claude-resume` reads it once and unsets it; a pane option, never the
   sidebar's window `@claude*` state), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
@@ -223,15 +223,15 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   the pane id in a command is checked as `%N`. An apostrophe in a comment of `tabrail-jump`'s inline awk program is the trap above (`tabrail-panes.awk` is a file, run with `-f`). `tabrail.tmux` is over 100 lines:
   one `source-file` line more, nothing else. Menu keys of vmConfig are plain letters (no Shift, no AltGr on the Swiss layout): `v b k p` are the panes' (named in its
   comment line; the others are `g o f w t Tab d n z s c m x y e r`).
-- The hub reads the panes' output (`src/hub/out.rs`, `watch.rs`, `pane.rs`, `osc.rs`, `flood.rs`): its tmux client no longer asks for `no-output`, which wins over
+- The hub reads the panes' output (`src/hub/out.rs`, `watch.rs`, `watch/waits.rs`, `pane.rs`, `osc.rs`, `flood.rs`): its tmux client no longer asks for `no-output`, which wins over
   `refresh-client -A '%N:on'` on tmux 3.8 (probed: accepted, nothing arrives). `%output %N DATA` carries a pane's bytes raw above 0x7f, so read the pipe as bytes
   (`read_until`), never `lines()`, whose first non-UTF-8 line would end the reader and with it the hub; an unquoted `%N` in a control command is a parse error
-  (`'%12'`). The reader scans a line where it reads it: never queue, forward or write `%output`. tmux queues a control client's notifications and replies *behind*
-  the output it holds for it, so a flooding pane (`yes`; about 13 MB/s reaches the hub, 100+ MB/s is produced) delays every sidebar's redraw by seconds for as long as it runs, and
-  off/on is the only lever: `flood.rs` switches a pane that sends over 1 MiB/s for two seconds off, and `watch.rs` switches it on when `window_activity` of its window
-  is over a second old (`if -F -t %N '#{e|<:#{window_activity},T}' "refresh-client -A '%N:on'"` with T a second ago, computed by the hub) or after a minute; switching a flooding pane
+  (`'%12'`: quote every pane id). The reader scans a line where it reads it: never queue, forward or write `%output`. tmux queues a control client's notifications and replies *behind*
+  the output it holds for it, so a flooding pane (`yes`; about 13 MB/s reaches the hub, 100+ MB/s is produced) delays every sidebar's redraw by seconds for as long as it runs: `flood.rs` (it counts the escaped bytes tmux sends) switches a pane that sends over 1 MiB/s for two seconds off, and `watch.rs` switches it on when `window_activity` of its window
+  is over a second old (`if -F -t '%N' '#{e|<:#{window_activity},T}' "refresh-client -A '%N:on'"` with T a second ago, computed by the hub) or after a minute (the window's activity is the window's: in the tab shown the sidebar's own redraws keep a flooding pane off until the minute); switching a flooding pane
   on at once costs the sidebars a stall each time, tmux having its backlog ready (0.6 to 0.9 s, and a faster guard does not shorten the first one: 50 ms, 200 ms and 1 s
-  were the same). A test that checks the pane is read again must not write to its tty while it waits: that is output, and keeps its window busy.
+  were the same). A test that checks the pane is read again must not write to its tty while it waits: that is output, and keeps its window busy. A pane running `claude` is scanned and left alone
+  (the `if` that sets or unsets the option asks `pane_current_command`). No budget over several panes, `pause-after` untried, no `%extended-output` handled (flow control is never on).
   An `if` in control mode is answered twice when its condition holds (once for the `if`, once for the command it runs): the hub's own commands (`State::own`) are
   followed by `display-message -p tabrail-sync`, and every reply up to that marker's is the hub's, so no sidebar's reply is taken for one. The control client process
   itself does no work (tmux passes its stdin and stdout descriptors to the server, which writes the output into the hub's pipe): its CPU in a `ps` is zero, the cost

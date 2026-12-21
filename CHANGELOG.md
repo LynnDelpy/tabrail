@@ -93,6 +93,14 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
   --ff-only`, `git -C ~/Dev/vmConfig pull --ff-only` (sets the option), then `tmux source-file ~/.tmux.conf`.
 - **Check (selection):** `tmux source-file ~/Dev/tabrail/tabrail.tmux`, then drag over text in a Claude pane: it stays highlighted
   after the release.
+- A split tab survives a reboot and `tabrail-tmux restart`: its panes, their folders, the layout, the sidebar and the reader strip come back as saved,
+  with the programs resurrect restores (its own list and `@resurrect-processes`; any other pane comes back as a shell, as before), each Claude pane in
+  its own conversation once vmConfig's entry for that is pulled (the restored-Claude-tab line above). A sidebar width set by dragging the border
+  survives a reboot too (before, the restored sidebars went back to 26). Go live: `cd ~/Dev/tabrail && git pull --ff-only`, then Ctrl+Space `r`
+  (the hooks), before the next reboot.
+- **Check (split tab, restore):** split a tab, drag the sidebar wider, then save: `tmux run-shell ~/.tmux/plugins/tmux-resurrect/scripts/save.sh`;
+  `cat ~/.local/state/tabrail/width` shows the new width. After `tabrail-tmux restart` the panes and their programs are alive; after the next reboot
+  the split is back, the sidebar as wide as you left it.
 
 ## 2026-12-18
 

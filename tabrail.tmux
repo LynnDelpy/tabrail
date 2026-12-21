@@ -110,7 +110,7 @@ source-file -F "#{@tabrail_dir}/tabrail-dash.tmux"
 source-file -F "#{@tabrail_dir}/tabrail-keys.tmux"
 source-file -F "#{@tabrail_dir}/tabrail-panes.tmux"
 
-# The hooks tmux-resurrect calls: each tab's group across a restart, the restore's mark for the reader
+# The hooks tmux-resurrect calls: each tab's group and the sidebars' width across a restart, the restore's mark for the reader
 source-file -F "#{@tabrail_dir}/tabrail-resurrect.tmux"
 
 run-shell -b "#{@tabrail_dir}/tabrail-tmux ensure"

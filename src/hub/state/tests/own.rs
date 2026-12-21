@@ -5,7 +5,7 @@ fn replies_of_the_hubs_own_command_whatever_their_number_are_dropped_up_to_its_m
     let (mut st, (a, a_end)) = (state(), sidebar());
     let ia = st.join(a);
     st.command(ia, "x");
-    st.own("if -F 1 \"refresh-client -A '%3:on'\""); // an if whose condition holds: two replies, then the marker's
+    st.own("if -F 1 \"refresh-client -A '%3:continue'\""); // an if whose condition holds: two replies, then the marker's
     st.command(ia, "y");
     st.reply(&["x".to_string()]);
     st.reply(&[]);
@@ -19,7 +19,7 @@ fn replies_of_the_hubs_own_command_whatever_their_number_are_dropped_up_to_its_m
 fn an_error_reply_of_the_hubs_own_command_is_dropped_like_any_other() {
     let (mut st, (a, a_end)) = (state(), sidebar());
     let ia = st.join(a);
-    st.own("refresh-client -A '%999:on'");
+    st.own("refresh-client -A '%999:continue'");
     st.command(ia, "y");
     st.reply(&["can't find pane: %999".to_string()]); // what %error carries
     st.reply(&["tabrail-sync".to_string()]);

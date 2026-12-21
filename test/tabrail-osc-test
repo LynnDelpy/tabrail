@@ -74,7 +74,7 @@ hop() {   # a switch to tab $1 and the ms until its row has the ❯: the sidebar
 calm=$(for _ in 1 2 3; do hop 4; t select-window -t main:1; done | sort -n | tail -1); t send-keys -t "$fp" 'yes' Enter; sleep 4; late=''; r0=$(awk '/^rchar/ { print $2 }' "/proc/$hub/io")
 for k in 1 2 3 4 5 6 7 8; do late+="$(hop 4) "; t select-window -t main:1; done
 ms=$(printf '%s\n' $late | sort -n | tail -1); r1=$(awk '/^rchar/ { print $2 }' "/proc/$hub/io")
-check "a pane floods (yes): after the guard has switched it off the sidebars answer as before (a switch took at most $calm ms before, $ms ms in the flood: $late), the hub reads next to nothing of it ($(( (r1 - r0) / 1024 )) KiB over the switches, a flood that is on is some 13 MB/s) and lives on ($(hubpid))" \
+check "a pane floods (yes): after the guard has paused it the sidebars answer as before (a switch took at most $calm ms before, $ms ms in the flood: $late), the hub reads next to nothing of it ($(( (r1 - r0) / 1024 )) KiB over the switches, a flood that is on is some 13 MB/s) and lives on ($(hubpid))" \
   '[[ $(hubpid) == "$hub" && $ms -lt $((calm + 700)) && $((r1 - r0)) -lt 4194304 ]]'
 t send-keys -t "$fp" C-c; sleep 5   # quiet: the pane is asked after every second, and what it prints itself would keep its window busy
 printf '\033]9;4;1;91\007' > "$ft"; opt_is '1;91;*' "$fp"; v1=$(opt "$fp")

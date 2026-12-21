@@ -1,5 +1,5 @@
 //! The flood guard of the hub's reader (watch.rs): a pane that sends more than 1 MiB a second for two seconds in a row is a flood, and the
-//! reader switches its output off (`refresh-client -A %N:off`): tmux sends a control client every notification behind the output it has queued,
+//! reader pauses its output (`refresh-client -A %N:pause`): tmux sends a control client every notification behind the output it has queued,
 //! so a flood the hub drains at some 13 MB/s holds the sidebars' redraws back for as long as it runs (measured).
 use std::time::Instant;
 

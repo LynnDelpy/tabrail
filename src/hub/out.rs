@@ -43,6 +43,8 @@ pub fn read(out: impl Read, up: Sender<Up>, watch: Arc<Mutex<Watch>>) {
             theirs = !end;
         } else if line.starts_with("%begin ") {
             (ours, theirs) = if line.ends_with(" 1") { (Some(vec![]), false) } else { (None, true) };
+        } else if line.starts_with("%pause ") || line.starts_with("%continue ") {
+            // the flood guard's own (watch.rs): no sidebar has anything to draw for them
         } else if line.starts_with("%exit") {
             break;
         } else if line.starts_with('%') && up.send(Up::Tmux(Event::Note(line))).is_err() {

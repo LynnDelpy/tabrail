@@ -59,3 +59,9 @@ fn output_inside_the_attach_block_is_no_output_and_a_reply_with_raw_bytes_is_one
     let got = run_on(b"%begin 1 1 0\n%output %7 \\033]9;4;1;5\\007\n%end 1 1 0\n%begin 2 2 1\nfine \xff\xfe\n%end 2 2 1\n");
     assert_eq!(got, ["r:fine \u{fffd}\u{fffd}", "gone"]);
 }
+
+#[test]
+fn the_guards_pause_and_continue_reach_no_sidebar_and_one_inside_a_reply_stays_in_it() {
+    let got = run_on(b"%pause %7\n%window-add @3\n%continue %7\n%begin 2 2 1\n%pause %7\n%end 2 2 1\n");
+    assert_eq!(got, ["n:%window-add @3", "r:%pause %7", "gone"]);
+}

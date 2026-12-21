@@ -14,12 +14,12 @@ fn a_flood_is_switched_off_and_asked_after_every_second_until_it_is_quiet() {
     let big = vec![b'y'; 2 << 20];
     assert!(w.line(b"%3", &big, t0, EPOCH).is_empty() && w.line(b"%3", &big, t0 + Duration::from_secs(1), EPOCH).is_empty());
     let acts = w.line(b"%3", &big, t0 + Duration::from_secs(2), EPOCH);
-    assert!(matches!(&acts[0], Act::Cmd(c) if c == "refresh-client -A '%3:off'"));
+    assert!(matches!(&acts[0], Act::Cmd(c) if c == "refresh-client -A '%3:pause'"));
     let Act::After(d, Wait::Check(p, time, 1)) = &acts[1] else { panic!("a check follows") };
     assert!(*d == Duration::from_secs(1) && p == "%3");
     let next = w.wait(Wait::Check(p.clone(), *time, 1), t0 + Duration::from_secs(3), 5000);
     let Act::Cmd(c) = &next[0] else { panic!("a command first") };
-    assert_eq!(c, "if -F -t '%3' '#{e|<:#{window_activity},4999}' \"refresh-client -A '%3:on'\"", "no output for a second: before the second before now");
+    assert_eq!(c, "if -F -t '%3' '#{e|<:#{window_activity},4999}' \"refresh-client -A '%3:continue'\"", "no output for a second: before the second before now");
     assert!(matches!(&next[1], Act::After(_, Wait::Check(_, _, 2))));
 }
 
@@ -30,7 +30,7 @@ fn the_checks_end_when_output_long_after_the_off_shows_it_is_on_and_a_new_flood_
     w.line(b"%3", &big, at(0), EPOCH);
     w.line(b"%3", &big, at(1), EPOCH);
     let Act::After(_, Wait::Check(_, first, _)) = w.line(b"%3", &big, at(2), EPOCH).remove(1) else { panic!() };
-    w.line(b"%3", b"x", at(3), EPOCH); // what tmux had queued still comes behind the off
+    w.line(b"%3", b"x", at(3), EPOCH); // what tmux had already written still comes behind the pause
     assert!(!w.wait(Wait::Check("%3".into(), first, 2), at(3), EPOCH).is_empty(), "the checks go on");
     w.line(b"%3", b"x", at(6), EPOCH); // output four seconds after it: it is on
     assert!(w.wait(Wait::Check("%3".into(), first, 3), at(7), EPOCH).is_empty());
@@ -48,7 +48,7 @@ fn the_sixtieth_check_switches_it_on_whatever_it_does_and_the_one_before_asks() 
     assert_eq!(BASE, 60);
     assert!(matches!(w.wait(Wait::Check("%3".into(), time, 59), t0, EPOCH).as_slice(), [Act::Cmd(c), Act::After(..)] if c.starts_with("if -F")));
     let last = w.wait(Wait::Check("%3".into(), time, 60), t0, EPOCH);
-    assert!(matches!(last.as_slice(), [Act::Cmd(c)] if c == "refresh-client -A '%3:on'"));
+    assert!(matches!(last.as_slice(), [Act::Cmd(c)] if c == "refresh-client -A '%3:continue'"));
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn a_wait_that_could_not_be_started_is_put_right() {
     let again = w.line(b"%7", b"\\033]9;4;1;9\\007", t0 + Duration::from_millis(150), EPOCH);
     assert!(matches!(again.as_slice(), [Act::After(_, Wait::Set(_))]), "a new wait may be started: waiting is not stuck");
     let Act::After(_, Wait::Check(_, time, _)) = flood(&mut w, b"%3", t0, 0).remove(1) else { panic!() };
-    assert!(matches!(w.abandon(Wait::Check("%3".into(), time, 5)).as_slice(), [Act::Cmd(c)] if c == "refresh-client -A '%3:on'"));
+    assert!(matches!(w.abandon(Wait::Check("%3".into(), time, 5)).as_slice(), [Act::Cmd(c)] if c == "refresh-client -A '%3:continue'"));
     assert!(w.abandon(Wait::Check("%3".into(), time + 99, 5)).is_empty(), "not a pane that went off again since");
 }
 

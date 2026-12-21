@@ -1,11 +1,12 @@
 //! What the hub's reader (out.rs) keeps of each pane: its scanner (osc.rs), its flood guard (flood.rs) and what it last set as the pane's
-//! `@progress`, and the tmux commands a line of output leads to. A flood is switched off, and on again when its window has been quiet for a
-//! second (asked of tmux itself, by `window_activity`: a switched-off pane is silent, so the hub cannot see it), or after a minute, twice as long for each
-//! time it is flooding again within seconds of that (pane.rs): on again while it still floods costs the sidebars a stall each time (measured: 0.5 to 1.3 s).
+//! `@progress`, and the tmux commands a line of output leads to. A flood is paused (never turned `off`: tmux stops reading a pane every client
+//! turned off, and with no terminal attached the hub is the only one, so the program would block), and continued when its window has been quiet for a
+//! second (asked of tmux itself, by `window_activity`: a paused pane sends the hub nothing), or after a minute, twice as long for each time it is
+//! flooding again within seconds of that (pane.rs): continued while it still floods it costs the sidebars a stall each time.
 use super::pane::{Pane, BASE};
 use std::{collections::HashMap, time::{Duration, Instant}};
 
-const BACKLOG: Duration = Duration::from_secs(3); // what tmux had queued for a pane still arrives after its `off`: no sign that it is on
+const BACKLOG: Duration = Duration::from_secs(3); // what tmux had already written still arrives after the pause: no sign that it is on
 
 /// What out.rs does after a pause.
 #[derive(Clone)]
@@ -67,7 +68,7 @@ impl Watch {
             *times += 1;
             p.off = Some((*times, now));
             p.tripped(now, *base);
-            acts.push(Act::Cmd(format!("refresh-client -A '{id}:off'")));
+            acts.push(Act::Cmd(format!("refresh-client -A '{id}:pause'")));
             acts.push(Act::After(Duration::from_secs(1), Wait::Check(id.to_string(), *times, 1)));
         }
         acts

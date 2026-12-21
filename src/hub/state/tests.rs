@@ -62,7 +62,14 @@ fn a_sidebar_that_cannot_be_written_to_is_dropped() {
     let (mut st, (a, a_end), (b, b_end)) = (state(), sidebar(), sidebar());
     let (_ia, ib) = (st.join(a), st.join(b));
     drop(a_end);
-    st.note("%window-add @1");
+    // a `cat` another test is forking holds a copy of the closed end until it execs, and until then a write to it still goes through: note again
+    for _ in 0..200 {
+        st.note("%window-add @1");
+        if st.peers.len() == 1 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
     assert_eq!(got(&b_end, 1), ["n %window-add @1"]);
     assert!(st.leave(ib), "the one that could not be written to is gone already");
 }
@@ -75,3 +82,5 @@ fn when_tmux_is_gone_every_sidebar_is_told() {
     st.gone();
     assert_eq!((got(&a_end, 1), got(&b_end, 1)), (vec!["x".to_string()], vec!["x".to_string()]));
 }
+
+mod own;

@@ -19,13 +19,13 @@ fn fallback(w: &mut Watch, pane: &str, time: u64, t0: Instant, from: u64) -> u64
 fn a_flood_that_is_back_right_after_the_fallback_waits_twice_as_long_up_to_the_cap() {
     let (mut w, t0) = (Watch::default(), Instant::now());
     let (mut from, mut waits) = (0, vec![]);
-    for _ in 0..9 {
+    for _ in 0..6 {
         let time = trip(&mut w, "%3", t0, from);
         let asked = fallback(&mut w, "%3", time, t0, from + 2);
         waits.push(asked + 1);
         from += 2 + asked + 1; // on at that second, flooding at once
     }
-    assert_eq!(waits, [60, 120, 240, 480, 960, 1800, 1800, 1800, 1800]);
+    assert_eq!(waits, [60, 120, 240, 300, 300, 300]);
 }
 
 #[test]
@@ -59,4 +59,19 @@ fn the_first_wait_can_be_shortened_for_a_test_by_an_environment_variable() {
         let again = trip(&mut w, "%3", t0, on);
         assert_eq!(fallback(&mut w, "%3", again, t0, on + 2) + 1, 2 * first, "{value:?}: doubled from the shortened one");
     }
+}
+
+#[test]
+fn a_quiet_switch_on_between_two_floods_resets_the_wait_even_within_ten_seconds_of_the_fallback() {
+    let (mut w, t0) = (Watch::default(), Instant::now());
+    let time = trip(&mut w, "%3", t0, 0);
+    let on = 2 + fallback(&mut w, "%3", time, t0, 2) + 1;
+    let first = trip(&mut w, "%3", t0, on); // flooding at once: the wait is 120
+    // the program pauses, the quiet check switches it on (the hub does not see that), and 7.5 s after the fallback it floods again
+    let big = vec![b'y'; 2 << 20];
+    let at = |ms: u64| t0 + Duration::from_secs(on) + Duration::from_millis(ms);
+    let acts: Vec<Act> = [5500, 6500, 7500].iter().flat_map(|&ms| w.line(b"%3", &big, at(ms), EPOCH)).collect();
+    let Some(Act::After(_, Wait::Check(_, again, _))) = acts.into_iter().nth(1) else { panic!("it trips again") };
+    assert_ne!(first, again);
+    assert_eq!(fallback(&mut w, "%3", again, t0, on + 8) + 1, 60, "the fallback counts for the first flood after it only");
 }

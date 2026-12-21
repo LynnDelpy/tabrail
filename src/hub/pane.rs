@@ -7,7 +7,7 @@ pub const EVERY: Duration = Duration::from_millis(500); // the option is set at 
 pub const BEAT: Duration = Duration::from_secs(60); // an unchanged report is set again after a minute: the sidebar ends one that is 5 minutes old
 pub const BASE: u32 = 60; // quiet checks, a second apart, before a flooding pane is switched on whatever it does
 const AGAIN: Duration = Duration::from_secs(10); // a flood that is back this soon after that is the same flood
-const CAP: u32 = 1800;
+const CAP: u32 = 300; // 5 min: in the tab shown no quiet check passes, so this long a pane can stay unread after a flood
 
 pub struct Pane {
     pub scan: Scan,
@@ -30,9 +30,10 @@ impl Pane {
     }
 
     /// The guard tripped: the quiet checks before the fallback. A pane that is flooding again within AGAIN of the fallback waits twice as long as
-    /// it did (up to CAP), any other pane `base`: nothing of it outlives a quiet spell, so a pane id that comes back starts from `base`.
+    /// it did (up to CAP), any other pane `base`. A fallback counts for the first flood after it only (a quiet check can switch the pane on in between,
+    /// unseen), and nothing of it outlives a quiet spell, so a pane id that comes back starts from `base`.
     pub fn tripped(&mut self, now: Instant, base: u32) {
-        self.wait = match self.fallback {
+        self.wait = match self.fallback.take() {
             Some(at) if now.duration_since(at) < AGAIN => self.wait.saturating_mul(2).min(CAP),
             _ => base,
         };

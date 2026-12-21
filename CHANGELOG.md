@@ -88,6 +88,11 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
 - **Check (panes from the keyboard):** Ctrl+Space `v`: a pane beside, in the same folder, the row's count mark `▥2`, the sidebar and the bar not moved; Ctrl+Space `p`,
   the arrows to move, `-` to split below, `x` to close, Escape to leave; at the last pane `x` says `the last pane: close the tab instead`; in the dashboard every key
   says `the dashboard is not split`; with two `claude` panes in a tab and one waiting, Alt+0 from another tab lands in that Claude's pane.
+- Your own mouse bindings survive a reload of tabrail: `@tabrail_mouse_after` names a file that tabrail-mouse.tmux sources after its
+  own (a re-source of tabrail alone had replaced them, so a dragged selection vanished on release). Go live: `git -C ~/Dev/tabrail pull
+  --ff-only`, `git -C ~/Dev/vmConfig pull --ff-only` (sets the option), then `tmux source-file ~/.tmux.conf`.
+- **Check (selection):** `tmux source-file ~/Dev/tabrail/tabrail.tmux`, then drag over text in a Claude pane: it stays highlighted
+  after the release.
 
 ## 2026-12-18
 

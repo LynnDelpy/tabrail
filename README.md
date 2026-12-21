@@ -577,6 +577,10 @@ mark outlives its drag and a later drag neither copies nor resizes. The sidebar 
 any mark but 1, and clearing a mark that was set redraws the sidebars, so a binding that leaves the
 mark anything but 1 ends the drag there rather than holding it.
 
+`set -g @tabrail_mouse_after ~/.config/tmux/mouse.conf` (before tabrail.tmux) names a file of your own mouse bindings that
+tabrail-mouse.tmux sources after its own, so re-sourcing tabrail alone does not replace them. Such a file keeps the drag
+mark as described above.
+
 A rebuilt `tabrail-chat` goes live when the reader pane restarts: kill it
 (`tmux kill-pane -t <the reader>`) and tabrail starts it again.
 

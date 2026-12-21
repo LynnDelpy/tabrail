@@ -2,7 +2,7 @@
 title: 'A split tab survives a save, a restore and a restart'
 type: 'chore'
 created: '2026-12-19'
-status: 'in-review'
+status: 'done'
 baseline_commit: '89734701556463047a249f19dc1ae048d51b4ddf'
 route: ''
 review_loop_iteration: 0
@@ -47,9 +47,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `test/tabrail-split-restore-test` (+ a second file) -- save, restore, restart on a split tab
-- [ ] the fixes it shows, each with a check
-- [ ] README, CHANGELOG
+- [x] `test/tabrail-split-restore-test` (+ a second file) -- save, restore, restart on a split tab
+- [x] the fixes it shows, each with a check
+- [x] README, CHANGELOG
 
 **Acceptance Criteria:**
 - Given a saved split tab, when it is restored and tabrail restarted, then panes, folders, commands, layout and the sidebar and strip places are as saved and each Claude stub resumed its own id.
@@ -68,7 +68,7 @@ context:
 - **Deviation from the frozen text:** it asks for `window_layout` of the work area's panes; the test compares each pane's left, top, width and height within one cell instead, because a restore scales the windows again and the layout string (checksum, pane numbers) would differ for no visible reason.
 - **Choice for the orchestrator to overrule:** a restore gives the width back over a `@sidebar_width` tmux.conf sets (hers sets none). A conf-set width is saved like a dragged one, so a changed line needs one save before the next reboot (README).
 - **Limits:** resurrect restores only the programs of its list and `@resurrect-processes`; another pane comes back as a shell. A Claude pane resumes its own conversation only with vmConfig's entry of spec-restore story 3 (not yet merged there). The stale-mark check of the two keep scripts is a live pid, not a `restore.sh` (the reader's is stricter).
-- **Not run yet:** no test, no cargo, no tmux: the orchestrator's measurements held the machine. The test has to fail on 950321c (the test alone) for the width, and pass on the fixed head.
+- **Verification:** the test on 950321c (the test alone) failed on the two restore checks the width causes (the sidebars 26 wide, `@sidebar_width` empty, the split panes out of place) and passed the other seven; on the merged head it is 9 ok. There `tabrail-groups-keep-test` 16, `-claude-keep-` 28, `-slot-` 33, `-dash-` 35, `-restore-` 11, `-ensure-` 3, `-split-` 15, `-panes-test` 31 ok, `cargo test` 460 + 7, and all 54 `test/*-test` one at a time on 022a7f3 with her groups hash `d42e44bd9c47` unchanged around each, every one rc 0 without a FAIL (53 ran; `tabrail-panes-menu-test` skips itself until vmConfig's pane-menu PR is merged). PR #111 was merged into the release after that: on the final head the new test and the tab, tree, group and timer click tests again, all ok. **Not run:** a real reboot with tmux-continuum, and a save of continuum's in the middle of a live restore.
 
 ## Review Triage Log
 

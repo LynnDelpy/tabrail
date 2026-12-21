@@ -609,9 +609,10 @@ Optional inputs, shown when present:
   notifications behind the output it has queued, so a flood the hub drains at some 13 MB/s holds back every sidebar's redraw for as long as it runs (measured:
   10 s per tab switch). The reader then asks tmux once a second whether the pane's window has had no output for a second (`window_activity`, in the command
   itself, as a paused pane sends the hub nothing) and continues it (`:continue`) then, or when its wait is up: a minute, and twice as long each time it is flooding again within seconds of being continued so (2, 4
-  and then 5 minutes; `pane.rs`), back to a minute once a flood is over. A flooding pane that is continued costs the sidebars a stall each time. Limits: the window's activity is the window's, so whatever writes in it after a flood (the program itself printing a line every second or more
+  and then 5 minutes; `pane.rs`), back to a minute once a flood is over. A flooding pane that is continued costs the sidebars a stall each time (measured: `yes` for 200 s, one tab switch of 0.5 to 1.4 s at about 1, 63 and 185 s, every
+  other one 6 to 31 ms). Limits: the window's activity is the window's, so whatever writes in it after a flood (the program itself printing a line every second or more
   often, another pane of the tab, and in the tab shown a sidebar row that counts seconds: a Claude or a command in its first minute) keeps the pane paused until
-  a second passes without output or the wait is up, at most 5 minutes, and what the pane reports meanwhile is lost. A flood with gaps of a second or more is
+  a second passes without output or the wait is up, at most 5 minutes, and what the pane reports meanwhile is lost (with nothing else writing it was read again 7 s after Ctrl+C). A flood with gaps of a second or more is
   continued at each gap and costs the first stall again. The guard looks at one pane at a time (ten panes at 900 KB/s each trip nothing); tmux's `pause-after` would
   bound the lag for them and is untried. If a program that sends OSC 9;4 itself runs under `tabrail-progress run`, the two write the option and the later one wins.
   Cost at 75 tabs, measured once by a throwaway script (not `tabrail-perf-test`; the numbers are in the story's notes): the hub's idle CPU 0.020% of a core against 0.019% without the reading, its PSS and its tmux client's 0.2 MiB more (2.3 MiB against 2.15), eight panes streaming 4 KB/s each 0.038% against 0.019%; `tabrail-perf-test 5 75` switches with the same 27.5 ms median as before.

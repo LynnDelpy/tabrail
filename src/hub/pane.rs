@@ -7,7 +7,7 @@ pub const EVERY: Duration = Duration::from_millis(500); // the option is set at 
 pub const BEAT: Duration = Duration::from_secs(60); // an unchanged report is set again after a minute: the sidebar ends one that is 5 minutes old
 pub const BASE: u32 = 60; // quiet checks, a second apart, before a flooding pane is switched on whatever it does
 const AGAIN: Duration = Duration::from_secs(10); // a flood that is back this soon after that is the same flood
-const CAP: u32 = 300; // 5 min: in the tab shown no quiet check passes, so this long a pane can stay unread after a flood
+const CAP: u32 = 300; // 5 min: a window that keeps writing passes no quiet check, so this long a pane can stay unread after a flood
 
 pub struct Pane {
     pub scan: Scan,

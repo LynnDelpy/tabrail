@@ -1,7 +1,7 @@
 //! What the hub's reader (out.rs) keeps of each pane: its scanner (osc.rs), its flood guard (flood.rs) and what it last set as the pane's
 //! `@progress`, and the tmux commands a line of output leads to. A flood is switched off, and on again when its window has been quiet for a
 //! second (asked of tmux itself, by `window_activity`: a switched-off pane is silent, so the hub cannot see it), or after a minute, twice as long for each
-//! time it is flooding again within seconds of that (pane.rs): on again while it still floods costs the sidebars a stall each time (measured: 0.6 to 1.1 s).
+//! time it is flooding again within seconds of that (pane.rs): on again while it still floods costs the sidebars a stall each time (measured: 0.5 to 1.3 s).
 use super::pane::{Pane, BASE};
 use std::{collections::HashMap, time::{Duration, Instant}};
 

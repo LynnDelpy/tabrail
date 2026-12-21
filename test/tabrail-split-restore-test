@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Tests for a split tab across a save, a restore and `tabrail-tmux restart` (spec-split-tab story 4) on throwaway tmux servers
+# (tabrail-test-lib): tab 1 one pane, tab 2 split three ways (two shells in two folders and a stand-in claude), tab 3 three stand-in
+# claudes (the third without a record), the real sidebars and slots, the reader strip (a stand-in that resurrect knows by the real one's
+# words), @sidebar_width 30 as after a border drag, groups. A real tmux-resurrect save, kill-server and restore with its own
+# @resurrect-dir and a copy of ~/Dev/vmConfig's tmux.conf, patched by spec-restore's stories/3-vmconfig.patch where not applied. After it
+# every work pane's place, program and folder, the sidebar, the strip or slot, @sidebar_width, @group and each claude's conversation are
+# as before; the restart is tabrail-split-restore-test-restart. One line per check, exits 1 if one failed.
+L=spr
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+V=$HOME/Dev/vmConfig P=$R/_bmad-output/specs/spec-restore/stories RES=$HOME/.tmux/plugins/tmux-resurrect/scripts
+[[ -f $V/tmux.conf && -d $RES ]] || { echo "FAIL needs ~/Dev/vmConfig/tmux.conf and the tmux-resurrect plugin ($RES)"; exit 1; }
+mkdir "$T/vm" "$T/bin" "$T/work/alpha" "$T/work/beta" && cp "$V/tmux.conf" "$T/vm/"
+vm() { patch -s -f -p0 -d "$T/vm" "$@" < "$P/3-vmconfig.patch" > /dev/null 2>&1; }
+{ vm -R --dry-run || vm; } || { echo "FAIL 3-vmconfig.patch does not apply to a copy of ~/Dev/vmConfig's tmux.conf"; exit 1; }
+sed -i "s|^set -g @tabrail_reader .*|set -g @tabrail_reader \"cd / \&\& { (exec -a 'claude --input-format stream-json' sleep 99999) \& wait; }\"|" "$T/conf"
+{ echo "set -g @resurrect-dir $T/resurrect"; echo "set -g default-shell /bin/bash"; echo "set -g default-command 'bash --norc --noprofile'"
+  grep -E '^set -g @resurrect-(processes|capture-pane-contents)' "$T/vm/tmux.conf" | sed "s|~/Dev/tabrail/|$R/|g"; } >> "$T/conf"
+cat > "$T/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+echo "$(tmux display -p -t "$TMUX_PANE" '#S:#I.#P') $*" >> "$STUBLOG"
+id=$(< /proc/sys/kernel/random/uuid); [[ $1 == --resume ]] && id=$2
+mkdir -p "$CLAUDE_CONFIG_DIR/projects/-test"; : > "$CLAUDE_CONFIG_DIR/projects/-test/$id.jsonl"
+[[ -n $NOREC ]] || printf '{"pid":%d,"sessionId":"%s","kind":"interactive","tmux":"0:@0.%s"}\n' $$ "$id" "$TMUX_PANE" > "$CLAUDE_CONFIG_DIR/sessions/$$.json"
+exec -a "claude${*:+ $*}" cat
+EOF
+chmod +x "$T/bin/claude"; mkdir -p "$CLAUDE_CONFIG_DIR/sessions"
+withproxy() { "$@"; }   # her zsh has it as a function, and the entry types it
+export -f withproxy; export PATH=$T/bin:$PATH STUBLOG=$T/log
+serve; export TMUX=$(sock),0,0; [[ -S $(sock) ]] || exit 1
+W=$T/work; halve() { t split-window "$1" -d -P -F '#{pane_id}' -t "$2" -c "$3"; }   # -h|-v PANE FOLDER
+p1=$(own main:2); t send-keys -t "$p1" "cd $W/alpha" Enter; p2=$(halve -v "$p1" "$W/beta"); c1=$(halve -h "$p2" "$W")
+c2=$(own main:3); c3=$(halve -h "$c2" "$W/alpha"); c4=$(halve -v "$c3" "$W/beta"); settle 2
+for p in "$c1" "$c2" "$c3"; do t send-keys -t "$p" claude Enter; done; t send-keys -t "$c4" 'NOREC=1 claude' Enter
+for p in "$c1" "$c2" "$c3" "$c4"; do n+=("$(t display -p -t "$p" '#S:#I.#P')"); done
+t set -w -t main:2 @group Infra; t set -w -t main:3 @group Kunden; t set -g @sidebar_width 30; settle 3
+client() { t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_name}' | head -1; }
+geo='#{pane_left} #{pane_top} #{pane_width} #{pane_height}'
+all() {   # per tab, shown in turn: its work panes (index order) with program and folder, its sidebar, strip or slot and group
+  local i; t switch-client -c "$(client)" -t main
+  for i in 1 2 3; do
+    t select-window -t "main:$i"; settle 2; echo "# $i"
+    t list-panes -t "main:$i" -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}' -F "w $geo #{pane_current_command} #{pane_current_path}"
+    t list-panes -t "main:$i" -f '#{@sidebar}' -F "s $geo"
+    t list-panes -t "main:$i" -f '#{||:#{@reader},#{@reader_slot}}' -F "r $geo"
+    echo "g $(t show -wv -t "main:$i" @group)"
+  done
+  echo "sidebar_width $(t show -gqv @sidebar_width)"
+}
+near() {   # two of those alike: a work pane's place within a cell, all else exactly
+  awk 'NR == FNR { a[FNR] = $0; n = FNR; next }
+    { if (split(a[FNR], x) != NF) bad = 1
+      for (i = 1; i <= NF; i++) if ($1 == "w" && i >= 2 && i <= 5) { if ($i - x[i] > 1 || x[i] - $i > 1) bad = 1 } else if ($i != x[i]) bad = 1 }
+    END { exit (bad || FNR != n) }' <(printf '%s\n' "$1") <(printf '%s\n' "$2")
+}
+panes() { grep -E '^(#|w )' <<< "$1"; }; around() { grep -v '^w ' <<< "$1"; }
+before=$(all)
+check "before the save: tabs 2 and 3 have three work panes each, three claudes have a record, the sidebars are 30 wide" \
+  '[[ $(panes "$before" | grep -c "^w ") == 7 && $(grep -c "^s 0 [0-9]* 30 " <<< "$before") == 3 ]]'
+: > "$STUBLOG"; t run-shell "$RES/save.sh quiet"; cp "$XDG_STATE_HOME/tabrail/claude" "$T/ids"; k=$(t display -p '#{pid}'); t kill-server
+for i in {1..50}; do [[ -d /proc/$k ]] || break; sleep 0.1; done
+inner boot; o respawn-pane -k -t o "TMUX= tmux -L tabrail-$L attach -t boot; sleep 600"; settle 2
+t run-shell "$RES/restore.sh"
+for i in {1..60}; do [[ $(tabs 2> /dev/null) == 3 && $(wc -l < "$STUBLOG") == 4 ]] && break; sleep 0.5; done; settle 6
+after=$(all)
+check "restore: every tab has its work panes again, each in its place (within a cell), running its program in its folder" \
+  'near "$(panes "$before")" "$(panes "$after")"'
+check "restore: the sidebar, the strip or slot, @sidebar_width and the groups as before ($(around "$after" | grep -v "^#" | tr '\n' ';'))" \
+  'near "$(around "$before")" "$(around "$after")"'
+sid() { grep -F "$1"$'\t' "$T/ids" | cut -f2; }   # the conversation the save kept for a pane (not `id`: sock() runs that)
+want=$(printf '%s\n' "${n[0]} --resume $(sid "${n[0]}")" "${n[1]} --resume $(sid "${n[1]}")" "${n[2]} --resume $(sid "${n[2]}")" "${n[3]} --continue" | sort)
+check "restore: each claude resumes its own conversation, the one without a record --continue ($(tr '\n' ';' < "$STUBLOG"))" \
+  '[[ $(sort "$STUBLOG") == "$want" && $(grep -c . "$T/ids") == 3 ]]'
+check "restore: one sidebar and one strip or slot a tab, every pane marked a sidebar runs tabrail" \
+  '[[ $(marked) == "1 1 1 " && $(t list-panes -s -t main -f "#{@sidebar}" -F "#{pane_current_command}" | xargs) == "tabrail tabrail tabrail" ]]'
+source "$D/tabrail-split-restore-test-restart"
+exit $((fails > 0))

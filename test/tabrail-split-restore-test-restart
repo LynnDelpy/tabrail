@@ -1,0 +1,22 @@
+# shellcheck shell=bash
+# tabrail-tmux restart on the restored split tabs, sourced by tabrail-split-restore-test (its server and helpers): every work pane keeps its
+# process and its screen, the sidebars and the slots get new processes in their own panes, the reader keeps its process, no pane becomes a
+# sidebar and nothing moves.
+work='#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}'
+for p in $(t list-panes -s -t main -f "$work" -F '#{pane_id}'); do t send-keys -t "$p" "echo mark-${p#%}" Enter; done; settle 2
+screens() {   # every work pane: its id, its process and what it shows
+  local p; for p in $(t list-panes -s -t main -f "$work" -F '#{pane_id}'); do echo "$p $(t display -p -t "$p" '#{pane_pid}')"; t capture-pane -p -t "$p"; done
+}
+ids() { t list-panes -s -t main -f "$1" -F '#{pane_id} #{pane_pid}' | sort; }
+kept() { join <(printf '%s\n' "$1") <(printf '%s\n' "$2") | awk '$2 == $3' | wc -l; }   # how many of two such lists kept their process
+a0=$(all) w0=$(screens) s0=$(ids '#{@sidebar}') l0=$(ids '#{@reader_slot}') r0=$(ids '#{@reader}')
+t run-shell "$R/tabrail-tmux restart"; settle 6
+w1=$(screens) s1=$(ids '#{@sidebar}') l1=$(ids '#{@reader_slot}') r1=$(ids '#{@reader}')
+check "restart: every work pane keeps its process and its screen ($(grep -c '^%' <<< "$w1") panes, $(grep -o 'mark-[0-9]*' <<< "$w1" | sort -u | wc -l) of them show their mark)" \
+  '[[ $w1 == "$w0" && $(grep -o "mark-[0-9]*" <<< "$w1" | sort -u | wc -l) == 7 ]]'
+check "restart: the same three sidebar panes, each a new process; no other pane is marked a sidebar" \
+  '[[ $(cut -d" " -f1 <<< "$s1") == "$(cut -d" " -f1 <<< "$s0")" && $(wc -l <<< "$s1") == 3 && $(kept "$s0" "$s1") == 0 ]]'
+check "restart: the slots are renewed in their panes, the reader keeps its process" \
+  '[[ $(cut -d" " -f1 <<< "$l1") == "$(cut -d" " -f1 <<< "$l0")" && $(kept "$l0" "$l1") == 0 && $r1 == "$r0" ]]'
+a1=$(all)
+check "restart: every pane's place, the sidebar's and the strip's or slot's, as before" 'near "$a0" "$a1"'

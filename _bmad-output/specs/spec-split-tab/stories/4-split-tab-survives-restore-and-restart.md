@@ -2,7 +2,7 @@
 title: 'A split tab survives a save, a restore and a restart'
 type: 'chore'
 created: '2026-12-19'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '89734701556463047a249f19dc1ae048d51b4ddf'
 route: ''
 review_loop_iteration: 0

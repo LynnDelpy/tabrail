@@ -79,11 +79,14 @@ Third release: saved tabs come back after a reboot (GitHub issue #96), a progres
 - **Check (panes from the keyboard):** Ctrl+Space `v`: a pane beside, in the same folder, the row's count mark `▥2`, the sidebar and the bar not moved; Ctrl+Space `p`,
   the arrows to move, `-` to split below, `x` to close, Escape to leave; at the last pane `x` says `the last pane: close the tab instead`; in the dashboard every key
   says `the dashboard is not split`; with two `claude` panes in a tab and one waiting, Alt+0 from another tab lands in that Claude's pane.
-- A split tab survives a reboot and `tabrail-tmux restart`: its panes, their folders and programs, the layout, the sidebar and the reader strip come back
-  as saved and each Claude pane resumes its own conversation. A sidebar width set by dragging the border survives a reboot too (before, the restored
-  sidebars went back to 26). Go live: `cd ~/Dev/tabrail && git pull --ff-only` (the save and restore hooks call the scripts in place).
-- **Check (split tab, restore):** split a tab, drag the sidebar wider, wait for continuum's save (or Ctrl+Space, save), then `tabrail-tmux restart`:
-  the panes and their programs are alive; after the next reboot the split is back, the sidebar as wide as you left it.
+- A split tab survives a reboot and `tabrail-tmux restart`: its panes, their folders, the layout, the sidebar and the reader strip come back as saved,
+  with the programs resurrect restores (its own list and `@resurrect-processes`; any other pane comes back as a shell, as before), each Claude pane in
+  its own conversation once vmConfig's entry for that is pulled (the restored-Claude-tab line above). A sidebar width set by dragging the border
+  survives a reboot too (before, the restored sidebars went back to 26). Go live: `cd ~/Dev/tabrail && git pull --ff-only`, then Ctrl+Space `r`
+  (the hooks), before the next reboot.
+- **Check (split tab, restore):** split a tab, drag the sidebar wider, then save: `tmux run-shell ~/.tmux/plugins/tmux-resurrect/scripts/save.sh`;
+  `cat ~/.local/state/tabrail/width` shows the new width. After `tabrail-tmux restart` the panes and their programs are alive; after the next reboot
+  the split is back, the sidebar as wide as you left it.
 
 ## 2026-12-18
 

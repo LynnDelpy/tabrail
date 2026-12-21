@@ -42,7 +42,7 @@ all() {   # per tab, shown in turn: its work panes (index order) with program an
     t select-window -t "main:$i"; settle 2; echo "# $i"
     t list-panes -t "main:$i" -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}' -F "w $geo #{pane_current_command} #{pane_current_path}"
     t list-panes -t "main:$i" -f '#{@sidebar}' -F "s $geo"
-    t list-panes -t "main:$i" -f '#{||:#{@reader},#{@reader_slot}}' -F "r $geo"
+    t list-panes -t "main:$i" -f '#{||:#{@reader},#{@reader_slot}}' -F "r #{?@reader,bar,slot} $geo"
     echo "g $(t show -wv -t "main:$i" @group)"
   done
   echo "sidebar_width $(t show -gqv @sidebar_width)"
@@ -55,8 +55,9 @@ near() {   # two of those alike: a work pane's place within a cell, all else exa
 }
 panes() { grep -E '^(#|w )' <<< "$1"; }; around() { grep -v '^w ' <<< "$1"; }
 before=$(all)
-check "before the save: tabs 2 and 3 have three work panes each, three claudes have a record, the sidebars are 30 wide" \
-  '[[ $(panes "$before" | grep -c "^w ") == 7 && $(grep -c "^s 0 [0-9]* 30 " <<< "$before") == 3 ]]'
+check "before the save: tabs 2 and 3 have three work panes each, three claudes have a record, the sidebars are 30 wide, the shown tab has the reader" \
+  '[[ $(panes "$before" | grep -c "^w ") == 7 && $(ls "$CLAUDE_CONFIG_DIR/sessions" | wc -l) == 3 && $(grep -c "^s 0 [0-9]* 30 " <<< "$before") == 3 &&
+     $(grep -c "^r bar " <<< "$before") == 3 ]]'
 : > "$STUBLOG"; t run-shell "$RES/save.sh quiet"; cp "$XDG_STATE_HOME/tabrail/claude" "$T/ids"; k=$(t display -p '#{pid}'); t kill-server
 for i in {1..50}; do [[ -d /proc/$k ]] || break; sleep 0.1; done
 inner boot; o respawn-pane -k -t o "TMUX= tmux -L tabrail-$L attach -t boot; sleep 600"; settle 2

@@ -698,9 +698,9 @@ after a restart every tab that a folder in the groups file does not name would c
 the hand-sorted ones all of them. `tabrail-groups-keep` keeps them in
 `$XDG_STATE_HOME/tabrail/groups`, written on every save resurrect makes and read back when its restore
 is done, before `tabrail-tmux ensure` gives the tabs still without a group the one of their folder.
-tabrail.tmux sets the two hooks it needs, `@resurrect-hook-post-save-all` and
-`@resurrect-hook-post-restore-all`, unless they already hold a command of yours — then call
-`tabrail-groups-keep save` and `load` from it yourself (and `tabrail-claude-keep save`, below).
+tabrail.tmux sets the hooks it needs, `@resurrect-hook-post-save-all`, `@resurrect-hook-pre-restore-pane-processes` (the width,
+below) and `@resurrect-hook-post-restore-all`, unless one already holds a command of yours — then call `tabrail-groups-keep save`,
+`width` or `load` from it yourself (and `tabrail-claude-keep save` or `load`, below).
 
 The sidebars' width is such an option too: a dragged border sets the global `@sidebar_width`, and after a server restart (a reboot) the
 restored sidebars went back to 26. `tabrail-groups-keep save` keeps it in `$XDG_STATE_HOME/tabrail/width`, and `tabrail-groups-keep width`,

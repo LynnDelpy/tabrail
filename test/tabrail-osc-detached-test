@@ -16,8 +16,8 @@ beat() { cat "$T/hb" 2> /dev/null || echo 0; }
 rch() { awk '/^rchar/ { print $2 }' "/proc/$hub/io"; }
 report() { printf '\033]9;4;1;%d\007' "$1" > "$tty"; }
 flood() { t send-keys -t "$fp" "i=0; while :; do printf '%0100000d\\n' 0; echo \$((++i)) > $T/hb; done" Enter; }
-check "the hub is the only client, and a control client (hub ${hub:-none}: $(t list-clients -F '#{client_name} #{client_control_mode}' | tr '\n' ' '))" \
-  '[[ -n $hub && $(t list-clients -F "#{client_control_mode}") == 1 ]]'
+check "the hub is the only client, a control client, and has the shortened first wait (hub ${hub:-none}: $(t list-clients -F '#{client_name} #{client_control_mode}' | tr '\n' ' '))" \
+  '[[ -n $hub && $(t list-clients -F "#{client_control_mode}") == 1 ]] && grep -qz "^TABRAIL_FLOOD_WAIT=20$" "/proc/$hub/environ"'
 t send-keys -t "$wp" 'while :; do echo tick; sleep 0.5; done' Enter; settle 1
 ts=$SECONDS; flood; settle 4; a=$(beat); r0=$(rch); settle 4; b=$(beat); r1=$(rch)
 check "a flooding program keeps writing while the guard holds its pane back (its count $a, then $b), and the hub is sent next to nothing of it ($(( (r1 - r0) / 1024 )) KiB in 4 s)" \

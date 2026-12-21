@@ -8,7 +8,7 @@ use std::{collections::HashMap, time::{Duration, Instant}};
 
 const BACKLOG: Duration = Duration::from_secs(3); // what tmux had already written still arrives after the pause: no sign that it is on
 
-/// What out.rs does after a pause.
+/// What out.rs does after a wait.
 #[derive(Clone)]
 pub enum Wait {
     Set(String),

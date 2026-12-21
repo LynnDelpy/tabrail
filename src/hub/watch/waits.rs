@@ -1,8 +1,8 @@
-//! What the reader (out.rs) does when a pause is over (watch.rs): a held report is set, or a paused pane is asked after, and continued.
+//! What the reader (out.rs) does when a wait is over (watch.rs): a held report is set, or a paused pane is asked after, and continued.
 use super::*;
 
 impl Watch {
-    /// A pause is over.
+    /// A wait is over.
     pub fn wait(&mut self, w: Wait, now: Instant, epoch: u64) -> Vec<Act> {
         match w {
             Wait::Set(id) => {

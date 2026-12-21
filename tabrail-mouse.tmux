@@ -74,3 +74,6 @@ bind -n MouseUp1ScrollbarSlider "$OUT" ; bind -n MouseUp1ScrollbarUp "$OUT" ; bi
 bind -n MouseDragEnd1Border "$OUT" ; bind -n MouseDragEnd1Status "$OUT" ; bind -n MouseDragEnd1StatusLeft "$OUT"
 bind -n MouseDragEnd1StatusRight "$OUT" ; bind -n MouseDragEnd1StatusDefault "$OUT" ; bind -n MouseDragEnd1Empty "$OUT"
 bind -n MouseDragEnd1ScrollbarSlider "$OUT" ; bind -n MouseDragEnd1ScrollbarUp "$OUT" ; bind -n MouseDragEnd1ScrollbarDown "$OUT"
+
+# The user's own mouse bindings, again after ours: a reload of tabrail alone would else replace them
+if -F "#{@tabrail_mouse_after}" { source-file -F "#{@tabrail_mouse_after}" }

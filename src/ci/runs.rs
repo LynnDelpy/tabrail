@@ -3,7 +3,7 @@
 pub use super::parse::answer;
 use std::collections::HashSet;
 
-const KEEP: i64 = 15 * 60; // seconds a finished run stays
+const KEEP: i64 = 7 * 24 * 3600; // seconds a finished run stays
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum State {
@@ -76,7 +76,7 @@ impl Table {
         self.runs.retain(|r| r.state.live() || now - r.done < KEEP); // what is never shown again is not kept
     }
 
-    /// The runs to show at `now`: running or queued, and finished for under 15 minutes; running first, the longest
+    /// The runs to show at `now`: running or queued, and finished for under 7 days; running first, the longest
     /// first, then queued, failed and the others, the newest first.
     pub fn view(&self, now: i64) -> Vec<&Run> {
         let mut shown: Vec<&Run> = self.runs.iter().filter(|r| r.state.live() || now - r.done < KEEP).collect();

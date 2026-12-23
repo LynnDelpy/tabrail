@@ -73,7 +73,7 @@ fn empty(note: &Note) -> &'static str {
         Note::Unset => "no CI source: set @tabrail_ci to a command (README)",
         Note::First => "waiting for the first refresh",
         Note::Down(_) => "no runs yet",
-        _ => "no running runs, none finished in the last 15 minutes",
+        _ => "no running runs, none finished in the last 7 days",
     }
 }
 

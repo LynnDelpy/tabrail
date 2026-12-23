@@ -227,8 +227,8 @@ grouped by project, with what each one is doing.
   `stage` (may be empty), `start` (epoch seconds), `state` (`running`, `queued`, `passed`, `failed`, `cancelled`) and
   `url`; `id` is unique among the lines (a repeat is dropped); a line with fewer fields, no id, a start that is no number or
   another state is skipped, control characters dropped, and output of which no line is a run (an error page) is a failure. Running runs first, longest first, with `⟳` and the time they have run, counted each second from `start`
-  (not from the refresh), then queued (`◌`), failed (`✗`) and passed or cancelled (`✓`, `⊘`) with the result word, for 15
-  minutes from the refresh that saw them finish (one never seen running counts from its start: the format has no end
+  (not from the refresh), then queued (`◌`), failed (`✗`) and passed or cancelled (`✓`, `⊘`) with the result word, for 7
+  days from the refresh that saw them finish (one never seen running counts from its start: the format has no end
   time). A command that exits non-zero keeps the rows it does not name and updates those it prints, one that hangs or
   cannot start leaves all: the last row reads `stale` and the age of the last good answer (`stale 2m`, or why there is
   none), `+N more` counts the rows with no room. `j` and `k`, the arrows or the wheel move `❯` (only while the panel
@@ -690,7 +690,7 @@ Optional inputs, shown when present:
   of the CI panel above; none: the panel says so) and, for a test, `set -g @tabrail_ci_every <seconds>` (30).
   `~/Dev/vmConfig/tabrail-ci/source` is that command for GitHub (the repos in `tabrail-ci/repos`, through `gh`) and, when
   `~/.config/tabrail/jenkins` has a `url=https://HOST` line (and `view=NAME` lines for the views to list, else the top level), for a Jenkins
-  (`tabrail-ci/jenkins`: the builds that run with their stage, the queue, the builds finished in the last 15 minutes, two levels of folders or
+  (`tabrail-ci/jenkins`: the builds that run with their stage, the queue, the builds finished in the last 7 days, two levels of folders or
   branches deep, from `curl` with `tree=` filters and a 5 s limit each; the credential is the user's own API token in `~/.netrc`, which only `curl`
   reads). Each part's failure costs only its rows; the command fails when every part did. `tabrail-ci/ctl` has the Jenkins side of the control command
   for a URL under that address (`detail`, `log`, `rerun`, `cancel`, with the CSRF crumb Jenkins asks of a POST); a build with a parameter whose value

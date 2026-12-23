@@ -1,5 +1,5 @@
 //! ci/runs.rs: the format, what a refresh does to the table, what shows. Now is 10000 throughout.
-use super::{State, Table};
+use super::{State, Table, KEEP};
 use crate::ci::parse::parse;
 
 fn line(id: &str, start: i64, state: &str) -> String {
@@ -23,21 +23,22 @@ fn running_first_the_longest_then_queued_then_failed_then_passed_newest_first() 
 }
 
 #[test]
-fn a_finished_run_stays_15_minutes_from_the_refresh_that_saw_it_finish() {
+fn a_finished_run_stays_a_week_from_the_refresh_that_saw_it_finish() {
     let mut t = Table::default();
     table(&[line("a", 5000, "running")], true, 9000, &mut t);
     table(&[line("a", 5000, "passed")], true, 9500, &mut t);
-    assert_eq!(ids(&t, 9500 + 899), "a");
-    assert_eq!(ids(&t, 9500 + 900), "");
+    assert_eq!(ids(&t, 9500 + KEEP - 1), "a");
+    assert_eq!(ids(&t, 9500 + KEEP), "");
     table(&[line("a", 5000, "passed")], true, 9600, &mut t); // seen finished again: the time stays
-    assert_eq!(ids(&t, 9500 + 900), "");
+    assert_eq!(ids(&t, 9500 + KEEP), "");
 }
 
 #[test]
 fn a_run_first_seen_finished_counts_from_its_start() {
     let mut t = Table::default();
-    table(&[line("new", 9500, "failed"), line("old", 8000, "failed")], true, 10000, &mut t);
-    assert_eq!(ids(&t, 10000), "new");
+    let now = KEEP + 10000;
+    table(&[line("new", now - 500, "failed"), line("old", now - KEEP - 1, "failed")], true, now, &mut t);
+    assert_eq!(ids(&t, now), "new");
 }
 
 #[test]
@@ -62,14 +63,14 @@ fn an_id_twice_counts_once() {
 fn a_start_in_the_future_does_not_keep_a_finished_run_for_ever() {
     let mut t = Table::default();
     table(&[line("a", 99999, "failed")], true, 10000, &mut t);
-    assert_eq!(ids(&t, 10000 + 899), "a");
-    assert_eq!(ids(&t, 10000 + 900), "");
+    assert_eq!(ids(&t, 10000 + KEEP - 1), "a");
+    assert_eq!(ids(&t, 10000 + KEEP), "");
 }
 
 #[test]
-fn finished_runs_past_their_15_minutes_are_not_kept() {
+fn finished_runs_past_their_week_are_not_kept() {
     let mut t = Table::default();
     table(&[line("a", 9500, "failed")], false, 10000, &mut t);
-    table(&[line("b", 10900, "running")], false, 11000, &mut t);
+    table(&[line("b", 10000 + KEEP, "running")], false, 10000 + KEEP + 1000, &mut t);
     assert_eq!(t.view(0).len(), 1, "a is gone from the table, not only from the view");
 }

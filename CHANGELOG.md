@@ -19,8 +19,8 @@ Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the 
   asked searches is GitHub's exclusion syntax, and whether its GraphQL search takes it is what this run shows (a team gh cannot search fails the whole call the same way).
 - A run opened in the CI panel (Enter) names its keys: a dim row above the URL row reads `l log  c stop  ← back` for a run that runs or waits, `l log  r restart  ← back` for one that is over (`l stages` in the log's view),
   and `← back` alone where `@tabrail_ci_ctl` is not set; only the keys that act are named, and a panel of four rows or fewer has no legend. No key changed. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
-- **Check (CI legend):** open a running run in the CI panel (Enter): the second to last row reads `l log  c stop  ← back` and the last row the URL; `l` turns it to `l stages  c stop  ← back`; a run that is over reads `r restart` instead of `c stop`;
-  `r` and `c` still ask or restart as before.
+- **Check (CI legend):** open a run in the CI panel (Enter), with `@tabrail_ci_ctl` set as in vmConfig: the second to last row reads `l log  c stop  ← back` for a run that runs or waits and `l log  r restart  ← back` for one that is over, the
+  last row the URL; `l` turns it to `l stages ...`; `c` asks `stop NAME? y/n` (answer `n`), and the legend stays; Alt+o grows the panel with the legend above the URL row and `←` goes back to the list.
 
 ## 2026-12-23
 

@@ -14,7 +14,7 @@ mod tick;
 
 use super::job::Job;
 pub use keys::ESC;
-pub use legend::body;
+pub use legend::{body, legend};
 pub use read::{ctl, url_ok};
 use super::runs::Run;
 pub use screen::screen;

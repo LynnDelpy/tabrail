@@ -77,3 +77,21 @@ fn the_last_stage_can_be_scrolled_into_view_just_above_the_legend() {
     let l: Vec<String> = screen(&o, (50, 7), 1000).iter().map(|l| strip(l).trim_end().to_string()).collect();
     assert!(l[4].contains("s5") && l[5].contains("← back") && l[6] == "https://ci.example/1", "{l:?}");
 }
+
+#[test]
+fn a_message_or_a_question_on_the_last_row_leaves_the_legend_above_it_and_a_narrow_panel_cuts_it_from_the_right() {
+    let mut o = open("running", "https://ci.example/1", true);
+    o.msg = Some("stop repo-a main? y/n".into());
+    let l: Vec<String> = screen(&o, (50, 6), 1000).iter().map(|l| strip(l).trim_end().to_string()).collect();
+    assert_eq!((l[4].as_str(), l[5].as_str()), ("  l log  c stop  ← back", "stop repo-a main? y/n"));
+    o.msg = None;
+    let narrow = strip(&screen(&o, (20, 6), 1000)[4]);
+    assert_eq!((narrow.chars().count(), narrow.trim_end()), (19, "  l log  c stop  ←"), "the panel's width less the one column kept free, cut as every row is");
+}
+
+#[test]
+fn the_panels_turn_fits_the_open_run_to_the_body_the_screen_draws() {
+    let turn = include_str!("../../turn.rs");
+    assert!(turn.contains("open.fit(open::body(size.1).0)"), "the scroll bounds and the drawn body must come from the same number (the last stage out of reach otherwise)");
+}
+

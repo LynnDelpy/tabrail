@@ -2,21 +2,30 @@
 use super::{open::{self, Open}, screen};
 use crate::control::Tmux;
 use crate::grown;
-use crate::input::go::{self, Dir};
+use crate::input::{go::{self, Dir}, keys::Key, Click};
 
 impl super::Panel {
-    /// What came in: Esc turned into the page's way back where the panel is not grown (before grown.rs strips every Esc), the keys and presses on the rows
-    /// as last drawn (the open page's own while one is open, the keys behind its way back the list's), the page Enter asked for, a move of the keyboard asked for.
+    /// What came in: Esc turned into the page's way back where the panel is not grown (before grown.rs strips every Esc), the keys and presses
+    /// (`route`), a move of the keyboard asked for.
     pub(super) fn input(&mut self, t: &mut Tmux) {
         open::esc(&mut t.keys, self.open.is_some(), self.bar > 0);
         grown::leave(t, &self.pane, self.bar > 0);
-        let (mut keys, mut clicks, table) = (std::mem::take(&mut t.keys), std::mem::take(&mut t.clicks), &self.source.table);
+        self.route(std::mem::take(&mut t.keys), std::mem::take(&mut t.clicks));
+        let dir = self.toward();
+        go::ask(t, &self.pane, dir);
+    }
+
+    /// The keys and presses on the rows as last drawn: the open page's own while one is open, up to its way back, and then (the presses of that turn
+    /// are dropped: they came in no order with the key, and may be aimed at the page's rows) the keys behind it the list's; the page Enter asked for is opened.
+    fn route(&mut self, mut keys: Vec<Key>, mut clicks: Vec<Click>) {
+        let table = &self.source.table;
         let rows = table.view();
         if let Some(open) = &mut self.open {
             let items = table.items(&open.id);
             match open.input(keys, &items) {
-                Some(behind) => { // back: the keys and presses behind it are the list's
-                    (keys, self.select.has) = (behind, open.page.has);
+                Some(behind) => { // back: the page's asked move of the keyboard and its focus are the list's now
+                    (keys, clicks, self.select.has) = (behind, Vec::new(), open.page.has);
+                    self.select.toward = self.select.toward.or(open.page.toward.take());
                     self.open = None;
                 }
                 None => { // the page stays: its own
@@ -30,8 +39,6 @@ impl super::Panel {
         if let Some(id) = self.select.want.take() {
             self.open = Some(Open::new(id, self.select.has));
         }
-        let dir = self.toward();
-        go::ask(t, &self.pane, dir);
     }
 
     /// The panel the keyboard is asked to move to, whichever of the list and the page took the arrow.
@@ -55,7 +62,9 @@ impl super::Panel {
                 open::screen(row, &items, sel, open.page.text.as_deref(), &note, size, now)
             }
             _ => {
-                self.open = None;
+                if let Some(open) = self.open.take() { // its backup is gone: the list takes the keyboard's state the page kept
+                    self.select.has = open.page.has;
+                }
                 let sel = (self.select.at, self.select.top, self.select.has);
                 screen::screen(&rows, sel, (&table.title(), self.select.text.as_deref()), &note, size, now)
             }
@@ -66,3 +75,8 @@ impl super::Panel {
         lines
     }
 }
+
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod lines;

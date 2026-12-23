@@ -21,14 +21,16 @@ impl Select {
     }
 
     /// The keys that came in, on the rows as last drawn. A key that moves takes the text off the last row, Enter on a list
-    /// without rows does nothing, on a row with items asks for its page (the keys behind it are not this panel's), else says its note and URL.
+    /// without rows does nothing, on a row with items asks for its page (the keys and moves behind it are dropped, the focus is not), else says its note and URL.
     pub fn input(&mut self, keys: Vec<Key>, rows: &[&Row]) {
         for key in keys {
             let key = match go::route(key, self.at, rows.len()) {
                 Ok(Key::Up | Key::Down | Key::Enter | Key::Char(_)) if self.toward.is_some() || self.want.is_some() => continue, // typed behind a move or an Enter that opens
                 Ok(key) => key,
                 Err(dir) => {
-                    self.toward.get_or_insert(dir); // the first one stands; the panel's loop asks tmux (go.rs)
+                    if self.want.is_none() {
+                        self.toward.get_or_insert(dir); // the first one stands; the panel's loop asks tmux (go.rs); none behind an Enter that opens
+                    }
                     continue;
                 }
             };

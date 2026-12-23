@@ -86,3 +86,10 @@ fn problems_a_source_prints_as_backup_rows_are_rows_and_no_item() {
     let (rows, _) = parse("backup\ta1\tbackup-a\tdaily\tfailed\t100\nbackup\tp1\tns-a/data\ta1\tfailed\t90\n");
     assert!(rows.iter().all(|r| !r.item && r.items == 0), "an old source's list is as it was");
 }
+
+#[test]
+fn items_alone_are_no_answer_an_error_page_would_not_be_either_and_a_backup_with_them_is() {
+    assert!(answer("item\ti1\tns-a\ta1\tfailed\t5\n").is_none(), "no backup and no count: the list would read empty and fresh");
+    assert!(answer("item\ti1\tns-a\ta1\tfailed\t5\nbackup\ta1\tn\tr\tok\t5\n").is_some_and(|(r, _)| r.len() == 2));
+    assert!(answer("item\ti1\tns-a\ta1\tfailed\t5\nstat\tfailed\tfailed\t1\t\t\n").is_some(), "a count is an answer");
+}

@@ -49,25 +49,36 @@ fn empty(note: &Note) -> &'static str {
     }
 }
 
+/// What the first line of a frame is: the list's title, or a page's backup, drawn as a row whose columns the items share.
+pub(super) enum Head<'a> {
+    Title(&'a str),
+    Row(&'a Row),
+}
+
 /// The list's `height` lines: the title, the rows from `top` (the one at `at` marked while `has` the keyboard), the last row.
 pub fn screen(rows: &[&Row], sel: (usize, usize, bool), (title, said): (&str, Option<&str>), note: &Note, size: (usize, usize), now: i64) -> Vec<String> {
     let hint = rows.get(sel.0).filter(|r| r.items > 0).map(|r| format!("Enter: the {} problem{}", r.items, if r.items == 1 { "" } else { "s" }));
-    frame(rows, sel, (&format!("backup  {title}"), said, hint), note, size, now)
+    frame(rows, sel, (Head::Title(&format!("backup  {title}")), said, hint), note, size, now)
 }
 
-/// The lines of the list and of a page: `title`, the rows, and on the last row Enter's `said`, else what the data's state says and `+N more`, else (a fresh
+/// The lines of the list and of a page: the head, the rows, and on the last row Enter's `said`, else what the data's state says and `+N more`, else (a fresh
 /// answer and every row in view) the `hint`.
-pub(super) fn frame(rows: &[&Row], (at, top, has): (usize, usize, bool), (title, said, hint): (&str, Option<&str>, Option<String>), note: &Note,
+pub(super) fn frame(rows: &[&Row], (at, top, has): (usize, usize, bool), (head, said, hint): (Head, Option<&str>, Option<String>), note: &Note,
                     (width, height): (usize, usize), now: i64) -> Vec<String> {
     let (width, body) = (width.saturating_sub(1), height.saturating_sub(2));
-    let w = widths(rows, width, now);
-    let mut lines = vec![format!("{}{}\x1b[0m", fg("current"), fit(title, width))];
+    let all: Vec<&Row> = if let Head::Row(r) = head { std::iter::once(r).chain(rows.iter().copied()).collect() } else { rows.to_vec() };
+    let w = widths(&all, width, now);
+    let first = match head {
+        Head::Title(title) => format!("{}{}\x1b[0m", fg("current"), fit(title, width)),
+        Head::Row(r) => line(r, false, w, now),
+    };
+    let mut lines = vec![first];
     lines.extend(rows.iter().enumerate().skip(top).take(body).map(|(i, r)| line(r, has && i == at, w, now)));
     if rows.is_empty() && body > 0 {
         lines.push(format!("{}{}\x1b[0m", fg("dim"), fit(&format!(" {}", empty(note)), width)));
     }
     if height <= 1 {
-        lines.truncate(height); // the title alone, or nothing
+        lines.truncate(height); // the head alone, or nothing
         return lines;
     }
     lines.resize(height - 1, String::new());

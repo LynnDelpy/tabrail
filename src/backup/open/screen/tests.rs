@@ -33,7 +33,10 @@ fn page(text: &str, sel: (usize, usize, bool), said: Option<&str>, note: &Note, 
 fn the_row_on_top_then_its_items_failed_late_running_each_oldest_first_with_the_note_where_there_is_room() {
     let l = page(TEXT, (0, 0, true), None, &Note::Fresh, (80, 8));
     assert_eq!(l.len(), 8);
-    assert!(l[0].starts_with("  ✗ backup-a  failed") && l[0].contains("daily, 41 hosts  2 of 41 hosts failed"), "{:?}", l[0]);
+    assert!(l[0].starts_with("  ✗ backup-a") && l[0].contains("daily, 41 hosts  2 of 41 hosts failed"), "{:?}", l[0]);
+    let col = |line: &str, word: &str| line.find(word).map(|b| line[..b].chars().count());
+    assert_eq!(col(&l[0], "failed"), col(&l[1], "failed"), "the backup's line and its items share their columns: the state word at one place");
+    assert_eq!(col(&l[0], "daily"), col(&l[2], "backup job"), "and the text where the age ends");
     assert!(l[1].starts_with("❯ ✗ ns-c/logs  failed"), "failed, the older one first: {:?}", l[1]);
     assert!(l[2].starts_with("  ✗ ns-b/data  failed") && l[2].contains("backup job x failed"), "{:?}", l[2]);
     assert!(l[3].starts_with("  ◔ ns-a/data  late") && l[3].contains("no success for 40 h"), "{:?}", l[3]);
@@ -51,10 +54,13 @@ fn the_last_row_is_enters_text_else_the_data_state_else_how_to_go_back() {
 }
 
 #[test]
-fn in_30_columns_the_items_are_the_mark_the_name_the_state_and_the_age() {
-    let l = page(TEXT, (1, 0, true), None, &Note::Fresh, (30, 6));
-    assert!(l.iter().all(|x| x.chars().count() <= 29), "{l:?}");
-    assert!(l[2].starts_with("❯ ✗ ns-b/data") && !l[2].contains("backup job"), "{:?}", l[2]);
+fn in_28_and_30_columns_the_items_are_the_mark_the_name_the_state_and_the_age_and_the_rows_line_too() {
+    for w in [28, 30] {
+        let l = page(TEXT, (1, 0, true), None, &Note::Fresh, (w, 6));
+        assert!(l.iter().all(|x| x.chars().count() < w), "{w}: {l:?}");
+        assert!(l[2].starts_with("❯ ✗ ns-b/data") && !l[2].contains("backup job"), "{w}: {:?}", l[2]);
+        assert!(l[0].starts_with("  ✗ backup-a") && !l[0].contains("daily"), "{w}: the backup's own line is cut like the list's: {:?}", l[0]);
+    }
 }
 
 #[test]

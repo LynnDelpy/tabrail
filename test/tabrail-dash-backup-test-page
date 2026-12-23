@@ -4,7 +4,6 @@
 # the note where there is room, an item whose backup is not there never listed), Enter on an item and on a backup with none, a press, ← and Esc back with the selection kept, ↑ off the first
 # item, the grown panel (Esc gives the page, ← goes back), a refresh that takes the open backup away or leaves it without items, a failing source, a source that still prints its problems as
 # backups, and `window_layout` the same before and after.
-now=$EPOCHSECONDS
 printf '%s\n' 'backup|k1|backup-a|daily, 41 hosts|failed|18000|https://boards.example/backup-a|2 of 41 hosts failed' 'backup|k2|backup-b|weekly, 3 hosts|late|90000||a day without a run' \
   'backup|k3|backup-c|daily, 12 hosts|ok|32400|https://boards.example/backup-c|all fine' 'item|j1|ns-a/data|k1|failed|10800|https://boards.example/j1|backup job x failed' \
   'item|j2|ns-b/data|k1|late|7200||no success for 40 h' 'item|j3|ns-c/logs|k1|failed|14400||backup job y failed' 'item|j4|ns-d/data|k2|late|3600||no success for 41 h' \
@@ -15,9 +14,10 @@ check "the list: the three backups and no item ($(rows) rows, nothing of ns-*), 
 key j j
 check "on a backup with no items the hint is gone; on one with one it says the problem, singular" '[[ $(scr | tail -1) != *Enter* ]] && { key k; [[ $(scr | tail -1) == "Enter: the 1 problem" ]]; }'
 key k; KS=0.6 key Enter
-check "Enter on a backup with items: its page, the backup's own line on top, its three items failed (the older first), then late, ❯ on the first, ← back on the last row, the orphan of the other backup not there" \
-  '[[ $(row 1) == " ✗ backup-a failed 5h daily, 41 hosts 2 of 41 hosts failed" && $(row 2) == "❯ ✗ ns-c/logs failed 4h backup job y failed" && $(row 3) == " ✗ ns-a/data failed 3h backup job x failed" &&
-     $(row 4) == " ◔ ns-b/data late 2h no success for 40 h" && $(rows) == 3 && $(scr | tail -1) == "← back" && $(scr | grep -c "backup-b\|backup-c\|ns-z\|ns-d") == 0 && $(lay) == "$L0" ]]'
+checkp "Enter on a backup with items: its page, the backup's own line on top, its three items failed (the older first), then late, ← back on the last row, nothing of the list or of an item of another backup, the layout as it was" \
+  "the backup's line on top ($(row 1))" '[[ $(row 1) == " ✗ backup-a failed 5h daily, 41 hosts 2 of 41 hosts failed" ]]' "❯ on the older failed item ($(row 2))" '[[ $(row 2) == "❯ ✗ ns-c/logs failed 4h backup job y failed" ]]' \
+  "the other failed item ($(row 3))" '[[ $(row 3) == " ✗ ns-a/data failed 3h backup job x failed" ]]' "then the late one ($(row 4))" '[[ $(row 4) == " ◔ ns-b/data late 2h no success for 40 h" ]]' \
+  "three items ($(rows))" '[[ $(rows) == 3 ]]' "← back ($(scr | tail -1))" '[[ $(scr | tail -1) == "← back" ]]' "no other backup's row, no orphan" '[[ $(scr | grep -c "backup-b\|backup-c\|ns-z\|ns-d") == 0 ]]' "the layout" '[[ $(lay) == "$L0" ]]'
 key j; KS=0.6 key Enter
 check "Enter on an item: its note, a dot, its URL on the last row, the page as it was" '[[ $(scr | tail -1) == "backup job x failed · https://boards.example/j1" && $(mark) == 3 && $(rows) == 3 ]]'
 key j; KS=0.6 key Enter
@@ -33,7 +33,7 @@ KS=0.6 key Enter; key Up
 check "↑ on the first item of a page: the keyboard goes to the panel above (git), no panel grown" '[[ $(at) == git && -z $(big) ]]'
 to backup
 check "the keyboard back in the panel: its page is still open, ❯ on its first item" '[[ $(row 1) == " ◔ backup-b"* && $(mark) == 2 && $(rows) == 1 ]]'
-key Left; key k; KS=0.6 key Enter; key M-o; g=$(pn backup '#{pane_height}')
+key Left; key k; KS=0.6 key Enter; key M-o
 check "Alt+o with a page open: the grown panel's back mark on the top row and the page under it" '[[ $(big) == backup && $(scr | head -1) == "◂ back   Esc" && $(row 2) == " ✗ backup-a"* && $(rows) == 4 ]]'   # the back mark is line 1: the backup's own line counts as a row
 key Left
 check "← in the grown page: the list, still grown" '[[ $(big) == backup && $(scr | head -1) == "◂ back   Esc" && $(row 2) == "backup 1 failed"* ]]'
@@ -56,4 +56,29 @@ until_ '[[ $(rows) == 4 ]]' 9; KS=0.6 key Enter
 check "a source that still prints its problems as backup rows: all four listed as now, no hint, Enter says the note and URL, no page" \
   '[[ $(row 1) == "backup 2 failed" && $(rows) == 4 && $(scr | tail -1) == "2 of 41 hosts failed · https://boards.example/backup-a" && $(scr | grep -c "Enter:") == 0 ]]'
 cp "$bd/rows.page" "$bd/rows"; until_ '[[ $(rows) == 3 ]]' 9
+# a page longer than the panel, a press in the grown page, two keys in one read, the keyboard away when the backup goes, a changed command, ages in seconds
+{ echo 'backup|k1|backup-a|daily, 41 hosts|failed|18000|https://boards.example/backup-a|2 of 41 hosts failed'; echo 'backup|k2|backup-b|weekly, 3 hosts|late|90000||a day without a run'
+  for i in $(seq 1 40); do printf 'item|j%02d|ns-%02d/data|k1|failed|%d||backup job failed\n' "$i" "$i" "$((20000 - i * 60))"; done; echo 'item|j90|ns-z/data|k2|late|3600||no success for 41 h'
+  echo 'stat|failed|failed|1||'; echo 'stat|late|late|1||'; } > "$bd/rows"; cp "$bd/rows" "$bd/rows.long"
+until_ '[[ $(scr | tail -1) == "Enter: the 40 problems" ]]' 9; KS=0.6 key Enter; ph=$(pw backup height)
+checkp "a page of 40 items in a panel of $ph lines: $((ph - 2)) of them and the count of the rest on the last row, the oldest first" \
+  "the rows in view ($(rows))" '[[ $(rows) == $((ph - 2)) ]]' "+N more" '[[ $(scr | tail -1 | grep -o "+[0-9]* more") == "+$((40 - ph + 2)) more" ]]' "the first and the last of the view" '[[ $(row 2) == "❯ ✗ ns-01/data"* && $(scr | grep -c "ns-40/data") == 0 ]]'
+key $(printf 'j %.0s' {1..45})
+checkp "j past the end: the last item, ❯ on the last line of the items (line $(mark) of $ph), the first scrolled out" \
+  "❯ on the last item line" '[[ $(mark) == $((ph - 1)) && $(row $((ph - 1))) == "❯ ✗ ns-40/data"* ]]' "ns-01 out of view" '[[ $(scr | grep -c "ns-01/data") == 0 ]]'
+key M-o; click $(xy backup 5 4)
+check "a press on line 4 of the grown page (the back mark is line 1): ❯ on the row drawn there ($(mark)), the page still open" '[[ $(mark) == 4 && $(big) == backup && $(row 2) == " ✗ backup-a"* ]]'
+key M-o; key Left j
+check "← and then j in one read: the list, ❯ on the second backup (the page's ← was the way back, the j the list's)" '[[ $(row 1) == "backup 1 failed"* && $(mark) == 3 ]]'
+KS=0.6 key Enter; key M-e
+printf '%s\n' 'backup|k1|backup-a|daily, 41 hosts|failed|18000|https://boards.example/backup-a|2 of 41 hosts failed' 'stat|failed|failed|1||' > "$bd/rows"
+check "the keyboard in another panel ($(at)) and the open backup taken away by a refresh: the list, and no ❯ in a panel without the keyboard" 'until_ "[[ \$(row 1) == \"backup 1 failed\"* && \$(rows) == 1 ]]" 10 && [[ -z $(mark) && $(at) != backup ]]'
+cp "$bd/rows.long" "$bd/rows"; until_ '[[ $(rows) == 2 ]]' 9; to backup; KS=0.6 key Enter
+t set -g @tabrail_backup "$D/tabrail-dash-backup-fake $bd again"
+check "another @tabrail_backup forgets the rows: the page closes with them, the list is back when the new command has answered" 'until_ "[[ \$(row 1) == \"backup \"* && \$(rows) == 2 ]]" 12'
+t set -g @tabrail_backup "$D/tabrail-dash-backup-fake $bd"
+printf '%s\n' 'backup|k1|backup-a|daily|failed|40|https://boards.example/backup-a|' 'item|j1|ns-a/data|k1|failed|30||x' 'stat|failed|failed|1||' > "$bd/rows"
+until_ '[[ $(rows) == 1 ]]' 9; KS=0.6 key Enter; ageof() { row 2 | sed -E 's/^.* ([0-9]+)s( .*)?$/\1/'; }; a=$(ageof); sleep 1.2; b=$(ageof); sleep 1.2; c=$(ageof)
+check "the ages in a page count each second, not each refresh ($a s, then $b s, then $c s)" '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ && $c =~ ^[0-9]+$ ]] && (( b - a >= 1 && b - a <= 2 && c - b >= 1 && c - b <= 2 ))'
+key Left; cp "$bd/rows.page" "$bd/rows"; until_ '[[ $(rows) == 3 ]]' 9
 check "the layout after all of it is the one at the start" '[[ $(lay) == "$L0" && -z $(big) ]]'

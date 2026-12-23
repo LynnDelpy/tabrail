@@ -59,6 +59,7 @@ fn the_list_is_the_backups_and_a_backups_page_its_items_failed_late_running_each
     assert_eq!(items(&t, "a"), "i3 i2 i1", "failed i3 (older) i2, then late i1");
     assert_eq!(items(&t, "b"), "");
     assert_eq!(t.view().iter().map(|r| r.items).collect::<Vec<_>>(), [3, 0], "the table counts a backup's items for the list");
+    assert!(t.items("a").iter().all(|r| r.item && r.items == 0), "an item has no items: the page's Enter says its note and URL, it opens nothing");
 }
 
 #[test]

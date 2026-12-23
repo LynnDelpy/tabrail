@@ -2,7 +2,8 @@
 //! (git.rs): while its page is shown it runs the command the global option @tabrail_backup names every 300 s (@tabrail_backup_every: the seconds,
 //! source.rs) and lists what it prints (parse.rs: failed, late, running and ok backups, each state oldest first, the counts in the title), with the
 //! age of each row counted each second, and `stale` with its age while the command fails or hangs. `j` and `k` or the arrows move the selection, a
-//! press on a row selects it, Enter shows its note and its URL on the last row until the next move. Hidden, nothing runs. Grown (grown.rs) it has
+//! press on a row selects it, Enter shows its note and its URL on the last row until the next move, or, on a row that has `item` rows (the problems behind it),
+//! opens its page of them (open.rs, `←` or Esc back; turn.rs routes a turn's keys to the list or the page). Hidden, nothing runs. Grown (grown.rs) it has
 //! the whole page and scrolls every row. It reaches tmux through the session's hub, and it is no sidebar. Nothing is done to a backup from here.
 mod open;
 mod parse;

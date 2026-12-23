@@ -48,11 +48,11 @@ pub fn parse(text: &str) -> (Vec<Row>, Vec<(String, String)>) {
     (rows, stats)
 }
 
-/// The rows and counts of what a command printed, none if it printed lines and not one is a row or a count (an error page):
-/// that is no answer, where nothing printed is an answer of no rows.
+/// The rows and counts of what a command printed, none if it printed lines and not one is a backup or a count (an error page, or items alone,
+/// which would leave the list empty and the answer fresh): that is no answer, where nothing printed is an answer of no rows.
 pub fn answer(text: &str) -> Option<(Vec<Row>, Vec<(String, String)>)> {
     let (rows, stats) = parse(text);
-    (!rows.is_empty() || !stats.is_empty() || text.trim().is_empty()).then_some((rows, stats))
+    (rows.iter().any(|r| !r.item) || !stats.is_empty() || text.trim().is_empty()).then_some((rows, stats))
 }
 
 #[cfg(test)]

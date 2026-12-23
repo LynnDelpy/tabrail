@@ -35,3 +35,11 @@ fn the_keys_behind_an_enter_that_opens_are_not_the_lists_but_the_focus_is() {
     s.input(vec![Key::Enter, Key::Down, Key::Enter, Key::Out], &t.view());
     assert_eq!((s.at, s.want.as_deref(), s.has), (0, Some("a"), false), "no move, no second Enter, the focus lost still counts");
 }
+
+#[test]
+fn a_move_of_the_keyboard_typed_behind_an_enter_that_opens_is_dropped_too() {
+    let t = table();
+    let mut s = Select::new(true);
+    s.input(vec![Key::Enter, Key::Right, Key::ArrowUp], &t.view());
+    assert_eq!((s.want.as_deref(), s.toward), (Some("a"), None));
+}

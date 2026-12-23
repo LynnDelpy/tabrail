@@ -1,6 +1,6 @@
-//! The backup panel's screen (backup.rs): a title row (`backup` and the counts the source sends), a row for each backup (a mark, the state, the name,
-//! what it covers and its note, the age counted on every draw), then on the last row what the data's state says (`stale 2m`, as the CI panel's) and
-//! `+N more` for the rows without room, or after Enter the row's note and URL.
+//! The backup panel's screen (backup.rs): a title row (`backup` and the counts the source sends), a row for each backup (a mark, the name, the state, the
+//! age counted on every draw, and where there is room what it covers and its note), then on the last row what the data's state says (`stale 2m`, as the CI
+//! panel's) and `+N more` for the rows without room, or after Enter the row's note and URL.
 use super::rows::{Row, State};
 use crate::ci::{age::ago, screen::{last, Note}};
 use crate::draw::{fg, fit};
@@ -14,24 +14,27 @@ fn mark(s: State) -> (&'static str, &'static str) {
     }
 }
 
-/// What follows the name: what the backup covers, and its note.
+/// What follows the age: what the backup covers, and its note.
 fn text(r: &Row) -> String {
     if r.note.is_empty() { r.ref_.clone() } else { format!("{}  {}", r.ref_, r.note) }
 }
 
-/// The columns' widths: the name and the text, each as wide as its widest up to its share of the room, and the age.
+/// The columns' widths: the name as wide as its widest and never wider than the room (a panel of 30 columns has room for the mark, a name, the
+/// state and the age and no more), the age, and what is left, if it is four columns or more, for the text.
 fn widths(rows: &[&Row], width: usize, now: i64) -> [usize; 3] {
     let wide = |f: &dyn Fn(&Row) -> String| rows.iter().map(|r| f(r).chars().count()).max().unwrap_or(0);
     let age = wide(&|r| ago(now.saturating_sub(r.since)));
-    let avail = width.saturating_sub(2 + 1 + 1 + 8 + 2 + 2 + 2 + age); // ❯ , the mark, the state, three gaps
-    let name = wide(&|r| r.name.clone()).min(avail * 2 / 5);
-    [name, wide(&text).min(avail.saturating_sub(name)), age]
+    let avail = width.saturating_sub(2 + 1 + 1 + 2 + 7 + 2 + age); // ❯ , the mark and its gap, the name's gap, the state (7), the age's gap
+    let name = wide(&|r| r.name.clone()).min(avail);
+    let room = avail.saturating_sub(name + 2);
+    [name, if room >= 4 { room.min(wide(&text)) } else { 0 }, age]
 }
 
 fn line(r: &Row, on: bool, w: [usize; 3], now: i64) -> String {
     let (glyph, kind) = mark(r.state);
-    format!("{}{}{}{glyph} {:<8}  {}{}  {}{}  {}{:>a$}\x1b[0m", fg("current"), if on { "❯ " } else { "  " }, fg(kind), r.state.word(),
-            fg("tab"), fit(&r.name, w[0]), fg("dim"), fit(&text(r), w[1]), fg(kind), ago(now.saturating_sub(r.since)), a = w[2])
+    let tail = if w[1] > 0 { format!("  {}{}", fg("dim"), fit(&text(r), w[1])) } else { String::new() };
+    format!("{}{}{}{glyph} {}{}  {}{:<7}  {:>a$}{tail}\x1b[0m", fg("current"), if on { "❯ " } else { "  " }, fg(kind),
+            fg("tab"), fit(&r.name, w[0]), fg(kind), r.state.word(), ago(now.saturating_sub(r.since)), a = w[2])
 }
 
 fn empty(note: &Note) -> &'static str {

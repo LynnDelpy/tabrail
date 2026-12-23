@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Tests for the dashboard's backup panel (`tabrail --backup`, src/backup.rs, started by tabrail-dash between connections and btop) on throwaway tmux servers
+# (tabrail-test-lib) with prefix None, every key a real one sent to the outer server and a fake backup source (tabrail-dash-backup-fake, synthetic names,
+# nothing contacted; @tabrail_backup_every 4 so that a refresh takes seconds, not 300): no option (one line, no command), five backups in their order (failed,
+# late, running, ok) in the panel's 30 columns with the counts in the title and the ages counting each second, a failing source and a hanging one (the rows stay,
+# `stale` and an age, the agents panel updating meanwhile, the command killed at its limit, a good answer clearing it), lines that are no rows skipped and an answer
+# of nothing but those no answer, a hidden page running nothing and killing what runs; then tabrail-dash-backup-test-keys (the keyboard, a press, the focus order,
+# the grown panel, the layout at 160 and 231 columns, a dashboard of five panels). The default of 300 s is `source::every_of`'s unit test. One line per check,
+# exits 1 if one failed.
+L=bp; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests (tabrail-dash-grow-test has it)
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"; } >> "$T/conf"
+bd=$T/backup; mkdir "$bd"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { local f='#{pane_id}'; t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F "${2:-$f}"; }
+at() { t display -p -t "$(dw)" '#{@dash_panel}'; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+scr() { t capture-pane -p -t "$(pn backup)" | sed 's/ *$//'; }                 # the backup panel's screen
+rows() { scr | sed 1d | grep -c '[✗◔↻✓]'; }                                     # its rows (the title's first)
+row() { scr | sed -n "$1p" | tr -s ' '; }   # a line, its runs of blanks one (the age column is as wide as the widest age: 5s, then 10s)
+mark() { scr | grep -n '^❯' | cut -d: -f1; }                                    # the line ❯ is on
+to() { local i; for i in 1 2 3 4 5 6; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }
+fakes() {   # the pids of the fake command's processes under the test server (sh, the script, its sleep)
+  ps -eo pid=,ppid=,args= | awk -v r="$spid" '{ pid[NR] = $1; pp[$1] = $2; $1 = $2 = ""; sub(/^ +/, ""); args[NR] = $0 }
+    END { for (i = 1; i <= NR; i++) if (args[i] ~ /tabrail-dash-backup-fake/ || args[i] == "sleep 600")
+            for (q = pid[i]; q > 1; q = pp[q]) if (q == r) { print pid[i]; break } }' | xargs
+}
+secs() { local n; n=$(row "$1" | sed -E 's/.* ([0-9]+)s$/\1/'); echo "${n:-x}"; }   # the seconds a row's age ends in
+lines() {   # five backups (a running one, or $1), two counts
+  printf '%s\n' 'backup|a1|backup-a|daily, 41 hosts|failed|18000|https://boards.example/backup-a|2 of 41 hosts failed' \
+    "backup|b1|backup-b|weekly, 3 hosts|${1:-running}|120|https://boards.example/backup-b|" 'backup|c1|backup-c|daily, 12 hosts|ok|32400||' \
+    'backup|d1|backup-d|daily, 8 hosts|late|90000||a day without a run' 'backup|e1|backup-e|hourly, 2 hosts|ok|5|https://boards.example/backup-e|' \
+    'stat|failed|failed|1||' 'stat|ok|ok|2||' > "$bd/rows"
+}
+serve; t select-window -t main:3; settle
+KS=3 key M-v; settle 2
+check "no @tabrail_backup: the panel is the binary's mode, one line saying so, no command ever started" \
+  '[[ $(t display -p -t "$(pn backup)" "#{pane_current_command}") == tabrail && $(scr | grep -c "no backup source: set @tabrail_backup") == 1 && ! -e $bd/log ]]'
+bp=$(pn backup '#{pane_pid}')
+checkp "the panel is no sidebar: no @sidebar, no child of its own, one control client, one sidebar in the dashboard, @dash_told set" \
+  "no @sidebar" '[[ -z $(t show -pqv -t "$(pn backup)" @sidebar) ]]' "no child of its own ($(pgrep -P "$bp" | xargs))" '[[ -z $(pgrep -P "$bp") ]]' \
+  "one control client" '[[ $(t list-clients -F "#{client_control_mode}" | grep -c 1) == 1 ]]' "one sidebar in the dashboard" '[[ $(side "$(dw)" | wc -l) == 1 ]]' \
+  "@dash_told set" '[[ $(t show -pqv -t "$(pn backup)" @dash_told) == 1 ]]'
+t set -g @tabrail_backup "$D/tabrail-dash-backup-fake $bd"; t set -g @tabrail_backup_every 4; lines; : > "$bd/log"
+key M-v; key M-v; until_ '[[ $(rows) == 5 ]]' 6
+check "shown with the option set: the title with the counts, 5 rows within a refresh in the order (failed, late, running, ok oldest first), each with mark, name, state and age" \
+  '[[ $(row 1) == "backup  1 failed · 2 ok"* && $(row 2) == " ✗ backup-a failed 5h" && $(row 3) == " ◔ backup-d late 1d" && $(row 4) == " ↻ backup-b running 2m" &&
+     $(row 5) == " ✓ backup-c ok 9h" && $(row 6) == " ✓ backup-e ok "*s ]]'
+a=$(secs 6); sleep 1.1; b=$(secs 6); sleep 1.1; c=$(secs 6)
+check "the ages count each second, not each refresh (the last backup's $a s, then $b s, then $c s, 1 s apart)" \
+  '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ && $c =~ ^[0-9]+$ ]] && (( b - a >= 1 && b - a <= 2 && c - b >= 1 && c - b <= 2 ))'
+printf 'backup\tz1\tbackup-z\tr\tpending\t5\nbackup\tz2\tbackup-z\tr\tok\tsoon\nbackup\tz3\tbackup-z\tr\nbackup\ta1\tbackup-again\tr\tok\t5\n' > "$bd/raw"; sleep 5.5
+check "lines that are no rows (a state that is none, a since that is no number, one field short, an id seen already) are skipped: still $(rows) rows, backup-a as it was" \
+  '[[ $(rows) == 5 && $(scr | grep -c "backup-z\|backup-again") == 0 && $(row 2) == " ✗ backup-a failed"* && $(scr | grep -c stale) == 0 ]]'
+cp "$bd/rows" "$bd/rows.keep"; : > "$bd/rows"; printf '<html>503</html>\nservice unavailable\n' > "$bd/raw"
+check "an answer of nothing but lines that are no rows (an error page) is no answer: the rows stay, stale" \
+  'until_ "[[ \$(scr | tail -1) == \"stale \"* && \$(rows) == 5 ]]" 14'
+rm "$bd/raw"; cp "$bd/rows.keep" "$bd/rows"
+check "answering again clears the mark within a refresh" 'until_ "[[ \$(scr | grep -c stale) == 0 ]]" 9 && [[ $(rows) == 5 ]]'
+touch "$bd/fail"; until_ '[[ $(scr | grep -cE "stale [0-9]+[sm]") == 1 ]]' 14
+check "a source that fails: the rows stay ($(rows)), the last row says stale with an age ($(scr | grep -oE 'stale [0-9]+[sm]'))" '[[ $(rows) == 5 && $(scr | tail -1) == "stale "* ]]'
+rm "$bd/fail"
+touch "$bd/hang"; until_ '[[ -n $(fakes) ]]' 6; sl=$(fakes); a=$(secs 6)
+t new-window -d -n wA -c "$T/work" 'exec -a claude sleep 1d'
+for o in "@claude waiting" "@claude_at $EPOCHSECONDS" "@claude_since $((EPOCHSECONDS - 300))" "@claude_took 2m" "@claude_waits $((EPOCHSECONDS - 60))"; do
+  t set -w -t main:=wA ${o%% *} "${o#* }"
+done
+check "a hanging source: the other panels keep updating (the agents panel shows the new tab within 2 s), the rows stay and their ages count ($a s, then $(secs 6))" \
+  'until_ "[[ \$(t capture-pane -p -t \"\$(pn agents)\" | grep -c wA) == 1 ]]" 2 && [[ $(rows) == 5 ]] && until_ "(( \$(secs 6) > a ))" 3'
+check "it is killed at its limit (two thirds of 4 s, and the fuse), with its sleep: no process of it left, the last row says stale" '[[ -n $sl ]] && until_ "[[ \$(scr | grep -c stale) == 1 ]]" 14 && gone "$sl"'
+touch "$bd/hang"; until_ '[[ -n $(fakes) ]]' 6; sl=$(fakes); rm "$bd/hang"; key M-v   # a command known to be running when the page goes
+check "the page hidden: the running command ($sl) is killed, nothing is left running" '[[ -n $sl ]] && until_ "[[ -z \$(fakes) ]]" 2'
+n=$(wc -l < "$bd/log"); settle 6
+check "hidden for longer than a refresh: no command started ($n starts before, $(wc -l < "$bd/log") after)" '[[ $(wc -l < "$bd/log") == "$n" && -z $(fakes) ]]'
+key M-v
+check "shown again: a command at once (within 2 s) and the rows back" 'until_ "[[ \$(wc -l < \"\$bd/log\") == \$((n + 1)) && \$(rows) == 5 ]]" 2'
+t set -gu @tabrail_backup; n2=$(wc -l < "$bd/log")
+check "@tabrail_backup unset while shown: the one line saying so, no rows, no command run any more" \
+  'until_ "[[ \$(rows) == 0 && \$(scr | grep -c \"no backup source\") == 1 ]]" 7 && settle 6 && [[ $(wc -l < "$bd/log") == "$n2" ]]'
+t set -g @tabrail_backup "$D/tabrail-dash-backup-fake $bd"
+source "$D/tabrail-dash-backup-test-keys"
+exit $((fails > 0))

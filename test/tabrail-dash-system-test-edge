@@ -25,16 +25,18 @@ w=$(t display -p -t "$(dw)" '#{window_id}'); "$R/tabrail-tmux" close "$w"; settl
 mk() {   # session $1 of $2 rows (and $3 columns, 160) with a dashboard of its own
   t new-session -d -s "$1" -x "${3:-160}" -y "$2" -c "$T/work"; settle 2; "$R/tabrail-dash" toggle "$(t display -p -t "$1:" '#{session_id}')"; settle 3
 }
-mk tall 80; mk short 30; mk tiny 9; mk narrow 46 136; mk wide 46 200; mk thin 46 70
+mk tall 80; mk short 30; mk tiny 9; mk narrow 46 165; mk squeezed 46 136; mk wide 46 200; mk thin 46 70
 dh() { t list-panes -t "$1:" -f "#{==:#{@dash_panel},$2}" -F '#{pane_height}'; }
 check "an 80-row window: the system panel $(dh tall system) rows, about 45% of the page" '[[ $(dh tall system) -ge 30 && $(dh tall system) -le 38 ]]'
-check "a 30-row window: five panels, the system panel $(dh short system) rows (not past the page less 9), agents $(dh short agents)" \
-  '[[ $(t list-panes -t short: -f "#{@dash_panel}" | wc -l) == 5 && $(dh short system) -le 21 && $(dh short agents) -ge 5 ]]'
+check "a 30-row window: six panels, the system panel $(dh short system) rows (not past the page less 9), agents $(dh short agents)" \
+  '[[ $(t list-panes -t short: -f "#{@dash_panel}" | wc -l) == 6 && $(dh short system) -le 21 && $(dh short agents) -ge 5 ]]'
 check "a 9-row window: no room, no dashboard left" '[[ -z $(t list-windows -t tiny -f "#{@dash}") ]]'
 dc() { t list-panes -t "$1:" -f "#{==:#{@dash_panel},$2}" -F '#{pane_width}'; }
-check "a 136-column window (btop's 80 and connections' 24 just fit): system $(dc narrow system) columns, connections $(dc narrow conn)" \
-  '[[ $(dc narrow system) -ge 80 && $(dc narrow system) -le 82 && $(dc narrow conn) -ge 24 ]]'
-check "a 200-column window: system $(dc wide system), the share of 55% of the page, connections $(dc wide conn)" \
-  '[[ $(dc wide system) -ge 90 && $(dc wide system) -le 98 && $(dc wide conn) -ge 60 ]]'
-check "a 70-column window, too narrow for btop's 80: still five panels, the system panel $(dc thin system) and connections $(dc thin conn) columns (btop says so itself)" \
-  '[[ $(t list-panes -t thin: -f "#{@dash_panel}" | wc -l) == 5 && $(dc thin conn) -ge 20 ]]'
+check "a 165-column window (btop's 80, connections' 24 and backup's 30 just fit): system $(dc narrow system) columns, connections $(dc narrow conn), backup $(dc narrow backup)" \
+  '[[ $(dc narrow system) -ge 80 && $(dc narrow system) -le 83 && $(dc narrow conn) -ge 24 && $(dc narrow backup) == 30 ]]'
+check "a 136-column window, too narrow for all three: btop gives way (system $(dc squeezed system) columns: it says so itself), connections $(dc squeezed conn) and backup $(dc squeezed backup) keep theirs" \
+  '[[ $(dc squeezed system) -ge 40 && $(dc squeezed system) -lt 80 && $(dc squeezed conn) -ge 24 && $(dc squeezed backup) == 30 ]]'
+check "a 200-column window: system $(dc wide system), the share of 55% of the page, backup $(dc wide backup), connections $(dc wide conn)" \
+  '[[ $(dc wide system) -ge 90 && $(dc wide system) -le 98 && $(dc wide backup) == 30 && $(dc wide conn) -ge 40 ]]'
+check "a 70-column window, too narrow for btop's 80: still six panels, the system panel $(dc thin system), backup $(dc thin backup) and connections $(dc thin conn) columns (btop says so itself)" \
+  '[[ $(t list-panes -t thin: -f "#{@dash_panel}" | wc -l) == 6 && $(dc thin conn) -ge 20 ]]'

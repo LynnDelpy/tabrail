@@ -254,6 +254,9 @@ grouped by project, with what each one is doing.
   a shell, 30 s and 15 s in a session of its own that a hidden page does not end, its last line (`restarted REPO RUN`) on the last row
   until the next key, `NAME: failed (code N): …` or `NAME: timed out` when it did not; the wrong state says why (`NAME: still running`,
   `NAME: already failed`) and runs nothing, and the list is read again at once when it has ended, and once more 5 s later (two early reads in an interval at most).
+  An open run names its keys in a dim row above the URL row (`src/ci/open/legend.rs`): `l log` (`l stages` in the log's view), `c stop` while the run runs or waits, `r restart`
+  when it is over, `← back`, two blanks between them, and only the keys that act: with no `@tabrail_ci_ctl` it is `← back` alone, and with no URL (or one the command is not given) there is
+  no `c` or `r`; a run that left the list keeps the keys of the state the list last gave it. It is the first row to give way: a panel of four rows or fewer has the run's line, its body and the URL row only.
   Hidden page: the list's command and the reads of an open run stop (one that runs is killed; shown again, one runs at once), a
   restart or a stop does not (it ends alone, and what was typed into the hidden pane runs nothing). Another
   `@tabrail_ci` forgets the rows, none says so in one line. tabrail fetches nothing: the command does, and keeps its

@@ -17,6 +17,10 @@ Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the 
   lists yours) that team's pull requests appear with the note `asks ORG/SLUG`, and none of the `review` rows is a pull request you opened (`source | awk -F'\t' '$5 == "review" {print $2}'`). A count that differs from the web
   search's says the GraphQL search reads a qualifier differently (the docs do not say); so does a panel that says `stale` with `source > /dev/null; echo $?` printing 1: the `-author:@me` that leaves your own pull requests out of the three
   asked searches is GitHub's exclusion syntax, and whether its GraphQL search takes it is what this run shows (a team gh cannot search fails the whole call the same way).
+- A run opened in the CI panel (Enter) names its keys: a dim row above the URL row reads `l log  c stop  ← back` for a run that runs or waits, `l log  r restart  ← back` for one that is over (`l stages` in the log's view),
+  and `← back` alone where `@tabrail_ci_ctl` is not set; only the keys that act are named, and a panel of four rows or fewer has no legend. No key changed. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (CI legend):** open a running run in the CI panel (Enter): the second to last row reads `l log  c stop  ← back` and the last row the URL; `l` turns it to `l stages  c stop  ← back`; a run that is over reads `r restart` instead of `c stop`;
+  `r` and `c` still ask or restart as before.
 
 ## 2026-12-23
 

@@ -2,8 +2,8 @@
 title: 'The open CI run names its keys'
 type: 'feature'
 created: '2026-12-23'
-status: 'ready-for-dev'
-baseline_commit: ''
+status: 'in-review'
+baseline_commit: '1c386d2'
 route: ''
 review_loop_iteration: 0
 context:

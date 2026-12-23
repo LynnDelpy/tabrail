@@ -60,11 +60,12 @@ fn the_log_view_shows_the_end_the_log_tag_and_says_how_to_set_the_command_when_t
     let mut o = open("running", true);
     o.log = true;
     o.text = (0..20).map(|i| format!("line {i}")).collect();
-    let l = lines(&o, (50, 6), 1000);
+    let l = lines(&o, (50, 7), 1000);
     assert_eq!(l[1..5], ["line 16", "line 17", "line 18", "line 19"].map(|s| format!("{s:<49}")));
-    assert!(l[5].contains("https://ci.example/1") && l[5].trim_end().ends_with("log"), "{:?}", l[5]);
+    assert_eq!(l[5].trim_end(), "  l stages  c stop  ← back", "the legend, above the URL row");
+    assert!(l[6].contains("https://ci.example/1") && l[6].trim_end().ends_with("log"), "{:?}", l[6]);
     o.back = 3;
-    assert!(lines(&o, (50, 6), 1000)[4].starts_with("line 16"));
+    assert!(lines(&o, (50, 7), 1000)[4].starts_with("line 16"));
     let mut none = open("running", false);
     none.log = true;
     assert!(lines(&none, (60, 6), 1000)[1].contains("no @tabrail_ci_ctl (README)"));

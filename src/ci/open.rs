@@ -6,6 +6,7 @@
 //! Without the option the view shows what the list gave. The run is the list's: it stays open, marked `gone`, when it leaves.
 mod clean;
 mod keys;
+mod legend;
 mod read;
 mod screen;
 pub(super) mod stage;
@@ -13,6 +14,7 @@ mod tick;
 
 use super::job::Job;
 pub use keys::ESC;
+pub use legend::body;
 pub use read::{ctl, url_ok};
 use super::runs::Run;
 pub use screen::screen;

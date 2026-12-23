@@ -12,6 +12,8 @@ KS=0.6 key Enter
 check "Enter on the second run: its stages replace the list within 3 s, one row each, the running one ⟳, its URL on the last row" \
   'until_ "[[ \$(scr | grep -c \"✓  build\") == 1 ]]" 3 && [[ $(scr | grep -c "⟳  test") == 1 && $(scr | grep -c "◌  deploy") == 1 && $(row 1) == *repo-b* && $(scr | tail -1) == "https://ci.example/r2" ]]'
 check "it asked for the stages once, with the run's URL as an argument of its own" '[[ $(calls detail) == 1 && $(calls "detail https://ci.example/r2 ") == 1 ]]'
+leg() { scr | tail -2 | head -1; }   # the legend: the row above the URL row
+check "the legend of a running run, the row above the URL row: the keys that act with a command set ($(leg))" '[[ $(leg) == "  l log  c stop  ← back" ]]'
 a=$(secs 3); sleep 2.2; b=$(secs 3)
 check "the running stage's time counts each second, not each refresh ($a s, 2 s later $b s)" '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ ]] && (( (b - a + 60) % 60 >= 2 && (b - a + 60) % 60 <= 4 ))'
 printf '%s\n' 'build|passed|65' 'test|passed|40' "deploy|running|@$EPOCHSECONDS" > "$ctl/stages"
@@ -21,10 +23,13 @@ key l
 check "l: the log's end within 3 s, every escape sequence cut out whole (no title, no colour, no link target), the pane's title untouched, the last row says log" \
   'until_ "[[ \$(scr | grep -c \"^last line\") == 1 ]]" 3 && [[ $(scr | grep -c "^red text") == 1 && $(scr | grep -c "^title set?") == 1 && $(scr | grep -c "^link$") == 1 &&
      $(raw | grep -c evil) == 0 && $(raw | grep -cF "$red") == 0 && $(t display -p -t "$(pn ci)" "#{pane_title}") != *evil* && $(scr | tail -1) == "https://ci.example/r2"*log ]] && (( $(calls log) >= 1 ))'
+check "in the log's view the legend offers the stages ($(leg))" '[[ $(leg) == "  l stages  c stop  ← back" ]]'
 seq -f 'line %02g' 1 60 > "$ctl/log.txt"; until_ '[[ $(scr | grep -c "^line 60$") == 1 ]]' 7; key k k k
 check "k scrolls back through the log: the last line is out of view and the one three above it is the last on screen" '[[ $(scr | grep -c "^line 60$") == 0 && $(scr | grep -c "^line 57$") == 1 ]]'
 KS=1.5 key Escape
 check "Esc: the stages again, no log line" '[[ $(scr | grep -c "build") == 1 && $(scr | grep -c "^line") == 0 ]]'
+check "the run ends (the list says passed): within 6 s the legend names the restart instead of the stop ($(leg))" 'sed -i "s/|60|running|/|60|passed|/" "$ci/runs"; until_ "[[ \$(leg) == \"  l log  r restart  ← back\" ]]" 6'
+runs; until_ '[[ $(leg) == "  l log  c stop  ← back" ]]' 6
 KS=1.5 key Escape
 check "Esc again: the list, three rows, the selection on the second ($(mark))" '[[ $(rows) == 3 && $(mark) == 2 && $(lay) == "$L0" ]]'
 key Enter; until_ '[[ $(scr | grep -c "build") == 1 ]]' 3; touch "$ctl/fail"

@@ -43,6 +43,8 @@ context:
 | Bad team | `team=a b`, `team=/x`, a sixth team | ignored, one stderr line | N/A |
 | gh fails | no answer | as now: `pr` lines and `stat` out, folders still print, exit 1 | as now |
 
+</frozen-after-approval>
+
 ## Code Map
 
 - `tabrail-git/source` (query `Q`, the `gh api graphql` call, its fragment), `tabrail-git/prs.jq` (`prs($k)`, `state`, `line`), `tabrail-git/source-test` (the stub `gh`'s canned answer: it must learn the new aliases), `tabrail-git/repo` untouched.

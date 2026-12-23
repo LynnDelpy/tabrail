@@ -38,6 +38,8 @@ context:
 | Running | a Solr collection in progress, nothing worse | its summary `running` and one `item` row `running` | N/A |
 | No answer | one kind's call fails | one summary `failed` `no answer`, no item | N/A |
 
+</frozen-after-approval>
+
 ## Code Map
 
 - `tabrail-backup/report.jq` (the item rows), `source-test` and `source-test-more` (the `bad` parser, the matrix checks), no change to `source`, `source-lib` or the `.jq` kind files unless the ids need it.

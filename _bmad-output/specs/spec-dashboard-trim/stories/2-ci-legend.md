@@ -42,6 +42,8 @@ context:
 | Short | 4 rows or fewer | no legend: run line, body, URL row | N/A |
 | Narrow | 20 columns | the row cut at the panel's width, `fit` as every row | N/A |
 
+</frozen-after-approval>
+
 ## Code Map
 
 - `src/ci/open/screen.rs` (`screen`, `last`: the row above `last`), `src/ci/open.rs` (`Open`: `run`, `log`, `gone`, `has_cmd()`, `live()`), `src/ci/open/keys.rs` (what each key does), `src/ci/runs.rs` (`State`, `State::live`), tests `src/ci/open/tests.rs`, `test/tabrail-dash-ci-open-test` and the CI fake `test/tabrail-dash-ci-fake`.

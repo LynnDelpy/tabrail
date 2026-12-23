@@ -39,8 +39,8 @@ fn line(r: &Row, on: bool, w: [usize; 3], now: i64) -> String {
 
 fn empty(note: &Note) -> &'static str {
     match note {
-        Note::Unset => "no backup source: set @tabrail_backup to a command (README)",
-        Note::First => "waiting for the first refresh",
+        Note::Unset => "set @tabrail_backup (README)", // one line of the panel's 29 columns: how to set it
+        Note::First => "waiting for the source",
         Note::Down(_) => "no rows yet",
         _ => "no backups listed",
     }
@@ -54,7 +54,7 @@ pub fn screen(rows: &[&Row], (at, top, has): (usize, usize, bool), (title, said)
     let mut lines = vec![format!("{}{}\x1b[0m", fg("current"), fit(&format!("backup  {title}"), width))];
     lines.extend(rows.iter().enumerate().skip(top).take(body).map(|(i, r)| line(r, has && i == at, w, now)));
     if rows.is_empty() && body > 0 {
-        lines.push(format!("{}{}\x1b[0m", fg("dim"), fit(&format!("  {}", empty(note)), width)));
+        lines.push(format!("{}{}\x1b[0m", fg("dim"), fit(&format!(" {}", empty(note)), width)));
     }
     if height <= 1 {
         lines.truncate(height); // the title alone, or nothing

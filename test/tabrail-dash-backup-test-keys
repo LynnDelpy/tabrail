@@ -35,19 +35,21 @@ seen=; for i in 1 2 3 4 5 6; do key M-e; seen+="$(at) "; done
 check "Alt+e six times from backup: btop, agents, CI, git, connections, backup ($seen)" '[[ $seen == "system agents ci git conn backup " ]]'
 to conn; key Right; a=$(at); key Right; b=$(at); to backup; key Left; c=$(at)
 check "→ in connections goes to backup ($a), → in backup to btop ($b), ← in backup back to connections ($c)" '[[ $a == backup && $b == system && $c == conn ]]'
-to backup; key Up
+to backup; key Up Up Up Up
 check "↑ on backup's first row goes to a top panel ($(at)), and no panel is grown ($(big))" '[[ $(at) == agents || $(at) == ci ]] && [[ -z $(big) ]]'
 to backup; KS=0.6 key Enter; key M-o; g=$(pn backup '#{pane_height}')
 check "Alt+o in backup: it has the page ($(pw backup width)x$g), the back mark on the top row, Enter's note and URL whole on the last row, the others a cell" \
   '[[ $(big) == backup && $(scr | head -1) == "◂ back   Esc" && $(scr | sed -n 2p) == "backup  1 failed · 2 ok"* && $(pw agents height) == 1 && $(pw conn width) == 1 && $(pw system width) == 1 ]]'
-KS=0.6 key Enter
+key k k k k k k; KS=0.6 key Enter
 check "Enter on the first row of the grown panel: the whole text ($(scr | tail -1))" '[[ $(scr | tail -1) == "2 of 41 hosts failed · https://boards.example/backup-a" ]]'
 key M-o
 check "Alt+o again: the layout is back exactly as it was, the other tabs' too" '[[ $(lay) == "$L0" && -z $(big) && $(tabs3) == "$T0" ]]'
-for i in $(seq 1 40); do echo "backup|q$i|backup-$i|daily, $i hosts|ok|$((i * 100))||"; done > "$bd/rows"; echo 'stat|ok|ok|40||' >> "$bd/rows"
-until_ '[[ $(row 1) == "backup  40 ok"* ]]' 9; L1=$(lay); h=$(pw backup height); key M-o; g=$(pw backup height)
-check "40 rows in a panel of $h lines: $((h - 2)) and +$((40 - h + 2)) more on the last row; grown ($g lines): every row scrolls, ❯ on the last line of the rows after j to the end" \
-  'key j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j; [[ $(scr | grep -c "backup-1 ") == 1 && $(mark) == $((g - 1)) ]]'
+for i in $(seq 1 90); do echo "backup|q$i|backup-$i|daily, $i hosts|ok|$((i * 100))||"; done > "$bd/rows"; echo 'stat|ok|ok|90||' >> "$bd/rows"
+until_ '[[ $(row 1) == "backup 90 ok"* ]]' 9; L1=$(lay); h=$(pw backup height)
+check "90 rows in a panel of $h lines: $((h - 2)) of them and +$((90 - h + 2)) more on the last row ($(scr | tail -1))" '[[ $(rows) == $((h - 2)) && $(scr | grep -o "+[0-9]* more") == "+$((90 - h + 2)) more" ]]'
+key M-o; g=$(pw backup height)
+key $(printf 'j %.0s' {1..95})
+check "grown ($g lines): j to the end scrolls every row: the newest (backup-1) is on screen ($(scr | grep -c 'backup-1 ')), ❯ on the last line of the rows (line $(mark) of $g)" '[[ $(scr | grep -c "backup-1 ") == 1 && $(mark) == $((g - 1)) ]]'
 KS=1.5 key Escape
 check "Esc: the layout is back to the cell, exactly" '[[ $(lay) == "$L1" && -z $(big) && $(at) == backup ]]'
 key M-o; t set -p -t "$(pn backup)" @dash_big "$(t show -pqv -t "$(pn backup)" @dash_big | cut -d' ' -f1-5)"; key M-o

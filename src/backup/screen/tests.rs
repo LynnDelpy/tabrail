@@ -82,10 +82,10 @@ fn rows_without_room_are_counted_on_the_last_row_and_the_scroll_starts_at_the_to
 #[test]
 fn an_empty_list_says_why_and_a_tiny_panel_keeps_its_title() {
     let none: Vec<Row> = Vec::new();
-    for (note, said) in [(Note::Unset, "no backup source: set @tabrail_backup to a command"), (Note::First, "waiting for the first refresh"),
+    for (note, said) in [(Note::Unset, "set @tabrail_backup (README)"), (Note::First, "waiting for the source"),
                          (Note::Down("the command failed"), "no rows yet"), (Note::Fresh, "no backups listed")] {
-        let l = lines(&none, (0, 0, false), None, &note, (80, 4));
-        assert!(l[1].trim_start().starts_with(said), "{:?}", l[1]);
+        let l = lines(&none, (0, 0, false), None, &note, (30, 4));
+        assert_eq!(l[1].trim_end(), format!(" {said}"), "the whole line in the 29 columns of a panel of 30");
     }
     let l = lines(&rows(THREE), (0, 0, false), None, &Note::Fresh, (80, 1));
     assert_eq!(l.len(), 1);

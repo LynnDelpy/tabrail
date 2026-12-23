@@ -20,7 +20,10 @@ scr() { t capture-pane -p -t "$(pn backup)" | sed 's/ *$//'; }                 #
 rows() { scr | sed 1d | grep -c '[✗◔↻✓]'; }                                     # its rows (the title's first)
 row() { scr | sed -n "$1p" | tr -s ' '; }   # a line, its runs of blanks one (the age column is as wide as the widest age: 5s, then 10s)
 mark() { scr | grep -n '^❯' | cut -d: -f1; }                                    # the line ❯ is on
-to() { local i; for i in 1 2 3 4 5 6; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+to() {   # the keyboard to panel $1 (and the panel has told itself: its ❯ is there, if it has rows)
+  local i; for i in 1 2 3 4 5 6; do [[ $(at) == "$1" ]] || key M-e; done
+  [[ $1 != backup ]] || until_ '[[ -n $(mark) || $(rows) == 0 ]]' 3
+}
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }
 fakes() {   # the pids of the fake command's processes under the test server (sh, the script, its sleep)
   ps -eo pid=,ppid=,args= | awk -v r="$spid" '{ pid[NR] = $1; pp[$1] = $2; $1 = $2 = ""; sub(/^ +/, ""); args[NR] = $0 }
@@ -34,10 +37,10 @@ lines() {   # five backups (a running one, or $1), two counts
     'backup|d1|backup-d|daily, 8 hosts|late|90000||a day without a run' 'backup|e1|backup-e|hourly, 2 hosts|ok|5|https://boards.example/backup-e|' \
     'stat|failed|failed|1||' 'stat|ok|ok|2||' > "$bd/rows"
 }
-serve; t select-window -t main:3; settle
+serve; export TMUX=$(sock),0,0; [[ -S $(sock) ]] || exit 1; t select-window -t main:3; settle
 KS=3 key M-v; settle 2
 check "no @tabrail_backup: the panel is the binary's mode, one line saying so, no command ever started" \
-  '[[ $(t display -p -t "$(pn backup)" "#{pane_current_command}") == tabrail && $(scr | grep -c "no backup source: set @tabrail_backup") == 1 && ! -e $bd/log ]]'
+  '[[ $(t display -p -t "$(pn backup)" "#{pane_current_command}") == tabrail && $(scr | grep -c "set @tabrail_backup (README)") == 1 && ! -e $bd/log ]]'
 bp=$(pn backup '#{pane_pid}')
 checkp "the panel is no sidebar: no @sidebar, no child of its own, one control client, one sidebar in the dashboard, @dash_told set" \
   "no @sidebar" '[[ -z $(t show -pqv -t "$(pn backup)" @sidebar) ]]' "no child of its own ($(pgrep -P "$bp" | xargs))" '[[ -z $(pgrep -P "$bp") ]]' \
@@ -46,7 +49,7 @@ checkp "the panel is no sidebar: no @sidebar, no child of its own, one control c
 t set -g @tabrail_backup "$D/tabrail-dash-backup-fake $bd"; t set -g @tabrail_backup_every 4; lines; : > "$bd/log"
 key M-v; key M-v; until_ '[[ $(rows) == 5 ]]' 6
 check "shown with the option set: the title with the counts, 5 rows within a refresh in the order (failed, late, running, ok oldest first), each with mark, name, state and age" \
-  '[[ $(row 1) == "backup  1 failed · 2 ok"* && $(row 2) == " ✗ backup-a failed 5h" && $(row 3) == " ◔ backup-d late 1d" && $(row 4) == " ↻ backup-b running 2m" &&
+  '[[ $(row 1) == "backup 1 failed · 2 ok"* && $(row 2) == " ✗ backup-a failed 5h" && $(row 3) == " ◔ backup-d late 1d" && $(row 4) == " ↻ backup-b running 2m" &&
      $(row 5) == " ✓ backup-c ok 9h" && $(row 6) == " ✓ backup-e ok "*s ]]'
 a=$(secs 6); sleep 1.1; b=$(secs 6); sleep 1.1; c=$(secs 6)
 check "the ages count each second, not each refresh (the last backup's $a s, then $b s, then $c s, 1 s apart)" \
@@ -78,7 +81,7 @@ key M-v
 check "shown again: a command at once (within 2 s) and the rows back" 'until_ "[[ \$(wc -l < \"\$bd/log\") == \$((n + 1)) && \$(rows) == 5 ]]" 2'
 t set -gu @tabrail_backup; n2=$(wc -l < "$bd/log")
 check "@tabrail_backup unset while shown: the one line saying so, no rows, no command run any more" \
-  'until_ "[[ \$(rows) == 0 && \$(scr | grep -c \"no backup source\") == 1 ]]" 7 && settle 6 && [[ $(wc -l < "$bd/log") == "$n2" ]]'
+  'until_ "[[ \$(rows) == 0 && \$(scr | grep -c \"set @tabrail_backup\") == 1 ]]" 7 && settle 6 && [[ $(wc -l < "$bd/log") == "$n2" ]]'
 t set -g @tabrail_backup "$D/tabrail-dash-backup-fake $bd"
 source "$D/tabrail-dash-backup-test-keys"
 exit $((fails > 0))

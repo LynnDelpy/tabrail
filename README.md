@@ -283,7 +283,7 @@ grouped by project, with what each one is doing.
   the state `review` and a note, `asks you`, `assigned to you` or `asks ORG/SLUG` (in that order of precedence, the teams in the order of the config). Your own pull requests older than
   `days` drop out too. The config is `~/.config/tabrail/git` (`TABRAIL_GIT_CONFIG`), no secret: `days=30` (1 to 365, else 30) and `team=org-a/team-a` (up to five; a line that is no `ORG/SLUG`,
   a repeat or a sixth is ignored and said once on stderr); without it 30 days and no team search. Each search takes at most 50 pull requests (a longer list is cut), and a team gh cannot search
-  (a typo, no access) fails the whole call: the panel says `stale` and keeps its rows. A pull request of yours that is also assigned to you, or asks a team you named, is a `review` row. The note is drawn
+  (a typo, no access) can fail the whole call (not verified against GitHub): the panel then says `stale` and keeps its rows. A pull request of yours that is also assigned to you, or asks a team you named, is a `review` row. The note is drawn
   after the title, so a narrow panel cuts it first. Then `git status` (never a fetch, 3 s, eight at a
   time) of the folders of `tabrail-git/repos` (a path a line) or, without that file, of every folder under `~/Dev` with a `.git` directory,
   and the `stat` counts (`PRs`, `to review`, `dirty`, `ahead`). A pull request's id is `owner/repo#N` and a repo's its path, so none shares

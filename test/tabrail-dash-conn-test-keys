@@ -23,7 +23,7 @@ check "Enter on the session in tab $s2 (its ssh a child of the pane's shell): th
 key M-v; to conn; goto "ssh host-x"; key Enter; key M-v
 check "back in the dashboard its details name the tab: tab $s sess" '[[ $(last) == "pid "[0-9]*" · "[0-9]*[sm]" · tab $s sess" ]]'
 to conn; key M-e
-check "the keyboard moved on to system: no ❯ in the connections panel" '[[ $(at) == system && -z $(scr | grep "^❯") ]]'
+check "the keyboard moved on to backup: no ❯ in the connections panel" '[[ $(at) == backup && -z $(scr | grep "^❯") ]]'
 to conn; a=$(work); sleep 4; b=$(work)
 check "the page shown: the panel works (reads, wakes) in 4 s ($a -> $b)" '[[ $b -gt $a ]]'
 t select-window -t main:3; settle 3; a=$(work); sleep 4; b=$(work)

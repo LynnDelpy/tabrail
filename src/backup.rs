@@ -1,4 +1,4 @@
-//! The dashboard's backup panel, `tabrail --backup` (tabrail-dash runs it in the bottom row, between connections and btop), the git panel's twin
+//! The dashboard's backup panel, `tabrail --backup` (tabrail-dash runs it in the bottom row, beside connections), the git panel's twin
 //! (git.rs): while its page is shown it runs the command the global option @tabrail_backup names every 300 s (@tabrail_backup_every: the seconds,
 //! source.rs) and lists what it prints (parse.rs: failed, late, running and ok backups, each state oldest first, the counts in the title), with the
 //! age of each row counted each second, and `stale` with its age while the command fails or hangs. `j` and `k` or the arrows move the selection, a

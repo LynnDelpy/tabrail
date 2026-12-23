@@ -1,5 +1,5 @@
 # Walking the tab list from the keyboard (tabrail-nav), sourced by tabrail.tmux. Root keys, not prefix ones: the user's prefix
-# may be None, and tmux takes a root key before any pane does (btop, Claude Code), so they work there too. Alt and no Shift
+# may be None, and tmux takes a root key before any pane does (Claude Code), so they work there too. Alt and no Shift
 # (Claude Code selects text with Shift+arrows); change or rebind them in your tmux.conf after tabrail.tmux. Nothing is sent to
 # the pane, there is no hook, and a format runs only when its key is pressed.
 #   Alt+Up, Alt+Down      the previous or next tab of this tab's group, in the order the sidebar draws them

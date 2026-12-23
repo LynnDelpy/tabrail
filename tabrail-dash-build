@@ -1,44 +1,37 @@
 # shellcheck shell=bash
-# The dashboard's panels made (tabrail-dash toggle), sourced by tabrail-dash (prog, tag, wake): the window $1's one pane $2 is the agents
-# panel, CI beside it, git beside that (the three a third of the page each), connections under them, the backup panel beside that and btop beside
-# that. btop wants 80x24 (the "too small" screen otherwise): the system panel has 45% of the rows or what keeps 24 once the reader's 4 rows come
-# out of the page later, but leaves the top row 8 (never less than 45%), and 80 columns or 55% of the width, but leaves connections 24 and
-# backup 30 (`widths`), the same once the sidebar takes its columns (tmux scales the panes beside it by the ratio). A page too narrow for all of it gives
-# btop what is left, and it says "too small" itself (a window under about 165 columns); no room at all: the caller closes the window. The sizes `dflt`
-# (tabrail-dash-grow) falls back to, for a page that is settled, are the same rule.
-widths() {   # F [BACKUP]: the system panel's columns and backup's on a page F columns wide (BACKUP non-empty: there is a backup panel,
-  local cols=$(($1 * 55 / 100)) bw=0 room=$(($1 - 26))   # else it has 0 and btop keeps 25 for connections, as it did before the panel came)
-  (( cols >= 80 )) || cols=80
-  if [[ -z $2 ]]; then
-    (( cols <= $1 - 25 )) || cols=$(($1 - 25)); (( cols >= 1 )) || cols=$(($1 / 2)); echo "$cols 0"; return
-  fi
-  bw=30   # room: what backup and btop share once connections has its 24 and the two borders are paid
-  (( cols <= room - bw )) || cols=$((room - bw))   # btop gives way to backup's 30
-  if (( cols < 1 )); then bw=$((room - 1)); (( bw >= 24 )) || bw=24; cols=$((room - bw)); fi   # then backup, to 24
-  (( cols >= 1 )) || { bw=$((room / 2)); cols=$((room - bw)); }   # too narrow for 24 and 24: the rest in halves
-  (( cols >= 1 && bw >= 1 )) || { bw=$((($1 - 2) / 3)); cols=$bw; }   # not even connections' 24: thirds
-  echo "$cols $bw"
+# The dashboard's panels made (tabrail-dash toggle), sourced by tabrail-dash (prog, tag): the window $1's one pane $2 is the agents
+# panel, CI beside it, git beside that (the three a third of the page each), connections under them and the backup panel beside it. The
+# bottom row has 35% of the page's rows (`bottom`: the top row keeps 8 at least) and half its width each, connections 24 columns at least
+# and backup 30 (24 where the page is narrower, `widths`), the same once the sidebar takes its columns (tmux scales the panes beside it by
+# the ratio); no room at all: the caller closes the window. The sizes `dflt` (tabrail-dash-grow) falls back to, for a page that is
+# settled, are the same rule.
+bottom() {   # PH: the bottom row's rows on a page PH rows high
+  local rows=$(($1 * 35 / 100)) cap=$(($1 - 9))
+  (( rows <= cap )) || rows=$cap; (( rows >= 1 )) || rows=1
+  echo "$rows"
 }
-size() {   # PH PW SIDEBAR: the system panel's rows and columns and backup's now, SIDEBAR (anything) if the window has one already, else
-  local rows cap cols bw f=$2 e=0   # the sidebar is yet to come and takes its width and one border from the page
+widths() {   # F: backup's columns on a page F columns wide: half of what the one border leaves, 30 at least, but connections keeps its 24
+  local room=$(($1 - 1)) bw
+  bw=$((room / 2)); (( bw >= 30 )) || bw=30
+  (( room - bw >= 24 )) || bw=$((room - 24))   # backup gives way to connections' 24, down to its own 24
+  (( bw >= 24 )) || bw=$((room / 2))           # too narrow for 24 and 24: halves
+  echo "$bw"
+}
+size() {   # PH PW SIDEBAR: the bottom row's rows and backup's columns now, SIDEBAR (anything) if the window has one already, else
+  local rows bw f=$2 e=0   # the sidebar is yet to come and takes its width and one border from the page
   if [[ -z $3 ]]; then e=$(tmux show -gv @sidebar_width 2>/dev/null); [[ $e =~ ^[0-9]+$ ]] || e=26; e=$((e + 1)); fi
   f=$(($2 - e)); (( f >= 10 )) || return 1
-  rows=$(($1 * 45 / 100)); cap=$(($1 - 9)); (( cap >= rows )) || cap=$rows
-  (( rows >= 24 * $1 / ($1 - 4) + 1 )) || rows=$((24 * $1 / ($1 - 4) + 1)); (( rows <= cap )) || rows=$cap
-  read -r cols bw < <(widths "$f" yes)
-  if (( e > 0 )); then   # tmux's scaling gives btop a column more than asked: where connections has just its 24, that column is its own
-    (( f - cols - bw - 2 > 24 )) && cols=$((cols * $2 / f + 1)) || cols=$((cols * $2 / f)); bw=$((bw * $2 / f + 1))
-  fi
-  echo "$rows $cols $bw"
+  rows=$(bottom "$1"); bw=$(widths "$f")
+  (( e == 0 )) || bw=$((bw * $2 / f))
+  echo "$rows $bw"
 }
 build() {
-  local ci git conn sys bk h w sb rows cols bw   # sb: the window's sidebar, if any (read with the size: one look, so no sidebar arrives between)
+  local ci git conn bk h w sb rows bw   # sb: the window's sidebar, if any (read with the size: one look, so no sidebar arrives between)
   read -r h w sb < <(tmux display -p -t "$2" '#{pane_height} #{pane_width} #{P:#{?@sidebar,s,}}'); (( h >= 10 )) || return 1
-  read -r rows cols bw < <(size "$h" "$w" "$sb"); [[ -n $bw ]] || return 1
+  read -r rows bw < <(size "$h" "$w" "$sb"); [[ -n $bw ]] || return 1
   conn=$(tmux split-window -vd -t "$2" -l "$rows" -c / -P -F '#{pane_id}' "$(prog conn)") &&
-    sys=$(tmux split-window -hd -t "$conn" -l "$cols" -c / -P -F '#{pane_id}' "$(prog system)") &&
-    bk=$(tmux split-window -hd -t "$conn" -l "$bw" -c / -P -F '#{pane_id}' "$(prog backup)") &&   # between the two: connections' own split
+    bk=$(tmux split-window -hd -t "$conn" -l "$bw" -c / -P -F '#{pane_id}' "$(prog backup)") &&   # beside connections, the bottom row's right
     ci=$(tmux split-window -hd -t "$2" -l 67% -c / -P -F '#{pane_id}' "$(prog ci)") &&
     git=$(tmux split-window -hd -t "$ci" -l 50% -c / -P -F '#{pane_id}' "$(prog git)") || return
-  tag "$2" agents; tag "$ci" ci; tag "$git" git; tag "$conn" conn; tag "$bk" backup; tag "$sys" system; wake "$sys"
+  tag "$2" agents; tag "$ci" ci; tag "$git" git; tag "$conn" conn; tag "$bk" backup
 }

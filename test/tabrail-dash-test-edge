@@ -12,15 +12,15 @@ c=$(t new-pane -d -B none -t "$(dw)" -P -F '#{pane_id}' 'sleep 999'); t set -p -
 "$R/tabrail-corner" ensure "$(dw)"; settle
 check "a corner that lands in the dashboard anyway is closed by the next ensure" '[[ -z $(t list-panes -t "$(dw)" -f "#{@corner}") ]]'
 for p in $(t list-panes -t "$(dw)" -f '#{@dash_panel}' -F '#{pane_id}'); do t kill-pane -t "$p"; done; settle 2
-check "all six panels closed: reap closes the tab, the others stay" '[[ $(nd) == 0 && $(tabs) == 3 ]]'
+check "all five panels closed: reap closes the tab, the others stay" '[[ $(nd) == 0 && $(tabs) == 3 ]]'
 t select-window -t main:3; settle; KS=2.5 key M-v; settle 2; d=$(dw)
 check "opened with the list open: no corner in the dashboard at any time, the three tabs keep theirs" \
   '[[ $(nd) == 1 && -z $(t list-panes -t "$d" -f "#{@corner}") && $(corners) == "1 2 3 " ]]'
 before=$(t list-panes -t "$d" -f '#{@dash_panel}' -F '#{pane_pid}' | sort | xargs)
 "$R/tabrail-tmux" restart; settle 3
 after=$(t list-panes -t "$d" -f '#{@dash_panel}' -F '#{pane_pid}' | sort | xargs)
-check "tabrail-tmux restart: one dashboard, its six panels renewed (new processes, tagged, the agents, CI, git, connections and backup ones told)" \
-  '[[ $(nd) == 1 && $before != "$after" && $(t list-panes -t "$d" -f "#{@dash_panel}" | wc -l) == 6 &&
+check "tabrail-tmux restart: one dashboard, its five panels renewed (new processes, tagged, all of them told)" \
+  '[[ $(nd) == 1 && $before != "$after" && $(t list-panes -t "$d" -f "#{@dash_panel}" | wc -l) == 5 &&
      $(t list-panes -t "$d" -f "#{&&:#{@dash_told},#{@dash_panel}}" | wc -l) == 5 ]]'
 check "and the agents panel is still tabrail --agents, no @sidebar on it, one sidebar in the tab" \
   '[[ $(t list-panes -t "$d" -f "#{&&:#{==:#{@dash_panel},agents},#{m:*tabrail --agents*,#{pane_start_command}}}" | wc -l) == 1 &&
@@ -44,7 +44,7 @@ check "new-window failing: a message, and no window, no half-made dashboard" '[[
 FAILCMD=split-window PATH=$T/fail:$PATH "$R/tabrail-dash" toggle "$sid"; settle 3
 check "split-window failing: the window it made is closed again, a message, no dashboard left" \
   '[[ $(nd) == 0 && $(tabs) == "$n" && $(msg "dashboard: no room") -ge 1 ]]'
-old=$T/old; mkdir -p "$old/target/release" "$old/src"; cp "$R"/tabrail-dash "$R"/tabrail-dash-keep "$R"/tabrail-dash-grow "$R"/tabrail-dash-build "$R"/tabrail-dash-panel "$R"/tabrail-dash-system "$R"/tabrail-tmux "$old"
+old=$T/old; mkdir -p "$old/target/release" "$old/src"; cp "$R"/tabrail-dash "$R"/tabrail-dash-keep "$R"/tabrail-dash-grow "$R"/tabrail-dash-build "$R"/tabrail-dash-panel "$R"/tabrail-tmux "$old"
 cp "$R/target/release/tabrail" "$old/target/release"; touch -d 2001-01-01 "$old/target/release/tabrail"; touch "$old/src/agents.rs" "$old/src/ci.rs" "$old/src/git.rs" "$old/src/conn.rs"
 "$old/tabrail-dash" toggle "$sid"; settle 3
 check "a binary older than src/agents.rs, ci.rs, git.rs and conn.rs (pulled, not built) is not run as a panel: the placeholders, and one sidebar" \

@@ -1,10 +1,9 @@
 # shellcheck shell=bash
-# The way back where the saved sizes are none, and a page that lost a panel, sourced by tabrail-dash-grow-test (its servers and
-# helpers; here a second session with a dashboard of its own, the script called directly): a grown page whose @dash_big is junk
-# (a layout restored grown: cells of 0) or has the three fields of the version before this one comes back with the default sizes;
-# a dashboard made before the connections and backup panels (agents and CI over a system pane as wide as the page) grows each panel on the
-# axes it has, the sidebar's width never touched, and every layout comes back exactly; a bottom row of two (connections or system
-# closed) likewise.
+# The way back where the saved sizes are none or are an older build's, and a page that lost a panel, sourced by tabrail-dash-grow-test (its servers and
+# helpers; here a second session with a dashboard of its own, the script called directly): a grown page whose @dash_big is junk (a layout restored grown: cells of 0),
+# has the three fields of an older version, or has a width in the system slot (a build that had a system panel: its bottom row's height and backup's width are no use
+# now) comes back with the default sizes; a dashboard made before the connections and backup panels (agents and CI over one panel as wide as the page) grows each
+# panel on the axes it has, the sidebar's width never touched, and every layout comes back exactly; a bottom row of one (connections or backup alone) likewise.
 export TMUX=$(sock),0,0
 t new-session -d -s two -x 160 -y 46 -c "$T/work"; settle 2; "$R/tabrail-dash" toggle "$(t display -p -t two: '#{session_id}')"; settle 3
 w2=$(t list-windows -t two -f '#{@dash}' -F '#{window_id}')
@@ -13,40 +12,34 @@ lay2() { t display -p -t "$w2" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-
 g2() { "$R/tabrail-dash" grow "$(p2 "$1")"; settle 1; }
 until_ '[[ -n $(side "$w2") ]]' 6
 pg() { echo $(( $(t display -p -t "$w2" '#{window_width}') - $(side "$w2" '#{pane_width}') - 1 )); }   # the page's width
-cw0=$(p2 ci '#{pane_width}'); sh0=$(p2 system '#{pane_height}'); sw0=$(p2 system '#{pane_width}'); pw0=$(pg); ph0=$(side "$w2" '#{pane_height}')
+cw0=$(p2 ci '#{pane_width}'); sh0=$(p2 conn '#{pane_height}'); bw0=$(p2 backup '#{pane_width}'); pw0=$(pg); ph0=$(side "$w2" '#{pane_height}')
 g2 conn; t resize-window -t "$w2" -x 120 -y 40; settle 2; pw1=$(pg); ph1=$(side "$w2" '#{pane_height}')
 check "connections grown, the window resized to 120x40: it has the page again ($(p2 conn '#{pane_width}')x$(p2 conn '#{pane_height}') of $pw1x$ph1)" \
-  '[[ -n $(p2 conn "#{@dash_big}") && $(p2 conn "#{pane_width}") == $((pw1 - 4)) && $(p2 conn "#{pane_height}") == $((ph1 - 2)) ]]'
+  '[[ -n $(p2 conn "#{@dash_big}") && $(p2 conn "#{pane_width}") == $((pw1 - 2)) && $(p2 conn "#{pane_height}") == $((ph1 - 2)) ]]'
 g2 conn
-check "and given back: CI $cw0 became $((cw0 * pw1 / pw0)), the bottom row $sh0 became $((sh0 * ph1 / ph0)), as the page went from $pw0x$ph0 to $pw1x$ph1; system and backup scaled would leave connections under its 24, so they have the defaults: system $(p2 system '#{pane_width}'), backup $(p2 backup '#{pane_width}'), connections $(p2 conn '#{pane_width}')" \
-  '[[ $(p2 ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(p2 system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(p2 system "#{pane_width}") == $((pw1 - 56)) && $(p2 backup "#{pane_width}") == 30 && $(p2 conn "#{pane_width}") == 24 ]]'
-sw1=$(p2 system '#{pane_width}'); bw1=$(p2 backup '#{pane_width}'); g2 conn; t resize-window -t "$w2" -x 200 -y 46; settle 2; pw2=$(pg); g2 conn
-check "a window made wider while connections has the page: given back, the saved widths scaled to it (system $sw1 to $((sw1 * pw2 / pw1)), backup $bw1 to $((bw1 * pw2 / pw1)), connections the rest, $(p2 conn '#{pane_width}'))" \
-  '[[ $(p2 system "#{pane_width}") == $((sw1 * pw2 / pw1)) && $(p2 backup "#{pane_width}") == $((bw1 * pw2 / pw1)) && $(p2 conn "#{pane_width}") -ge 24 && -z $(p2 conn "#{@dash_big}") ]]'
-PW=$(( $(t display -p -t "$w2" '#{window_width}') - $(side "$w2" '#{pane_width}') - 1 )); PH=$(side "$w2" '#{pane_height}'); W2=$(side "$w2" '#{pane_width}')
-dc=$((PW / 3)); dh=$((PH * 45 / 100)); m=$((PH - 9 < 24 ? PH - 9 : 24)); (( dh >= m )) || dh=$m
-dw=$((PW * 55 / 100)); (( dw >= 80 )) || dw=80; (( dw <= PW - 56 )) || dw=$((PW - 56))   # connections keeps 24, backup 30, and two borders
+check "and given back: CI $cw0 became $((cw0 * pw1 / pw0)), the bottom row $sh0 became $((sh0 * ph1 / ph0)), backup $bw0 became $((bw0 * pw1 / pw0)), as the page went from $pw0x$ph0 to $pw1x$ph1" \
+  '[[ $(p2 ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(p2 conn "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(p2 backup "#{pane_width}") == $((bw0 * pw1 / pw0)) ]]'
+bw1=$(p2 backup '#{pane_width}'); g2 conn; t resize-window -t "$w2" -x 200 -y 46; settle 2; pw2=$(pg); g2 conn
+check "a window made wider while connections has the page: given back, the saved width scaled to it (backup $bw1 to $((bw1 * pw2 / pw1)), connections the rest, $(p2 conn '#{pane_width}'))" \
+  '[[ $(p2 backup "#{pane_width}") == $((bw1 * pw2 / pw1)) && $(p2 conn "#{pane_width}") -ge 24 && -z $(p2 conn "#{@dash_big}") ]]'
+PW=$(pg); PH=$(side "$w2" '#{pane_height}'); W2=$(side "$w2" '#{pane_width}')
+dc=$((PW / 3)); dh=$((PH * 35 / 100)); (( dh <= PH - 9 )) || dh=$((PH - 9)); db=$(( (PW - 1) / 2 ))   # tabrail-dash-build's defaults: CI a third, the bottom row 35%, backup half
 g2 conn; t set -p -t "$(p2 conn)" @dash_big "0x0 0 0 0"; g2 conn
-check "a grown page whose way back is junk (0x0 0 0 0, a restored layout): the default sizes, CI $(p2 ci '#{pane_width}') of $dc, the bottom row $(p2 system '#{pane_height}') of $dh, system $(p2 system '#{pane_width}') of $dw" \
-  '[[ $(p2 ci "#{pane_width}") == "$dc" && $(p2 system "#{pane_height}") == "$dh" && $(p2 system "#{pane_width}") == "$dw" && -z $(t display -p -t "$(p2 conn)" "#{@dash_big}") ]]'
-g2 conn; t set -p -t "$(p2 conn)" @dash_big "${PW}x$PH 1 $dh 100 $((PW - 4))"; g2 conn
+check "a grown page whose way back is junk (0x0 0 0 0, a restored layout): the default sizes, CI $(p2 ci '#{pane_width}') of $dc, the bottom row $(p2 conn '#{pane_height}') of $dh, backup $(p2 backup '#{pane_width}') of $db" \
+  '[[ $(p2 ci "#{pane_width}") == "$dc" && $(p2 conn "#{pane_height}") == "$dh" && $(p2 backup "#{pane_width}") == "$db" && -z $(t display -p -t "$(p2 conn)" "#{@dash_big}") ]]'
+g2 conn; t set -p -t "$(p2 conn)" @dash_big "${PW}x$PH 1 $dh 0 $((PW - 4))"; g2 conn
 check "a way back left by a layout restored grown (CI 1 wide, git $((PW - 4)): one size is junk): the defaults for both, CI $dc, git $((PW / 3)), nothing left of agents but its share" \
   '[[ $(p2 ci "#{pane_width}") == "$dc" && $(p2 git "#{pane_width}") == "$((PW / 3))" && $(p2 agents "#{pane_width}") -ge 3 && -z $(t display -p -t "$(p2 conn)" "#{@dash_big}") ]]'
-g2 system; t set -p -t "$(p2 system)" @dash_big "${PW}x$PH 40 20"; g2 system
-check "the three fields of the version before (no system width): CI 40, the bottom row 20, system the default $dw ($(p2 ci '#{pane_width}') $(p2 system '#{pane_height}') $(p2 system '#{pane_width}'))" \
-  '[[ $(p2 ci "#{pane_width}") == 40 && $(p2 system "#{pane_height}") == 20 && $(p2 system "#{pane_width}") == "$dw" ]]'
-L6=$(lay2)
-t kill-pane -t "$(p2 conn)"; settle 1; L5=$(lay2)   # a bottom row of two, backup and system
-for n in backup system; do
-  g2 "$n"; gw=$(p2 "$n" '#{pane_width}')
-  check "connections closed, $n grown: the page's width less two for its mate in the row ($gw of $((PW - 2)))" '[[ $(p2 "$n" "#{@dash_big}") != "" && $gw == $((PW - 2)) && $(side "$w2" "#{pane_width}") == "$W2" ]]'
-  g2 "$n"
-  check "and given back: the layout exactly (backup and system)" '[[ $(lay2) == "$L5" && $(side "$w2" "#{pane_width}") == "$W2" ]]'
-done
-t kill-pane -t "$(p2 backup)"; settle 1; L1=$(lay2)   # as before the connections and backup panels: system as wide as the page
-for n in system agents ci git; do
-  g2 "$n"; gw=$(p2 "$n" '#{pane_width}'); gh=$(p2 "$n" '#{pane_height}'); want=$((PW - 4)); [[ $n != system ]] || want=$PW
-  check "no connections panel (the layout before it), $n grown: the page's height ($gh of $((PH - 2))), width $gw (the page $PW, less four for the two neighbours in its row), the sidebar still $W2 wide" \
+g2 backup; t set -p -t "$(p2 backup)" @dash_big "${PW}x$PH 40 20"; g2 backup
+check "the three fields of an older version (nothing after the bottom row's height): CI 40, the bottom row 20, backup the default $db ($(p2 ci '#{pane_width}') $(p2 conn '#{pane_height}') $(p2 backup '#{pane_width}'))" \
+  '[[ $(p2 ci "#{pane_width}") == 40 && $(p2 conn "#{pane_height}") == 20 && $(p2 backup "#{pane_width}") == "$db" ]]'
+g2 backup; t set -p -t "$(p2 backup)" @dash_big "${PW}x$PH 40 22 60 $((PW / 3)) 30"; g2 backup
+check "a value of a build that had a system panel (60 in its slot, backup 30): CI 40 and git kept, the bottom row and backup have the defaults ($(p2 conn '#{pane_height}') of $dh, $(p2 backup '#{pane_width}') of $db), no panel lost" \
+  '[[ $(p2 ci "#{pane_width}") == 40 && $(p2 conn "#{pane_height}") == "$dh" && $(p2 backup "#{pane_width}") == "$db" && -z $(t display -p -t "$(p2 backup)" "#{@dash_big}") && $(t list-panes -t "$w2" -f "#{@dash_panel}" | wc -l) == 5 ]]'
+t kill-pane -t "$(p2 conn)"; settle 1; L1=$(lay2)   # a bottom row of one: backup as wide as the page
+for n in backup agents ci git; do
+  g2 "$n"; gw=$(p2 "$n" '#{pane_width}'); gh=$(p2 "$n" '#{pane_height}'); want=$((PW - 4)); [[ $n != backup ]] || want=$PW
+  check "connections closed (a bottom row of backup alone), $n grown: the page's height ($gh of $((PH - 2))), width $gw (the page $PW, less four for the two neighbours in its row), the sidebar still $W2 wide" \
     '[[ $(p2 "$n" "#{@dash_big}") != "" && $gh == $((PH - 2)) && $gw == $want && $(side "$w2" "#{pane_width}") == "$W2" ]]'
   g2 "$n"
   check "and given back: the layout exactly" '[[ $(lay2) == "$L1" && $(side "$w2" "#{pane_width}") == "$W2" ]]'
@@ -61,12 +54,17 @@ done
 t kill-session -t two; settle
 t new-session -d -s three -x 160 -y 46 -c "$T/work"; settle 2; "$R/tabrail-dash" toggle "$(t display -p -t three: '#{session_id}')"; settle 3
 w2=$(t list-windows -t three -f '#{@dash}' -F '#{window_id}'); until_ '[[ -n $(side "$w2") ]]' 6
-PW=$(( $(t display -p -t "$w2" '#{window_width}') - $(side "$w2" '#{pane_width}') - 1 )); W2=$(side "$w2" '#{pane_width}')   # this session's page: the last was resized
-t kill-pane -t "$(p2 system)"; settle 1; L3=$(lay2)   # a bottom row of two, connections and backup
-for n in conn backup; do
+PW=$(pg); W2=$(side "$w2" '#{pane_width}')   # this session's page: the last was resized
+L3=$(lay2)
+for n in conn backup; do   # the bottom row of two, as the page is made: each takes the page less two for its mate
   g2 "$n"; gw=$(p2 "$n" '#{pane_width}')
-  check "btop closed, $n grown: the page's width less two for its mate in the row ($gw of $((PW - 2)))" '[[ $(p2 "$n" "#{@dash_big}") != "" && $gw == $((PW - 2)) && $(side "$w2" "#{pane_width}") == "$W2" ]]'
+  check "$n grown in a fresh dashboard: the page's width less two for its mate in the row ($gw of $((PW - 2)))" '[[ $(p2 "$n" "#{@dash_big}") != "" && $gw == $((PW - 2)) && $(side "$w2" "#{pane_width}") == "$W2" ]]'
   g2 "$n"
   check "and given back: the layout exactly (connections and backup)" '[[ $(lay2) == "$L3" && $(side "$w2" "#{pane_width}") == "$W2" ]]'
 done
+t kill-pane -t "$(p2 backup)"; settle 1; L4=$(lay2)   # a bottom row of connections alone
+g2 conn; gw=$(p2 conn '#{pane_width}')
+check "backup closed, connections grown: the page's width ($gw of $PW), the height of the page less two" '[[ $(p2 conn "#{@dash_big}") != "" && $gw == $PW && $(side "$w2" "#{pane_width}") == "$W2" ]]'
+g2 conn
+check "and given back: the layout exactly (connections alone)" '[[ $(lay2) == "$L4" && $(side "$w2" "#{pane_width}") == "$W2" ]]'
 t kill-session -t three; settle

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Tests for a dashboard panel (agents, CI and git over connections, backup and system) taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
+# Tests for a dashboard panel (agents, CI and git over connections and backup) taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
 # Alt+o and the hooks of tabrail-dash.tmux, the press into a panel in tabrail-mouse.tmux) on throwaway tmux servers
 # (tabrail-test-lib) with prefix None, every key a real one sent to the outer server, a mouse report only where a click is
 # the thing (a press into a panel, the back mark), and 40 fake CI runs (tabrail-dash-ci-fake): the small panel's `+N more`;
 # Alt+o filling the page, scrolling all 40 with j; Esc, Alt+o again and a click on the back mark each giving the layout
 # back exactly (window_layout, but for which pane was used last), no other tab, no sidebar and no reader bar another size, @sidebar_width never written, a
 # press into a panel giving it the keyboard and resizing nothing; the key in a work tab going on to its
-# pane. Then tabrail-dash-grow-test-more (the agents panel, btop's stand-in, a press into another panel's cell, the sidebar
+# pane. Then tabrail-dash-grow-test-more (the agents panel, a press into another panel's cell, the sidebar
 # active, the focus key, a tab switch, a resize with the layout back to the cell, a panel gone). One line per
 # check, exits 1 if one failed. No test contacts a CI, gh or GitHub.
 L=dg; export LC_ALL=C.UTF-8
@@ -26,7 +26,7 @@ others() { local w; for w in $(t list-windows -a -F '#{window_id}'); do [[ $w ==
 ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }
 big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }   # the panel that has the page
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
-to() { local i; for i in 1 2 3 4 5 6; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+to() { local i; for i in 1 2 3 4 5; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
 pw() { echo $(( $(t display -p -t "$(dw)" '#{window_width}') - $(side "$(dw)" '#{pane_width}') - 1 )); }   # the page's width
 xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
 for i in $(seq 1 40); do echo "$i|repo-$i|main||$((i * 10))|running|https://ci.example/r$i"; done > "$ci/runs"
@@ -39,7 +39,7 @@ check "40 runs, the keyboard in CI ($(at)): the small panel of $h lines shows $(
 key M-o; g=$(pn ci '#{pane_height}')
 check "Alt+o: CI has the page ($(pn ci '#{pane_width}')x$g), the others a cell, @dash_big on it alone ($(big)), the keyboard still in it" \
   '[[ $(big) == ci && $(at) == ci && $g == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 4 )) &&
-     $(pn agents "#{pane_width}") == 1 && $(pn git "#{pane_width}") == 1 && $(pn system "#{pane_height}") == 1 && $(pn conn "#{pane_height}") == 1 ]]'
+     $(pn agents "#{pane_width}") == 1 && $(pn git "#{pane_width}") == 1 && $(pn backup "#{pane_height}") == 1 && $(pn conn "#{pane_height}") == 1 ]]'
 check "the sidebar, the reader bar and the other tabs: the same sizes, @sidebar_width untouched, no zoom, no second control client" \
   '[[ $(side "$(dw)" "#{pane_width}x#{pane_height}") == "$S0" && $(rd "#{pane_width}x#{pane_height}") == "$B0" && $(others) == "$O0" &&
      $(t show -gqv @sidebar_width) == "$W0" && $(t display -p -t "$(dw)" "#{window_zoomed_flag}") == 0 && $(ctl) == "$n0" ]]'
@@ -58,7 +58,7 @@ check "Alt+o again: the layout back, the same key" '[[ $(lay) == "$L0" && -z $(b
 to git; key M-o
 check "Alt+o in git: the page, the others a cell, @dash_big on it alone; the sidebar, the reader bar, the other tabs, @sidebar_width, zoom and the control clients as with CI" \
   '[[ $(big) == git && $(pn git "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn git "#{pane_width}") == $(( $(pw) - 4 )) && $(pn agents "#{pane_width}") == 1 &&
-     $(pn ci "#{pane_width}") == 1 && $(pn system "#{pane_height}") == 1 && $(pn conn "#{pane_height}") == 1 && $(side "$(dw)" "#{pane_width}x#{pane_height}") == "$S0" &&
+     $(pn ci "#{pane_width}") == 1 && $(pn backup "#{pane_height}") == 1 && $(pn conn "#{pane_height}") == 1 && $(side "$(dw)" "#{pane_width}x#{pane_height}") == "$S0" &&
      $(rd "#{pane_width}x#{pane_height}") == "$B0" && $(others) == "$O0" && $(t show -gqv @sidebar_width) == "$W0" && $(t display -p -t "$(dw)" "#{window_zoomed_flag}") == 0 && $(ctl) == "$n0" ]]'
 key M-o; to ci
 check "Alt+o again: the layout back exactly, the keyboard where it went" '[[ $(lay) == "$L0" && -z $(big) ]]'

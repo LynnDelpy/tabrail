@@ -2,8 +2,7 @@
 # Sourced by tabrail-dash (go, under its lock): an arrow key of a dashboard panel (src/input/go.rs) moves the keyboard to the
 # panel that lies that way on the page. By geometry, among the panes of the window with a @dash_panel: the sidebar and the
 # reader bar are never a target (a plain select-pane -L lands in the sidebar), a closed panel is not there to be found, there
-# is no wrapping at the page's edge, and a grown panel has no neighbour. btop takes the keyboard like any panel (it is told
-# nothing, and keeps every key: Alt+e or a click leaves it). select-pane fires window-pane-changed[51], which
+# is no wrapping at the page's edge, and a grown panel has no neighbour. select-pane fires window-pane-changed[51], which
 # tells the panels (tabrail-dash.tmux); this sends nothing.
 
 go_span() {   # the cells two ranges, A0 to A1 and B0 to B1, share (into the caller's $ov): none or less is no contact

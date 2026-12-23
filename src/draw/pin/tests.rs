@@ -24,8 +24,8 @@ fn plain(line: &str) -> String {
 }
 
 #[test]
-fn the_dashboard_has_its_glyph_and_name_and_no_program_mark_even_with_btop_active() {
-    let d = tab("@3", "dashboard", true, "btop", false);
+fn the_dashboard_has_its_glyph_and_name_and_no_program_mark_even_with_a_program_active() {
+    let d = tab("@3", "dashboard", true, "htop", false);
     assert_eq!((d.program.as_str(), d.group.as_str()), ("", ""), "no mark, no group");
     let (lines, rows) = top(&[d], 20);
     assert_eq!((plain(&lines[0]), plain(&lines[1])), (String::new(), format!(" ▦ dashboard{}", " ".repeat(8))), "padded to the width");

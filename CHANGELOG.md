@@ -21,6 +21,13 @@ Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the 
   and `← back` alone where `@tabrail_ci_ctl` is not set; only the keys that act are named, and a panel of four rows or fewer has no legend. No key changed. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
 - **Check (CI legend):** open a run in the CI panel (Enter), with `@tabrail_ci_ctl` set as in vmConfig: the second to last row reads `l log  c stop  ← back` for a run that runs or waits and `l log  r restart  ← back` for one that is over, the
   last row the URL; `l` turns it to `l stages ...`; `c` asks `stop NAME? y/n` (answer `n`), and the legend stays; Alt+o grows the panel with the legend above the URL row and `←` goes back to the list.
+- The dashboard has no system panel any more: btop is out, and with it its "too small" line in a window under about 165 columns. A fresh dashboard is five panels, agents, CI and git over connections and backup;
+  the bottom row is connections and backup, half the page's width each (connections 24 columns at least, backup 30, 24 where the page is narrower) and 35% of the page's rows, the top row never under 8. Alt+e walks
+  agents, CI, git, connections, backup. A dashboard that is open keeps its old sixth pane until `tabrail-tmux restart` closes it or the dashboard is closed and opened again; a restore of a save made with six panels brings back five.
+  `tabrail-dash-system` and its tests are gone. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart` (the old system pane closes, its layout given back first if it had the page, so no btop of the dashboard remains; a reload of tmux.conf puts the new hook in, the old one is harmless until then), then
+  close the dashboard tab (Alt+v back to a tab, kill the dashboard tab) and open it with Alt+v, which sets the bottom row half and half again.
+- **Check (no btop):** after the go-live steps `pgrep -a btop` shows no btop of the dashboard (one you started yourself in another tab aside); Alt+v opens a dashboard of five panels with connections and backup side by side,
+  about half the page each, and no "too small" line; Alt+e walks agents, CI, git, connections, backup and back to agents; Alt+o grows a panel and gives it back (the layout exactly as it was).
 
 ## 2026-12-23
 

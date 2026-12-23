@@ -3,7 +3,7 @@
 # tmux servers (tabrail-test-lib) with prefix None and every key a real one sent to the outer server (no mouse event), the real
 # panels (the agents panel with two stand-in Claude tabs, CI with its fake command, connections) and the reader bar kept: →
 # and ← from agents, the row's end and the sidebar never getting the keyboard, j, k and the arrows on the last and first row,
-# ↓ from agents to connections (with rows and without), ↑ back, → through backup into btop (its arrows its own, Alt+e out), a grown panel, the
+# ↓ from agents to connections (with rows and without), ↑ back, → through backup (and no wrapping past it), a grown panel, the
 # page restarted, a killed panel skipped, no bare arrow in the root table. One line per check, exits 1 if one failed.
 L=dr; export LC_ALL=C.UTF-8
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
@@ -39,9 +39,9 @@ check "← back to CI" '[[ $(at) == ci && $(marks) == ci ]]'
 key Left
 check "← back to agents" '[[ $(at) == agents && $(marks) == agents ]]'
 key Right; key Right; key Down
-check "↓ from git: the system panel under it (the most cells shared; btop keeps its own arrows)" '[[ $(at) == system ]]'
+check "↓ from git: the backup panel under it (the most cells shared: all of git's)" '[[ $(at) == backup ]]'
 key M-e
-check "Alt+e from the system panel: agents, the keyboard back at the start" '[[ $(at) == agents && $(marks) == agents ]]'
+check "Alt+e from the backup panel: agents, the keyboard back at the start" '[[ $(at) == agents && $(marks) == agents ]]'
 key Left
 check "← again: the sidebar and the reader bar never get it" '[[ $(at) == agents && -z $(stray) ]]'
 key j j j
@@ -56,20 +56,15 @@ key k
 check "k on connections' first row stays in connections" '[[ $(at) == conn ]]'
 key Up
 check "↑ on its first row: back in agents ($(marks))" '[[ $(at) == agents && $(marks) == agents ]]'
-mkdir -p "$XDG_STATE_HOME"; : > "$XDG_STATE_HOME/btop-keys"; key Down; key Right
+key Down; key Right
 check "→ in connections: the backup panel holds the keyboard (no rows, so no ❯ to show it: $(marks))" '[[ $(at) == backup && -z $(marks) ]]'
 key Right
-check "→ in backup: btop's panel holds the keyboard, no panel was told ($(marks))" '[[ $(at) == system && -z $(marks) ]]'
-key Down Up Right Left
-check "in btop the arrows are its own: all four reached it ($(tr '\n' ' ' < "$XDG_STATE_HOME/btop-keys")), the keyboard stayed" \
-  '[[ $(at) == system && $(grep -c "^41$\|^42$\|^43$\|^44$" "$XDG_STATE_HOME/btop-keys") == 4 ]]'
-key M-e
-check "Alt+e leaves btop: the focus order as before, agents next" '[[ $(at) == agents ]]'
-key Right; key Down; key Down
-check "↓ from CI's last row (past its second): the system panel under it holds the keyboard" '[[ $(at) == system ]]'
-key M-e
-lay0=$(t display -p -t "$(dw)" '#{window_layout}'); t resize-pane -t "$(pn conn)" -x 6; t resize-pane -t "$(pn backup)" -x 6; settle; key Down
-check "the most cells shared wins: with connections and backup squeezed to 6 columns, ↓ from agents goes to the system panel under most of it" '[[ $(at) == system ]]'
+check "→ in backup: nothing, there is no wrapping at the page's edge ($(marks))" '[[ $(at) == backup && -z $(marks) ]]'
+key M-e; key Right; key Down; key Down
+check "↓ from CI's last row (past its second): the bottom panel under most of it holds the keyboard (connections: 22 of CI's cells, backup 21)" '[[ $(at) == conn ]]'
+key M-e; key M-e
+lay0=$(t display -p -t "$(dw)" '#{window_layout}'); t resize-pane -t "$(pn conn)" -x 6; settle; key Down
+check "the most cells shared wins: with connections squeezed to 6 columns, ↓ from agents goes to the backup panel under most of it" '[[ $(at) == backup ]]'
 key M-e; t select-layout -t "$(dw)" "$lay0"; settle
 key Right; key M-o; key Down; l=$(ml ci); key Right Left
 check "a grown CI panel: ↓ steps its rows (❯ on line $l), ← and → move no keyboard" '[[ $(at) == ci && -n $(big ci) && $l == 3 ]]'
@@ -86,9 +81,9 @@ t kill-window -t main:=wA; t kill-window -t main:=wB; until_ '[[ $(t capture-pan
 check "agents with no rows: ↓ is an edge at once, connections holds the keyboard" '[[ $(at) == conn ]]'
 key Up; t kill-pane -t "$(pn conn)"; settle; key Down
 check "a killed panel is not skipped for another: with connections closed, ↓ from agents goes to the backup panel that took its columns" '[[ $(at) == backup ]]'
-key M-e; key M-e; t kill-pane -t "$(pn backup)"; settle; key Down   # backup, btop, agents: the keyboard in agents before backup goes
-check "and with backup closed too, ↓ from agents goes to the system panel" '[[ $(at) == system ]]'
-key M-e; t kill-pane -t "$(pn ci)"; settle; key Right
+key M-e; t kill-pane -t "$(pn backup)"; settle; key Down   # backup, agents: the keyboard in agents before backup goes
+check "and with backup closed too, ↓ from agents finds nothing below it" '[[ $(at) == agents ]]'
+t kill-pane -t "$(pn ci)"; settle; key Right
 check "with CI closed as well, → from agents skips it and reaches git" '[[ $(at) == git ]]'
 key Left; t kill-pane -t "$(pn git)"; settle; key Right
 check "with git closed too, → from agents finds nothing at the row's end" '[[ $(at) == agents ]]'

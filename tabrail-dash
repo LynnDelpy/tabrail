@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The dashboard tab (spec-dashboard): one per session, a window with the sidebar and the reader bar's slot
-# as any tab and five panels, agents, CI and git side by side over connections and system (dashboard-layout.md), the
-# agents panel running `tabrail --agents` (src/agents.rs), the CI panel `tabrail --ci` (src/ci.rs), the git panel `tabrail --git`
-# (src/git.rs), the connections panel `tabrail --conn` (src/conn.rs), the system panel tabrail-dash-system (btop) while the page is shown and a plain sleep while it is not. From the
-# keys and the hook of tabrail-dash.tmux, from tabrail-tmux and by hand:
+# as any tab and six panels, agents, CI and git side by side over connections, backup and system (dashboard-layout.md,
+# spec-backup-panel's backup-layout.md), the agents panel running `tabrail --agents` (src/agents.rs), the CI panel `tabrail --ci` (src/ci.rs), the git
+# panel `tabrail --git` (src/git.rs), the connections panel `tabrail --conn` (src/conn.rs), the backup panel `tabrail --backup` (src/backup.rs), the system
+# panel tabrail-dash-system (btop) while the page is shown and a plain sleep while it is not. From the keys and the hook of tabrail-dash.tmux, from
+# tabrail-tmux and by hand:
 #   toggle SESSION   the open key where no dashboard is shown: show the session's, making it first
-#   focus WINDOW     the focus key: the keyboard to the next panel, agents, CI, git, connections, system, agents
+#   focus WINDOW     the focus key: the keyboard to the next panel, agents, CI, git, connections, backup, system, agents
 #   go PANE DIR      an arrow key of a panel (left, right, up, down): the keyboard to the panel that lies that way
 #   grow PANE        the grow key and the menu's `z`: it takes the whole page, or gives it back if it has it (a press never does)
 #   shrink WINDOW    the page back in layout (Esc and the back mark of a grown panel, the return to its tab)
@@ -13,29 +14,30 @@
 #   ensure           a session's second dashboard closed
 #   restart          every panel's program again, after an update of these scripts
 #   save, load       what a restore keeps of the dashboards (tabrail-resurrect.tmux's hooks call them)
-# The window option @dash marks the tab and the pane options @dash_panel (agents, ci, git, conn, system), @dash_told (the panel is
+# The window option @dash marks the tab and the pane options @dash_panel (agents, ci, git, conn, backup, system), @dash_told (the panel is
 # told when it gains or loses the keyboard, tabrail-dash.tmux) and @dash_big (it has the whole page, tabrail-dash-grow)
 # its panels, which carry none of the sidebar's, reader's or corner's flags: they are the tab's own panes, so reap keeps
 # the tab while one lives and Alt+0 never counts them. Never found by the window's name, which any tab in a folder called
 # dashboard has too: a file of session, window and pane indices is what a restore goes by (tabrail-dash-keep).
 D=$(dirname "$(readlink -f "$0")")
-PANELS=(agents ci git conn system)
+PANELS=(agents ci git conn backup system)
 LOCK=${XDG_RUNTIME_DIR:-/tmp}/tabrail-$UID.dash.lock   # one toggle or ensure at a time, or two presses make two
 # dashboards; opened for appending, never truncated, as a link planted in /tmp must not cost a file its content
-prog() {   # the program of panel $1: the agents, CI, git and connections panels are modes of the binary (one built before its
+prog() {   # the program of panel $1: the agents, CI, git, connections and backup panels are modes of the binary (one built before its
   # source came, pulled and not built yet, would run there as a second sidebar: the placeholder then), the system
   # panel a plain wait that `wake` swaps for btop while its page is shown
   if [[ $1 == agents && $D/target/release/tabrail -nt $D/src/agents.rs ]]; then echo "$D/target/release/tabrail --agents"
   elif [[ $1 == ci && $D/target/release/tabrail -nt $D/src/ci.rs ]]; then echo "$D/target/release/tabrail --ci"
   elif [[ $1 == git && $D/target/release/tabrail -nt $D/src/git.rs ]]; then echo "$D/target/release/tabrail --git"
   elif [[ $1 == conn && $D/target/release/tabrail -nt $D/src/conn.rs ]]; then echo "$D/target/release/tabrail --conn"
+  elif [[ $1 == backup && $D/target/release/tabrail -nt $D/src/backup.rs ]]; then echo "$D/target/release/tabrail --backup"
   elif [[ $1 == system ]]; then echo "exec sleep infinity"
   else echo "$D/tabrail-dash-panel $1"; fi
 }
 wake() {   # the system panel, pane $1, runs btop if its page is shown, looked at and swapped in one tmux step: no
   tmux if -F -t "$1" '#{window_active}' "respawn-pane -k -t $1 '$D/tabrail-dash-system'"   # switch lands between
 }
-declare -A TOLD=([agents]=1 [ci]=1 [git]=1 [conn]=1)   # the panels sent ESC [ I and ESC [ O (@dash_told); btop acts on every key: not told
+declare -A TOLD=([agents]=1 [ci]=1 [git]=1 [conn]=1 [backup]=1)   # the panels sent ESC [ I and ESC [ O (@dash_told); btop acts on every key: not told
 tag() {   # pane $1 is the panel $2: the system panel keeps no scrollback (spec-memory, as a slot)
   tmux set -p -t "$1" @dash_panel "$2"
   if [[ -n ${TOLD[$2]} ]]; then tmux set -p -t "$1" @dash_told 1; else tmux set -pu -t "$1" @dash_told; fi

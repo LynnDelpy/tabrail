@@ -5,7 +5,7 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-24 (in progress)
 
-Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the CI run's keys in view, no btop (spec-dashboard-trim). Merged: story 2 (the open CI run names its keys).
+Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the CI run's keys in view, no btop (spec-dashboard-trim). Merged: story 2 (the open CI run names its keys), story 3 (no btop: five panels, connections and backup half the page each).
 
 - The git panel lists only the pull requests that concern you: your own, the ones that ask you personally for a review or are assigned to you, and the ones that ask a team you name, all created within the
   last 30 days (`days=`), no longer every one that asks a team you belong to. `~/Dev/vmConfig/tabrail-git/source` reads `~/.config/tabrail/git` (`days=30`, `team=ORG/SLUG`, up to five; README);

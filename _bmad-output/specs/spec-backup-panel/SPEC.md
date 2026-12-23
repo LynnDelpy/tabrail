@@ -23,7 +23,7 @@ GitHub issue #114. The state of the backups is only visible in Grafana boards th
   - **success:** With a fake source command (`@tabrail_backup`) printing three backups (one `ok`, one `failed`, one `running`) and two counts, all synthetic: three rows in the order failed, late, running, ok (oldest first within a state), the counts in the panel's title, each age counting every second from the line's epoch; a failing or hanging command leaves its rows with a `stale` age mark while the other panels update; Enter shows the row's note and URL on the last row; the grown panel scrolls every row; a hidden page runs nothing and kills a running command; the focus order is agents, CI, git, connections, backup, system and the arrows follow the page; a dashboard open with five panels keeps its five; with `@tabrail_backup` unset the panel says how to set it.
 - **CAP-2**
   - **intent:** The default source prints the real backups' state without a Grafana login.
-  - **success:** `~/Dev/vmConfig/tabrail-backup/source`, against stub data of the origin Lynn chooses (open question 1), prints one `backup` line per backup (two today) with the last run's epoch and its state, and the `stat` counts, in the panel's line format; an unreachable origin makes it exit non-zero with a message on stderr only, so the panel shows `stale`; nothing secret in an argument, the environment or its output.
+  - **success:** `~/Dev/vmConfig/tabrail-backup/source`, against stub Prometheus answers (PromQL through her Teleport kube login, never Grafana), prints one summary row per environment and kind (prod and test of Solr, CloudNativePG, K8up) with the worst state of its items and the oldest last success, one row per failed or late item (late: older than 26 hours, a config key), and the `stat` counts, in the panel's line format; an unreachable origin makes it exit non-zero with a message on stderr only, so the panel shows `stale`; nothing secret in an argument, the environment or its output.
 
 ## Constraints
 
@@ -43,10 +43,10 @@ On a throwaway server the fake source's backups show in the panel in order with 
 
 ## Assumptions
 
-- Two backups today (the issue names them), so the panel is a few rows tall; a source that lists many scrolls like the other panels and the title counts say what matters.
+- The boards cover every namespace, cluster and collection of two environments, so the source sends six summary rows and one row per failed or late item; the panel can hold dozens of rows when much fails and scrolls like the others.
 - A refresh every 300 s is enough: the backups run daily.
 
 ## Open Questions
 
-1. Where the backup state comes from without the Grafana login: the metrics backend behind the boards through the Teleport tunnel, or the backup tools themselves (the repositories' own listings)? Gates CAP-2; story 2 stays draft until she answers.
+1. Answered: through her Teleport tunnel, from the Prometheus behind each Grafana. Still open: which Prometheus service answers in each environment and which queries the three boards run; she lists them from the cluster and story 2 is written from that output.
 2. A sixth panel is the default; a page inside an existing panel is the alternative. The panel's cost: btop loses 30 columns, so a window under about 165 columns shows btop's own too-small line.

@@ -16,10 +16,10 @@
   description: >-
     The script @tabrail_backup points at: the last run and result of each
     backup without the Grafana login, in the line format of story 1 (SPEC.md
-    CAP-2). Draft: where the data comes from is open (SPEC.md open question 1).
+    CAP-2). Draft: the origin is decided (Prometheus through her Teleport kube login); the queries and the service are still to be listed (SPEC.md open question 1).
   invoke_dev_with: >-
-    Not ready for dev until Lynn answers the origin: the metrics backend
-    through her Teleport tunnel, or the backup tools. Only ~/Dev/vmConfig
+    Not ready for dev until Lynn lists the boards' queries and the Prometheus
+    services from the cluster. Only ~/Dev/vmConfig
     (tabrail-backup/, lde/ branch, PR, merge, end on main), after story 1 is
     live on her checkout. Stubs and canned answers only; never a real backend,
     backup host or Grafana; the script never opens a Teleport connection.

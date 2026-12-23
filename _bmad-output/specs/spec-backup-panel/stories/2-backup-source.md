@@ -18,13 +18,13 @@ context:
 
 **Problem:** The panel of story 1 shows what its command prints; Lynn's backups are known to Grafana's boards and to the backup tools, and nothing prints them in the panel's format yet (SPEC CAP-2, GitHub issue #114).
 
-**Approach:** `~/Dev/vmConfig/tabrail-backup/source`, the script `@tabrail_backup` points at: it reads the state of each backup from the origin Lynn chooses, without the Grafana login, and prints the line format of `backup-layout.md`. **Not ready for dev:** the origin is open (SPEC open question 1); this story is written when she has answered.
+**Approach:** `~/Dev/vmConfig/tabrail-backup/source`, the script `@tabrail_backup` points at: it reads the state of each backup from the origin Lynn chooses, without the Grafana login, and prints the line format of `backup-layout.md`. **Not ready for dev:** the origin is decided (below), but the queries and the Prometheus service in each environment are not known; this story is written when she has listed them.
 
-## Open until she answers
+## Decided, and what is still open
 
-- Origin A, the metrics backend behind the boards, reached through the Teleport tunnel she opens: what must be known is the query (which series says last success, last run, result per backup), how the script reaches the backend (address, credential through `~/.netrc` or a config file under `~/.config/tabrail/`), and what answers when the tunnel is closed.
-- Origin B, the backup tools themselves: which command lists each backup's last run and result, where it runs (this machine, or a host she reaches through Teleport) and with what credential.
-- Either: which states `late` means (a run older than what schedule), and the two backups' names and schedules (synthetic names go into the repo, the real ones stay in her config file).
+- Origin (Lynn, 2026-12-23): the Prometheus behind each Grafana, asked with PromQL through her existing Teleport kube login (`kubectl` with her contexts for the prod and the test cluster: the API server's service proxy or a port-forward), never through Grafana. Three kinds, each in both environments: Solr backup status, CloudNativePG backup status, K8up PVC backup status. 26 hours (`maxage`) is when a last success counts as `late`: a config key, default 26.
+- Rows: one summary row per environment and kind (six): state the worst of its items (`failed`, else `late`, else `ok`), `since` the oldest last success among them, `ref` the item count; then one row per `failed` or `late` item, so a problem is named; `ok` items only in the title's counts.
+- Open: which Prometheus service answers in each environment (namespace, service, port), and the queries the three boards run (which series says last success and last failure per item, with which labels). She lists them from the cluster; the real contexts, namespaces, services and labels go into her `~/.config/tabrail/backup`, the repo and its stubs use synthetic ones (`ns-a`, `cluster-a`, `prom.example`).
 
 ## Boundaries & Constraints (fixed now, the rest follows the answer)
 

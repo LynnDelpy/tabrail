@@ -22,7 +22,7 @@ Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-pa
   `prometheus=NAMESPACE/SERVICE:PORT`, `maxage=26` hours and `maxage.cnpg|k8up|solr`; README). Go live: pull vmConfig, then the `tmux.conf` line in its own PR once the panel is live.
 - **Check (backup source):** with the Teleport kube login open and the config written,
   `~/Dev/vmConfig/tabrail-backup/source | column -t -s $'\t'` prints one summary row per environment and kind (`prod cnpg`, `prod k8up`, `prod solr`, the same for the others) with its state and
-  a `stat` line per state, and a row for each failed or late item, in under half a minute; with the login expired it prints nothing and `echo $?` says 1 (stderr: `tsh login expired?`).
+  a `stat` line per state, and a row for each failed or late item, in under half a minute; with the login expired it prints nothing, exits 1 and says `tsh login expired?` on stderr (`~/Dev/vmConfig/tabrail-backup/source > /dev/null; echo $?`).
 
 ## 2026-12-19
 

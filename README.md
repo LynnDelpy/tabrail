@@ -350,11 +350,16 @@ grouped by project, with what each one is doing.
   last success, `2 failed, 1 late` as its note), a row for each item that failed or is late, and the counts of items. Its config, `~/.config/tabrail/backup`
   (`TABRAIL_BACKUP_CONFIG`), has no secret: `env=prod ctx-prod` (a name for the rows and the kube context, one line per environment), `prometheus=ns-p/prom-svc:9090`
   (namespace, service and port of the Prometheus, the same in each), `maxage=26` (hours after which a last success is late) and `maxage.cnpg`, `maxage.k8up`, `maxage.solr`
-  for one kind (a weekly Solr backup: `maxage.solr=192`). Every call of every environment starts at once (about 7 s each, killed at 90 s). A kind with a call that failed is
-  one `failed` row with the note `no answer`; every call failing (`tsh login expired?`) or a context kubectl does not know prints nothing and exits 1, so the panel keeps its rows and says
-  `stale`. Limits: a K8up failure (a failed backup Job, restic errors) names no path, so it marks every path of its namespace failed, or is an item of its own named for the namespace;
-  a Job with failed pods counts as failed until K8up deletes it (`kube_job_failed{condition="true"}` is the stricter metric, once it is known to be exposed; the Job's labels
-  need kube-state-metrics' `--metric-labels-allowlist` to name `k8up.io/type`); what is `failed` or `late` follows these series and may differ from a Grafana board's colours.
+  for one kind (a weekly Solr backup: `maxage.solr=192`), wherever they stand in the file; `kubectl` and `jq` are needed. Every call of every environment starts at once (about 7 s each,
+  nine per environment, killed at `TABRAIL_BACKUP_LIMIT`, 90 s: keep `@tabrail_backup_every` over 135 s, the panel kills a run at two thirds of it). A kind with a call that failed is
+  one `failed` row with the note `no answer` (its age is always 0s, and it adds nothing to the counts, which are of items); every call failing (`tsh login expired?`), a context kubectl
+  does not know, or not one series in any environment (a dead exporter, the wrong Prometheus) prints nothing and exits 1, so the panel keeps its rows and says `stale` (it does not show
+  stderr: run the source by hand); no config, or no `env` line it takes, exits 3 and prints nothing. A kind with no series at all in an environment has no row. Limits: a K8up failure
+  (a failed backup Job, restic errors) names no path, so it marks every path of its namespace failed (a Job only the paths whose last snapshot is older than the Job's start), or is
+  an item of its own named for the namespace; `kube_job_status_failed` counts failed pods, so a Job that retried and then worked counts until a snapshot is newer than it or K8up deletes
+  the Job (`kube_job_failed{condition="true"}` is the stricter metric, once it is known to be exposed; the Job's labels need kube-state-metrics' `--metric-labels-allowlist` to name
+  `k8up.io/type`); an item with no success has the failure's start (a K8up Job's) or the time of the query as its `since`, never 0 (so it sorts last in its state); what is `failed` or
+  `late` follows these series and may differ from a Grafana board's colours.
   `test/tabrail-dash-backup-fake` is the stand-in the tests of the panel run, `tabrail-backup/source-test` in vmConfig runs the source against a stub `kubectl`, and no test
   contacts a backup host, a metrics backend, a cluster or Grafana.
 - System panel (`tabrail-dash-system`, the dashboard's lower right panel, beside the connections panel): btop while the page is shown, from `PATH`, its

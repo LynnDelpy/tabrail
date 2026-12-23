@@ -3,6 +3,27 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-23
+
+Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-panel). Merged: story 1 (the backup panel: `tabrail --backup`, a sixth dashboard panel between connections and btop, its source set by `@tabrail_backup`), story 2 (the default source, `tabrail-backup/source` in vmConfig: CloudNativePG, K8up and Solr from each environment's Prometheus through the Teleport kube login, no Grafana login; vmConfig PR #74).
+
+- The dashboard has a sixth panel, backup, between connections and btop: each backup's last run with its mark (`✗` failed, `◔` late, `↻` running, `✓` ok),
+  its age counting each second and its state, the counts in the panel's title, and on Enter the row's note and URL on the last row. It runs the command the global
+  option `@tabrail_backup` names (every 300 s while the page is shown, `@tabrail_backup_every`; `stale 2m` marks the rows while it fails) and lists the lines it prints
+  (the format is in the README). Nothing sets the option yet: until the default source comes (vmConfig, a story of its own) the panel says `set @tabrail_backup (README)`.
+  The bottom row is now connections (24 columns or more: it had about 50 in a window of 160), backup (30) and btop (the rest: in a window under about 164 columns btop shows its own
+  "too small" line, the top row does not move); Alt+e walks agents, CI, git, connections, backup, btop; a dashboard that is open keeps its five panels until it is closed (kill its tab) and opened again. Go live:
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (backup panel):** close an open dashboard and open it again (Alt+v): six panels, the keyboard walks to backup with Alt+e (four times from agents) and its line says `set @tabrail_backup (README)`;
+  then `tmux set -g @tabrail_backup_every 5; tmux set -g @tabrail_backup 'printf "backup\ta1\tbackup-a\tdaily\tfailed\t$(date +%s)\n"'` shows `✗ backup-a  failed` and a count of seconds within 5 seconds, Enter on it
+  says `no note, no URL`, Alt+o grows the panel and Alt+o gives the page back; `tmux set -gu @tabrail_backup; tmux set -gu @tabrail_backup_every` clears it.
+- The backup panel has its default source, `~/Dev/vmConfig/tabrail-backup/source` (in vmConfig, not here): the last success and the failures of the CloudNativePG, K8up and Solr backups of each
+  environment, from its Prometheus through the Teleport kube login that is open, no Grafana login. It reads `~/.config/tabrail/backup` (`env=NAME CONTEXT` per environment,
+  `prometheus=NAMESPACE/SERVICE:PORT`, `maxage=26` hours and `maxage.cnpg|k8up|solr`; README). Go live: pull vmConfig, then the `tmux.conf` line in its own PR once the panel is live.
+- **Check (backup source):** with the Teleport kube login open and the config written,
+  `~/Dev/vmConfig/tabrail-backup/source | column -t -s $'\t'` prints one summary row per environment and kind (`prod cnpg`, `prod k8up`, `prod solr`, the same for the others) with its state and
+  a `stat` line per state, and a row for each failed or late item, in under half a minute; with the login expired it prints nothing, exits 1 and says `tsh login expired?` on stderr (`~/Dev/vmConfig/tabrail-backup/source > /dev/null; echo $?`).
+
 ## 2026-12-19
 
 Third release: saved tabs come back after a reboot (GitHub issue #96), a progress mark on a tab's row (#95) and a tab's work area split into panes (#94) (spec-restore, spec-progress, spec-split-tab). Merged: restore story 1 (tmux-continuum no longer counts the hub's tmux client, so its restore runs), restore story 2 (`tabrail --version` or a typo no longer turns a work pane into a sidebar), restore story 3 (a restored Claude tab resumes its own conversation), progress story 3 (qBittorrent and Steam downloads as rows of the CI panel, vmConfig only), progress story 1 (a tab's row shows the progress its pane reports: `tabrail-progress`), split story 1 (a split tab is one row with a pane count `▥N`, and Alt+0 finds a Claude in any of its panes), split story 2 (with two Claudes in a tab the row shows the most urgent one: the hook keeps each Claude's state in its pane, vmConfig PR #67 already live), split story 3 (split, close and move between a tab's panes from the keyboard, Alt+0 and the agents panel's Enter give the keyboard to the tab's Claude; vmConfig PR #68, the menu's four entries, is merged only after tabrail is pulled), progress story 2 (the hub reads OSC 9;4 from pane output, so a program that reports its progress with it needs no wrapper), split story 4 (a split tab and a dragged sidebar width survive a save, a restore and `tabrail-tmux restart`). Also in this release: `@tabrail_mouse_after` (PR #111; vmConfig PR #69 sets it).

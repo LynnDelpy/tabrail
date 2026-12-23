@@ -1,0 +1,27 @@
+- id: "1"
+  title: The backup panel
+  description: >-
+    A sixth dashboard panel next to connections: each backup's result and an
+    age counting each second from a command named by @tabrail_backup in a
+    source-agnostic line format, counts in its title, stale marks, a fake
+    source, the layout, focus order and grow for six panels (SPEC.md CAP-1).
+  invoke_dev_with: >-
+    Model it on the git panel (src/git*, spec-dashboard story 10) and list
+    every place that names the five panels first (the story's Code Map lists
+    them). Tests assert five panels and the focus order in a dozen places:
+    update them, do not weaken them. src/main.rs is exactly 100 lines: make
+    room. Nothing contacts a backup host, a metrics backend or Grafana.
+- id: "2"
+  title: The default backup source in vmConfig
+  description: >-
+    The script @tabrail_backup points at: the backups' last success and state
+    per environment and kind (CloudNativePG, K8up, Solr) from the clusters'
+    Prometheus through her Teleport kube login, in the line format of story 1
+    (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    Only ~/Dev/vmConfig (tabrail-backup/, lde/ branch, PR, merge, end on main),
+    after story 1 is merged; its tmux.conf line in a PR of its own once story 1
+    is live on her checkout. A stub kubectl first on PATH, canned Prometheus
+    answers, synthetic names; never a real cluster, Grafana or tsh. Calls in
+    parallel (each takes several seconds over Teleport). Lynn runs the real
+    source once.

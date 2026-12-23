@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for a dashboard panel (agents, CI and git over connections and system) taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
+# Tests for a dashboard panel (agents, CI and git over connections, backup and system) taking the whole page (tabrail-dash grow, shrink, regrow, tabrail-dash-grow, src/grown.rs,
 # Alt+o and the hooks of tabrail-dash.tmux, the press into a panel in tabrail-mouse.tmux) on throwaway tmux servers
 # (tabrail-test-lib) with prefix None, every key a real one sent to the outer server, a mouse report only where a click is
 # the thing (a press into a panel, the back mark), and 40 fake CI runs (tabrail-dash-ci-fake): the small panel's `+N more`;
@@ -26,7 +26,7 @@ others() { local w; for w in $(t list-windows -a -F '#{window_id}'); do [[ $w ==
 ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }
 big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }   # the panel that has the page
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }   # EXPR within N s
-to() { local i; for i in 1 2 3 4 5; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+to() { local i; for i in 1 2 3 4 5 6; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
 pw() { echo $(( $(t display -p -t "$(dw)" '#{window_width}') - $(side "$(dw)" '#{pane_width}') - 1 )); }   # the page's width
 xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
 for i in $(seq 1 40); do echo "$i|repo-$i|main||$((i * 10))|running|https://ci.example/r$i"; done > "$ci/runs"

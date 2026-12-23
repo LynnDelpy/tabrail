@@ -60,7 +60,7 @@ fn no_rows_one_line_saying_why() {
     let say = |n: &Note| lines(&[], (0, 0, false), n, (60, 4)).into_iter().find(|l| !l.trim().is_empty()).unwrap_or_default();
     assert!(say(&Note::Unset).contains("@tabrail_ci"));
     assert!(say(&Note::First).contains("first refresh"));
-    assert!(say(&Note::Fresh).contains("none finished in the last 15 minutes"));
+    assert!(say(&Note::Fresh).contains("none finished in the last 7 days"));
     assert_eq!(lines(&[], (0, 0, false), &Note::Down("the command failed"), (60, 4))[3].trim(), "the command failed");
 }
 

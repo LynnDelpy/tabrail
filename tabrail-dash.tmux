@@ -3,7 +3,7 @@
 # Alt+letters that zsh binds nothing to (`bindkey -L`) and no tmux.conf or plugin of hers binds; Alt+v is taken from the
 # panes that use it (less and emacs page up with it), Alt+e and Alt+o only in the dashboard. Change them here.
 #   Alt+v   open the dashboard, from the dashboard back to the tab left (last-window, else previous-window)
-#   Alt+e   in the dashboard the keyboard moves to the next panel (agents, CI, git, connections, system, agents); elsewhere
+#   Alt+e   in the dashboard the keyboard moves to the next panel (agents, CI, git, connections, backup, system, agents); elsewhere
 #           the key goes on to the pane, as it did before
 #   Alt+o   in the dashboard the panel with the keyboard takes the whole page (tabrail-dash grow), or gives it back;
 #           elsewhere the key goes on to the pane

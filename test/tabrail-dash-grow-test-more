@@ -61,13 +61,13 @@ check "left grown and nine switches between other tabs: still grown (nothing ran
 key M-v
 check "the page shown again: the layout is back within 2 s ($(big))" 'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 2'
 to ci; sw=$(side "$(dw)" '#{pane_width}'); cw0=$(pn ci '#{pane_width}'); sh0=$(pn system '#{pane_height}')
-pw0=$(pw); sw0=$(pn system '#{pane_width}'); ph0=$(side "$(dw)" '#{pane_height}'); gw0=$(pn git '#{pane_width}')   # the small layout's numbers, at 160x46
+pw0=$(pw); sw0=$(pn system '#{pane_width}'); ph0=$(side "$(dw)" '#{pane_height}'); gw0=$(pn git '#{pane_width}'); bw0=$(pn backup '#{pane_width}')   # the small layout's numbers, at 160x46
 key M-o; t resize-window -t "$(dw)" -x 120 -y 40; settle 2
 check "the window resized to 120x40 while CI has the page: it still has it ($(pn ci '#{pane_width}')x$(pn ci '#{pane_height}'))" \
   '[[ $(big) == ci && $(pn ci "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 4 )) ]]'
 key M-o; pw1=$(pw); ph1=$(side "$(dw)" '#{pane_height}')
-check "and given back: CI $(pn ci '#{pane_width}') wide, the bottom row $(pn system '#{pane_height}') high, system $(pn system '#{pane_width}') wide, git $(pn git '#{pane_width}') of $gw0: the old $cw0, $sh0 and $sw0 scaled to the page ($pw0x$ph0 to $pw1x$ph1), the sidebar its width" \
-  '[[ -z $(big) && $(pn ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(pn system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(pn system "#{pane_width}") == $((sw0 * pw1 / pw0)) && $(pn git "#{pane_width}") == $((gw0 * pw1 / pw0)) &&
+check "and given back: CI $(pn ci '#{pane_width}') wide, the bottom row $(pn system '#{pane_height}') high, system $(pn system '#{pane_width}') wide, git $(pn git '#{pane_width}') of $gw0: the old $cw0, $sh0 and $gw0 scaled to the page ($pw0x$ph0 to $pw1x$ph1), the bottom row's widths (system $sw0 and backup $bw0 scaled would leave connections $((pw1 - sw0 * pw1 / pw0 - bw0 * pw1 / pw0 - 2)): under its 24) the defaults: backup $(pn backup '#{pane_width}'), connections $(pn conn '#{pane_width}'), the sidebar its width" \
+  '[[ -z $(big) && $(pn ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(pn system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(pn system "#{pane_width}") == $((pw1 - 56)) && $(pn backup "#{pane_width}") == 30 && $(pn conn "#{pane_width}") == 24 && $(pn git "#{pane_width}") == $((gw0 * pw1 / pw0)) &&
      $(side "$(dw)" "#{pane_width}") == "$sw" && $(t show -gqv @sidebar_width) == "$W0" ]]'
 t kill-pane -t "$(pn ci)"; settle; L2=$(lay)   # agents and git left on top: a pair with git (CI and git: grow-test-edge)
 for n in agents git; do

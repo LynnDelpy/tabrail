@@ -4,14 +4,16 @@
 //! age of each row counted each second, and `stale` with its age while the command fails or hangs. `j` and `k` or the arrows move the selection, a
 //! press on a row selects it, Enter shows its note and its URL on the last row until the next move. Hidden, nothing runs. Grown (grown.rs) it has
 //! the whole page and scrolls every row. It reaches tmux through the session's hub, and it is no sidebar. Nothing is done to a backup from here.
+mod open;
 mod parse;
 mod rows;
 mod screen;
 mod select;
 mod source;
+mod turn;
 
 use crate::control::Tmux;
-use crate::input::{go, keys};
+use crate::input::keys;
 use crate::shown::{Shown, Wake};
 use crate::grown;
 use std::io::Write;
@@ -25,6 +27,7 @@ struct Panel {
     bar: usize,            // the rows the back mark takes: 1 while the page is its own (as last asked)
     source: source::Source,
     select: select::Select,
+    open: Option<open::Open>, // the page of a backup's items (open.rs)
     shown: Vec<String>,    // the lines on screen
     drawn: (usize, usize), // and their size
 }
@@ -42,7 +45,7 @@ pub fn run() {
     let tx = t.tx.clone();
     thread::spawn(move || keys::read(tx));
     let mut panel = Panel { view: Shown::new(ids[0], ids[2]), pane, bar: 0, source: source::Source::new(),
-                            select: select::Select::new(ids[3] == "1"), shown: Vec::new(), drawn: (0, 0) };
+                            select: select::Select::new(ids[3] == "1"), open: None, shown: Vec::new(), drawn: (0, 0) };
     loop {
         panel.turn(&mut t);
     }
@@ -62,21 +65,10 @@ impl Panel {
             Wake::Shown => {}
         }
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        grown::leave(t, &self.pane, self.bar > 0);
-        let rows = self.source.table.view();
-        self.select.input(std::mem::take(&mut t.keys), &rows);
-        self.select.press(&std::mem::take(&mut t.clicks), &rows, self.bar);
-        go::ask(t, &self.pane, self.select.toward.take());
+        self.input(t);
         self.source.refresh(t, now);
-        let Some((width, height, big)) = grown::ask(t, &self.pane) else { return }; // the hub was lost: the next turn asks again
-        let (bar, rows) = (grown::bar(big, height), self.source.table.view());
-        self.bar = bar;
-        self.select.follow(&rows, (height - bar).saturating_sub(2));
-        let sel = (self.select.at, self.select.top, self.select.has);
-        let mut lines = screen::screen(&rows, sel, (&self.source.table.title(), self.select.text.as_deref()), &self.source.note(now), (width, height - bar), now);
-        if bar == 1 {
-            lines.insert(0, grown::top(width));
-        }
+        let Some(size) = grown::ask(t, &self.pane) else { return }; // the hub was lost: the next turn asks again
+        let (lines, (width, height, _)) = (self.lines(size, now), size);
         if self.drawn != (width, height) {
             (self.shown, self.drawn) = (Vec::new(), (width, height)); // reflowed, or hidden meanwhile: all anew
         }

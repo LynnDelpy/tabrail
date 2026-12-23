@@ -2,8 +2,8 @@
 title: 'The backup panel lists overviews, the problems behind Enter'
 type: 'feature'
 created: '2026-12-23'
-status: 'ready-for-dev'
-baseline_commit: ''
+status: 'in-progress'
+baseline_commit: '5c7ddb4f354207d38b7cdab16080744d7ccde7d1'
 route: ''
 review_loop_iteration: 0
 context:

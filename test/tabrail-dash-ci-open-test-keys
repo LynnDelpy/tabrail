@@ -59,6 +59,10 @@ n1=$(scr | grep -c '✓  s'); key M-o
 check "Alt+o with a run open (the legend: $(leg)): the page, the back mark first, the run's line second, more stage rows than the small panel had ($(scr | grep -c '✓  s') over $n1), the URL on the last row" \
   '[[ $(scr | head -1) == "◂ back   Esc" && $(row 2) == *repo-a* && $(scr | grep -c "✓  s") -gt $n1 && $(scr | tail -1) == "https://ci.example/r1" && $(big) == ci ]]'
 check "the grown panel: a stage row directly above the legend, the legend above the URL row" '[[ $(scr | tail -3 | head -1) == *"✓  s"* && $(leg) == "  l log  c stop  ← back" ]]'
+for i in 1 2 3 4 5; do KS=0.5 key $(printf 'j %.0s' {1..20}); done
+check "j scrolls on to the end of the stages: the last, s80, directly above the legend (the body that is drawn is the body that scrolls)" 'until_ "[[ \$(scr | tail -3 | head -1) == *s80* ]]" 6'
+for i in 1 2 3 4 5; do KS=0.5 key $(printf 'k %.0s' {1..20}); done
+check "k scrolls back to the top: the first stage on the row under the run's line" 'until_ "[[ \$(row 3) == *build* ]]" 6'
 key M-o
 check "Alt+o again: the layout exactly back and, once the panel has redrawn, the run still open with the rows it had" '[[ $(lay) == "$L0" && -z $(big) ]] && until_ "[[ \$(scr | grep -c \"✓  s\") == $n1 && \$(row 1) == *repo-a* ]]" 3'
 key M-o; KS=1.5 key Escape

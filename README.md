@@ -345,7 +345,7 @@ grouped by project, with what each one is doing.
   a `since` that is no number (a fraction is dropped, milliseconds are not seconds) is skipped, control characters dropped, an empty name is the id, a repeated id dropped (the first line that is a
   row stands); output of which no line is a row or a count (an error page) is a failure, none is an empty answer: a source that fails must exit non-zero, or its rows go as if there were no
   backups. Rows: `failed`, `late`, `running`, `ok`, each oldest first, with a mark (`✗`, `◔`, `↻`,
-  `✓`), the name, the state word and the age counted each second from `since`, and, where the panel is wider than 30 columns (it is, from a window of about 90 columns, and grown), what the backup covers and its note. `j` and `k`, the arrows or the wheel move `❯` (only while the panel holds the keyboard), a left
+  `✓`), the name, the state word and the age counted each second from `since`, and, where the panel has twelve columns more (it has, from a window of about 110 columns, and grown), what the backup covers and its note. `j` and `k`, the arrows or the wheel move `❯` (only while the panel holds the keyboard), a left
   press on a row selects it (it only gives the keyboard and never grows the panel), Enter puts the row's note and then its URL on the last row
   (`2 of 41 hosts failed · https://boards.example/backup-a`, cut to the panel's width: grown it shows whole) until the next move, `+N more`
   counts the rows with no room, and `stale 2m` on the last row marks rows while the command fails or hangs, as the git panel's. With no

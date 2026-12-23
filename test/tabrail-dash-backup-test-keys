@@ -15,6 +15,7 @@ checkp "five panels on the 160-column page: the bottom row connections and backu
   "five panels ($(np))" '[[ $(np) == 5 ]]' "backup 30 columns or more ($(pw backup width))" '[[ $(pw backup width) -ge 30 ]]' "connections 24 or more ($(pw conn width))" '[[ $(pw conn width) -ge 24 ]]' \
   "the page's width, one border between ($(pw conn width) + $(pw backup width) + 1 of $(pg))" '[[ $(( $(pw conn width) + $(pw backup width) + 1 )) == $(pg) ]]' "halves within one column" '(( $(pw conn width) - $(pw backup width) >= 0 && $(pw conn width) - $(pw backup width) <= 1 ))' \
   "left to right, in one row" '[[ $(pw conn left) -lt $(pw backup left) && $(pw conn top) == $(pw backup top) ]]' "40 columns or more on top ($(pw agents width) $(pw ci width) $(pw git width))" '[[ $(pw agents width) -ge 40 && $(pw ci width) -ge 40 && $(pw git width) -ge 40 ]]'
+until_ '[[ $(rows) == 5 ]]' 12   # the rows first: the source's turn may be a few seconds off after the page was hidden and shown
 to backup
 check "Alt+e to the backup panel: ❯ on the first row, below the title (line $(mark))" '[[ $(at) == backup && $(mark) == 2 ]]'
 key j j; l=$(mark); key k; f=$(mark)
@@ -66,13 +67,22 @@ checkp "a 231-column window: five panels, connections $(wd conn) and backup $(wd
   "the sidebar" '[[ $(side wide: "#{pane_width}x#{pane_height}") == 26x46 ]]' "@sidebar_width" '[[ -z $(t show -gv @sidebar_width 2>/dev/null) ]]' "the other tabs' layouts" '[[ $(tabs3) == "$T0" ]]'
 t kill-session -t wide
 bad=; got=
-for w in 60 70 80 90 100 120 136 150 160 164 165 200 231; do   # the two panels and their border are the page; halves (backup 30 or more) where the page has room, else connections 24 and backup what is left (24 or more)
+for w in 60 70 76 80 86 90 100 120 136 150 160 164 165 200 231; do   # the two panels and their border are the page; halves (backup 30 or more) where the page has room, else connections 24 and backup what is left (24 or more)
   t new-session -d -s "sw$w" -x "$w" -y 46 -c "$T/work"; settle 1.5; "$R/tabrail-dash" toggle "$(t display -p -t "sw$w:" '#{session_id}')"; settle 2.5
   c=$(t list-panes -t "sw$w:" -f '#{==:#{@dash_panel},conn}' -F '#{pane_width}'); b=$(t list-panes -t "sw$w:" -f '#{==:#{@dash_panel},backup}' -F '#{pane_width}'); p=$(pg "sw$w:"); got+="$w:$c/$b "
-  (( c + b + 1 == p && c >= 1 && b >= 1 && (p < 49 || (c >= 24 && b >= 24)) && (p < 61 || (b >= 30 && c - b >= 0 && c - b <= 1)) )) || bad+="$w "
+  (( c + b + 1 == p && c >= 1 && b >= 1 && (p < 49 || (c >= 24 && b >= 24)) && (p < 49 || p >= 61 || b == (p - 25 < 30 ? p - 25 : 30)) && (p < 61 || (b >= 30 && c - b >= 0 && c - b <= 1)) )) || bad+="$w "
   t kill-session -t "sw$w"
 done
-check "windows of 60 to 231 columns: connections and backup and their border the page, connections 24 or more and backup 24 or more where the page has 49 columns, halves with backup 30 or more from 61 (none wrong: [$bad]; $got)" '[[ -z $bad ]]'
+check "windows of 60 to 231 columns: connections and backup and their border the page, connections 24 or more and backup 24 or more where the page has 49 columns (backup the page less 25 up to 30 under 61), halves with backup 30 or more from 61 (none wrong: [$bad]; $got)" '[[ -z $bad ]]'
+bad=; got=
+for h in 10 12 14 24 30 60 100; do   # the bottom row is 35% of the page's rows, the top row 8 or more (the cap), the two panels one height
+  t new-session -d -s "sh$h" -x 160 -y "$h" -c "$T/work"; settle 1.5; "$R/tabrail-dash" toggle "$(t display -p -t "sh$h:" '#{session_id}')"; settle 2.5
+  ph=$(side "sh$h:" '#{pane_height}'); ch=$(t list-panes -t "sh$h:" -f '#{==:#{@dash_panel},conn}' -F '#{pane_height}'); bh=$(t list-panes -t "sh$h:" -f '#{==:#{@dash_panel},backup}' -F '#{pane_height}')
+  ah=$(t list-panes -t "sh$h:" -f '#{==:#{@dash_panel},agents}' -F '#{pane_height}'); want=$((ph * 35 / 100)); (( want <= ph - 9 )) || want=$((ph - 9)); (( want >= 1 )) || want=1; got+="$h:$ch/$ah/$ph "
+  (( ch == bh && ch == want && ah >= 8 )) || bad+="$h "
+  t kill-session -t "sh$h"
+done
+check "windows 160 wide and 10 to 100 rows high: the bottom row 35% of the page's rows (the cap leaves the top row 8), both panels one height, the top row 8 rows or more (none wrong: [$bad]; bottom/top/page $got)" '[[ -z $bad ]]'
 t kill-pane -t "$(pn backup)"; settle 2; "$R/tabrail-dash" restart; settle 3; L5=$(lay)
 check "the backup panel killed (a dashboard of four panels), then a restart of the panels: it stays four, nothing rebuilds it ($(np))" '[[ $(np) == 4 ]]'
 seen=; for i in 1 2 3 4; do key M-e; seen+="$(at) "; done

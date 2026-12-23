@@ -75,8 +75,8 @@ focus() {
 
 restart() {
   local p n
+  retire   # a dashboard opened before btop went has a pane of that panel (release 2026-12-24): closed, the others keep what the layout then has
   while read -r p n; do
-    [[ $n != system ]] || { tmux kill-pane -t "$p"; continue; }   # a dashboard opened before btop went has this pane (release 2026-12-24): closed, the others keep what the layout then has
     tmux respawn-pane -k -t "$p" "$(prog "$n")"; tag "$p" "$n"
   done < <(tmux list-panes -a -f '#{@dash_panel}' -F '#{pane_id} #{@dash_panel}')
 }

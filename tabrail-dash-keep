@@ -33,6 +33,16 @@ load() {   # only while a restore runs, and only a pane that restore made: one t
   for id in "${drop[@]}"; do tmux kill-pane -t "$id"; done
 }
 
+retire() {   # the panes of the old system panel (a dashboard opened before it went): the layout back first if it had the page, the keyboard to backup if it had it, then closed
+  local p w
+  for p in $(tmux list-panes -a -f '#{==:#{@dash_panel},system}' -F '#{pane_id}'); do
+    w=$(tmux display -p -t "$p" '#{window_id}')
+    [[ -z $(tmux display -p -t "$p" '#{@dash_big}') ]] || shrink "$w"
+    [[ $(tmux display -p -t "$p" '#{pane_active}') != 1 ]] || tmux select-pane -t "$(tmux list-panes -t "$w" -f '#{==:#{@dash_panel},backup}' -F '#{pane_id}' | head -n 1)" 2> /dev/null
+    tmux kill-pane -t "$p"
+  done
+}
+
 ensure() {   # a session's second dashboard (a key pressed while a restore was still going) closes; the lowest index stays
   local w extra   # the reader bar moves out of it first (tabrail-tmux close); no lock, no fork while there is none
   extra=$(tmux list-windows -a -f '#{@dash}' -F '#{session_id} #{window_index} #{window_id}' 2>/dev/null |

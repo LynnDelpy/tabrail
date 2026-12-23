@@ -23,7 +23,8 @@ t select-window -t main:3; settle; key M-v
 check "the dashboard shown again: the layout is back within 2 s, nothing grown, the keyboard in agents ($(at))" \
   'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 2 && [[ $(at) == agents && $(others) == *"$(win main:=wA)"* ]]'
 check "the three bindings that pass a press on (first, second, third) pass it to every panel alike: none names one (a panel is given the keyboard and the press)" \
-  '[[ $(t list-keys -T root | grep -E "^bind-key +-T root +(MouseDown1Pane|SecondClick1Pane|TripleClick1Pane) " | grep -c "@dash_panel") == 0 ]]'
+  '[[ $(t list-keys -T root | grep -E "^bind-key +-T root +(MouseDown1Pane|SecondClick1Pane|TripleClick1Pane) " | wc -l) == 3 && $(t list-keys -T root | grep -E "^bind-key +-T root +(MouseDown1Pane|SecondClick1Pane|TripleClick1Pane) " | grep -c "send-keys -M") == 3 &&
+     $(t list-keys -T root | grep -E "^bind-key +-T root +(MouseDown1Pane|SecondClick1Pane|TripleClick1Pane) " | grep -c "@dash_panel") == 0 ]]'
 to ci; key M-o; lg=$(lay); click $(xy agents 1 5)
 check "a press into another panel's cell while CI has the page: the keyboard in that panel ($(at)), CI still has it, the layout exactly as it was" \
   '[[ $(lay) == "$lg" && $(big) == ci && $(at) == agents ]]'

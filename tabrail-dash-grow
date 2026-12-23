@@ -2,10 +2,10 @@
 # A panel takes the whole page (spec-dashboard CAP-5), sourced by tabrail-dash. By resizing, never by zoom, which hides the
 # sidebar: the grown pane gets every row and column of the page and the others keep the one tmux leaves them, so no pane
 # outside the dashboard tab changes, the sidebar and the reader bar included. The grown pane's option @dash_big holds what
-# the way back needs, "PWxPH CW SH SW GW": the page's size then (the window less the sidebar, the sidebar's rows), the CI pane's
-# width, the bottom row's height, the system pane's width and the git pane's (a value of four fields, from a dashboard saved
-# before the git panel, has the default for it). The page is two rows, agents, CI and git over connections and system, any of
-# them closed. What gives it back: the grow key (grow, from any cell), Esc or the
+# the way back needs, "PWxPH CW SH SW GW BW": the page's size then (the window less the sidebar, the sidebar's rows), the CI pane's
+# width, the bottom row's height, the system pane's width, the git pane's and the backup pane's (a value of four fields, from a dashboard
+# saved before the git panel, or of five, before the backup panel, has the default for the missing one). The page is two rows, agents, CI and git
+# over connections, backup and system, any of them closed. What gives it back: the grow key (grow, from any cell), Esc or the
 # back mark (shrink, from the panel), the focus key (tabrail-dash focus), a switch to the tab (shrink, from the hook of
 # tabrail-dash.tmux). A resized window grows it again (regrow, the hook).
 look() {   # window $1's panes by panel name (side: the sidebar): pane P, size W x H, @dash_big B; the page's size PW x PH
@@ -16,15 +16,15 @@ look() {   # window $1's panes by panel name (side: the sidebar): pane P, size W
 }
 
 dflt() {   # the sizes of a layout never grown (tabrail-dash build's): the CI pane a third of the page's width (55% where no git pane is:
-  local sh=$((PH * 45 / 100)) m=$((PH - 9 < 24 ? PH - 9 : 24)) sw=$((PW * 55 / 100)) cw=$((PW / 3))   # a dashboard opened before the
+  local sh=$((PH * 45 / 100)) m=$((PH - 9 < 24 ? PH - 9 : 24)) sw bw cw=$((PW / 3))   # a dashboard opened before the
   [[ -n ${P[git]} ]] || cw=$((PW * 55 / 100))   # git panel came keeps its four), the git pane a third, the bottom row 45% of its rows,
-  (( sw >= 80 )) || sw=80; (( sw <= PW - 25 )) || sw=$((PW - 25)); (( sw >= 1 )) || sw=$((PW / 2))   # 24 for btop where the others keep 8; the
-  echo "$cw" $((sh > m ? sh : m)) "$sw" $((PW / 3))   # system pane 55%, 80 for btop where connections keeps 24
+  read -r sw bw < <(widths "$PW" "${P[backup]}")   # 24 for btop where the others keep 8; the system pane 55%, 80 for btop where connections
+  echo "$cw" $((sh > m ? sh : m)) "$sw" $((PW / 3)) "$bw"   # keeps 24 (and backup 30: tabrail-dash-build's widths, none where no backup pane is)
 }
 
 fill() {   # pane $1 of panel $2 gets the whole page, on the axes another panel shares: -x or -y with no neighbour goes up to the
-  local x=-x y=-y m='' o='' p row=(agents ci git) rest=(conn system)   # sidebar's split or the reader bar's (a mate in its row, a panel in the other)
-  [[ $2 != conn && $2 != system ]] || { row=(conn system); rest=(agents ci git); }
+  local x=-x y=-y m='' o='' p row=(agents ci git) rest=(conn backup system)   # sidebar's split or the reader bar's (a mate in its row, a panel in the other)
+  [[ $2 != conn && $2 != backup && $2 != system ]] || { row=(conn backup system); rest=(agents ci git); }
   for p in "${row[@]}"; do [[ $p == "$2" ]] || m+=${P[$p]}; done
   for p in "${rest[@]}"; do o+=${P[$p]}; done
   [[ -n $m ]] || x=; [[ -n $o ]] || y=
@@ -32,13 +32,13 @@ fill() {   # pane $1 of panel $2 gets the whole page, on the axes another panel 
 }
 
 shrink() {   # window $1: the layout as it was, scaled to the page's size now; 1 when no panel had the page
-  local n w0 h0 cw sh sw gw dc ds dw dg none=1 low aw fb; look "$1"; read -r dc ds dw dg < <(dflt)
-  low=${P[conn]:-${P[system]}}   # a pane of the bottom row
+  local n w0 h0 cw sh sw gw bw dc ds dw dg db none=1 low aw fb; look "$1"; read -r dc ds dw dg db < <(dflt)
+  low=${P[conn]:-${P[backup]:-${P[system]}}}   # a pane of the bottom row
   for n in "${!P[@]}"; do
     [[ -n ${B[$n]} ]] || continue
-    none=0; fb=0; cw=0 sh=0 sw=0 gw=0; read -r w0 h0 cw sh sw gw _ <<< "${B[$n]/x/ }"
-    if (( w0 > 0 && h0 > 0 )); then cw=$((cw * PW / w0)); sh=$((sh * PH / h0)); sw=$((sw * PW / w0)); gw=$((gw * PW / w0)); fi
-    (( cw > 2 )) || { cw=$dc; fb=1; }; (( sh > 2 )) || sh=$ds; (( sw > 2 )) || sw=$dw; (( gw > 2 )) || gw=$dg   # a size left from a layout saved grown (a restore), or from before git: the default
+    none=0; fb=0; cw=0 sh=0 sw=0 gw=0 bw=0; read -r w0 h0 cw sh sw gw bw _ <<< "${B[$n]/x/ }"
+    if (( w0 > 0 && h0 > 0 )); then cw=$((cw * PW / w0)); sh=$((sh * PH / h0)); sw=$((sw * PW / w0)); gw=$((gw * PW / w0)); bw=$((bw * PW / w0)); fi
+    (( cw > 2 )) || { cw=$dc; fb=1; }; (( sh > 2 )) || sh=$ds; (( sw > 2 )) || sw=$dw; (( gw > 2 )) || gw=$dg; (( bw > 2 )) || bw=$db   # a size left from a layout saved grown (a restore), or from before git or backup: the default
     [[ -z $low || -z ${P[agents]}${P[ci]}${P[git]} ]] || tmux resize-pane -t "$low" -y "$sh"
     if [[ -n ${P[git]} && -n ${P[ci]} && -n ${P[agents]} ]]; then   # three on top: from the left, each takes or gives to the one after it
       aw=$((PW - cw - gw - 2))   # CI's width fallen back (a layout restored grown), or no room left for agents: both top defaults, which fit one another
@@ -46,7 +46,11 @@ shrink() {   # window $1: the layout as it was, scaled to the page's size now; 1
       tmux resize-pane -t "${P[agents]}" -x "$aw" \; resize-pane -t "${P[ci]}" -x "$cw"
     elif [[ -n ${P[ci]} && -n ${P[agents]} ]]; then tmux resize-pane -t "${P[ci]}" -x "$cw"
     elif [[ -n ${P[git]} && -n ${P[ci]}${P[agents]} ]]; then tmux resize-pane -t "${P[git]}" -x "$gw"; fi   # a pair with git: the right one has its width
-    [[ -z ${P[system]} || -z ${P[conn]} ]] || tmux resize-pane -t "${P[system]}" -x "$sw"
+    if [[ -n ${P[backup]} && -n ${P[conn]} && -n ${P[system]} ]]; then   # three below: from the right, system and then connections: backup is what is left
+      (( PW - sw - bw - 2 >= 24 )) || { sw=$dw; bw=$db; }   # the saved widths scaled to a page that leaves connections under its 24: the defaults, which keep them
+      tmux resize-pane -t "${P[system]}" -x "$sw" \; resize-pane -t "${P[conn]}" -x "$((PW - sw - bw - 2 > 0 ? PW - sw - bw - 2 : 1))"
+    elif [[ -n ${P[system]} && -n ${P[conn]}${P[backup]} ]]; then tmux resize-pane -t "${P[system]}" -x "$sw"
+    elif [[ -n ${P[backup]} && -n ${P[conn]} ]]; then tmux resize-pane -t "${P[backup]}" -x "$bw"; fi   # a pair: the right one has its width
     tmux set -pu -t "${P[$n]}" @dash_big
   done
   return $none
@@ -58,10 +62,10 @@ regrow() {   # window $1 was resized: the grown panel has the whole page again
 }
 
 grow() {   # pane $1: its panel takes the page; while a panel has it, any panel's key gives it back instead
-  local w n cw sh sw gw; IFS='|' read -r w n < <(tmux display -p -t "$1" '#{window_id}|#{@dash_panel}')
+  local w n cw sh sw gw bw; IFS='|' read -r w n < <(tmux display -p -t "$1" '#{window_id}|#{@dash_panel}')
   shrink "$w" && return
   [[ -n $n ]] || return   # the sidebar, the reader bar: no panel
-  cw=${W[ci]:-0}; sh=${H[system]:-${H[conn]:-0}}; sw=${W[system]:-0}; gw=${W[git]:-0}   # (under 3: a layout saved grown, no way back: shrink's default)
-  tmux set -p -t "$1" @dash_big "${PW}x$PH $cw $sh $sw $gw"
+  cw=${W[ci]:-0}; sh=${H[system]:-${H[conn]:-${H[backup]:-0}}}; sw=${W[system]:-0}; gw=${W[git]:-0}; bw=${W[backup]:-0}   # (under 3: a layout saved grown, no way back: shrink's default)
+  tmux set -p -t "$1" @dash_big "${PW}x$PH $cw $sh $sw $gw $bw"
   fill "$1" "$n"
 }

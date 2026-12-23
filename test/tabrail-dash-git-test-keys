@@ -2,7 +2,7 @@
 # The git panel's keyboard and its place on the page, sourced by tabrail-dash-git-test (its servers, helpers, fake and the six rows shown): Alt+e
 # and the mouse bringing the keyboard, ❯ only while it is there, j and k, Enter's URL and path, a press selecting a row and growing nothing, the
 # focus order, the failing and the hanging source, the hidden page, the grown panel and the layout back exactly, the 40 columns a top panel has, a
-# dashboard of four panels (a killed git panel, a grown value of four fields).
+# dashboard without its git panel (a killed git panel, a grown value of four fields).
 lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g; s/,"I":"%[0-9]+"//g'; }
 big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }
 xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
@@ -25,9 +25,9 @@ check "Alt+e to the connections panel: no ❯ in git, and j there moves nothing"
 click $(xy git 10 4)
 check "a press on a row of the panel without the keyboard: it has the keyboard ($(at)), ❯ on the third row (line $(mark)), nothing grown, the layout as it was" \
   '[[ $(at) == git && $(mark) == 4 && -z $(big) && $(lay) == "$L0" ]]'
-seen=; for i in 1 2 3 4 5; do key M-e; seen+="$(at) "; done
-check "Alt+e five times from git: connections, system, agents, CI, git ($seen)" '[[ $seen == "conn system agents ci git " ]]'
-key M-e; key M-e; key M-e; key M-e; key Right
+seen=; for i in 1 2 3 4 5 6; do key M-e; seen+="$(at) "; done
+check "Alt+e six times from git: connections, backup, system, agents, CI, git ($seen)" '[[ $seen == "conn backup system agents ci git " ]]'
+key M-e; key M-e; key M-e; key M-e; key M-e; key Right
 check "→ in the CI panel goes to git ($(at))" '[[ $(at) == git ]]'
 touch "$gd/fail"; sleep 5; until_ '[[ $(scr | grep -cE "stale [0-9]+[sm]") == 1 ]]' 12
 check "a source that fails: the rows stay ($(rows)), the last row says stale with an age ($(scr | grep -oE 'stale [0-9]+[sm]'))" '[[ $(rows) == 6 && $(scr | tail -1) == "stale "* ]]'
@@ -74,6 +74,6 @@ key M-o; t set -p -t "$(pn git)" @dash_big "$(t show -pqv -t "$(pn git)" @dash_b
 check "a grown page whose value has four fields (from before the git panel): the way back falls back to the default for git's width, the three top panels 40 columns or more ($(pw git width))" \
   '[[ -z $(big) && $(pw agents width) -ge 40 && $(pw ci width) -ge 40 && $(pw git width) -ge 40 && $(pw git width) -ge $(( $(pw ci width) - 4 )) ]]'
 t kill-pane -t "$(pn git)"; settle 2; L4=$(lay)
-check "the git panel killed (a dashboard of four panels): it stays four, nothing rebuilds it ($(t list-panes -t "$(dw)" -f '#{@dash_panel}' | wc -l))" '[[ $(t list-panes -t "$(dw)" -f "#{@dash_panel}" | wc -l) == 4 ]]'
+check "the git panel killed (a dashboard of five panels, none of them git): it stays five, nothing rebuilds it ($(t list-panes -t "$(dw)" -f '#{@dash_panel}' | wc -l))" '[[ $(t list-panes -t "$(dw)" -f "#{@dash_panel}" | wc -l) == 5 ]]'
 to ci; key M-o; key M-o
-check "the CI panel grown and back in the dashboard of four: the layout exactly as it was" '[[ $(lay) == "$L4" && -z $(big) ]]'
+check "the CI panel grown and back in the dashboard without git: the layout exactly as it was" '[[ $(lay) == "$L4" && -z $(big) ]]'

@@ -9,7 +9,7 @@ fn args(a: &[&str]) -> Vec<String> {
 #[test]
 fn no_argument_is_the_sidebar_and_each_mode_is_its_own() {
     assert_eq!(classify(&args(&["tabrail"])), Mode::Sidebar);
-    for (flag, mode) in [("--agents", Mode::Agents), ("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--corner", Mode::Corner)] {
+    for (flag, mode) in [("--agents", Mode::Agents), ("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--backup", Mode::Backup), ("--corner", Mode::Corner)] {
         assert_eq!(classify(&args(&["tabrail", flag])), mode, "{flag}");
     }
     assert_eq!(classify(&args(&["tabrail", "--hub", "$0", "/run/x.sock"])), Mode::Hub);
@@ -18,7 +18,7 @@ fn no_argument_is_the_sidebar_and_each_mode_is_its_own() {
 #[test]
 fn a_mode_with_an_extra_argument_is_unchanged_but_the_hub_takes_exactly_its_two() {
     assert_eq!(classify(&args(&["tabrail", "--agents", "x", "y"])), Mode::Agents);
-    for (flag, mode) in [("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--corner", Mode::Corner)] {
+    for (flag, mode) in [("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--backup", Mode::Backup), ("--corner", Mode::Corner)] {
         assert_eq!(classify(&args(&["tabrail", flag, "x"])), mode, "{flag}");
     }
     assert_eq!((classify(&args(&["tabrail", "--version", "x"])), classify(&args(&["tabrail", "--help", "x"]))), (Mode::Version, Mode::Help));

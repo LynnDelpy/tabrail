@@ -32,20 +32,20 @@ t rename-window -t main:3 tab3; t rename-window -t main:2 dashboard   # tab 2: a
 t select-window -t main:3; settle
 KS=2.5 key M-v
 d=$(dw)
-check "Alt+v in tab 3: one dashboard, shown, in Default, five panels" \
-  '[[ $(nd) == 1 && $(cur) == 4 && $(t show -wv -t "$d" @group) == Default && $(t list-panes -t "$d" -f "#{@dash_panel}" | wc -l) == 5 ]]'
+check "Alt+v in tab 3: one dashboard, shown, in Default, six panels" \
+  '[[ $(nd) == 1 && $(cur) == 4 && $(t show -wv -t "$d" @group) == Default && $(t list-panes -t "$d" -f "#{@dash_panel}" | wc -l) == 6 ]]'
 g() { t display -p -t "$(pn "$1")" "#{pane_$2}"; }   # a panel's pane_top, pane_left or pane_width
-check "agents, CI and git side by side over connections and system, in the page's width with the sidebar and the reader bar or a slot as in any tab, each top panel 40 columns or more" \
-  '[[ $(g agents top) == $(g ci top) && $(g ci top) == $(g git top) && $(g conn top) == $(g system top) && $(g conn top) -gt $(g ci top) &&
-     $(g agents left) == $(g conn left) && $(g agents left) -lt $(g ci left) && $(g ci left) -lt $(g git left) && $(g conn left) -lt $(g system left) &&
-     $(( $(g conn width) + $(g system width) )) == $(( $(g agents width) + $(g ci width) + $(g git width) + 1 )) &&
+check "agents, CI and git side by side over connections, backup and system, in the page's width with the sidebar and the reader bar or a slot as in any tab, each top panel 40 columns or more" \
+  '[[ $(g agents top) == $(g ci top) && $(g ci top) == $(g git top) && $(g conn top) == $(g backup top) && $(g backup top) == $(g system top) && $(g conn top) -gt $(g ci top) &&
+     $(g agents left) == $(g conn left) && $(g agents left) -lt $(g ci left) && $(g ci left) -lt $(g git left) && $(g conn left) -lt $(g backup left) && $(g backup left) -lt $(g system left) &&
+     $(( $(g conn width) + $(g backup width) + $(g system width) )) == $(( $(g agents width) + $(g ci width) + $(g git width) )) &&
      $(g agents width) -ge 40 && $(g ci width) -ge 40 && $(g git width) -ge 40 &&
      -n $(side "$d") && $(t list-panes -t "$d" -f "#{||:#{@reader},#{@reader_slot}}" | wc -l) == 1 ]]'
-check "btop's panel keeps its 80 columns (a column or two over: tmux scaled it for the sidebar) and 24 rows ($(g system width) x $(g system height)), connections what is left ($(g conn width))" \
-  '[[ $(g system width) -ge 80 && $(g system width) -le 82 && $(g system height) -ge 24 && $(g conn width) -ge 24 && $(g agents height) -ge 8 ]]'
-for p in ci git conn; do t respawn-pane -k -t "$(pn $p)" "$R/tabrail-dash-panel $p"; done; settle 1   # their stand-ins: they show what they were told (their own tests: tabrail-dash-ci-test, -conn-test)
-check "the keyboard is in the agents panel (tabrail --agents, whose ❯ is its own test's); the CI, git and connections stand-ins, without it, were told nothing" \
-  '[[ $(at) == agents && $(told ci) == nothing && $(scr ci | head -1) == "  ci" && $(told git) == nothing && $(scr git | head -1) == "  git" && $(told conn) == nothing && $(scr conn | head -1) == "  conn" ]]'
+check "btop's panel has 24 rows and what is left of the width after connections' 24 and backup's 30 ($(g system width) x $(g system height): under 80 in this 160-column window, where btop says so itself), backup $(g backup width), connections $(g conn width)" \
+  '[[ $(g system width) -ge 74 && $(g system width) -le 80 && $(g system height) -ge 24 && $(g conn width) -ge 24 && $(g backup width) == 30 && $(g agents height) -ge 8 ]]'
+for p in ci git conn backup; do t respawn-pane -k -t "$(pn $p)" "$R/tabrail-dash-panel $p"; done; settle 1   # their stand-ins: they show what they were told (their own tests: tabrail-dash-ci-test, -conn-test, -backup-test)
+check "the keyboard is in the agents panel (tabrail --agents, whose ❯ is its own test's); the CI, git, connections and backup stand-ins, without it, were told nothing" \
+  '[[ $(at) == agents && $(told ci) == nothing && $(scr ci | head -1) == "  ci" && $(told git) == nothing && $(scr git | head -1) == "  git" && $(told conn) == nothing && $(scr conn | head -1) == "  conn" && $(told backup) == nothing && $(scr backup | head -1) == "  backup" ]]'
 check "the sidebar of the dashboard lists it (one pinned row, ❯ while it is shown) and the work tab of that name (one ordinary row): two rows called dashboard" \
   '[[ $(t capture-pane -p -t "$(side "$d")" | grep -c " dashboard") == 2 && $(t capture-pane -p -t "$(side "$d")" | grep -cE "(▦|❯) dashboard") == 1 ]]'
 key M-v

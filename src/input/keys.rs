@@ -1,4 +1,4 @@
-//! The dashboard panels' keys (agents.rs, ci.rs, git.rs, conn.rs), read whole from their terminal: `j` and `k` or the up and down
+//! The dashboard panels' keys (agents.rs, ci.rs, git.rs, conn.rs, backup.rs), read whole from their terminal: `j` and `k` or the up and down
 //! arrows step, and Enter acts. The arrows are keys of their own, `ArrowUp` and `ArrowDown`, `Left` and `Right`: they take
 //! the keyboard on to the next panel (go.rs) where `j`, `k` and the wheel, `Up` and `Down`, stay in the panel. Esc gives a
 //! grown page back, and the focus-in and focus-out of tabrail-dash.tmux (ESC [ I, ESC [ O) say whether the panel holds the

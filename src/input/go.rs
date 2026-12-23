@@ -1,4 +1,4 @@
-//! The dashboard panels' arrows between panels (agents.rs, ci.rs, git.rs, conn.rs): `←` and `→`, and `↑` on a panel's first row or `↓`
+//! The dashboard panels' arrows between panels (agents.rs, ci.rs, git.rs, conn.rs, backup.rs): `←` and `→`, and `↑` on a panel's first row or `↓`
 //! on its last (or with no rows), ask tmux to move the keyboard to the panel that lies that way on the page; `j`, `k`, the
 //! wheel and an arrow with a row left to step to stay in the panel. tmux only moves the keyboard (`tabrail-dash go`: the
 //! geometry, the dashboard's lock, one select-pane): no bare arrow is bound in the root table, the panels read the keys.

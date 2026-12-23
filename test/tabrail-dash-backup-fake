@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# A fake backup source for tabrail-dash-backup-test (@tabrail_backup is `tabrail-dash-backup-fake DIR`); synthetic names only, nothing contacted. It logs its
+# start (epoch seconds, pid) to DIR/log, then prints the lines of DIR/rows in the panel's format, tab-separated: `kind|id|name|ref|state|SECONDS AGO|url|note`, the
+# since printed that long before the file was written (so that an age grows between two refreshes, as a real one's), and DIR/raw as it stands (tabs and all, for
+# the lines that must be wrong: a state that is none, a since that is no number, a line one field short). The file DIR/hang makes it sleep ten minutes instead,
+# DIR/fail makes it exit 1 (printing nothing, or what it has if the file says `partial`).
+dir=$1
+base=$(stat -c %Y "$dir/rows" 2>/dev/null || echo "$EPOCHSECONDS")
+echo "$EPOCHSECONDS $$" >> "$dir/log"
+[[ -e $dir/hang ]] && exec sleep 600
+if [[ ! -e $dir/fail || $(< "$dir/fail") == partial ]]; then
+  while IFS='|' read -r kind id name ref state ago url note; do
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$kind" "$id" "$name" "$ref" "$state" "$((base - ago))" "$url" "$note"
+  done < "$dir/rows"
+  [[ ! -e $dir/raw ]] || cat "$dir/raw"
+fi
+[[ ! -e $dir/fail ]]

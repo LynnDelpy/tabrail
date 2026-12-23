@@ -4,7 +4,7 @@
 # takes seconds, not 120): no option (one line, no command), three pull requests and two repos in their order with two counts in the title and the
 # ages counting each second, Enter's URL and path, a failing source and a hanging one (the rows stay, `stale` and an age, the agents panel updating
 # meanwhile, the command killed at its limit, a good answer clearing it), a hidden page running nothing and killing what runs;
-# then tabrail-dash-git-test-keys (the keyboard, a press, the focus order, the grown panel, the 160-column page, a dashboard of four panels). The default of 120 s is
+# then tabrail-dash-git-test-keys (the keyboard, a press, the focus order, the grown panel, the 160-column page, a dashboard without its git panel). The default of 120 s is
 # `source::every`'s unit test. One
 # line per check, exits 1 if one failed. No test contacts GitHub, gh or git.
 L=dp; export LC_ALL=C.UTF-8
@@ -20,7 +20,7 @@ scr() { t capture-pane -p -t "$(pn git)" | sed 's/ *$//'; }                 # th
 rows() { scr | sed 1d | grep -c '[◉✗◐✓◌○·●↑↓⇅]'; }                           # its rows (the title's first, and its `·` between the counts, is not one)
 row() { scr | sed -n "$1p"; }
 mark() { scr | grep -n '^❯' | cut -d: -f1; }                                # the line ❯ is on
-to() { local i; for i in 1 2 3 4 5; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
+to() { local i; for i in 1 2 3 4 5 6; do [[ $(at) == "$1" ]] || key M-e; done; }   # the keyboard to panel $1
 until_() { local i; for ((i = 0; i < $2 * 10; i++)); do eval "$1" && return 0; sleep 0.1; done; return 1; }
 fakes() {   # the pids of the fake command's processes under the test server (sh, the script, its sleep)
   ps -eo pid=,ppid=,args= | awk -v r="$spid" '{ pid[NR] = $1; pp[$1] = $2; $1 = $2 = ""; sub(/^ +/, ""); args[NR] = $0 }

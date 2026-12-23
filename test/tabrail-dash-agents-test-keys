@@ -19,8 +19,8 @@ check "the rows reorder (${ms} ms): ❯ stays on the tab it was on, now on line 
   '[[ $before == 4 && $l == 5 && $(rows | grep "^❯") == *wC ]]'
 key M-e
 check "Alt+e takes the keyboard to CI: no ❯ in the agents panel, and j there moves nothing" '[[ -z $(mark) ]]'
-key j; key M-e; key M-e; key M-e; key M-e
-check "Alt+e four times more (git, connections, system, agents): the keyboard back, ❯ on the row it left (line $(mark))" '[[ $(mark) == 5 ]]'
+key j; key M-e; key M-e; key M-e; key M-e; key M-e
+check "Alt+e five times more (git, connections, backup, system, agents): the keyboard back, ❯ on the row it left (line $(mark))" '[[ $(mark) == 5 ]]'
 t kill-window -t main:=wC \; send-keys -t "$(pn agents)" Enter; settle 1.5
 check "Enter on a row whose tab was killed that instant: tmux's error answered, the panel alive; the dashboard stays, or the neighbour row's tab ($(cur)) shows if the redraw came first" \
   '[[ $(t display -p -t "$(pn agents)" "#{pane_current_command}") == tabrail && ( $(cur) == dashboard || $(cur) == wB ) ]]'

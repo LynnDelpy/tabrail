@@ -11,7 +11,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   without the proxy, and none are needed). After a build, `tabrail-tmux restart` restarts the sidebars.
 - The tests are in `test/`, run from the repo root, one at a time: `./test/tabrail-reader-test`. A
   test reaches the scripts it drives through `$R` (the repo root) and its sibling test files through
-  `$D`, both set by `test/tabrail-test-lib`. A new test file goes there too.
+  `$D`, both set by `test/tabrail-test-lib`. A new test file goes there too. A check of several conditions that must all
+  hold is `checkp LABEL NAME COND [NAME COND]…` (the lib's): its FAIL names the parts that did not, with a value in a
+  NAME where it helps; `check` with one `&&` chain says only that one of them did not (it cost a debugging round).
 - Never test against the user's tmux (the default socket): it runs their work, Claude chats included.
   Use a throwaway server, `tmux -L test -f <conf>`, and show it inside a second one to see and drive it:
   `tmux -L outer -f /dev/null new -d "TMUX= tmux -L test attach"` (`-f /dev/null`: not the user's

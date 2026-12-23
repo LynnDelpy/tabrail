@@ -19,6 +19,12 @@ mkdir "$T/stub"; cp "$D/tabrail-btop-stub" "$T/stub/btop"; export PATH=$T/stub:$
 mkdir "$T/tmux"; export TMUX_TMPDIR=$T/tmux
 fails=0 spids=()
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
+checkp() {   # LABEL NAME COND [NAME COND]...: a check of several parts, each run on its own: a FAIL names the ones that did not hold
+  local label=$1 bad=; shift
+  while (( $# >= 2 )); do eval "$2" || bad+="${bad:+, }$1"; shift 2; done
+  (( $# == 0 )) || bad+="${bad:+, }$1 (no condition)"   # a name left over is a mistake of the test, not a pass
+  if [[ -z $bad ]]; then echo "ok   $label"; else echo "FAIL $label (not so: $bad)"; fails=$((fails + 1)); fi
+}
 t() { tmux -L "tabrail-$L" "$@"; }
 o() { tmux -L "tabrail-$L-o" "$@"; }
 sock() { echo "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/tabrail-$L"; }   # its socket for TMUX=: never the user's tmux; writers still need it up

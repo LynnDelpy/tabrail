@@ -14,7 +14,9 @@ Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the 
 - **Check (git panel):** with the proxy (`withproxy`), `Q="is:pr is:open archived:false created:>=$(date -d '30 days ago' +%F)"; gh api -X GET search/issues -f q="$Q review-requested:@me" --jq .total_count` against the same with
   `user-review-requested:@me` replacing `review-requested:@me` (the second is the smaller number: what is asked of you personally); `~/Dev/vmConfig/tabrail-git/source | awk -F'\t' '$8 == "asks you"' | wc -l` is that second number
   (at most 50), `source | grep -c '^pr'` is a handful and `source | awk -F'\t' '$1 == "pr" && $6 < systime() - 31*86400'` prints nothing; with `team=ORG/SLUG` in `~/.config/tabrail/git` (`gh api user/teams --jq '.[]|.organization.login+"/"+.slug'`
-  lists yours) that team's pull requests appear with the note `asks ORG/SLUG`; a count that differs from the web search's says the GraphQL search reads a qualifier differently (the docs do not say).
+  lists yours) that team's pull requests appear with the note `asks ORG/SLUG`, and none of the `review` rows is a pull request you opened (`source | awk -F'\t' '$5 == "review" {print $2}'`). A count that differs from the web
+  search's says the GraphQL search reads a qualifier differently (the docs do not say); so does a panel that says `stale` with `source > /dev/null; echo $?` printing 1: the `-author:@me` that leaves your own pull requests out of the three
+  asked searches is GitHub's exclusion syntax, and whether its GraphQL search takes it is what this run shows (a team gh cannot search fails the whole call the same way).
 
 ## 2026-12-23
 

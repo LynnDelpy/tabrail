@@ -38,7 +38,7 @@ check "Alt+e five times from backup: agents, CI, git, connections, backup ($seen
 to conn; key Right; a=$(at); key Right; b=$(at); to backup; key Left; c=$(at)
 check "→ in connections goes to backup ($a), → in backup goes nowhere, there is no wrapping ($b), ← in backup back to connections ($c)" '[[ $a == backup && $b == backup && $c == conn ]]'
 to backup; key Up Up Up Up
-check "↑ on backup's first row goes to a top panel ($(at)), and no panel is grown ($(big))" '[[ $(at) == agents || $(at) == ci || $(at) == git ]] && [[ -z $(big) ]]'
+check "↑ on backup's first row goes to the top panel above most of it, git ($(at)), and no panel is grown ($(big))" '[[ $(at) == git && -z $(big) ]]'
 to backup; KS=0.6 key Enter; key M-o; g=$(pn backup '#{pane_height}')
 check "Alt+o in backup: it has the page ($(pw backup width)x$g), the back mark on the top row, Enter's note and URL whole on the last row, the others a cell" \
   '[[ $(big) == backup && $(scr | head -1) == "◂ back   Esc" && $(scr | sed -n 2p) == "backup  1 failed · 2 ok"* && $(pw agents height) == 1 && $(pw conn width) == 1 ]]'

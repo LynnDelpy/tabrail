@@ -5,7 +5,7 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-23 (in progress)
 
-Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-panel).
+Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-panel). Merged: story 1 (the backup panel: `tabrail --backup`, a sixth dashboard panel between connections and btop, its source set by `@tabrail_backup`).
 
 - The dashboard has a sixth panel, backup, between connections and btop: each backup's last run with its mark (`✗` failed, `◔` late, `↻` running, `✓` ok),
   its age counting each second and its state, the counts in the panel's title, and on Enter the row's note and URL on the last row. It runs the command the global

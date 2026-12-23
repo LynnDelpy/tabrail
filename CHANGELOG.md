@@ -3,9 +3,9 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
-## 2026-12-23 (in progress)
+## 2026-12-23
 
-Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-panel). Merged: story 1 (the backup panel: `tabrail --backup`, a sixth dashboard panel between connections and btop, its source set by `@tabrail_backup`).
+Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-panel). Merged: story 1 (the backup panel: `tabrail --backup`, a sixth dashboard panel between connections and btop, its source set by `@tabrail_backup`), story 2 (the default source, `tabrail-backup/source` in vmConfig: CloudNativePG, K8up and Solr from each environment's Prometheus through the Teleport kube login, no Grafana login; vmConfig PR #74).
 
 - The dashboard has a sixth panel, backup, between connections and btop: each backup's last run with its mark (`✗` failed, `◔` late, `↻` running, `✓` ok),
   its age counting each second and its state, the counts in the panel's title, and on Enter the row's note and URL on the last row. It runs the command the global

@@ -48,6 +48,8 @@ context:
 | Old save | a resurrect save with six panels | restored without btop, no error | a `system` entry is dropped |
 | Hook | `tabrail-dash.tmux` sourced twice | no `session-window-changed[51]` | N/A |
 
+</frozen-after-approval>
+
 ## Code Map
 
 Files naming the system panel or btop (counts of lines from a grep; read each): `tabrail-dash` (7: `PANELS`, `prog`, `wake`, `TOLD` note), `tabrail-dash-build` (9: `widths`, `size`, `build`, the comments), `tabrail-dash-grow` (8: `dflt`, `fill`, `shrink`, `grow`), `tabrail-dash.tmux` (5: the hook `session-window-changed[51]` that swaps btop in and out), `tabrail-mouse.tmux` (5: the system exclusion of the press binding), `tabrail-dash-go` and `tabrail-dash-panel` and `tabrail-keys.tmux` (1 each), `tabrail-dash-keep` (the saved indices: read), `tabrail-dash-system` (the program: delete), `src/draw/pin/tests.rs`, `src/model/tests.rs`, `src/conn/detail.rs` and `src/backup.rs` (comments or fixtures that name it), README (29), AGENTS.md (7). Tests: `test/tabrail-dash-system-test` (46), `-test-edge` (15) and `test/tabrail-btop-stub` (delete); update `tabrail-dash-grow-test-more` (16), `-grow-test-edge` (13), `-grow-test-conn` (5), `-grow-test`, `tabrail-dash-arrows-test` (12), `tabrail-dash-backup-test-keys` (10: the width sweep), `-backup-test`, `tabrail-dash-test-restore` (5), `tabrail-dash-test-keys`, `-test`, `-test-edge`, `tabrail-dash-row-test`, `tabrail-dash-conn-test` and its 231-column window, `test/tabrail-test-lib`, `test/tabrail-chat-fake`.

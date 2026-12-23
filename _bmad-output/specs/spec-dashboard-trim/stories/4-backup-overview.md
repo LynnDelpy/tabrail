@@ -46,6 +46,8 @@ context:
 | Failing source | stale | the rows and items kept, stale on the last row | N/A |
 | Old source | item rows as `backup` rows | listed as now | N/A |
 
+</frozen-after-approval>
+
 ## Code Map
 
 - `src/backup/parse.rs` (kinds `backup`, `stat`: add `item`), `rows.rs` (`Row`, `Table::update`, `view`), `select.rs` (keys, `text`), `screen.rs` (`screen`, `last`), `source.rs` (the table), `src/backup.rs` (`turn`: the page's draw and keys), `src/grown.rs` and `src/input/*` (Esc and `←`), tests `src/backup/*/tests.rs`, `test/tabrail-dash-backup-fake`, `-backup-test`, `-backup-test-keys`.

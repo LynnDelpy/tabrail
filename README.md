@@ -282,7 +282,9 @@ grouped by project, with what each one is doing.
   never the plain `review-requested`, which also matches the teams you belong to. A pull request in several lists is one row; yours keep their state, every other row has
   the state `review` and a note, `asks you`, `assigned to you` or `asks ORG/SLUG` (in that order of precedence, the teams in the order of the config). Your own pull requests older than
   `days` drop out too. The config is `~/.config/tabrail/git` (`TABRAIL_GIT_CONFIG`), no secret: `days=30` (1 to 365, else 30) and `team=org-a/team-a` (up to five; a line that is no `ORG/SLUG`,
-  a repeat or a sixth is ignored and said once on stderr); without it 30 days and no team search. Then `git status` (never a fetch, 3 s, eight at a
+  a repeat or a sixth is ignored and said once on stderr); without it 30 days and no team search. Each search takes at most 50 pull requests (a longer list is cut), and a team gh cannot search
+  (a typo, no access) fails the whole call: the panel says `stale` and keeps its rows. A pull request of yours that is also assigned to you, or asks a team you named, is a `review` row. The note is drawn
+  after the title, so a narrow panel cuts it first. Then `git status` (never a fetch, 3 s, eight at a
   time) of the folders of `tabrail-git/repos` (a path a line) or, without that file, of every folder under `~/Dev` with a `.git` directory,
   and the `stat` counts (`PRs`, `to review`, `dirty`, `ahead`). A pull request's id is `owner/repo#N` and a repo's its path, so none shares
   one. A gh that gives no answer (it fails, takes over 8 s, sends no data) leaves its lines and the `stat` lines out, the folders still print
@@ -292,7 +294,7 @@ grouped by project, with what each one is doing.
   Git runs a folder's own configuration for a status, so the source switches off `core.fsmonitor`, a `gpg.program` for signatures, lazy
   fetches and every transport, and the scan leaves out (a line on stderr) a folder whose config names a filter driver (`clean`, `process`,
   includes followed) or an `lfs.extension`: git-crypt and local git-lfs folders belong in `repos`, whose folders are trusted. Its tests,
-  `tabrail-git/source-test` and `repo-test`, use a stub gh and throwaway repos and never contact GitHub.
+  `tabrail-git/source-test` (and `source-test-more`) and `repo-test`, use a stub gh and throwaway repos and never contact GitHub.
 - Connections panel (`tabrail --conn`, the dashboard's fourth panel, under the agents panel): every 2 s while the page is
   shown it reads the machine, locally, and lists: the egress pair first (`@tabrail_egress`, `name:port` words, default
   `jump:5050 privoxy:8118`: up when anything listens on the port, red `▼ down` when not), then each Host of the ssh

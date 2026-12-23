@@ -2,7 +2,7 @@
 title: 'The git panel lists only what concerns Lynn'
 type: 'feature'
 created: '2026-12-23'
-status: 'in-review'
+status: 'done'
 baseline_commit: '40bc8b9'
 route: ''
 review_loop_iteration: 0
@@ -50,8 +50,8 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] The config reader (a file of its own if `source` would pass 100 lines), the aliases, `prs.jq`, the checks, a line in vmConfig's README or the script header naming the config keys.
-- [ ] In this repo: README and CHANGELOG lines and the `Check:` bullet (the git panel's source section), nothing else.
+- [x] The config reader (a file of its own if `source` would pass 100 lines), the aliases, `prs.jq`, the checks, a line in vmConfig's README or the script header naming the config keys.
+- [x] In this repo: README and CHANGELOG lines and the `Check:` bullet (the git panel's source section), nothing else.
 
 **Acceptance Criteria:**
 - Given the stub `gh` records the query, then it holds `author:@me`, `user-review-requested:@me`, `assignee:@me`, one `team-review-requested:` per configured team and `created:>=` with the date 30 days (or `days`) before `TABRAIL_GIT_NOW`, on every search, and no bare `review-requested`.
@@ -62,3 +62,36 @@ context:
 
 **Commands:**
 - `tabrail-git/source-test` (and `-more`), `tabrail-ci/source-test`, `tabrail-backup/source-test` -- expected: no FAIL. Lynn's real check, once merged: `gh api search/issues -f q='is:pr is:open review-requested:@me' --jq .total_count` against the same with `user-review-requested:@me`, then `~/Dev/vmConfig/tabrail-git/source | grep -c '^pr'`; add `team=ORG/SLUG` (`gh api user/teams --jq '.[]|.organization.login+"/"+.slug'` lists hers) to `~/.config/tabrail/git`.
+
+## Implementation Notes
+
+- **The change (vmConfig {{VMPR}}, base a9baf24; this repo's baseline 40bc8b9):** `tabrail-git/source-lib` (new: the config reader and `searches`, which builds the query, gh's `-f` arguments and the team list), `prs.jq` (the new aliases and the notes), `source` (calls `searches`, hands the teams to `prs.jq`), `source-test` (the checks that named `mine` and `rev` rewritten in place), `source-test-more` (new, sourced at the end of `source-test`), `repo-test` (copies `source-lib`: one word). Here: README and CHANGELOG (the git panel's source section, a `2026-12-24 (in progress)` heading with the release's intro line, a `Check:` bullet). `src/git*` and the `repo` lines are untouched.
+- **The searches:** one alias each, `mine` (`author`), `you` (`user-review-requested`), `assigned` (`assignee`) and `team0` to `team4` (`team-review-requested`), all `is:pr is:open archived:false created:>=DATE`, DATE `date -u -d "@(now - days*86400)" +%F` (a UTC day, so the window is 30 or 31 days). The variables are declared only for the aliases that exist, and the team names are only ever the *values* of `-f teamN=...`, never part of the query text. `TABRAIL_GIT_ME` replaces `@me` in all three personal searches. Never the plain `review-requested`.
+- **Qualifiers (docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests, read by `recherche` from a summarising fetch, not verbatim):** `user-review-requested:@me` is documented ("directly been asked to review"), `team-review-requested` has an example in the ORG/TEAM form, `review-requested` is documented as including a user's teams (why it is never used). `assignee:@me` is not shown as such (`assignee:USERNAME` and the rule that `@me` replaces a username are) and `created:>=` is not shown for `created` (the range syntax is general). The GraphQL `search` reference (docs.github.com/en/graphql/reference/search) says "GitHub search syntax is supported" and does not mention `@me`; the current source already sent `author:@me` and `review-requested:@me` through it. Lynn's count comparison (the `Check:` bullet) is the one proof.
+- **Read the spec one way:** (1) precedence of the notes: `asks you`, then `assigned to you`, then the teams in the config's order (the matrix fixes only a request to her over a team's); a PR in two team lists has the first one's note. (2) A pull request of hers that is also in a review list is one `review` row, as the matrix says: so one of hers that she assigned to herself, or that asks a team she named (a code-owners rule), loses its failing/changes/approved state and counts under `to review`. A `-author:@me` on the `assigned` and team searches would end that; it is the spec chat's decision (the matrix row says the other). (3) The reader is lenient (a BOM, CRLF, blanks around `=`, keys in any case, no final newline, `days=08` as 8), a repeated team (in any case) is ignored like a bad one, said once.
+- **A bug found on the way, fixed here:** `clean` in `prs.jq` wrote `\\u2028` inside a jq string, which hands the regex the text `\u2028`; the regex engine reads that as the letters `u`, `2`, `0`, `8`, `9`, so every title lost them and the two real line separators passed. It now uses jq's own `\u2028` and `\u2029`, with a check (a title with those letters, digits and both separators).
+- **Limits:** each search takes at most 50 (a longer list is cut in GitHub's order, said in the README); GitHub may answer a team it cannot search with an error that nulls the whole `data` (its `search` field is non-null; not verified), and then the panel keeps its rows and says `stale` (the README says so); the default 8 s now covers up to eight searches in one call, unchanged for want of evidence, so the first real run shows whether it is enough (a timeout leaves the rows and says `stale`, at first start `no rows yet`); the note (field 8) is drawn after the title, so a narrow panel cuts it first and Enter shows only the URL (the panel is untouched by contract); `to review` counts every row that is not hers; an assignee stays assigned after she has reviewed, so such a row stays for the 30 days; her own pull requests older than `days` drop out. The panel runs the source with stderr to null, so the one line about a bad team is seen only by running the source by hand. `tmux.conf`'s comment ("the ones to review") is left as it is.
+- **Verification:** `tabrail-git/source-test` 40 checks (with `-more`), `repo-test` 21, `tabrail-ci/source-test` 24, `tabrail-backup/source-test` 35, no FAIL, her groups hash `d42e44bd9c47` unchanged around each, no file over 100 lines (checked by the test too), a stub `gh` first on PATH that answers a canned file and logs what it was given (never GitHub), a scrub of every added line of both repos and both PR texts against the owners and repo names read locally from `tabrail-ci/repos` and the remotes of `~/Dev/*` (never `gh`, never its token file) and her real context names: none, and the usual words: none. Not run: the source against GitHub (hers is the count comparison), and mutation runs of my own.
+
+## Review Triage Log
+
+Three read-only reviewers (blind, edge-case, verification-gap), one round, on the files of `tabrail-git/` and the docs diff.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| `clean` replaced `u`, `0`, `2`, `8`, `9` in every title and passed U+2028 (blind: high, pre-existing) | high | patch | verified with `jq -n`; the regex gets the characters; a check |
+| `repo-test` copied no `source-lib` and failed 5 checks (blind: high) | high | patch | it copies it; run with the other three |
+| a leading-dash team passed the regex and broke `jq --args`, so every row stayed stale (blind, edge: low) | low | patch | `--args --`; a check |
+| `TABRAIL_GIT_NOW=08` aborted, a long one wrapped (blind, edge: low) | low | patch | decimal, 11 digits at most, else the real clock; a check |
+| keys were case-sensitive, a repeat in another case took a slot (edge, blind: low) | low | patch | keys lower-cased, repeats compared lower-cased; a check |
+| the bad-team check passed with a wrong regex; two teams, the multi-team query, days with teams, the UTC date, eight fields with notes, a repeated `days=`, comments were not pinned (gap: medium) | medium | patch | each is a check now |
+| the `Check:` bullet used `gh api search/issues -f` (a POST), no proxy, compared counts of different filters, had no command for "none older than 30 days" (gap: medium) | medium | patch | `-X GET`, `withproxy`, the same filters in the web query, an `awk` for the asked rows and for the age |
+| the README left out the 50 per search, the failing team and `source-test-more` (gap: low) | low | patch | said |
+| an own pull request that is assigned to her or asks a team loses its state (edge, blind: medium) | medium | decided by the spec chat | the matrix row says `review`; put to the spec chat with the `-author:@me` alternative |
+| a team gh cannot search fails the whole call (blind, edge: medium, unverified) | medium | document | README, notes; put to the spec chat |
+| the 8 s timeout for up to eight searches (edge: medium) | medium | document | unchanged for want of evidence; the first real run shows |
+| the note is cut first in a narrow panel (edge: medium) | medium | document | the panel is untouched by contract |
+| `to review` counts assigned and team rows, an assignee stays for the 30 days (edge: low) | low | document | the spec's rule |
+| a trailing comment on a config line, an unreadable or a directory config are ignored silently (edge, blind: low) | low | document | notes |
+| `tmux.conf`'s comment still says "the ones to review" (gap: low) | low | reject | outside the story's files |
+| no check names a real org, team or repo (gap: low) | low | document | the scrub of every added line is the evidence, in the notes |

@@ -11,8 +11,9 @@ Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the 
   last 30 days (`days=`), no longer every one that asks a team you belong to. `~/Dev/vmConfig/tabrail-git/source` reads `~/.config/tabrail/git` (`days=30`, `team=ORG/SLUG`, up to five; README);
   the asked rows have the state `review` and a note, `asks you`, `assigned to you` or `asks ORG/SLUG`. Your own pull requests older than the days drop out too. Go live: pull vmConfig (the source's
   PR), then write the config (it is optional: without it 30 days and no team).
-- **Check (git panel):** `gh api search/issues -f q='is:pr is:open review-requested:@me' --jq .total_count` against the same with `user-review-requested:@me` replacing `review-requested:@me` (the second is the smaller
-  number: what is asked of you personally); `~/Dev/vmConfig/tabrail-git/source | grep -c '^pr'` is a handful, none older than 30 days; with `team=ORG/SLUG` in `~/.config/tabrail/git` (`gh api user/teams --jq '.[]|.organization.login+"/"+.slug'`
+- **Check (git panel):** with the proxy (`withproxy`), `Q="is:pr is:open archived:false created:>=$(date -d '30 days ago' +%F)"; gh api -X GET search/issues -f q="$Q review-requested:@me" --jq .total_count` against the same with
+  `user-review-requested:@me` replacing `review-requested:@me` (the second is the smaller number: what is asked of you personally); `~/Dev/vmConfig/tabrail-git/source | awk -F'\t' '$8 == "asks you"' | wc -l` is that second number
+  (at most 50), `source | grep -c '^pr'` is a handful and `source | awk -F'\t' '$1 == "pr" && $6 < systime() - 31*86400'` prints nothing; with `team=ORG/SLUG` in `~/.config/tabrail/git` (`gh api user/teams --jq '.[]|.organization.login+"/"+.slug'`
   lists yours) that team's pull requests appear with the note `asks ORG/SLUG`; a count that differs from the web search's says the GraphQL search reads a qualifier differently (the docs do not say).
 
 ## 2026-12-23

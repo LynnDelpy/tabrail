@@ -14,12 +14,14 @@
 - id: "2"
   title: The default backup source in vmConfig
   description: >-
-    The script @tabrail_backup points at: the last run and result of each
-    backup without the Grafana login, in the line format of story 1 (SPEC.md
-    CAP-2). Draft: the origin is decided (Prometheus through her Teleport kube login); the queries and the service are still to be listed (SPEC.md open question 1).
+    The script @tabrail_backup points at: the backups' last success and state
+    per environment and kind (CloudNativePG, K8up, Solr) from the clusters'
+    Prometheus through her Teleport kube login, in the line format of story 1
+    (SPEC.md CAP-2).
   invoke_dev_with: >-
-    Not ready for dev until Lynn lists the boards' queries and the Prometheus
-    services from the cluster. Only ~/Dev/vmConfig
-    (tabrail-backup/, lde/ branch, PR, merge, end on main), after story 1 is
-    live on her checkout. Stubs and canned answers only; never a real backend,
-    backup host or Grafana; the script never opens a Teleport connection.
+    Only ~/Dev/vmConfig (tabrail-backup/, lde/ branch, PR, merge, end on main),
+    after story 1 is merged; its tmux.conf line in a PR of its own once story 1
+    is live on her checkout. A stub kubectl first on PATH, canned Prometheus
+    answers, synthetic names; never a real cluster, Grafana or tsh. Calls in
+    parallel (each takes several seconds over Teleport). Lynn runs the real
+    source once.

@@ -12,7 +12,7 @@ the previous PR is merged. Lynn merges the release PR into main; nobody else pus
 ## Order (ids are per spec)
 
 1. `spec-backup-panel` 1 (the backup panel, the git panel's twin): `/bmad-build _bmad-output/specs/spec-backup-panel 1`, the full process (planning is done: implement, review, patch round).
-2. `spec-backup-panel` 2 (the default source in vmConfig): draft, held until Lynn names the data origin (SPEC open question 1); the orchestrator writes it then and says so.
+2. `spec-backup-panel` 2 (the default source in vmConfig, vmConfig only): ready-for-dev, after story 1 is merged; its `tmux.conf` line in a PR of its own once story 1 is live on her checkout.
 
 ## Rules
 

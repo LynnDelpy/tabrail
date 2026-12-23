@@ -48,5 +48,5 @@ On a throwaway server the fake source's backups show in the panel in order with 
 
 ## Open Questions
 
-1. Answered: through her Teleport tunnel, from the Prometheus behind each Grafana. Still open: which Prometheus service answers in each environment and which queries the three boards run; she lists them from the cluster and story 2 is written from that output.
+1. Answered: through her Teleport kube login, from the Prometheus behind each Grafana, with the series of story 2. Not known: the boards' own queries (they are not in the clusters), so `failed` and `late` follow story 2's definitions and may differ from a board's colours; a kind with a weekly schedule needs its own `maxage`, which is hers to set.
 2. A sixth panel is the default; a page inside an existing panel is the alternative. The panel's cost: btop loses 30 columns, so a window under about 165 columns shows btop's own too-small line.

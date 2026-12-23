@@ -16,6 +16,20 @@ Sketch, not a pixel contract: the order, what is there and the rules below are t
 - Top row as before (agents, CI, git). Bottom row: connections and backup side by side, half the page width each; connections 24 columns at least, backup 30 at least (24 where the page is narrower, as now); 35% of the page's rows, the top row never under 8 (the old floors stay).
 - Alt+e (focus order): agents, CI, git, connections, backup. `←` and `→` in the bottom row go to the neighbour, `↑` and `↓` as before by geometry.
 
+## The backup panel (CAP-4)
+
+```
+list                                           page (Enter on prod k8up)
+┌ backup  1 failed · 2 late · 17 ok ┐          ┌ prod k8up: 2 late, 1 failed ┐
+│ ✗ prod k8up     failed  5 paths   │  Enter   │ ✗ ns-a/data  failed  3h  backup job x failed │
+│ ◔ test solr     late    3 colls   │  ────>   │ ◔ ns-b/data  late   40h  no success for 40 h │
+│ ✓ prod cnpg     ok      2 clus    │  ← back  │ ◔ ns-c/logs  late   41h  no success for 41 h │
+│ ✓ prod solr     ok      3 colls   │          │ last row: note, URL, then ← back             │
+└───────────────────────────────────┘          └──────────────────────────────────────────────┘
+```
+
+The list is the `backup` rows only (as many as environments times kinds), ordered failed, late, running, ok, oldest first. The page lists the `item` rows whose `ref` is that row's id in the same order. `Enter` on an item shows its note and URL on the last row; `←` or Esc is back with the selection kept; a row with no items shows its note and URL on Enter as before. A hint on the list's last row, `Enter: the N problems`, while the selection has items and nothing else wants that row.
+
 ## The open CI run (CAP-2)
 
 ```

@@ -2,7 +2,7 @@
 title: 'The backup panel'
 type: 'feature'
 created: '2026-12-23'
-status: 'in-review'
+status: 'done'
 baseline_commit: '477c0498fa8cb5b348f250b376c9f47e1d8d3632'
 route: ''
 review_loop_iteration: 0
@@ -61,9 +61,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/backup.rs` + `src/backup/*` (parse, rows, screen, select, source; share with git where it saves lines), `src/main.rs` and `src/args.rs` mode `--backup`.
-- [ ] the bash layout and every place in the Code Map list; the stand-in in `tabrail-dash-panel`.
-- [ ] `test/tabrail-dash-backup-fake`, `test/tabrail-dash-backup-test` (+ `-keys`), the updated tests, `tabrail-perf-test` with the page hidden at six panels, `README.md`, `AGENTS.md`, `CHANGELOG.md`.
+- [x] `src/backup.rs` + `src/backup/*` (parse, rows, screen, select, source; share with git where it saves lines), `src/main.rs` and `src/args.rs` mode `--backup`.
+- [x] the bash layout and every place in the Code Map list; the stand-in in `tabrail-dash-panel`.
+- [x] `test/tabrail-dash-backup-fake`, `test/tabrail-dash-backup-test` (+ `-keys`), the updated tests, `tabrail-perf-test` with the page hidden at six panels, `README.md`, `AGENTS.md`, `CHANGELOG.md`.
 
 **Acceptance Criteria:**
 - Given the fake source with a failed, a late, a running and an ok backup and two counts, then the panel shows four rows in that order, the counts in its title and ages counting each second; a failing or hanging source leaves its rows stale while the other panels update.
@@ -77,3 +77,43 @@ context:
 
 **Commands:**
 - `cargo test`; every `test/tabrail-dash-*` test, `tabrail-perf-test 5 75`, `tabrail-reader-test`, `tabrail-bar-test`, `tabrail-restore-test`, one at a time -- expected: no FAIL.
+
+## Implementation Notes
+
+- **The change:** `src/backup.rs` and `src/backup/{parse,rows,source,screen,select}.rs` (the git panel's files, each a copy with its own names: one kind `backup`, the states `failed`, `late`, `running`, `ok`, the options `@tabrail_backup` and `@tabrail_backup_every` (300), Enter's note then URL), `--backup` in `src/args.rs` and `src/main.rs` (its header comment rewrapped from six lines to four: the file is at 100 lines again with `mod backup;` and the new mode), `tabrail-dash` (`PANELS`, `prog`, `TOLD`), `tabrail-dash-build` (the split off connections, `widths`, `size`), `tabrail-dash-grow` (`dflt`, `fill`, `shrink`, `grow`: `@dash_big` has a sixth field), comments in `tabrail-dash-panel`, `tabrail-dash.tmux`, `src/grown.rs`, `src/input/{go,keys}.rs`. The shell tests: `tabrail-dash-backup-fake`, `tabrail-dash-backup-test` and `-keys`; the existing ones updated.
+- **The page, measured on throwaway servers (window width: connections / backup / btop):** 231: 60 / 30 / 112; 200: 45 / 30 / 96; 180: 36 / 30 / 85; 166: 26 / 30 / 81; 164: 25 / 30 / 80; 160: 24 / 30 / 77; 136: 24 / 30 / 53; 100: 24 / 30 / 17; 70: 24 / 8 / 9. tmux scales the three panes when the sidebar joins and gave btop one column more than asked, so connections came out at 23 below 160: `size` leaves that column out where connections has just its 24. A window of 164 columns or more has btop's 80.
+- **Where the frozen text was read one way:** "btop what is left after connections (24 at least) and backup" is the existing rule (55% of the page, 80 columns) with backup's 30 taken from connections, not btop taking everything but 54 columns: the second would have moved btop's 90 to 150 columns at 231 and broken its size checks. Connections therefore has 24 (not about 50) in a window of 160 and 60 (not 77) in one of 231; `tabrail-dash-conn-test` runs in a 231-column window, `tabrail-dash-system-test` in 200, so that their rows and btop's 80 are what they were.
+- **The row of a 30-column panel:** the mark, the name, the state and the age, nothing cut but the text (the git panel's row, name second, gave a name of three characters): `✗ backup-a  failed   5h`; what a backup covers and its note follow where the panel has twelve columns more (grown, a wide window). The empty-list lines are one line of 29 columns (`set @tabrail_backup (README)`). Enter's note and URL are cut at 29 columns in the small panel and whole when grown, as the spec's example line is.
+- **Beyond the git twin:** while no `@tabrail_backup` is set the options are read every 5 s (the git panel's 120 s), so a command set on an open page starts within seconds; a line that is no row does not take its id; a fraction in an epoch is dropped; an empty name shows the id; the scaled widths of a grown bottom row that would leave connections under its 24 give way to the defaults.
+- **Limits:** a source that prints nothing and exits 0 is an answer of no backups (the rows go): a source must fail with a non-zero exit (README); a `since` of 0 reads as days since 1970; the states are the four, any other skips the line (spec); Enter's text stays until the next move though a refresh changes the row (as the git panel's); an `@tabrail_backup` with a newline reads as its first line; the five-panel fallback sizes (`widths` with no backup pane) and the narrow-page branches have the sweep of window widths and no more.
+- **Verification:** `cargo test` 492 + 7; every one of the 55 `test/*-test`, one at a time, on 588bc75 with the release tip merged and her groups hash `d42e44bd9c47` unchanged around each: rc 0, no FAIL (the dashboard tests: `dash-backup` 40, `dash-test` 35, `dash-grow` 76, `dash-conn` 65, `dash-arrows` 34, `dash-system` 27, `dash-git` 32, `dash-agents` 29, `dash-ci` 32, `reader` 34, `bar` 26, `restore` 11). `DASH=1 tabrail-perf-test 5 75` (the dashboard open, its page hidden), head, base (the release tip), base, head: switch 31 and 29 ms against 31 and 33, max 41 and 41 against 57 and 49, idle 0.77 and 0.73% against 0.72 and 0.80%, a hook call 11.6 and 11.3 ms against 13.0 and 12.3, PSS 53.6 and 53.7 MiB against 53.9 and 54.0; the hidden backup panel is 0.2 MiB. Not run: a real source, the layout on Lynn's own window (she may veto the default: a sixth panel, backup 30 columns, btop giving way under about 164).
+
+## Review Triage Log
+
+Three read-only reviewers (blind, edge-case, verification-gap) on the diff without `_bmad-output`, one round, before the last runs.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| a line that is no row took its id: a later valid line of it was dropped (blind, edge: medium) | medium | patch | the id is taken only by a row or a count; unit test |
+| a command set on an open page with `@tabrail_backup` unset starts only after the interval (300 s), the Check promised seconds (blind: medium) | medium | patch | the options are read every 5 s while none is named (`source::wait`); unit test; README |
+| the grown bottom row scaled to a smaller window left connections 1 to 18 columns or backup 20 (edge, gap: medium) | medium | patch | scaled widths that leave connections under 24 give way to the defaults; the resize checks of grow-test-more and -edge assert them, and a wider resize asserts backup's scaled width |
+| a failing command's partial rows were not pinned (gap: medium) | medium | patch | unit test `a_failing_command_that_printed_rows_updates_and_adds_them_and_keeps_the_others` |
+| a press in the grown panel or a scrolled list was only a unit of `Select` (gap: medium) | medium | patch | a unit test with `top > 0` and a back mark; a click on the grown panel in the keys test |
+| the bottom row's rounding and fallbacks pinned at five widths (blind, gap: medium) | medium | patch | a sweep of eleven window widths (80 to 231): the three widths and two borders are the page, connections 24 or more, backup 24 to 30, btop 80 or more from 164 |
+| a bottom row of two (connections or system closed) had no test (gap: medium) | medium | patch | grown and back exactly: backup and system, connections and backup |
+| the CHANGELOG Check said five presses to backup (blind, edge: medium) | medium | patch | four from agents |
+| the text of a 30-column row cut to four characters beside a short name (edge: low) | low | patch | the text needs twelve columns |
+| fractional epochs (`date +%s.%N`) skipped the row (edge: low) | low | patch | the fraction is dropped; unit test |
+| a note with blanks, an empty name (blind, edge: low) | low | patch | the note is trimmed, an empty name is the id |
+| the empty-state lines did not fit 29 columns (own, by the first run) | low | patch | `set @tabrail_backup (README)`, `waiting for the source`; unit test at 30 columns |
+| connections' rows at 24 columns read by no test, and the conn and system tests moved to wide windows (gap: medium) | medium | document | the panel's own checks at 6 columns (arrows test) and its unit tests at width 24 stand; the two tests keep what they asserted in a window where connections has its old width; README and CHANGELOG say connections has 24 at the default window |
+| the backup panel outranks btop's 80 until a page of 56 columns: at 160 the default window loses btop (blind: medium) | medium | document | the frozen Layout text; README, CHANGELOG and the notes say it plainly |
+| `stat` lines need all six fields (blind: low) | low | document | README (the layout file already says it) |
+| empty output with exit 0 wipes the rows (blind: low) | low | document | the spec's rule; README tells source authors to exit non-zero |
+| Enter's URL is cut in the 30-column panel, no key opens or copies it (blind, edge: low) | low | document | the spec's note-then-URL line; whole when grown; README |
+| a state outside the four skips the line (edge: low) | low | reject | the frozen text |
+| a `since` in the future or in milliseconds shows `0s` (edge: low) | low | document | README: seconds; the source's duty |
+| Enter's text and an option with a newline are as the git panel's (edge: low) | low | reject | twin behaviour, changed in none of the three |
+| the CI, git and backup panels are three copies (blind, edge: low) | low | document | AGENTS.md says a fix to one belongs in the other two |
+| the five-panel fallback sizes and the 78 to 83 column branch without a direct test (gap: low) | low | defer | the sweep covers 80, 90 and 100; the fallback is reachable only from a restored grown layout of a dashboard older than the panel |
+| `tabrail-dash-ci-open-test` pressed no backup panel; the Alt+e check of the five-panel page accepted two rotations (gap: low) | low | patch | backup in the loop; the check names the five panels visited |

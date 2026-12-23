@@ -350,10 +350,10 @@ grouped by project, with what each one is doing.
   last success, `2 failed, 1 late` as its note), a row for each item that failed or is late, and the counts of items. Its config, `~/.config/tabrail/backup`
   (`TABRAIL_BACKUP_CONFIG`), has no secret: `env=prod ctx-prod` (a name for the rows and the kube context, one line per environment), `prometheus=ns-p/prom-svc:9090`
   (namespace, service and port of the Prometheus, the same in each), `maxage=26` (hours after which a last success is late) and `maxage.cnpg`, `maxage.k8up`, `maxage.solr`
-  for one kind (a weekly Solr backup: `maxage.solr=192`), wherever they stand in the file; `kubectl` and `jq` are needed. Every call of every environment starts at once (about 7 s each,
+  for one kind (`maxage.solr=HOURS`), wherever they stand in the file; `kubectl` and `jq` are needed. Every call of every environment starts at once (about 7 s each,
   nine per environment, killed at `TABRAIL_BACKUP_LIMIT`, 90 s: keep `@tabrail_backup_every` over 135 s, the panel kills a run at two thirds of it). A kind with a call that failed is
   one `failed` row with the note `no answer` (its age is always 0s, and it adds nothing to the counts, which are of items); every call failing (`tsh login expired?`), a context kubectl
-  does not know, or not one series in any environment (a dead exporter, the wrong Prometheus) prints nothing and exits 1, so the panel keeps its rows and says `stale` (it does not show
+  does not know, or not one series in any environment (a dead exporter, the wrong Prometheus; an account with no backups at all reads stale for ever, by design) prints nothing and exits 1, so the panel keeps its rows and says `stale` (it does not show
   stderr: run the source by hand); no config, or no `env` line it takes, exits 3 and prints nothing. A kind with no series at all in an environment has no row. Limits: a K8up failure
   (a failed backup Job, restic errors) names no path, so it marks every path of its namespace failed (a Job only the paths whose last snapshot is older than the Job's start), or is
   an item of its own named for the namespace; `kube_job_status_failed` counts failed pods, so a Job that retried and then worked counts until a snapshot is newer than it or K8up deletes

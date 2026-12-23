@@ -296,4 +296,4 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   panel's keys, grown or not: a panel with a use for Esc turns it into a `Key::Char` first where it is not the page's
   (`Select::esc`, the CI panel's open run), as the connections panel's question does (`Ctl::esc`), so a grown panel's Esc is
   always the page's. A tmux binding that sends a press to a dashboard panel leaves btop out (`@dash_panel` is `system`): a stand-in
-  without mouse mode never sees one, so its log proves nothing, the binding's own text does (`list-keys`).
+  without mouse mode never sees one, so its log proves nothing, the binding's own text does (`list-keys`). The open CI run's legend (`src/ci/open/legend.rs`, one dim row above the URL row from a panel of five rows, `←` and never `Esc`) names `c` and `r` exactly where `select/act/plan.rs` runs them (a test loops state, command and URL over both: `select/act/plan/tests.rs`) and `l` where a command is set; the one body height for the legend and the scroll bounds is `open::body` (`turn.rs`).

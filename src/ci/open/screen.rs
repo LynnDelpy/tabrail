@@ -1,13 +1,14 @@
 //! The open run's screen (open.rs): the run's line on top (the list's), its stages one row each with the running one marked and
 //! its time counted, or the log's last lines, or what the list gave when no command answers; on the last row the run's URL,
-//! and right of it what the view must say: `log`, `gone`, `stale 2m` (the last read failed), or why there is nothing yet.
-use super::{stage::Stage, Open};
+//! and right of it what the view must say: `log`, `gone`, `stale 2m` (the last read failed), or why there is nothing yet; above it
+//! the legend of the keys (legend.rs), from a panel of five rows.
+use super::{legend::{body, legend}, stage::Stage, Open};
 use crate::ci::age::{ago, elapsed};
 use crate::ci::runs::State;
 use crate::ci::screen::{line, mark, widths};
 use crate::draw::{fg, fit};
 
-fn row(width: usize, kind: &str, text: &str) -> String {
+pub(super) fn row(width: usize, kind: &str, text: &str) -> String {
     format!("{}{}\x1b[0m", fg(kind), fit(text, width))
 }
 
@@ -68,15 +69,18 @@ fn last(o: &Open, width: usize, now: i64) -> String {
 
 /// The panel's `(width, height)` lines for the open run at `now`.
 pub fn screen(o: &Open, (width, height): (usize, usize), now: i64) -> Vec<String> {
-    let (width, n, clock) = (width.saturating_sub(1), height.saturating_sub(2), o.clock(now)); // a run that is gone stands still
+    let (width, (n, keys), clock) = (width.saturating_sub(1), body(height), o.clock(now)); // a run that is gone stands still
     let mut lines = vec![line(&o.run, false, widths(&[&o.run], width, clock), clock)];
     lines.extend(match (o.log, o.stages.is_empty()) {
         (true, _) => log(o, width, n),
         (false, true) => given(o, width, clock),
         (false, false) => stages(o, width, n, now),
     });
-    lines.resize(height.saturating_sub(1), String::new());
-    lines.truncate(height.saturating_sub(1));
+    lines.resize(height.saturating_sub(1 + usize::from(keys)), String::new());
+    lines.truncate(height.saturating_sub(1 + usize::from(keys)));
+    if keys {
+        lines.push(legend(o, width).unwrap_or_default());
+    }
     if height > 0 {
         lines.push(last(o, width, now));
     }

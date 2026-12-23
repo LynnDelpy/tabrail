@@ -12,6 +12,7 @@ KS=0.6 key Enter
 check "Enter on the second run: its stages replace the list within 3 s, one row each, the running one ⟳, its URL on the last row" \
   'until_ "[[ \$(scr | grep -c \"✓  build\") == 1 ]]" 3 && [[ $(scr | grep -c "⟳  test") == 1 && $(scr | grep -c "◌  deploy") == 1 && $(row 1) == *repo-b* && $(scr | tail -1) == "https://ci.example/r2" ]]'
 check "it asked for the stages once, with the run's URL as an argument of its own" '[[ $(calls detail) == 1 && $(calls "detail https://ci.example/r2 ") == 1 ]]'
+check "the legend of a running run, the row above the URL row: the keys that act with a command set ($(leg))" '[[ $(leg) == "  l log  c stop  ← back" ]]'
 a=$(secs 3); sleep 2.2; b=$(secs 3)
 check "the running stage's time counts each second, not each refresh ($a s, 2 s later $b s)" '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ ]] && (( (b - a + 60) % 60 >= 2 && (b - a + 60) % 60 <= 4 ))'
 printf '%s\n' 'build|passed|65' 'test|passed|40' "deploy|running|@$EPOCHSECONDS" > "$ctl/stages"
@@ -21,10 +22,13 @@ key l
 check "l: the log's end within 3 s, every escape sequence cut out whole (no title, no colour, no link target), the pane's title untouched, the last row says log" \
   'until_ "[[ \$(scr | grep -c \"^last line\") == 1 ]]" 3 && [[ $(scr | grep -c "^red text") == 1 && $(scr | grep -c "^title set?") == 1 && $(scr | grep -c "^link$") == 1 &&
      $(raw | grep -c evil) == 0 && $(raw | grep -cF "$red") == 0 && $(t display -p -t "$(pn ci)" "#{pane_title}") != *evil* && $(scr | tail -1) == "https://ci.example/r2"*log ]] && (( $(calls log) >= 1 ))'
+check "in the log's view the legend offers the stages ($(leg))" '[[ $(leg) == "  l stages  c stop  ← back" ]]'
 seq -f 'line %02g' 1 60 > "$ctl/log.txt"; until_ '[[ $(scr | grep -c "^line 60$") == 1 ]]' 7; key k k k
 check "k scrolls back through the log: the last line is out of view and the one three above it is the last on screen" '[[ $(scr | grep -c "^line 60$") == 0 && $(scr | grep -c "^line 57$") == 1 ]]'
 KS=1.5 key Escape
 check "Esc: the stages again, no log line" '[[ $(scr | grep -c "build") == 1 && $(scr | grep -c "^line") == 0 ]]'
+check "the run ends (the list says passed): within 6 s the legend names the restart instead of the stop ($(leg))" 'sed -i "s/|60|running|/|60|passed|/" "$ci/runs"; until_ "[[ \$(leg) == \"  l log  r restart  ← back\" ]]" 6'
+runs; until_ '[[ $(leg) == "  l log  c stop  ← back" ]]' 6
 KS=1.5 key Escape
 check "Esc again: the list, three rows, the selection on the second ($(mark))" '[[ $(rows) == 3 && $(mark) == 2 && $(lay) == "$L0" ]]'
 key Enter; until_ '[[ $(scr | grep -c "build") == 1 ]]' 3; touch "$ctl/fail"
@@ -36,7 +40,7 @@ touch "$ctl/hang"; until_ '[[ -n $(fakes) ]]' 7; sl=$(fakes); a=$(secs 1); sleep
 check "a command that hangs: the stages stay and the run's own time keeps counting ($a s, 2 s later $b s)" '[[ -n $sl && $(scr | grep -c build) == 1 ]] && (( (b - a + 60) % 60 >= 2 ))'
 check "it is killed at its 20 s limit with its sleep, and the last row says stale" 'until_ "[[ \$(scr | tail -1) == *stale* ]]" 30 && gone "$sl"'
 rm "$ctl/hang"; grep -v 'r2$' "$ci/runs" > "$ci/runs.new"; mv "$ci/runs.new" "$ci/runs"
-check "the run leaves the list: the open view stays, the last row says gone within a refresh" 'until_ "[[ \$(scr | tail -1) == *gone* ]]" 12 && [[ $(scr | grep -c build) == 1 ]]'
+check "the run leaves the list: the open view stays, the last row says gone within a refresh, the legend keeps the keys of the state the list last gave ($(leg))" 'until_ "[[ \$(scr | tail -1) == *gone* ]]" 12 && [[ $(scr | grep -c build) == 1 && $(leg) == "  l log  c stop  ← back" ]]'
 KS=1.5 key Escape
 check "Esc: the list without it, two rows" '[[ $(rows) == 2 && $(scr | grep -c repo-b) == 0 ]]'
 key k Enter; until_ '[[ $(scr | grep -c "build") == 1 ]]' 7; touch "$ctl/hang"; until_ '[[ -n $(fakes) ]]' 7; sl=$(fakes); key M-v
@@ -49,11 +53,16 @@ to ci; touch "$ctl/hang"; until_ '[[ -n $(fakes) ]]' 7; sl=$(fakes); KS=1.5 key 
 check "Esc back to the list with a read in flight: it is killed within 2 s with its sleep" '[[ -n $sl && $(rows) == 2 ]] && until_ "[[ -z \$(fakes) ]]" 2 && gone "$sl"'
 key Enter; key l; touch "$ctl/hang"; until_ '[[ -n $(fakes) ]]' 7; sl=$(fakes); key M-v
 check "the page hidden while the log is open: the read is killed within 2 s with its sleep" '[[ -n $sl ]] && until_ "[[ -z \$(fakes) ]]" 2 && gone "$sl"'
-rm "$ctl/hang"; key M-v; to ci; KS=1.5 key Escape; { echo 'build|passed|65'; seq -f 's%02g|passed|5' 1 30; } > "$ctl/stages"
-check "shown again, Esc: the log gave way to the stages, read again, thirty of them" 'until_ "[[ \$(scr | grep -c \"✓  s\") -ge 3 ]]" 8'
+rm "$ctl/hang"; key M-v; to ci; KS=1.5 key Escape; { echo 'build|passed|65'; seq -f 's%02g|passed|5' 1 80; } > "$ctl/stages"
+check "shown again, Esc: the log gave way to the stages, read again, eighty of them" 'until_ "[[ \$(scr | grep -c \"✓  s\") -ge 3 ]]" 8'
 n1=$(scr | grep -c '✓  s'); key M-o
-check "Alt+o with a run open: the page, the back mark first, the run's line second, more stage rows than the small panel had ($(scr | grep -c '✓  s') over $n1), the URL on the last row" \
+check "Alt+o with a run open (the legend: $(leg)): the page, the back mark first, the run's line second, more stage rows than the small panel had ($(scr | grep -c '✓  s') over $n1), the URL on the last row" \
   '[[ $(scr | head -1) == "◂ back   Esc" && $(row 2) == *repo-a* && $(scr | grep -c "✓  s") -gt $n1 && $(scr | tail -1) == "https://ci.example/r1" && $(big) == ci ]]'
+check "the grown panel: a stage row directly above the legend, the legend above the URL row" '[[ $(scr | tail -3 | head -1) == *"✓  s"* && $(leg) == "  l log  c stop  ← back" ]]'
+for i in 1 2 3 4 5; do KS=0.5 key $(printf 'j %.0s' {1..20}); done
+check "j scrolls on to the end of the stages: the last, s80, directly above the legend (the body that is drawn is the body that scrolls)" 'until_ "[[ \$(scr | tail -3 | head -1) == *s80* ]]" 6'
+for i in 1 2 3 4 5; do KS=0.5 key $(printf 'k %.0s' {1..20}); done
+check "k scrolls back to the top: the first stage on the row under the run's line" 'until_ "[[ \$(row 3) == *build* ]]" 6'
 key M-o
 check "Alt+o again: the layout exactly back and, once the panel has redrawn, the run still open with the rows it had" '[[ $(lay) == "$L0" && -z $(big) ]] && until_ "[[ \$(scr | grep -c \"✓  s\") == $n1 && \$(row 1) == *repo-a* ]]" 3'
 key M-o; KS=1.5 key Escape

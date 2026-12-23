@@ -2,7 +2,8 @@
 title: 'The default backup source in vmConfig'
 type: 'feature'
 created: '2026-12-23'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '124dc04'
 route: ''
 review_loop_iteration: 0
 context:

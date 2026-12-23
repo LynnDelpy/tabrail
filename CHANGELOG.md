@@ -17,6 +17,12 @@ Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-pa
 - **Check (backup panel):** close an open dashboard and open it again (Alt+v): six panels, the keyboard walks to backup with Alt+e (four times from agents) and its line says `set @tabrail_backup (README)`;
   then `tmux set -g @tabrail_backup_every 5; tmux set -g @tabrail_backup 'printf "backup\ta1\tbackup-a\tdaily\tfailed\t$(date +%s)\n"'` shows `✗ backup-a  failed` and a count of seconds within 5 seconds, Enter on it
   says `no note, no URL`, Alt+o grows the panel and Alt+o gives the page back; `tmux set -gu @tabrail_backup; tmux set -gu @tabrail_backup_every` clears it.
+- The backup panel has its default source, `~/Dev/vmConfig/tabrail-backup/source` (in vmConfig, not here): the last success and the failures of the CloudNativePG, K8up and Solr backups of each
+  environment, from its Prometheus through the Teleport kube login that is open, no Grafana login. It reads `~/.config/tabrail/backup` (`env=NAME CONTEXT` per environment,
+  `prometheus=NAMESPACE/SERVICE:PORT`, `maxage=26` hours and `maxage.cnpg|k8up|solr`; README). Go live: pull vmConfig, then the `tmux.conf` line in its own PR once the panel is live.
+- **Check (backup source):** with the Teleport kube login open and the config written,
+  `~/Dev/vmConfig/tabrail-backup/source | column -t -s $'\t'` prints one summary row per environment and kind (`prod cnpg`, `prod k8up`, `prod solr`, the same for the others) with its state and
+  a `stat` line per state, and a row for each failed or late item, in under half a minute; with the login expired it prints nothing and `echo $?` says 1 (stderr: `tsh login expired?`).
 
 ## 2026-12-19
 

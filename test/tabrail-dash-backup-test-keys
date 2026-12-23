@@ -1,19 +1,20 @@
 # shellcheck shell=bash
-# The backup panel's keyboard and its place on the page, sourced by tabrail-dash-backup-test (its servers, helpers, fake and the five rows shown): the six panels (the
-# bottom row connections, backup and btop; backup 30 columns, connections 24 or more), Alt+e and the mouse bringing the keyboard, ❯ only while it is there, j and k, Enter's
+# The backup panel's keyboard and its place on the page, sourced by tabrail-dash-backup-test (its servers, helpers, fake and the five rows shown): the five panels (the
+# bottom row connections and backup, half the page each, backup 30 columns at least, connections 24 or more), Alt+e and the mouse bringing the keyboard, ❯ only while it is there, j and k, Enter's
 # note and URL, a press selecting a row and growing nothing, the focus order and the arrows between the bottom panels, the grown panel and the layout back exactly (also
-# from a value of five fields), the 231-column page, a dashboard of five panels (a killed backup panel, a restart) and the next one with six.
+# from a value of five fields), the 231-column page, a sweep of window widths, a dashboard of four panels (a killed backup panel, a restart) and the next one with five.
 lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g; s/,"I":"%[0-9]+"//g'; }
 big() { t list-panes -t "$(dw)" -f '#{@dash_big}' -F '#{@dash_panel}' | xargs; }
 xy() { local l tp; read -r l tp < <(t display -p -t "$(pn "$1")" '#{pane_left} #{pane_top}'); echo "$((l + $2)) $((tp + $3))"; }   # PANEL COL ROW on screen
 pw() { t display -p -t "$(pn "$1")" "#{pane_$2}"; }
 np() { t list-panes -t "${1:-$(dw)}" -f '#{@dash_panel}' | wc -l; }
+pg() { echo $(( $(t display -p -t "${1:-$(dw)}" '#{window_width}') - $(side "${1:-$(dw)}" '#{pane_width}') - 1 )); }   # the page's width: the window less the sidebar and its border
 tabs3() { t list-windows -t main -F '#{window_index} #{window_layout}' | grep -v "^$(t display -p -t "$(dw)" '#{window_index}') "; }   # the layout of every tab but the dashboard
 L0=$(lay) T0=$(tabs3)
-checkp "six panels on the 160-column page: the bottom row connections, backup, btop side by side, the top row as before" \
-  "six panels ($(np))" '[[ $(np) == 6 ]]' "backup 30 columns ($(pw backup width))" '[[ $(pw backup width) == 30 ]]' "connections 24 or more ($(pw conn width))" '[[ $(pw conn width) -ge 24 ]]' \
-  "left to right" '[[ $(pw conn left) -lt $(pw backup left) && $(pw backup left) -lt $(pw system left) ]]' "one row" '[[ $(pw conn top) == $(pw backup top) && $(pw backup top) == $(pw system top) ]]' \
-  "40 columns or more on top ($(pw agents width) $(pw ci width) $(pw git width))" '[[ $(pw agents width) -ge 40 && $(pw ci width) -ge 40 && $(pw git width) -ge 40 ]]'
+checkp "five panels on the 160-column page: the bottom row connections and backup side by side, half the page each, the top row as before" \
+  "five panels ($(np))" '[[ $(np) == 5 ]]' "backup 30 columns or more ($(pw backup width))" '[[ $(pw backup width) -ge 30 ]]' "connections 24 or more ($(pw conn width))" '[[ $(pw conn width) -ge 24 ]]' \
+  "the page's width, one border between ($(pw conn width) + $(pw backup width) + 1 of $(pg))" '[[ $(( $(pw conn width) + $(pw backup width) + 1 )) == $(pg) ]]' "halves within one column" '(( $(pw conn width) - $(pw backup width) >= 0 && $(pw conn width) - $(pw backup width) <= 1 ))' \
+  "left to right, in one row" '[[ $(pw conn left) -lt $(pw backup left) && $(pw conn top) == $(pw backup top) ]]' "40 columns or more on top ($(pw agents width) $(pw ci width) $(pw git width))" '[[ $(pw agents width) -ge 40 && $(pw ci width) -ge 40 && $(pw git width) -ge 40 ]]'
 to backup
 check "Alt+e to the backup panel: ❯ on the first row, below the title (line $(mark))" '[[ $(at) == backup && $(mark) == 2 ]]'
 key j j; l=$(mark); key k; f=$(mark)
@@ -21,25 +22,25 @@ check "j, j: ❯ on the fourth line ($l), k: the third ($f)" '[[ $l == 4 && $f =
 KS=0.6 key Enter
 check "Enter on the late backup: its note on the last row (and no URL), the rows as they were" '[[ $(scr | tail -1) == "a day without a run" && $(rows) == 5 && $(mark) == 3 ]]'
 key j; KS=0.6 key Enter
-check "Enter on one with a URL and no note: the URL, cut at the panel's 29 columns" '[[ $(scr | tail -1) == "https://boards.example/backup" && $(mark) == 4 ]]'
+check "Enter on one with a URL and no note: the URL, whole (the panel is wide)" '[[ $(scr | tail -1) == "https://boards.example/backup-b" && $(mark) == 4 ]]'
 key k k; KS=0.6 key Enter
-check "Enter on the failed backup: its note, a dot, its URL: as much as the 29 columns hold" '[[ $(scr | tail -1) == "2 of 41 hosts failed · https:" ]]'
+check "Enter on the failed backup: its note, a dot, its URL, whole" '[[ $(scr | tail -1) == "2 of 41 hosts failed · https://boards.example/backup-a" ]]'
 key j
-check "the next move takes the text off ($(scr | tail -1))" '[[ $(scr | grep -c "hosts failed") == 0 ]]'
-key M-e; key j
-check "Alt+e to btop: no ❯ in backup, and j there moves nothing" '[[ $(at) == system && -z $(mark) ]]'
+check "the next move takes the text off ($(scr | tail -1))" '[[ $(scr | tail -1) != *"hosts failed ·"* ]]'
+key M-e
+check "Alt+e from the backup panel: the keyboard in agents, no ❯ in backup" '[[ $(at) == agents && -z $(mark) ]]'
 click $(xy backup 5 4)
 check "a press on a row of the panel without the keyboard: it has the keyboard ($(at)), ❯ on the third row (line $(mark)), nothing grown, the layout as it was" \
   '[[ $(at) == backup && $(mark) == 4 && -z $(big) && $(lay) == "$L0" ]]'
-seen=; for i in 1 2 3 4 5 6; do key M-e; seen+="$(at) "; done
-check "Alt+e six times from backup: btop, agents, CI, git, connections, backup ($seen)" '[[ $seen == "system agents ci git conn backup " ]]'
+seen=; for i in 1 2 3 4 5; do key M-e; seen+="$(at) "; done
+check "Alt+e five times from backup: agents, CI, git, connections, backup ($seen)" '[[ $seen == "agents ci git conn backup " ]]'
 to conn; key Right; a=$(at); key Right; b=$(at); to backup; key Left; c=$(at)
-check "→ in connections goes to backup ($a), → in backup to btop ($b), ← in backup back to connections ($c)" '[[ $a == backup && $b == system && $c == conn ]]'
+check "→ in connections goes to backup ($a), → in backup goes nowhere, there is no wrapping ($b), ← in backup back to connections ($c)" '[[ $a == backup && $b == backup && $c == conn ]]'
 to backup; key Up Up Up Up
-check "↑ on backup's first row goes to a top panel ($(at)), and no panel is grown ($(big))" '[[ $(at) == agents || $(at) == ci ]] && [[ -z $(big) ]]'
+check "↑ on backup's first row goes to a top panel ($(at)), and no panel is grown ($(big))" '[[ $(at) == agents || $(at) == ci || $(at) == git ]] && [[ -z $(big) ]]'
 to backup; KS=0.6 key Enter; key M-o; g=$(pn backup '#{pane_height}')
 check "Alt+o in backup: it has the page ($(pw backup width)x$g), the back mark on the top row, Enter's note and URL whole on the last row, the others a cell" \
-  '[[ $(big) == backup && $(scr | head -1) == "◂ back   Esc" && $(scr | sed -n 2p) == "backup  1 failed · 2 ok"* && $(pw agents height) == 1 && $(pw conn width) == 1 && $(pw system width) == 1 ]]'
+  '[[ $(big) == backup && $(scr | head -1) == "◂ back   Esc" && $(scr | sed -n 2p) == "backup  1 failed · 2 ok"* && $(pw agents height) == 1 && $(pw conn width) == 1 ]]'
 key k k k k k k; KS=0.6 key Enter
 check "Enter on the first row of the grown panel: the whole text ($(scr | tail -1))" '[[ $(scr | tail -1) == "2 of 41 hosts failed · https://boards.example/backup-a" ]]'
 click $(xy backup 5 4)
@@ -55,28 +56,28 @@ check "grown ($g lines): j to the end scrolls every row: the newest (backup-1) i
 KS=1.5 key Escape
 check "Esc: the layout is back to the cell, exactly" '[[ $(lay) == "$L1" && -z $(big) && $(at) == backup ]]'
 key M-o; t set -p -t "$(pn backup)" @dash_big "$(t show -pqv -t "$(pn backup)" @dash_big | cut -d' ' -f1-5)"; key M-o
-check "a grown page whose value has five fields (from before the backup panel): the way back falls back to backup's default width ($(pw backup width)), connections keeps 24 or more ($(pw conn width))" \
-  '[[ -z $(big) && $(pw backup width) == 30 && $(pw conn width) -ge 24 && $(pw agents width) -ge 40 ]]'
+check "a grown page whose value has five fields (from before the backup panel): the way back falls back to backup's default width, half the page ($(pw backup width) of $(pg)), connections keeps 24 or more ($(pw conn width))" \
+  '[[ -z $(big) && $(pw backup width) == $(( ($(pg) - 1) / 2 )) && $(pw conn width) -ge 24 && $(pw agents width) -ge 40 ]]'
 t new-session -d -s wide -x 231 -y 46 -c "$T/work"; settle 2; "$R/tabrail-dash" toggle "$(t display -p -t wide: '#{session_id}')"; settle 3
 wd() { t list-panes -t wide: -f "#{==:#{@dash_panel},$1}" -F "#{pane_width}"; }
-checkp "a 231-column window: six panels, backup 30, connections $(wd conn) and btop $(wd system) columns (55% of the page), the sidebar 26, @sidebar_width never written" \
-  "six panels" '[[ $(np wide:) == 6 ]]' "backup 30 ($(wd backup))" '[[ $(wd backup) == 30 ]]' "connections 24 or more" '[[ $(wd conn) -ge 24 ]]' "btop 100 or more" '[[ $(wd system) -ge 100 ]]' \
+checkp "a 231-column window: five panels, connections $(wd conn) and backup $(wd backup) columns, half the page each, the sidebar 26, @sidebar_width never written" \
+  "five panels" '[[ $(np wide:) == 5 ]]' "backup 30 or more" '[[ $(wd backup) -ge 30 ]]' "connections 24 or more" '[[ $(wd conn) -ge 24 ]]' "the page's width" '[[ $(( $(wd conn) + $(wd backup) + 1 )) == $(pg wide:) ]]' \
+  "halves within one column" '(( $(wd conn) - $(wd backup) >= 0 && $(wd conn) - $(wd backup) <= 1 ))' \
   "the sidebar" '[[ $(side wide: "#{pane_width}x#{pane_height}") == 26x46 ]]' "@sidebar_width" '[[ -z $(t show -gv @sidebar_width 2>/dev/null) ]]' "the other tabs' layouts" '[[ $(tabs3) == "$T0" ]]'
 t kill-session -t wide
 bad=; got=
-for w in 80 90 100 120 136 150 160 164 165 200 231; do   # the bottom row's three widths and two borders are the page, connections keeps 24, backup 24 to 30 (30 where the page has room), btop what is left
+for w in 60 70 80 90 100 120 136 150 160 164 165 200 231; do   # the two panels and their border are the page; halves (backup 30 or more) where the page has room, else connections 24 and backup what is left (24 or more)
   t new-session -d -s "sw$w" -x "$w" -y 46 -c "$T/work"; settle 1.5; "$R/tabrail-dash" toggle "$(t display -p -t "sw$w:" '#{session_id}')"; settle 2.5
-  c=$(t list-panes -t "sw$w:" -f '#{==:#{@dash_panel},conn}' -F '#{pane_width}'); b=$(t list-panes -t "sw$w:" -f '#{==:#{@dash_panel},backup}' -F '#{pane_width}')
-  y=$(t list-panes -t "sw$w:" -f '#{==:#{@dash_panel},system}' -F '#{pane_width}'); pg=$(( w - $(side "sw$w:" '#{pane_width}') - 1 )); got+="$w:$c/$b/$y "
-  (( c + b + y + 2 == pg && c >= 24 && b >= 24 && b <= 30 && y >= 1 && (pg < 57 || b == 30) && (w < 164 || y >= 80) )) || bad+="$w "
+  c=$(t list-panes -t "sw$w:" -f '#{==:#{@dash_panel},conn}' -F '#{pane_width}'); b=$(t list-panes -t "sw$w:" -f '#{==:#{@dash_panel},backup}' -F '#{pane_width}'); p=$(pg "sw$w:"); got+="$w:$c/$b "
+  (( c + b + 1 == p && c >= 1 && b >= 1 && (p < 49 || (c >= 24 && b >= 24)) && (p < 61 || (b >= 30 && c - b >= 0 && c - b <= 1)) )) || bad+="$w "
   t kill-session -t "sw$w"
 done
-check "windows of 80 to 231 columns: connections 24 or more, backup 24 to 30 (30 with room), btop what is left (80 or more from 164), the three and their borders the page (none wrong: [$bad]; $got)" '[[ -z $bad ]]'
+check "windows of 60 to 231 columns: connections and backup and their border the page, connections 24 or more and backup 24 or more where the page has 49 columns, halves with backup 30 or more from 61 (none wrong: [$bad]; $got)" '[[ -z $bad ]]'
 t kill-pane -t "$(pn backup)"; settle 2; "$R/tabrail-dash" restart; settle 3; L5=$(lay)
-check "the backup panel killed (a dashboard of five panels), then a restart of the panels: it stays five, nothing rebuilds it ($(np))" '[[ $(np) == 5 ]]'
-seen=; for i in 1 2 3 4 5; do key M-e; seen+="$(at) "; done
-check "Alt+e skips the panel that is not there: five presses visit the five that are, backup none ($seen)" '[[ $seen != *backup* && $(tr " " "\n" <<< "$seen" | sort -u | xargs) == "agents ci conn git system" ]]'
+check "the backup panel killed (a dashboard of four panels), then a restart of the panels: it stays four, nothing rebuilds it ($(np))" '[[ $(np) == 4 ]]'
+seen=; for i in 1 2 3 4; do key M-e; seen+="$(at) "; done
+check "Alt+e skips the panel that is not there: four presses visit the four that are, backup none ($seen)" '[[ $seen != *backup* && $(tr " " "\n" <<< "$seen" | sort -u | xargs) == "agents ci conn git" ]]'
 to conn; key M-o; key M-o
-check "connections grown and back in the dashboard of five: the layout exactly as it was" '[[ $(lay) == "$L5" && -z $(big) ]]'
+check "connections grown and back in the dashboard of four: the layout exactly as it was" '[[ $(lay) == "$L5" && -z $(big) ]]'
 "$R/tabrail-tmux" close "$(dw)"; settle 2; key M-v; settle 3
-check "the dashboard closed and opened again: six panels, backup 30 ($(pw backup width))" '[[ $(np) == 6 && $(pw backup width) == 30 ]]'
+check "the dashboard closed and opened again: five panels, backup half the page ($(pw backup width) of $(pg))" '[[ $(np) == 5 && $(pw backup width) -ge 30 && $(( $(pw conn width) + $(pw backup width) + 1 )) == $(pg) ]]'

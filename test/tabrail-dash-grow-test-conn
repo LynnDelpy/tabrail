@@ -1,22 +1,19 @@
 # shellcheck shell=bash
-# The connections, backup and system panels grown, sourced by tabrail-dash-grow-test (its servers, helpers, layout L0 and sizes): each fills
-# the page next to the sidebar with the others a cell or a row, and gives all six cells back exactly (Esc, the key); the
+# The connections and backup panels grown, sourced by tabrail-dash-grow-test (its servers, helpers, layout L0 and sizes): each fills
+# the page next to the sidebar with the others a cell or a row, and gives all five cells back exactly (Esc, the key); the
 # connections panel with its neighbours in the bottom row gone has no -x to take (it would go up to the sidebar's split).
 key M-v; to conn; key M-o
-check "Alt+o in connections: the page ($(pn conn '#{pane_width}')x$(pn conn '#{pane_height}')), backup and system a cell wide, agents and CI a row high, @dash_big on it alone ($(big))" \
-  '[[ $(big) == conn && $(at) == conn && $(pn conn "#{pane_width}") == $(( $(pw) - 4 )) && $(pn conn "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) &&
-     $(pn system "#{pane_width}") == 1 && $(pn backup "#{pane_width}") == 1 && $(pn agents "#{pane_height}") == 1 && $(pn ci "#{pane_height}") == 1 && $(scr conn | head -1) == "◂ back   Esc" ]]'
+check "Alt+o in connections: the page ($(pn conn '#{pane_width}')x$(pn conn '#{pane_height}')), backup a cell wide, agents and CI a row high, @dash_big on it alone ($(big))" \
+  '[[ $(big) == conn && $(at) == conn && $(pn conn "#{pane_width}") == $(( $(pw) - 2 )) && $(pn conn "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) &&
+     $(pn backup "#{pane_width}") == 1 && $(pn agents "#{pane_height}") == 1 && $(pn ci "#{pane_height}") == 1 && $(scr conn | head -1) == "◂ back   Esc" ]]'
 KS=1.5 key Escape
-check "Esc in the connections panel: all six cells back exactly, the keyboard in it" '[[ $(lay) == "$L0" && -z $(big) && $(at) == conn ]]'
-to system; key M-o
-check "Alt+o in system: the page, connections and backup a cell wide, the top row a row high, the same key gives all six cells back exactly" \
-  '[[ $(big) == system && $(pn system "#{pane_width}") == $(( $(pw) - 4 )) && $(pn conn "#{pane_width}") == 1 && $(pn backup "#{pane_width}") == 1 && $(pn ci "#{pane_height}") == 1 ]] && key M-o && [[ $(lay) == "$L0" && -z $(big) ]]'
+check "Esc in the connections panel: all five cells back exactly, the keyboard in it" '[[ $(lay) == "$L0" && -z $(big) && $(at) == conn ]]'
 to backup; key M-o
-check "Alt+o in backup: the page, connections and system a cell wide, the top row a row high, the same key gives all six cells back exactly" \
-  '[[ $(big) == backup && $(pn backup "#{pane_width}") == $(( $(pw) - 4 )) && $(pn conn "#{pane_width}") == 1 && $(pn system "#{pane_width}") == 1 && $(pn ci "#{pane_height}") == 1 ]] && key M-o && [[ $(lay) == "$L0" && -z $(big) ]]'
-to conn; key M-o; lg=$(lay); click $(xy system 1 1)
-check "a press into the system panel's cell while connections has the page: the keyboard in system ($(at)), connections still has the page, the layout exactly as it was" \
-  '[[ $(lay) == "$lg" && $(big) == conn && $(at) == system ]]'
+check "Alt+o in backup: the page, connections a cell wide, the top row a row high, the same key gives all five cells back exactly" \
+  '[[ $(big) == backup && $(pn backup "#{pane_width}") == $(( $(pw) - 2 )) && $(pn conn "#{pane_width}") == 1 && $(pn ci "#{pane_height}") == 1 ]] && key M-o && [[ $(lay) == "$L0" && -z $(big) ]]'
+to conn; key M-o; lg=$(lay); click $(xy backup 1 1)
+check "a press into the backup panel's cell while connections has the page: the keyboard in backup ($(at)), connections still has the page, the layout exactly as it was" \
+  '[[ $(lay) == "$lg" && $(big) == conn && $(at) == backup ]]'
 key M-o
-check "Alt+o with the keyboard in that cell: the page back, the keyboard still in system" '[[ $(lay) == "$L0" && -z $(big) && $(at) == system ]]'
+check "Alt+o with the keyboard in that cell: the page back, the keyboard still in backup" '[[ $(lay) == "$L0" && -z $(big) && $(at) == backup ]]'
 key M-v; settle   # back in tab 3, where the rest starts

@@ -30,7 +30,7 @@ printf '%s\n' 'Host tun-a' "  DynamicForward $pa" 'Host tun-b' "  LocalForward $
   'Host tun-c' "  DynamicForward $pc" 'Host hop-1' '  HostName 10.9.0.1' 'Host jump' "  DynamicForward $pj" > "$T/ssh-config"
 mkdir -p "$T/net"/{wg-a,wg-b,tun9,eth0}; echo 0x80d1 > "$T/net/wg-a/flags"; echo 0x1002 > "$T/net/wg-b/flags"; echo 0x1091 > "$T/net/tun9/flags"; echo 0x1003 > "$T/net/eth0/flags"
 export TABRAIL_SSH_CONFIG=$T/ssh-config TABRAIL_NET_DIR=$T/net
-serve; o resize-window -t o -x 231 -y 46; settle 1   # the connections panel is 60 columns here (24 in 160 with the backup panel beside it: its rows read as before)
+serve; settle 1   # the connections panel is about half the page: 66 columns in the default 160 window
 t select-window -t main:3; settle
 t set -g @tabrail_egress "jump:$pj proxy-a:$pp"
 fake "ssh -N jump" "$pj"; fake "proxy-a" "$pp"; kp=$kid; fake "ssh -o BatchMode=yes tun-a" "$pa"; ka=$kid; fake "ssh -N tun-b" "$pb1"   # tun-b holds one of its two ports

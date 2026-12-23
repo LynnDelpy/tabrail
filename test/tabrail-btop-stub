@@ -1,9 +1,0 @@
-#!/bin/bash
-# The tests' stand-in for btop (tabrail-test-lib puts it first on PATH as btop): a line on the alternate screen,
-# every key it reads logged in hex to $XDG_STATE_HOME/btop-keys as btop would swallow it, and q quits.
-mkdir -p "$XDG_STATE_HOME"; stty raw -echo -isig
-printf '\e[?1049h\e[Hbtop stand-in'
-while IFS= read -rsn1 k; do
-  [[ $k == q ]] && exit
-  printf '%02x\n' "'$k" >> "$XDG_STATE_HOME/btop-keys"
-done

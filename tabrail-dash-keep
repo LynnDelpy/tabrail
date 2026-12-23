@@ -17,7 +17,7 @@ save() {
 age() { ps -o etimes= -p "$1" 2>/dev/null | tr -d ' '; }   # seconds the process has run
 
 load() {   # only while a restore runs, and only a pane that restore made: one that is older is the user's own
-  local session index pane panel id pid flags rp
+  local session index pane panel id pid flags rp drop=()
   [[ -r $FILE ]] || return 0
   rp=$(tmux show -gqv @tabrail_restore); [[ -d /proc/${rp:-x} ]] || return 0
   while IFS=$'\t' read -r session index pane panel; do
@@ -25,10 +25,12 @@ load() {   # only while a restore runs, and only a pane that restore made: one t
     # and a plain one: not a sidebar, reader or slot that came back as itself, nor a panel already
     read -r id pid flags < <(tmux display -p -t "$session:$index.$pane" '#{pane_id} #{pane_pid} #{@sidebar}#{@reader}#{@reader_slot}#{@corner}#{@dash_panel}' 2>/dev/null)
     [[ -n $id && -z $flags && -n $(age "$pid") && -n $(age "$rp") ]] && (( $(age "$pid") <= $(age "$rp") )) || continue
+    [[ $panel != system ]] || { drop+=("$id"); continue; }   # a save made with a system panel: no such panel now, its restored shell is closed below (a pane closed here would shift the indices of the entries after it)
     tmux set -w -t "$session:$index" @dash 1 \; set -woq -t "$session:$index" @group Default
     tmux respawn-pane -k -t "$id" "$(prog "$panel")" \; clear-history -t "$id"
-    tag "$id" "$panel"; [[ $panel != system ]] || wake "$id"
+    tag "$id" "$panel"
   done < "$FILE"
+  for id in "${drop[@]}"; do tmux kill-pane -t "$id"; done
 }
 
 ensure() {   # a session's second dashboard (a key pressed while a restore was still going) closes; the lowest index stays

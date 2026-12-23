@@ -1,8 +1,7 @@
 # shellcheck shell=bash
 # The rest of tabrail-dash-grow-test (its servers, helpers, layout L0 and sizes): the agents panel grown (Esc, the back mark
-# and a click on a row, which still shows the tab, the page back on the return), btop's stand-in that reads every key (the same
-# key grows it and gives it back, no respawn, over 24 rows, a press into it gives it the keyboard unseen, a press into the strip of
-# another panel moves the keyboard and resizes nothing, `x` and Esc its own), a press into a cell of another panel, the sidebar active, the grown CI
+# and a click on a row, which still shows the tab, the page back on the return), the bindings that pass a press on naming no panel apart,
+# a press into a cell of another panel, the sidebar active, the grown CI
 # panel's Enter, the focus key giving a grown page back, a grown page left alone by switches between other tabs, a resized
 # window (grown again, the layout back to the numbers scaled), a panel gone (a neighbour, the grown one).
 t new-window -d -n wA -c "$T/work" 'exec -a claude sleep 1d'
@@ -23,23 +22,8 @@ check "a click on the row (the second line of the screen) shows the tab (index $
 t select-window -t main:3; settle; key M-v
 check "the dashboard shown again: the layout is back within 2 s, nothing grown, the keyboard in agents ($(at))" \
   'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 2 && [[ $(at) == agents && $(others) == *"$(win main:=wA)"* ]]'
-to system; k0=$XDG_STATE_HOME/btop-keys; : > "$k0"; bt() { ps -o pid= --ppid "$(pn system '#{pane_pid}')" | xargs; }; p0=$(bt)
-key M-o; sh=$(pn system '#{pane_height}')
-check "Alt+o with the keyboard in btop's stand-in (it reads every key): it has the page ($(pn system '#{pane_width}')x$sh, over 24 rows), the same process, never sent the key" \
-  '[[ $(at) == system && $(big) == system && $sh -gt 24 && $(bt) == "$p0" && $(grep -c "^6f$" "$k0") == 0 && $(pn ci "#{pane_height}") == 1 && $(pn conn "#{pane_width}") == 1 ]]'
-KS=1.2 key x Escape
-check "x and Esc are btop's own: both logged, still grown" '[[ $(grep -c "^78$" "$k0") == 1 && $(grep -c "^1b$" "$k0") == 1 && $(big) == system ]]'
-lg=$(lay); click $(xy ci 1 1)
-check "a press into the CI panel's one-cell strip (btop has no back mark): the keyboard in CI ($(at)), btop still has the page, the layout exactly as it was, the dashboard still shown" \
-  '[[ $(lay) == "$lg" && $(big) == system && $(at) == ci && $(bt) == "$p0" && $(t display -p -t main: "#{window_id}") == "$(dw)" ]]'
-click $(xy system 10 5)
-check "a press into btop's panel (it has the page, not the keyboard): the keyboard, the press never reached it ($(grep -c '^3c$' "$k0") of its bytes)" \
-  '[[ $(big) == system && $(at) == system && $(grep -c "^3c$" "$k0") == 0 ]]'
-check "the three bindings that pass a press on (first, second, third) name btop's panel apart: it is only given the keyboard (the stand-in asks for no mouse: its log alone proves nothing)" \
-  '[[ $(t list-keys -T root | grep -E "^bind-key +-T root +(MouseDown1Pane|SecondClick1Pane|TripleClick1Pane) " | grep -c "@dash_panel},system") == 3 ]]'
-key M-o
-check "the same key gives it back: the layout exactly, the same btop, $(grep -c '^6f$' "$k0") keys of ours logged" \
-  '[[ $(lay) == "$L0" && -z $(big) && $(bt) == "$p0" && $(grep -c "^6f$" "$k0") == 0 && $(at) == system ]]'
+check "the three bindings that pass a press on (first, second, third) pass it to every panel alike: none names one (a panel is given the keyboard and the press)" \
+  '[[ $(t list-keys -T root | grep -E "^bind-key +-T root +(MouseDown1Pane|SecondClick1Pane|TripleClick1Pane) " | grep -c "@dash_panel") == 0 ]]'
 to ci; key M-o; lg=$(lay); click $(xy agents 1 5)
 check "a press into another panel's cell while CI has the page: the keyboard in that panel ($(at)), CI still has it, the layout exactly as it was" \
   '[[ $(lay) == "$lg" && $(big) == ci && $(at) == agents ]]'
@@ -60,14 +44,14 @@ to ci; key M-o; key M-v; for i in 1 2 3; do t select-window -t main:1; t select-
 check "left grown and nine switches between other tabs: still grown (nothing ran on them), the others' sizes as before" '[[ $(big) == ci && $(others) == *"$(win main:=wA)"* ]]'
 key M-v
 check "the page shown again: the layout is back within 2 s ($(big))" 'until_ "[[ \$(lay) == \"\$L0\" && -z \$(big) ]]" 2'
-to ci; sw=$(side "$(dw)" '#{pane_width}'); cw0=$(pn ci '#{pane_width}'); sh0=$(pn system '#{pane_height}')
-pw0=$(pw); sw0=$(pn system '#{pane_width}'); ph0=$(side "$(dw)" '#{pane_height}'); gw0=$(pn git '#{pane_width}'); bw0=$(pn backup '#{pane_width}')   # the small layout's numbers, at 160x46
+to ci; sw=$(side "$(dw)" '#{pane_width}'); cw0=$(pn ci '#{pane_width}'); sh0=$(pn conn '#{pane_height}')
+pw0=$(pw); ph0=$(side "$(dw)" '#{pane_height}'); gw0=$(pn git '#{pane_width}'); bw0=$(pn backup '#{pane_width}')   # the small layout's numbers, at 160x46
 key M-o; t resize-window -t "$(dw)" -x 120 -y 40; settle 2
 check "the window resized to 120x40 while CI has the page: it still has it ($(pn ci '#{pane_width}')x$(pn ci '#{pane_height}'))" \
   '[[ $(big) == ci && $(pn ci "#{pane_height}") == $(( $(side "$(dw)" "#{pane_height}") - 2 )) && $(pn ci "#{pane_width}") == $(( $(pw) - 4 )) ]]'
 key M-o; pw1=$(pw); ph1=$(side "$(dw)" '#{pane_height}')
-check "and given back: CI $(pn ci '#{pane_width}') wide, the bottom row $(pn system '#{pane_height}') high, system $(pn system '#{pane_width}') wide, git $(pn git '#{pane_width}') of $gw0: the old $cw0, $sh0 and $gw0 scaled to the page ($pw0x$ph0 to $pw1x$ph1), the bottom row's widths (system $sw0 and backup $bw0 scaled would leave connections $((pw1 - sw0 * pw1 / pw0 - bw0 * pw1 / pw0 - 2)): under its 24) the defaults: backup $(pn backup '#{pane_width}'), connections $(pn conn '#{pane_width}'), the sidebar its width" \
-  '[[ -z $(big) && $(pn ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(pn system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(pn system "#{pane_width}") == $((pw1 - 56)) && $(pn backup "#{pane_width}") == 30 && $(pn conn "#{pane_width}") == 24 && $(pn git "#{pane_width}") == $((gw0 * pw1 / pw0)) &&
+check "and given back: CI $(pn ci '#{pane_width}') wide, the bottom row $(pn conn '#{pane_height}') high, backup $(pn backup '#{pane_width}') wide, git $(pn git '#{pane_width}') of $gw0: the old $cw0, $sh0, $bw0 and $gw0 scaled to the page ($pw0x$ph0 to $pw1x$ph1), the sidebar its width" \
+  '[[ -z $(big) && $(pn ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(pn conn "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(pn backup "#{pane_width}") == $((bw0 * pw1 / pw0)) && $(pn git "#{pane_width}") == $((gw0 * pw1 / pw0)) &&
      $(side "$(dw)" "#{pane_width}") == "$sw" && $(t show -gqv @sidebar_width) == "$W0" ]]'
 t kill-pane -t "$(pn ci)"; settle; L2=$(lay)   # agents and git left on top: a pair with git (CI and git: grow-test-edge)
 for n in agents git; do
@@ -81,7 +65,7 @@ check "CI and git gone, agents grown: the page and no more (the sidebar's $(side
 t kill-pane -t "$(pn agents)"; settle
 check "the grown panel gone: the page stays, the bottom row has all of it, nothing grown, the sidebar as it was" \
   '[[ -n $(dw) && -z $(big) && $(pn conn "#{pane_height}") == $(side "$(dw)" "#{pane_height}") && $(side "$(dw)" "#{pane_width}") == "$sw" ]]'
-t kill-pane -t "$(pn system)"; settle; ch=$(pn conn '#{pane_width}'); key M-o; key M-o
-check "system gone, connections alone: grown and given back without a word, nothing to resize, nothing grown ($(big))" \
+t kill-pane -t "$(pn backup)"; settle; ch=$(pn conn '#{pane_width}'); key M-o; key M-o
+check "backup gone, connections alone: grown and given back without a word, nothing to resize, nothing grown ($(big))" \
   '[[ -z $(big) && $(pn conn "#{pane_width}") == "$ch" && $(side "$(dw)" "#{pane_width}") == "$sw" ]]'
 check "Alt+o with one panel left: nothing to resize, grown and given back without a word, nothing grown ($(big))" '[[ -z $(big) && $(side "$(dw)" "#{pane_width}") == "$sw" ]]'

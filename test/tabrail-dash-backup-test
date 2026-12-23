@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Tests for the dashboard's backup panel (`tabrail --backup`, src/backup.rs, started by tabrail-dash between connections and btop) on throwaway tmux servers
+# Tests for the dashboard's backup panel (`tabrail --backup`, src/backup.rs, started by tabrail-dash beside connections) on throwaway tmux servers
 # (tabrail-test-lib) with prefix None, every key a real one sent to the outer server and a fake backup source (tabrail-dash-backup-fake, synthetic names,
 # nothing contacted; @tabrail_backup_every 4 so that a refresh takes seconds, not 300): no option (one line, no command), five backups in their order (failed,
-# late, running, ok) in the panel's 30 columns with the counts in the title and the ages counting each second, a failing source and a hanging one (the rows stay,
+# late, running, ok) in the panel with the counts in the title and the ages counting each second, a failing source and a hanging one (the rows stay,
 # `stale` and an age, the agents panel updating meanwhile, the command killed at its limit, a good answer clearing it), lines that are no rows skipped and an answer
 # of nothing but those no answer, a hidden page running nothing and killing what runs; then tabrail-dash-backup-test-keys (the keyboard, a press, the focus order,
 # the grown panel, the layout at 160 and 231 columns, a dashboard of five panels). The default of 300 s is `source::every_of`'s unit test. One line per check,
@@ -30,7 +30,7 @@ fakes() {   # the pids of the fake command's processes under the test server (sh
     END { for (i = 1; i <= NR; i++) if (args[i] ~ /tabrail-dash-backup-fake/ || args[i] == "sleep 600")
             for (q = pid[i]; q > 1; q = pp[q]) if (q == r) { print pid[i]; break } }' | xargs
 }
-secs() { local n; n=$(row "$1" | sed -E 's/.* ([0-9]+)s$/\1/'); echo "${n:-x}"; }   # the seconds a row's age ends in
+secs() { local n; n=$(row "$1" | sed -E 's/^ . [^ ]+ [a-z]+ ([0-9]+)s( .*)?$/\1/'); echo "${n:-x}"; }   # the seconds a row's age ends in
 lines() {   # five backups (a running one, or $1), two counts
   printf '%s\n' 'backup|a1|backup-a|daily, 41 hosts|failed|18000|https://boards.example/backup-a|2 of 41 hosts failed' \
     "backup|b1|backup-b|weekly, 3 hosts|${1:-running}|120|https://boards.example/backup-b|" 'backup|c1|backup-c|daily, 12 hosts|ok|32400||' \
@@ -48,9 +48,9 @@ checkp "the panel is no sidebar: no @sidebar, no child of its own, one control c
   "@dash_told set" '[[ $(t show -pqv -t "$(pn backup)" @dash_told) == 1 ]]'
 t set -g @tabrail_backup "$D/tabrail-dash-backup-fake $bd"; t set -g @tabrail_backup_every 4; lines; : > "$bd/log"
 key M-v; key M-v; until_ '[[ $(rows) == 5 ]]' 6
-check "shown with the option set: the title with the counts, 5 rows within a refresh in the order (failed, late, running, ok oldest first), each with mark, name, state and age" \
-  '[[ $(row 1) == "backup 1 failed · 2 ok"* && $(row 2) == " ✗ backup-a failed 5h" && $(row 3) == " ◔ backup-d late 1d" && $(row 4) == " ↻ backup-b running 2m" &&
-     $(row 5) == " ✓ backup-c ok 9h" && $(row 6) == " ✓ backup-e ok "*s ]]'
+check "shown with the option set: the title with the counts, 5 rows within a refresh in the order (failed, late, running, ok oldest first), each with mark, name, state, age, what it covers and its note (the panel is wide enough)" \
+  '[[ $(row 1) == "backup 1 failed · 2 ok"* && $(row 2) == " ✗ backup-a failed 5h daily, 41 hosts 2 of 41 hosts failed" && $(row 3) == " ◔ backup-d late 1d daily, 8 hosts a day without a run" && $(row 4) == " ↻ backup-b running 2m weekly, 3 hosts" &&
+     $(row 5) == " ✓ backup-c ok 9h daily, 12 hosts" && $(row 6) == " ✓ backup-e ok "[0-9]*"s hourly, 2 hosts" ]]'
 a=$(secs 6); sleep 1.1; b=$(secs 6); sleep 1.1; c=$(secs 6)
 check "the ages count each second, not each refresh (the last backup's $a s, then $b s, then $c s, 1 s apart)" \
   '[[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ && $c =~ ^[0-9]+$ ]] && (( b - a >= 1 && b - a <= 2 && c - b >= 1 && c - b <= 2 ))'

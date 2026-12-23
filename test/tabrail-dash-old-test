@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Tests for what an older dashboard leaves behind now that the dashboard has no system panel (spec-dashboard-trim story 3), on throwaway tmux servers (tabrail-test-lib)
+# with prefix None: a dashboard open with the old sixth panel (a pane tagged `system`, a `sleep` standing in for its program), `tabrail-tmux restart` closing that pane and
+# starting nothing in its place, the dashboard closed and opened again with five panels; a save made with six panels (`tabrail-dash save`, then `load` while a restore runs) dropping
+# the system entry's restored shell and respawning the five; `tabrail-dash.tmux` sourced twice over a server that still has the old session-window-changed[51] hook (unset, the
+# page's shrink on a return in [52]); and no btop, tabrail-dash-system or stand-in process under the server after each. One line per check, exits 1 if one failed.
+L=ol; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; } >> "$T/conf"
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+pn() { t list-panes -t "$(dw)" -f "#{==:#{@dash_panel},$1}" -F '#{pane_id}'; }
+np() { t list-panes -t "$(dw)" -f '#{@dash_panel}' | wc -l; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+tabs3() { t list-windows -t main -F '#{window_index} #{window_layout}' | grep -v "^$(t display -p -t "$(dw)" '#{window_index}') "; }   # every tab but the dashboard
+under() { local sp; sp=$(t display -p '#{pid}'); ps -eo pid=,ppid=,args= | awk -v r="$sp" -v pat="$1" '{ pid[NR] = $1; pp[$1] = $2; $1 = $2 = ""; sub(/^ +/, ""); a[NR] = $0 }
+  END { for (i = 1; i <= NR; i++) if (a[i] ~ pat) for (q = pid[i]; q > 1; q = pp[q]) if (q == r) { print pid[i]; break } }' | xargs; }   # the server's processes whose command line matches
+old() { local p; p=$(t split-window -hd -t "$(pn backup)" -l 20 -P -F '#{pane_id}' 'exec -a oldsys sleep 600'); t set -p -t "$p" @dash_panel system; echo "$p"; }   # an older dashboard's sixth panel
+GONE='oldsys|btop|tabrail-dash-system'
+sleep 600 & rp=$!   # a restore that is running (older than every pane made after it), for `load`
+serve; export TMUX=$(sock),0,0; [[ -S $(sock) ]] || exit 1; t select-window -t main:3; settle
+KS=3 key M-v; d=$(dw); old > /dev/null
+check "an older dashboard: six panels, the sixth tagged system, its program running" '[[ $(np) == 6 && -n $(under "^oldsys") ]]'
+T0=$(tabs3); S0=$(side "$d" '#{pane_width}x#{pane_height}'); W0=$(t show -gqv @sidebar_width)
+"$R/tabrail-tmux" restart > "$T/restart.out" 2>&1; settle 3
+check "tabrail-tmux restart: the system pane closed and nothing run in its place, the five others renewed and tagged, no output, the sidebar, the other tabs and @sidebar_width as they were" \
+  '[[ $(np) == 5 && -z $(t list-panes -t "$d" -f "#{==:#{@dash_panel},system}") && -z $(under "$GONE") && ! -s $T/restart.out && $(side "$d" "#{pane_width}x#{pane_height}") == "$S0" && $(tabs3) == "$T0" && $(t show -gqv @sidebar_width) == "$W0" ]]'
+"$R/tabrail-tmux" close "$d"; settle 2; key M-v; settle 3; pg=$(( $(t display -p -t "$(dw)" '#{window_width}') - $(side "$(dw)" '#{pane_width}') - 1 ))
+check "the dashboard closed and opened again: five panels, connections and backup half the page each ($(t display -p -t "$(pn conn)" '#{pane_width}') and $(t display -p -t "$(pn backup)" '#{pane_width}') of $pg), nothing of the old one running" \
+  '[[ $(np) == 5 && $(( $(t display -p -t "$(pn conn)" "#{pane_width}") + $(t display -p -t "$(pn backup)" "#{pane_width}") + 1 )) == $pg && -z $(under "$GONE") ]]'
+d=$(dw); old > /dev/null; "$R/tabrail-dash" save; f=$XDG_STATE_HOME/tabrail/dash
+check "a save of a dashboard with the sixth panel records six lines, one of them system" '[[ $(grep -c . "$f") == 6 && $(grep -c "	system$" "$f") == 1 ]]'
+for p in $(t list-panes -t "$d" -f '#{@dash_panel}' -F '#{pane_id}'); do   # what a restore leaves: plain shells and no option
+  t respawn-pane -k -t "$p" 'exec bash --norc'; t set -pu -t "$p" @dash_panel; t set -pu -t "$p" @dash_told; t set -pu -t "$p" @dash_big
+done; t set -wu -t "$d" @dash; t set -g @tabrail_restore "$rp"; settle 1
+"$R/tabrail-dash" load > "$T/load.out" 2>&1; settle 3
+check "tabrail-dash load of that save: the window marked again, the five panels respawned and tagged, the system line's shell closed (no stray pane, no output), nothing of the old one running" \
+  '[[ $(t show -wqv -t "$d" @dash) == 1 && $(np) == 5 && $(t list-panes -t "$d" -f "#{@dash_panel}" -F "#{@dash_panel}" | sort | xargs) == "agents backup ci conn git" &&
+     -z $(t list-panes -t "$d" -f "#{!:#{||:#{@sidebar},#{@dash_panel}}}") && ! -s $T/load.out && -z $(under "$GONE") ]]'
+t set -g @tabrail_restore ''
+t set-hook -g 'session-window-changed[51]' 'display-message old-hook'; t source-file "$R/tabrail-dash.tmux"; t source-file "$R/tabrail-dash.tmux"
+h() { t show-hooks "$1" | grep -c "^$2"; }   # -g: the session hooks, -gw: the window hooks
+check "tabrail-dash.tmux sourced twice over the old hook: no session-window-changed[51], one [52] (the page's shrink on a return), the pane and resize hooks one each" \
+  '[[ $(h -g "session-window-changed\\[51\\]") == 0 && $(h -g "session-window-changed\\[52\\]") == 1 && $(h -gw "window-pane-changed\\[51\\]") == 1 && $(h -gw "window-resized\\[51\\]") == 1 ]]'
+kill "$rp" 2> /dev/null
+check "no btop, tabrail-dash-system or stand-in process under the server at the end" '[[ -z $(under "$GONE") ]]'
+exit $((fails > 0))

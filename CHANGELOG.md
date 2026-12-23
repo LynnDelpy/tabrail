@@ -3,6 +3,18 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-24 (in progress)
+
+Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the CI run's keys in view, no btop (spec-dashboard-trim).
+
+- The git panel lists only the pull requests that concern you: your own, the ones that ask you personally for a review or are assigned to you, and the ones that ask a team you name, all created within the
+  last 30 days (`days=`), no longer every one that asks a team you belong to. `~/Dev/vmConfig/tabrail-git/source` reads `~/.config/tabrail/git` (`days=30`, `team=ORG/SLUG`, up to five; README);
+  the asked rows have the state `review` and a note, `asks you`, `assigned to you` or `asks ORG/SLUG`. Your own pull requests older than the days drop out too. Go live: pull vmConfig (the source's
+  PR), then write the config (it is optional: without it 30 days and no team).
+- **Check (git panel):** `gh api search/issues -f q='is:pr is:open review-requested:@me' --jq .total_count` against the same with `user-review-requested:@me` replacing `review-requested:@me` (the second is the smaller
+  number: what is asked of you personally); `~/Dev/vmConfig/tabrail-git/source | grep -c '^pr'` is a handful, none older than 30 days; with `team=ORG/SLUG` in `~/.config/tabrail/git` (`gh api user/teams --jq '.[]|.organization.login+"/"+.slug'`
+  lists yours) that team's pull requests appear with the note `asks ORG/SLUG`; a count that differs from the web search's says the GraphQL search reads a qualifier differently (the docs do not say).
+
 ## 2026-12-23
 
 Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-panel). Merged: story 1 (the backup panel: `tabrail --backup`, a sixth dashboard panel between connections and btop, its source set by `@tabrail_backup`), story 2 (the default source, `tabrail-backup/source` in vmConfig: CloudNativePG, K8up and Solr from each environment's Prometheus through the Teleport kube login, no Grafana login; vmConfig PR #74).

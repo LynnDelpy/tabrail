@@ -2,8 +2,8 @@
 title: 'The git panel lists only what concerns Lynn'
 type: 'feature'
 created: '2026-12-23'
-status: 'ready-for-dev'
-baseline_commit: ''
+status: 'in-review'
+baseline_commit: '40bc8b9'
 route: ''
 review_loop_iteration: 0
 context:

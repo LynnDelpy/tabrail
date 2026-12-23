@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Tests for tabrail-progress and the row it makes (src/progress.rs, row.rs) on a throwaway tmux server (tabrail-test-lib), the sidebar the real one:
+# a bad call asks no tmux at all (a stand-in tmux logs its calls), the option's value and its boundaries, the glyph and percent of each state in the
+# rows of the shown tab and of another, the shell rule (the age and layout rules are in cargo test), `run` (leads under its command's name, so the
+# pane does not read as a shell; exit status as it was, stdin of the tab, INT and TERM, the failed state for 10 seconds and no longer, nested, the
+# heartbeat). A program that reports stays the pane's foreground (sleep 600). Rows are read by polling: one line per check, exits 1 if one failed.
+L=pg
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"; echo "set -g default-command 'bash --norc --noprofile'" >> "$T/conf"
+serve; export TMUX=$(sock),0,0; [[ -S $(sock) ]] || exit 1
+tp=$R/tabrail-progress wp=$(own main:1); w2=$(own main:2); mkdir "$T/tstub"; printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >> "$STUB_LOG"; exit 1' > "$T/tstub/tmux"; chmod +x "$T/tstub/tmux"   # the lib has a stub folder of its own
+opt() { t show -pqv -t "${1:-$wp}" @progress; }
+row() { t capture-pane -p -t "$(side main:1)" | grep '❯' | cut -c4-; }   # the shown tab's row
+has() { local i; for i in {1..28}; do [[ $(row) == $1 ]] && return 0; sleep 0.25; done; return 1; }   # polls: the sidebar draws within a second
+lacks() { local i; for i in {1..28}; do [[ -n $(row) && $(row) != $1 ]] && return 0; sleep 0.25; done; return 1; }
+typein() { t send-keys -t "$wp" "$1" Enter; }
+out() { t capture-pane -p -t "$wp" | grep . | tail -4 | tr '\n' ' '; }
+tp1() { "$tp" --pane "$wp" "$@"; }
+for bad in "9" "1 101" "x" "-1" "1 2 3" "1 1.5" "--pane abc 1" "--pane" "run" "" "1 -5" "5" "1 1000"; do
+  STUB_LOG=$T/tlog PATH=$T/tstub:$PATH TMUX_PANE=%0 "$tp" $bad > "$T/o" 2> "$T/e"; r+=" $?"; [[ ! -s $T/o && $(< "$T/e") == usage:* ]] || r+="!"; done
+STUB_LOG=$T/tlog PATH=$T/tstub:$PATH TMUX_PANE=%0 "$tp" 1 '' > "$T/o" 2> "$T/e"; r+=" $?"; [[ ! -s $T/o && $(< "$T/e") == usage:* ]] || r+="!"
+check "a bad call (an empty percent too; a state outside 0 to 4, a percent that is no number or over 100, a bad --pane, no command, too many words): the usage on stderr, nothing on stdout, exit 2, and no call of tmux at all ($r, $(grep -c . "$T/tlog" 2> /dev/null) calls)" \
+  '[[ $r == " 2 2 2 2 2 2 2 2 2 2 2 2 2 2" && ! -s $T/tlog ]]'
+env -u TMUX -u TMUX_PANE "$tp" 1 42 > "$T/o" 2>&1; a=$?; env -u TMUX -u TMUX_PANE "$tp" 9 > /dev/null 2>&1; b=$?; "$tp" --pane %99 1 > "$T/o" 2> "$T/e"; c=$?
+env -u TMUX TMUX_PANE=$wp "$tp" 1 50 > /dev/null 2>&1; d=$?
+check "without TMUX (TMUX_PANE alone would name the default server's pane) a report does nothing and exits 0 ($a $d, [$(opt)]), a bad one still 2 ($b); a pane that is gone says so and exits 1 ($c: $(< "$T/e"))" '[[ $a == 0 && $d == 0 && -z $(opt) && $b == 2 && $c == 1 && $(< "$T/e") == *"no pane %99"* ]]'
+typein 'sleep 600'; settle 1
+tp1 1 42; v1=$(opt); tp1 2; v2=$(opt); tp1 3; v3=$(opt); tp1 4 7; v4=$(opt); tp1 1; v5=$(opt); n=$(date +%s); tp1 1 100; v6=$(opt); tp1 1 0; v7=$(opt); tp1 1 08; v8=$(opt); tp1 1 007; v9=$(opt)
+check "the option holds STATE;PERCENT;EPOCH, the percent kept by a state that gives none (${v1%;*} ${v2%;*} ${v3%;*} ${v4%;*} ${v5%;*}), 100, 0, 08 and 007 are taken (${v6%;*} ${v7%;*} ${v8%;*} ${v9%;*}), the epoch is now" \
+  '[[ $v1 == 1\;42\;* && $v2 == 2\;42\;* && $v3 == 3\;42\;* && $v4 == 4\;7\;* && $v5 == 1\;7\;* && $v6 == 1\;100\;* && $v7 == 1\;0\;* && $v8 == 1\;8\;* && $v9 == 1\;7\;* && $(( n - ${v5##*;} )) -le 5 ]]'
+tp1 4; v10=$(opt); tp1 1 50; tp1 4; v11=$(opt)
+check "a state with no percent keeps the last: 4 after 1 7 reads ${v10%;*}, after 1 50 ${v11%;*}" '[[ $v10 == 4\;7\;* && $v11 == 4\;50\;* ]]'
+tp1 1 42; has '*▄ 42%'; r1=$(row); tp1 2 42; has '*✗ 42%'; r2=$(row); tp1 3; has '*◌'; r3=$(row); tp1 4 7; has '*⏸ 7%'; r4=$(row)
+check "the shown tab's row: ▄ 42%, a red ✗ 42%, ◌ with no percent, ⏸ 7% ([$r1] [$r2] [$r3] [$r4])" '[[ $r1 == *"▄ 42%" && $r2 == *"✗ 42%" && $r3 == *◌ && $r4 == *"⏸ 7%" ]]'
+tp1 2 42; has '*✗*'; red=$(t capture-pane -p -e -t "$(side main:1)" | grep -c "38;2;243;139;168m ✗ 42%")
+check "one row of the sidebar has a glyph, the error's in the error colour ($red)" '[[ $(t capture-pane -p -t "$(side main:1)" | grep -c "[▁-█✗◌⏸]") == 1 && $red == 1 ]]'
+t send-keys -t "$w2" 'sleep 600' Enter; settle 1; "$tp" --pane "$w2" 1 30; tp1 0; lacks '*✗*'; sleep 1
+check "a report from another tab shows on that tab's row and not on the shown one's ([$(row)])" '[[ $(t capture-pane -p -t "$(side main:1)" | grep -vc "❯") -ge 1 && $(t capture-pane -p -t "$(side main:1)" | grep -v "❯" | grep -c "▃ 30%") == 1 && $(row) != *[▁-█✗◌⏸]* ]]'
+"$tp" --pane "$w2" 0; t send-keys -t "$w2" C-c
+tp1 0; has '*work*' || has '*sleep*'
+check "state 0 unsets the option and the row is as before ([$(row)])" '[[ -z $(opt) && -n $(row) && $(row) != *[▁-█✗◌⏸]* ]]'
+tp1 1 60; has '*▅ 60%'; t send-keys -t "$wp" C-c; lacks '*[▁-█✗◌⏸]*'; r1=$(row)
+check "the pane's command a shell again for over 3 seconds: the row is as before ([$r1]), the option untouched, the sidebar writes nothing ([$(opt)])" '[[ $r1 != *[▁-█✗◌⏸]* && $(opt) == 1\;60\;* ]]'
+tp1 0; typein "$tp run -- false; echo \"[\$?]\""; has '*✗*'; s=$SECONDS; o1=$(opt); o=$(out); sleep 4; r2=$(row); lacks '*✗*'; d=$((SECONDS - s)); sleep 3.5; o3=$(opt)
+check "run -- false: exit status 1 as it was ($o), the error state (${o1%;*}) and its ✗ for 10 seconds (at 4 s [$r2], gone after $d s), the option cleared with it ([$o3])" \
+  '[[ $o == *"[1]"* && $o1 == 2\;0\;* && $r2 == *"✗"* && $d -ge 6 && $d -le 12 && -z $o3 ]]'
+typein 'sleep 6'; sleep 1.5; r1=$(row)
+check "a program started after the failed run does not bring its ✗ back ([$r1])" '[[ $r1 != *[▁-█✗◌⏸]* ]]'
+settle 6; typein "$tp run -- sh -c 'exit 7'; echo \"[\$?]\"; $tp run -- true; echo \"[\$?]\""; settle 3; o=$(out)
+check "run -- sh -c 'exit 7' keeps 7, run -- true keeps 0 and leaves nothing ($o)" '[[ $o == *"[7]"*"[0]"* ]]'
+settle 10; tp1 0
+typein "$tp run -- sleep 10"; has '*◌'; c1=$(t display -p -t "$wp" '#{pane_current_command}'); r1=$(row); sleep 5; r2=$(row); lacks '*◌*'; r3=$(row)
+check "run -- sleep 10: ◌ at 1 s and still at 6 s (the pane's command is $c1: it leads under its command's name, not bash), gone at the end ([$r1] [$r2] [$r3])" '[[ $c1 == sleep && $r1 == *◌ && $r2 == *◌ && $r3 != *◌* && -z $(opt) ]]'
+typein "$tp run -- bash -c 'sleep 7'"; has '*◌'; sleep 4; c1=$(t display -p -t "$wp" '#{pane_current_command}'); r1=$(row); lacks '*◌*'
+check "run of a shell: it leads under this script's name ($c1) and the row holds ◌ past 3 seconds ([$r1])" '[[ $c1 == tabrail-progress && $r1 == *◌ ]]'
+typein "$tp run -- bash -c '$tp run -- sleep 1; sleep 5'"; sleep 3.5; r1=$(row); o1=$(opt); lacks '*◌*'
+check "a run inside a run is the command alone: the outer ◌ is still there after the inner ended ([$r1] [$o1])" '[[ $r1 == *◌ && $o1 == 3\;0\;* ]]'
+typein "TABRAIL_PROGRESS_BEAT=1 $tp run -- sleep 8"; has '*◌'; e1=$(opt | cut -d';' -f3); sleep 2.5; e2=$(opt | cut -d';' -f3); t set -p -t "$wp" @progress "3;0;$(( $(date +%s) - 1000 ))"; sleep 2.5; e3=$(opt | cut -d';' -f3); r1=$(row); lacks '*◌*'
+check "the wrapper stamps the report anew while it lives ($e1 then $e2), and rescues one the sidebar would end for age (back from -1000 s to $(( $(date +%s) - e3 )) s old, the row [$r1]); the interval is 60" \
+  '[[ $e2 -gt $e1 && $(( $(date +%s) - e3 )) -lt 60 && $r1 == *◌ ]] && [[ $(grep -o "BEAT:-[0-9]*" "$tp" | head -1) == BEAT:-60 ]]'
+STUB_LOG=$T/hot PATH=$T/tstub:$PATH TMUX_PANE=%1 TABRAIL_PROGRESS_BEAT=0 "$tp" run -- sleep 2 > /dev/null 2>&1; hot=$(grep -c . "$T/hot")
+check "an interval of 0 is no hot loop ($hot calls of tmux in 2 s)" '[[ $hot -lt 15 ]]'
+typein "$tp run -- sleep 30"; has '*◌'; t send-keys -t "$wp" C-c; lacks '*◌*'; r1=$(row); o=$(out)
+check "Ctrl+C reaches the command: the line ends at ^C ($o), the option and the row cleared, no ✗ for an interrupted command ([$r1])" '[[ $o == *"^C"* && -z $(opt) && $r1 != *[▁-█✗◌⏸]* ]]'
+typein "$tp run -- bash -c 'trap \"exit 130\" INT; sleep 30'"; has '*◌'; t send-keys -t "$wp" C-c; lacks '*◌*'; sleep 1; r1=$(row)
+check "a command that handles Ctrl+C and exits 130: cleared too, no ✗ ([$r1], [$(opt)])" '[[ -z $(opt) && $r1 != *[▁-█✗◌⏸]* ]]'
+typein "$tp run -- sleep 30"; has '*◌'; pid=$(pgrep -P "$(t display -p -t "$wp" '#{pane_pid}')"); sp=$(pgrep -P "$pid" -x sleep); kill -TERM "$pid"; sleep 1.5; o1=$(opt); kill "$sp" 2> /dev/null
+check "a TERM on the wrapper clears the row at once ([$o1])" '[[ -z $o1 ]]'
+settle 1; typein "$tp run -- head -n 1; echo \"[\$?]\""; settle 1.5; typein "hello"; settle 1.5; o=$(out)
+check "the command reads the tab's own input ($o)" '[[ $o == *hello*"[0]"* ]]'
+typein "$tp run -- sh -c \"$tp 1 55; sleep 4\""; has '*55%'; r1=$(row); lacks '*55%*'; r2=$(row)
+check "a command that reports itself under run: its 55% shows, and ends with the command ([$r1] [$r2])" '[[ $r1 == *"55%" && $r2 != *"55%"* && -z $(opt) ]]'
+typein "$tp run -- echo '\$(touch $T/pwned)'"; settle 1.5
+env -u TMUX -u TMUX_PANE "$tp" run -- sh -c 'exit 5' > "$T/o" 2>&1; rc=$?
+check "outside tmux run is the command alone ($rc, no output), and a word is never evaluated" '[[ $rc == 5 && ! -s $T/o && ! -e $T/pwned ]]'
+exit $((fails > 0))

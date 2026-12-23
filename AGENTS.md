@@ -43,7 +43,9 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
 - tmux options the sidebar uses: pane `@sidebar` (this pane is a sidebar), `@reader` and `@reader_big`
   (the reader pane and whether it is grown; never `@sidebar`), `@corner` (a todo corner's floating
   pane, `tabrail-corner`; never `@sidebar`) and `@corner_big` (`big` or `detail`: that corner is
-  grown, and whether its detail rows are open), window
+  grown, and whether its detail rows are open), `@progress` (what a pane reports of its progress, `STATE;PERCENT;EPOCH`, `tabrail-progress`: field 27 of `model::FIELDS`, parsed strictly into `Tab.progress`, drawn by `row.rs` and `progress.rs` as a glyph in front of the status; a pane option, display only: the sidebar never writes it, `tabrail-progress` and the hub do (below)), `@resume_claude` (the session id a restored pane's Claude resumes: `tabrail-claude-keep load`
+  sets it between resurrect creating every pane and typing into them, `tabrail-claude-resume` reads it once and unsets it; a pane option, never the
+  sidebar's window `@claude*` state), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
   its corner was fitted to), global `@sidebar_fold`, `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30), `@tabrail_git` (the git panel's command, `src/git.rs`) and `@tabrail_git_every` (its seconds, 120), `@tabrail_ci_ctl` (the CI panel's control command: its words, then `detail`, `log`, `rerun` or `cancel` and the run's URL, as arguments of their own and never through a shell, read through the hub when a run is opened (`src/ci/open.rs`: `detail` and `log` are read jobs killed when the view is left) or a key `r` or `c` comes in (`src/ci/select/act.rs`: `rerun` and `cancel` run through `src/ctl.rs`, one at a time, in a session of its own, never killed by a hidden page)), `@tabrail_egress` (the connections panel's pair, `name:port` words, default `jump:5050 privoxy:8118`, `src/conn.rs`), `@tabrail_conn_ctl` (the command `u` and `d` on a connections row run as `CMD up|down NAME`, its words split on blanks and never through a shell, read through the hub at each key: `conn/select/act.rs`, `src/ctl.rs`),
@@ -164,6 +166,90 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   entry can reach: check what a save recorded (`tmux_resurrect_*.txt`, the last field of a `pane` line) before
   trusting an entry. Same for the tests' `kill-server`: it returns before the server has gone, so a test started
   at once on the same socket name met "server exited unexpectedly" (`tabrail-test-lib`'s cleanup waits now).
+- tmux-continuum restores after a reboot only if it finds no other process of the user whose command starts with `tmux`
+  (`ps -u UID -o "command pid" | grep '^tmux' | grep -v '^tmux source'`, the server's own line left out, more than one left:
+  skipped; the user's own attach client is one, and with the hub's `tmux -C attach-session` client the 21 saved tabs came back as
+  1, issue #96). Any long-lived tmux client of ours gets another `argv[0]` (`CommandExt::arg0`: the hub's is `tabrail-hub-tmux`);
+  tmux then names the process after it (`comm` is `tabrail-hub-tmu`, `/proc/PID/exe` still tmux), so find such a client by
+  `-f attach-session` or by its parent pid, never by `^tmux` or `pgrep -x tmux`. Test continuum's count only through a `ps`
+  filtered to the throwaway server's processes (their environment names the test's `TMUX_TMPDIR`): the raw pipeline sees the
+  user's live tmux too (`tabrail-hub-continuum-test`). Only a long-lived client is hidden: a short `tmux` call of a script still shows
+  in a `ps` while it runs. Continuum's `another_tmux_server_running` (a late reload) compares the same count with `tmux list-clients`,
+  which counts control clients, so the rename can hide a second server there; nothing of ours uses it.
+- `tabrail` is the sidebar only when run with no argument (`src/args.rs` `classify`, the first thing `main` does; `usage: tabrail
+  [--version|--help]` and the panel modes): `--version`, `--help` and an unknown argument exit before anything touches tmux, and a sidebar that finds another pane of its window marked `@sidebar`
+  (the same `tmux display` that reads its ids) exits 2 without setting anything. Never refuse by `pane_start_command`: a restored
+  sidebar is the foreground job of a shell that resurrect typed into, so it has none, like a work pane. A pane marked `@sidebar` is
+  respawned as a sidebar by `tabrail-tmux restart` (its shell dies): a test of a flag typed into a work pane must check `@sidebar` and
+  that `restart` leaves the shell (`tabrail-args-test`).
+- A pane that reports progress (`tabrail-progress`, `@progress`) is hidden, never unset, by the sidebar when its program ends: the pane's command is a shell again for over 3 s
+  (10 for an error), or nothing was reported for 5 min, or the stamp is over 60 s ahead (`src/progress.rs`). Only a writer unsets the option, so a report left by a script that died
+  shows again when a non-shell starts in the pane within the 5 minutes: `run` unsets a failure itself after 10 s. tmux's `pane_current_command` is the name of the process leading
+  the foreground group, so a bash script is `bash`, a shell, and its report ends after 3 s: `run` re-execs itself under its command's own name (this script's, for a shell, or a
+  name that starts with `-`: a basename of `rbash` or `-x` changes how bash acts) and stamps the report every minute (`TABRAIL_PROGRESS_BEAT`, 1 to 299). `$TMUX_PANE` without `$TMUX`
+  names a pane of the default server: the helper takes no implicit pane then. A row is composed from `progress::mark` in `row.rs`, never inside `status::status`, which the agents
+  panel calls too; a tab with no progress adds not a byte (the pinned rows in `row/tests.rs`), and `dash` is in progress.rs's own list of shells, not in `name::shell`, whose list
+  makes the program mark. The sidebar draws with autowrap ON: every row ends with `\e[K` (`draw.rs`), which with `?7l` would erase the last column of a full row (tried: the glyph's
+  cell vanished), so a row measured too short by `chars().count()` (wide characters) spills; nothing here fixes that. A test that wants a report to stay keeps a non-shell in the
+  foreground (`sleep 600`) and reports with `--pane`; the age rules need `now`, so they are `cargo test`s; a stand-in `tmux` for a test goes in a folder of its own: the lib's `$T/stub`
+  is first on PATH for the whole test.
+- A tab is one row per window, a split tab too (`model::tabs`): the fields, name, program and progress are the active content pane's, and the row adds
+  `panes` (content panes: not `@sidebar`, `@reader`, `@reader_slot`, `@corner`; a dashboard counts its panels but its pinned row draws no mark) and
+  `claude_any` (some content pane runs `claude`: `status.rs` and `agents/rows.rs` read it where they read the active pane's command before, and
+  `tabrail-jump`'s awk (`cl[$2]`) re-derives the same rule: change both together, `tabrail-jump-test`, `tabrail-split-test` and `tabrail-jump-pane-test` (the pane a jump gives the keyboard to: `Tab::jump_pane`) compare them;
+  `Tab::record_pane()` (model/tab.rs) is the pane whose session record corrects the state: the only one that runs claude, the winner of two or more (the pane
+  `@claude_multi` names when it is one of the window's claude panes: the window's `@claude*` are its pane's, a record is judged against them; a flag that
+  names none gives none, a record of the other Claude would correct the wrong state), the active pane's with no claude, and `Tab::jump_pane()` the pane a jump
+  gives the keyboard to, the same winner else the first claude pane, none for a tab of one pane (`tabrail-jump`'s awk re-derives it, the agents panel's Enter
+  and click send `select-pane` behind `select-window`, one command a reply); `record::attach` is the one lookup, frame.rs and agents.rs call it). The mark
+  `▥N` (`▥+` from ten) is dimmed after the name, in `row.rs`'s width rules after the progress glyph and percent and before the program, only where the
+  name keeps 8 characters; a one-pane tab is byte for byte as before. `tabs()` counts in a map of its own: the Tab is replaced when the active pane's
+  line comes after another pane's, so a count kept on it would be lost. A test that wants a Claude pane's `pane_current_command` to read `claude` uses
+  `exec -a claude sleep 1d` (a script named `claude` reads `bash`). The hook (vmConfig's `tmux-claude-state`) gives each Claude its own state in
+  pane options `@pclaude*` and the window's `@claude*` the most urgent pane's (`tmux-claude-state-winner.conf`, sourced in the hook's one tmux call; the flag
+  `@claude_multi` is the winner's pane id while two Claudes run). Never write `@claude*` on a pane: a pane's own option shadows the window's in `list-panes`,
+  `list-windows`, `display` and the tree, so the active Claude's state would replace the winner's, and a pane inherits the window's, so a loop over panes
+  reads a shell's `@claude` as the window's. `if -F` takes a value that starts with `0` (`0s`) for false: ask `#{!=:VALUE,}`. Claude's state in a split tab
+  comes before the active pane's own timer, except `idle` (`status::row_status`: an idle Claude in a pane that is not active gives way to the shell's `⏱`,
+  `✗` or `✓`; `status::status`, which the agents panel calls, keeps it), Alt+0 with the tab shown does nothing (it never moves the keyboard of the tab you are in), and a pane is counted from the moment tmux creates it:
+  the sidebar, slot and corner of a new tab are marked by a later call, so a new tab can show `▥2` for a tick. While the sidebar holds the keyboard no
+  content pane is active and `tabs()` keeps the first one's line.
+- `tabrail-panes ACTION WINDOW PANE [CLIENT]` splits, closes and moves between a tab's work panes (`tabrail-panes.awk` decides from one `list-panes`; the key table
+  `panes` in `tabrail-panes.tmux`, entered by `switch-client -T panes` from vmConfig's Ctrl+Space `p`, no root key): only `split-window` (no `-f`), `kill-pane` and
+  `select-pane`, never `resize-pane`, `select-layout`, `move-pane` or `swap-pane` (the `resize-pane -x` pitfall above), so the sidebar, the reader
+  bar or slot, `@sidebar_width` and every other tab stay as they were: `tabrail-panes-test` compares them with `window_layout` and the panes' sizes. A close selects
+  the pane before the dead one first (else tmux hands the keyboard to the pane that had it last, `tabrail-panes-test` pins which one), a move picks the nearest pane that
+  shares rows or columns by geometry (as the dashboard's `tabrail-dash-go` does: tmux's own `select-pane -L` can land in the sidebar, and undoing that is two focus changes),
+  the pane id in a command is checked as `%N`. An apostrophe in a comment of `tabrail-jump`'s inline awk program is the trap above (`tabrail-panes.awk` is a file, run with `-f`). `tabrail.tmux` is over 100 lines:
+  one `source-file` line more, nothing else. Menu keys of vmConfig are plain letters (no Shift, no AltGr on the Swiss layout): `v b k p` are the panes' (named in its
+  comment line; the others are `g o f w t Tab d n z s c m x y e r`).
+- The hub reads the panes' output (`src/hub/out.rs`, `watch.rs`, `watch/waits.rs`, `pane.rs`, `osc.rs`, `flood.rs`): its tmux client no longer asks for `no-output`, which wins over
+  `refresh-client -A '%N:on'` on tmux 3.8 (probed: accepted, nothing arrives). `%output %N DATA` carries a pane's bytes raw above 0x7f, so read the pipe as bytes
+  (`read_until`), never `lines()`, whose first non-UTF-8 line would end the reader and with it the hub; an unquoted `%N` in a control command is a parse error
+  (`'%12'`: quote every pane id). The reader scans a line where it reads it: never queue, forward or write `%output`. tmux queues a control client's notifications and replies *behind*
+  the output it holds for it, so a flooding pane (`yes`; about 13 MB/s reaches the hub, 100+ MB/s is produced) delays every sidebar's redraw by seconds for as long as it runs: `flood.rs` (it counts the escaped bytes tmux sends) pauses a pane that sends over 1 MiB/s for two seconds (`refresh-client -A '%N:pause'`, never `off`: tmux stops reading a pane every client has turned off, so with no terminal attached the program blocks on its write, probed on 3.8; a paused pane is read on, and `on` does not lift a pause), and `watch.rs` continues it when `window_activity` of its window
+  is over a second old (`if -F -t '%N' '#{e|<:#{window_activity},T}' "refresh-client -A '%N:continue'"` with T a second ago, computed by the hub) or when the pane's wait is up (60 s, doubled up to 5 min for a pane that is flooding again within 10 s of that, `pane.rs`; a fallback counts for the first flood after it only; `TABRAIL_FLOOD_WAIT`, 2 to 60 s, shortens the first wait for a test). The window's activity is the window's: a window that keeps writing after a flood keeps the pane paused until the wait is up, and in the shown tab a sidebar row that counts seconds (a Claude or a command in its first minute) is such writing; continuing a flooding pane
+  at once costs the sidebars a stall each time. A test that checks the pane is read again must not write to its tty while it waits: that is output, and keeps its window busy. A pane running `claude` is scanned and left alone
+  (the `if` that sets or unsets the option asks `pane_current_command`). No budget over several panes, `pause-after` untried, no `%extended-output` handled (flow control is never on).
+  An `if` in control mode is answered twice when its condition holds (once for the `if`, once for the command it runs): the hub's own commands (`State::own`) are
+  followed by `display-message -p tabrail-sync`, and every reply up to that marker's is the hub's, so no sidebar's reply is taken for one. The control client process
+  itself does no work (tmux passes its stdin and stdout descriptors to the server, which writes the output into the hub's pipe): its CPU in a `ps` is zero, the cost
+  is the server's and the hub's. `tabrail-osc-test` writes a program's output to its pane's tty (what the program's own output is to tmux).
+- A restored Claude tab resumes its conversation through `tabrail-claude-keep save` (the post-save hook: `SESSION:WINDOW.PANE`, tab, id per pane
+  with an interactive record whose process runs under the pane's shell; none while `@tabrail_restore` names a live restore), `tabrail-claude-keep load`
+  (the `pre-restore-pane-processes` hook: the pane option `@resume_claude` per line of the file, while every pane exists and the indices are exact: a
+  sidebar that `tabrail-tmux ensure` splits in before a slow shell reads its typed line moves the pane indices, and a lookup by name then at best
+  loses the id, with two Claude panes in a tab swaps them) and `tabrail-claude-resume CMD...` (typed by resurrect: vmConfig's entry is
+  `withproxy ~/Dev/tabrail/tabrail-claude-resume claude`, `withproxy` first because it is a zsh function no script can call). The helper **execs** Claude, `--resume ID` if `$CLAUDE_CONFIG_DIR/projects/*/ID.jsonl`
+  exists (the one assumption about Claude's files: existence only, a transcript is never opened; if Claude moves them every id reads as gone and
+  the tabs get `--continue`, silently), else `--continue`. Never keep the helper as Claude's parent (a fallback on the exit status needs one): Claude's
+  Ctrl+Z is a self-targeted SIGTSTP, so a parent that does not see the stop leaves the pane hung (zsh tracks the parent's pid only), the parent
+  makes tmux's `pane_current_command` (what `src/model.rs` reads for the `✳` and Claude's topic as the tab's name) `bash`, and the next save
+  records the helper, not `claude`. A test stand-in for `claude` is `exec -a "claude${*:+ $*}" cat` (a process whose `ps` args begin with `claude`;
+  tmux cuts argv[0] at the first space) that also writes the transcript, `withproxy` an exported bash function (never an executable on PATH), the
+  server's `default-command 'bash --norc --noprofile'` (her shells carry the real `withproxy` and hooks); a restored sidebar draws only while a client
+  shows its session, so read rows after `switch-client` (the restore leaves the outer client on the extra `boot` session). A test helper named `id`
+  shadows `id -u` in `test/tabrail-test-lib`'s `sock()`.
 - A process backgrounded from a helper inherits its caller's `flock` file descriptors and holds those
   locks as long as it lives (`tabrail-tmux ensure`'s fd 9): close them (`9>&-`) when detaching, and
   close a lock fd of your own again when the work is done, or the next caller waits for the timeout.

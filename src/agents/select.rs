@@ -18,7 +18,8 @@ impl Select {
     }
 
     /// The keys and clicks that came in, on the rows as last drawn, `bar` rows (grown.rs) under the panel's top. Enter
-    /// or a left press shows a tab; one gone since is no error here, tmux tells the hub.
+    /// or a left press shows a tab, and gives the keyboard to its Claude when the tab is split; one gone since is no error
+    /// here, tmux tells the hub.
     pub fn input(&mut self, t: &mut Tmux, rows: &[Entry], bar: usize) {
         for key in std::mem::take(&mut t.keys) {
             let key = match go::route(key, self.at, rows.len()) {
@@ -60,6 +61,9 @@ impl Select {
     fn go(&self, t: &mut Tmux, rows: &[Entry], row: usize) {
         if let Some(r) = rows.get(row).filter(|r| is_id(&r.window)) {
             t.ask(&format!("select-window -t {}", r.window));
+            if is_pane(&r.pane) {   // one command a reply (control mode), the window first
+                t.ask(&format!("select-pane -Z -t {}", r.pane));
+            }
         }
     }
 
@@ -75,6 +79,11 @@ impl Select {
 /// (pane_current_path) is not ours, and this goes into a command line of tmux's.
 fn is_id(w: &str) -> bool {
     w.strip_prefix('@').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// A pane id as tmux names them, `%` and digits: the same rule as for the window, for the pane a Claude tab's row names.
+fn is_pane(p: &str) -> bool {
+    p.strip_prefix('%').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 #[cfg(test)]

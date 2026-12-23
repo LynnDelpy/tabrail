@@ -1,9 +1,9 @@
 //! agents/select.rs: which rows are in view, where a click lands, and the selection staying on its tab.
-use super::{is_id, Select};
+use super::{is_id, is_pane, Select};
 use crate::agents::rows::Entry;
 
 fn rows(windows: &[&str]) -> Vec<Entry> {
-    windows.iter().map(|w| Entry { window: w.to_string(), state: String::new(), kind: "dim", group: String::new(),
+    windows.iter().map(|w| Entry { window: w.to_string(), pane: String::new(), state: String::new(), kind: "dim", group: String::new(),
                                    topic: String::new() }).collect()
 }
 
@@ -76,5 +76,13 @@ fn only_a_window_id_goes_into_a_command() {
     assert!(is_id("@0") && is_id("@123"));
     for w in ["", "@", "12", "%3", "@1;run-shell x", "@1 -t @2", "@1\n", "@@1", " @1"] {
         assert!(!is_id(w), "{w:?}");
+    }
+}
+
+#[test]
+fn a_pane_id_is_a_percent_sign_and_digits() {
+    assert!(is_pane("%0") && is_pane("%123"));
+    for bad in ["", "%", "%1;kill-server", "%1 ", "1", "@1", "%-1", "%1\n", "%a"] {
+        assert!(!is_pane(bad), "{bad:?}");
     }
 }

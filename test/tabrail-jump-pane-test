@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Tests for the pane a jump gives the keyboard to in a split tab (spec-split-tab 3: Alt+0, tabrail-jump's awk, and Enter or a click on the agents
+# panel's row, src/agents/select.rs, both by Tab::jump_pane in src/model/tab.rs) on a throwaway tmux server (tabrail-test-lib), stand-in Claudes
+# (exec -a claude sleep 1d), @claude and @claude_multi set by hand, keys real ones sent to the outer server. Here: two Claudes and the flag naming
+# the second, the first, a shell, a pane of another tab or a hostile text (the first Claude then, the server alive), one Claude and no flag, a
+# tab of one pane (no select-pane at all), the current tab the only one waiting (nothing moves, as before), one select-window and one select-pane
+# per jump; then the same four through the agents panel (Enter, a click). One line per check, exits 1 if one failed.
+L=jp
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+export LC_ALL=C.UTF-8
+sed -i '/@tabrail_reader/d' "$T/conf"   # no reader bar: not what this tests
+{ echo 'set -g prefix None'; echo 'set -g default-shell /bin/bash'; echo "set -g @tabrail_todo $T/todo"
+  echo "set-hook -g after-select-pane[60] 'set -gF @psel \"#{e|+:#{@psel},1}\"'"
+  echo "set-hook -g after-select-window[60] 'set -gF @wsel \"#{e|+:#{@wsel},1}\"'"; } >> "$T/conf"
+cur() { t display -p -t main: '#{window_name}'; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+cp() { t list-panes -t "main:=$1" -f '#{==:#{pane_current_command},claude}' -F '#{pane_id}'; }   # tab NAME's Claude panes, in list order
+mk() {   # NAME WAITS COMMAND...: a tab, its shell first and active, a pane per command; waiting since WAITS
+  local n=$1 w=$2 c; shift 2
+  t new-window -d -n "$n" -c "$T/work"
+  for c; do t split-window -d -t "main:=$n" -c "$T/work" "$c"; done
+  t set -w -t "main:=$n" @claude waiting; t set -w -t "main:=$n" @claude_waits "$w"
+}
+reset() { t select-window -t main:=shell; t select-pane -t "$(own main:=${1:-A} | head -1)"; settle 0.5; t set -g @psel 0; t set -g @wsel 0; }
+jump() { reset "$1"; o send-keys -t o M-0; settle 0.8; }   # from tab shell, one press, the tab $1's shell pane active again
+act() { t display -p -t "main:=$1" '#{pane_id}'; }          # tab NAME's active pane
+inner; t rename-window -t main:1 shell
+o -f /dev/null new -d -s o -x 160 -y 46 "TMUX= tmux -L tabrail-$L attach -t main; sleep 600"; o set -g status off
+C='exec -a claude sleep 1d'
+mk A 100 "$C" "$C"; mk B 200 "$C"; mk C 300 "$C"; t kill-pane -t "$(own main:=C | head -1)" 2> /dev/null   # C: one pane, a Claude
+t set -w -t main:=B @claude idle; t set -w -t main:=C @claude idle   # only A waits for now
+settle 3; read -r c1 c2 < <(cp A | xargs); cs=$(cp A | xargs)
+for want in "$c2:$c2" "$c1:$c1" "$(own main:=A | head -1):$c1" "$(cp C):$c1" "bogus; kill-window -a:$c1" "%99:$c1" ":$c1"; do
+  t set -w -t main:=A @claude_multi "${want%%:*}"; jump A
+  check "two Claudes, the flag '${want%%:*}': the pane it names if it is a Claude of the tab, else the first Claude ($c1): ${want##*:} has the keyboard" \
+    '[[ $(cur) == A && $(act A) == ${want##*:} && $(t show -gv @psel) == 1 && $(t show -gv @wsel) == 1 ]]'
+done
+check "the server and the other tabs are all there after the hostile flag ($(t list-windows -F '#{window_name}' | xargs))" '[[ $(t list-windows | wc -l) == 4 ]]'
+t set -wu -t main:=A @claude_multi; t set -w -t main:=A @claude waiting; t kill-pane -t "$c2"; settle 1; jump A
+check "one Claude left, the flag unset: its pane has the keyboard, and not the window's shell ($(act A) of $c1)" '[[ $(act A) == "$c1" && $(t show -gv @psel) == 1 ]]'
+t set -w -t main:=A @claude_multi "$c2"; jump A
+check "one Claude and a flag left naming a pane that is gone: the Claude ($(act A))" '[[ $(act A) == "$c1" ]]'
+t set -w -t main:=A @claude idle; t set -w -t main:=C @claude waiting; reset C; o send-keys -t o M-0; settle 0.8
+check "a tab of one pane: shown, no select-pane at all ($(t show -gv @psel)), as it was" '[[ $(cur) == C && $(t show -gv @psel) == 0 && $(t show -gv @wsel) == 1 ]]'
+mkdir "$T/cnt"; printf '#!/bin/sh\necho "$*" >> %s/calls\nexec %s "$@"\n' "$T" "$(command -v tmux)" > "$T/cnt/tmux"; chmod +x "$T/cnt/tmux"
+sid=$(t display -p -t main: '#{session_id}')
+jc() { reset "$1"; : > "$T/calls"; TMUX=$(sock),0,0 PATH=$T/cnt:$PATH "$R/tabrail-jump" "$sid" "$(win main:=shell)"; settle 0.5; }   # one jump, its tmux calls logged
+jc C; check "a tab of one pane: one list-panes and one select-window, no select-pane command ($(cut -c1-24 "$T/calls" | xargs))" \
+  '[[ $(grep -c "^select-window" "$T/calls") == 1 && $(grep -c select-pane "$T/calls") == 0 && $(grep -c "^list-panes" "$T/calls") == 1 ]]'
+t set -w -t main:=A @claude waiting; t set -w -t main:=C @claude idle; t set -w -t main:=A @claude_multi "$c1"; jc A
+check "a split tab: still one list-panes and one tmux call to move, the select-window and the select-pane together ($(grep -c . "$T/calls") calls)" \
+  '[[ $(grep -c "^select-window.* ; select-pane -Z -t $c1" "$T/calls") == 1 && $(grep -c . "$T/calls") == 2 && $(act A) == "$c1" ]]'
+reset A; t resize-pane -Z -t "$(own main:=A | head -1)"; o send-keys -t o M-0; settle 0.8
+check "a tab zoomed on its shell stays zoomed, the zoom going to its Claude with the keyboard ($(act A) of $c1, zoom $(t display -p -t main:=A '#{window_zoomed_flag}'))" \
+  '[[ $(cur) == A && $(act A) == "$c1" && $(t display -p -t main:=A "#{window_zoomed_flag}") == 1 ]]'
+t resize-pane -Z -t main:=A
+t set -wu -t main:=A @claude_multi; t select-window -t main:=A; t select-pane -t "$(own main:=A | head -1)"; settle 0.5
+t set -g @psel 0; t set -g @wsel 0; o send-keys -t o M-0; settle 0.8
+check "the current tab the only one waiting: nothing moves, as before ($(act A), $(t show -gv @psel) panes, $(t show -gv @wsel) windows selected)" \
+  '[[ $(act A) == "$(own main:=A | head -1)" && $(t show -gv @psel) == 0 && $(t show -gv @wsel) == 0 ]]'
+t split-window -d -t main:=A -c "$T/work" "$C"; for n in A B C; do t set -w -t "main:=$n" @claude waiting; done   # A: three Claudes, no flag
+t set -wu -t main:=A @claude_multi; settle 1; cs=$(cp A | xargs); f=${cs%% *}; l=${cs##* }
+KS=3 key M-v; settle 2   # the dashboard, its agents panel with the keyboard; rows in Alt+0's order: A, B, C
+back() { t select-pane -t "$(own main:=${1:-A} | head -1)"; t set -g @psel 0; [[ $(cur) == dashboard ]] || key M-v; key k k k; }   # the dashboard, the first row selected
+back; key Enter
+check "Enter on the first row (A, three panes, two Claudes, the flag unset): A shown, its first Claude has the keyboard ($(cur), $(act A) of $cs)" \
+  '[[ $(cur) == A && $(act A) == $f && $(t show -gv @psel) == 1 ]]'
+t set -w -t main:=A @claude_multi "$l"; back; key Enter
+check "with the flag naming the last of them, that one ($(act A) of $cs)" '[[ $(cur) == A && $(act A) == $l ]]'
+t set -w -t main:=A @claude_multi "$f"; back; read -r x y < <(t display -p -t "$(t list-panes -t main:=dashboard -f '#{==:#{@dash_panel},agents}' -F '#{pane_id}')" '#{pane_left} #{pane_top}')
+press $((x + 8)) $((y + 1)); settle 1
+check "a click on that row: the flag's pane ($(act A) of $cs, flag $f)" '[[ $(cur) == A && $(act A) == $f ]]'
+back; key j j Enter
+check "Enter on the row of the tab of one pane: shown, no select-pane ($(cur), $(t show -gv @psel))" '[[ $(cur) == C && $(t show -gv @psel) == 0 ]]'
+back; key j Enter
+check "Enter on B (two panes, one Claude): its Claude ($(act B), $(cur))" '[[ $(cur) == B && $(act B) == $(cp B) && $(t show -gv @psel) == 1 ]]'
+exit $((fails > 0))

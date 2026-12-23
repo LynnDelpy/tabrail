@@ -1,15 +1,20 @@
 //! What the sidebar shows: the session's tabs (one `list-panes` reply) and what each tab is doing; the
 //! project groups are groups.rs.
-use crate::{name, program};
+use crate::{name, program, progress};
 use std::collections::BTreeMap;
 
-pub const FIELDS: [&str; 27] = [
+mod tab;
+pub use tab::Tab;
+
+pub const FIELDS: [&str; 29] = [
     "window_id", "window_index", "window_name", "window_active", "@group", "@sidebar",
     "pane_active", "@claude", "@claude_since", "@claude_took", "@finished",
     "pane_command_running", "pane_command_start_time", "pane_command_end_time",
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
-    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash",
+    "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash", "@progress", "@claude_multi",
 ];   // new names go at the end: the indexes above are read by number (status.rs, name.rs)
+pub const MULTI: usize = 28;   // @claude_multi, the hook's flag (tab.rs)
+const _: () = assert!(matches!(FIELDS[MULTI].as_bytes(), b"@claude_multi"));
 
 /// The command that lists the tabs' own panes of `session` with FIELDS, the sidebar's and the agents panel's: those
 /// panes only, as tmux reads /proc (current command and path) for these alone.
@@ -18,38 +23,22 @@ pub fn list(session: &str) -> String {
             FIELDS.map(|f| format!("#{{{f}}}")).join("\t"))
 }
 
-pub struct Tab {
-    pub id: String,
-    pub name: String,
-    pub program: String, // after the name: `· vim`, `✳` for claude, or nothing
-    pub current: bool,
-    pub group: String,   // empty for the dashboard: it is in none (its window keeps `@group Default`, the sidebar pins it, draw/pin.rs)
-    pub dash: bool,      // the session's dashboard tab (`@dash`, tabrail-dash)
-    pub record: Option<(String, i64)>, // what its Claude's session record says (record.rs), by frame.rs
-    f: Vec<String>,
-}
-
-impl Tab {
-    pub fn pane(&self) -> &str {
-        &self.f[15]
-    }
-
-    /// One of FIELDS by index, empty where a line was short: what status.rs and row.rs read.
-    pub(crate) fn field(&self, i: usize) -> &str {
-        self.f.get(i).map_or("", String::as_str)
-    }
-}
-
-/// One Tab per window from `list-panes -F` lines (FIELDS joined by tabs): its content pane, the
-/// active one if there are several; sidebar, reader, reader slot and corner panes are skipped.
+/// One Tab per window from `list-panes -F` lines (FIELDS joined by tabs): its content pane, the active one if there
+/// are several, and how many there are and how many run claude; sidebar, reader, reader slot and corner panes are skipped.
 pub fn tabs(lines: &[String]) -> Vec<Tab> {
     let mut by_window: BTreeMap<u32, Tab> = BTreeMap::new();
+    let mut seen: BTreeMap<u32, (usize, Vec<String>)> = BTreeMap::new();   // per window: its content panes, those that run claude
     for line in lines {
         let f: Vec<String> = line.split('\t').map(str::to_string).collect();
         if f.len() < FIELDS.len() || f[5] == "1" || f[21] == "1" || f[22] == "1" || f[23] == "1" {
             continue;
         }
         let index = f[1].parse().unwrap_or(0);
+        let (n, claude) = seen.entry(index).or_default();
+        *n += 1;
+        if f[17] == "claude" {
+            claude.push(f[15].clone());
+        }
         if by_window.contains_key(&index) && f[6] != "1" {
             continue;
         }
@@ -60,8 +49,14 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
             title: &f[16], command: &f[17], running: f[11] == "1", path: &f[18], host: &f[20],
         });
         let program = if dash { String::new() } else { program::mark(&name, &f[17]) }; // no mark for what its active panel runs
-        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, dash, record: None, f };
+        let progress = progress::parse(&f[27]);
+        let tab = Tab { id: f[0].clone(), name, program, current: f[3] == "1", group, dash, record: None, progress,
+                       panes: 0, claude_any: false, claude: Vec::new(), f };
         by_window.insert(index, tab);
+    }
+    for (index, tab) in &mut by_window {
+        let (n, claude) = seen.remove(index).unwrap_or_default();
+        (tab.panes, tab.claude_any, tab.claude) = (n, !claude.is_empty(), claude);
     }
     by_window.into_values().collect()
 }
@@ -74,3 +69,5 @@ pub fn ago(seconds: i64) -> String {
         _ => format!("{}h{}m", s / 3600, s % 3600 / 60),
     }
 }
+
+#[cfg(test)] mod tests;

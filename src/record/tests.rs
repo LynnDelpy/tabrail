@@ -46,3 +46,30 @@ fn odd_records() {
     assert_eq!(records(&[quoted]), one("%1", "idle", 0), "a key inside another string never matches");
     assert!(records(&[r#"{"tmux":"8:@1.%1","status":"sh"#, "", "not json"]).is_empty(), "cut off or garbage");
 }
+
+#[test]
+fn a_tabs_record_is_its_claude_panes_the_only_one_the_flags_or_none() {
+    use crate::model::{tabs, FIELDS};
+    let line = |id: &str, command: &str, active: &str| {
+        let mut f = vec![""; FIELDS.len()];
+        for (i, v) in [(1, "1"), (2, "x"), (6, active), (15, id), (17, command), (19, "0")] {
+            f[i] = v;
+        }
+        f.join("\t")
+    };
+    let recs = HashMap::from([("%1".into(), ("idle".into(), 5)), ("%2".into(), ("busy".into(), 6))]);
+    let rec = |lines: &[String]| { let mut t = tabs(lines); super::attach(&mut t, &recs); t.remove(0).record };
+    assert_eq!(rec(&[line("%1", "zsh", "1"), line("%2", "claude", "0")]), Some(("busy".into(), 6)), "the inactive pane that runs claude");
+    assert_eq!(rec(&[line("%2", "claude", "0"), line("%1", "zsh", "1")]), Some(("busy".into(), 6)), "whichever line comes first");
+    assert_eq!(rec(&[line("%1", "claude", "1")]), Some(("idle".into(), 5)), "a tab of one pane, as before");
+    assert_eq!(rec(&[line("%1", "claude", "1"), line("%2", "claude", "0")]), None, "two claudes, no flag: neither's record");
+    let flagged = |id: &str| [("%1", "claude", "1"), ("%2", "claude", "0")].map(|(p, c, a)| {
+        let mut f: Vec<String> = line(p, c, a).split('\t').map(String::from).collect();
+        f[crate::model::MULTI] = id.into();
+        f.join("\t")
+    });
+    assert_eq!(rec(&flagged("%2")), Some(("busy".into(), 6)), "two claudes: the one the hook's flag names, though the other is active");
+    assert_eq!(rec(&flagged("%1")), Some(("idle".into(), 5)));
+    assert_eq!(rec(&flagged("%7")), None, "a flag that names none of them");
+    assert_eq!(rec(&[line("%1", "zsh", "1"), line("%2", "zsh", "0")]), Some(("idle".into(), 5)), "no claude: the active pane's, as before");
+}

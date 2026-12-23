@@ -1,19 +1,40 @@
 #!/usr/bin/env bash
 # Every tab's group (its window option @group) across a tmux server restart: resurrect saves no user
 # options, so without this each tab comes back in Default and only the groups whose folders the groups
-# file names get theirs back (tabrail-tmux ensure). tabrail.tmux wires the two hooks resurrect calls;
-# also usable by hand:
-#   save   write the group of every tab that has one: session, window index, group, tab-separated
-#   load   give every tab without a group the one the file holds for its session and its index
-# The file: $XDG_STATE_HOME/tabrail/groups, else ~/.local/state/tabrail/groups, renamed into place.
+# file names get theirs back (tabrail-tmux ensure). The sidebars' width, which a border drag sets
+# (the global @sidebar_width), goes the same way, or a restored sidebar snaps back to the default.
+# tabrail.tmux wires the hooks resurrect calls; also usable by hand:
+#   save   write the group of every tab that has one: session, window index, group, tab-separated; and
+#          the width, while one is set. Nothing while a restore runs: tabs and width are not back yet
+#   width  set the width the save had (over tmux.conf's: a restore gives back what was saved); resurrect
+#          calls it before it types anything, so a restored sidebar starts at that width
+#   load   give every tab without a group the one the file holds for its session and its index; the
+#          width too, for a pre-restore hook set by hand
+# The files: $XDG_STATE_HOME/tabrail/groups and width, else in ~/.local/state/tabrail, renamed into place.
 # Windows keep their index across a restore, so session name and index are the key; a tab that has a
 # group already keeps it, which leaves a restore's own folder groups and later hand moves alone.
 DIR=${XDG_STATE_HOME:-$HOME/.local/state}/tabrail
 FILE=$DIR/groups
 
+save_width() {
+  local w
+  w=$(tmux show -gqv @sidebar_width 2>/dev/null) || return 0
+  [[ $w =~ ^[0-9]+$ ]] || { rm -f "$DIR/width"; return; }
+  echo "$w" > "$DIR/width.new.$$" && mv "$DIR/width.new.$$" "$DIR/width" || rm -f "$DIR/width.new.$$"
+}
+
+width() {
+  local w
+  [[ -r $DIR/width ]] && w=$(< "$DIR/width") && [[ $w =~ ^[0-9]+$ ]] || return 0
+  tmux set -g @sidebar_width "$w" \; set-buffer -b sidebar-refresh x 2>/dev/null   # see tabrail-tmux
+}
+
 save() {
-  local tmp
+  local tmp r
+  r=$(tmux show -gqv @tabrail_restore 2>/dev/null)
+  [[ -n $r && -d /proc/$r ]] && return 0   # as tabrail-claude-keep
   mkdir -p "$DIR" || return 0
+  save_width
   tmp=$FILE.new.$$
   if tmux list-windows -a -F '#{session_name}	#{window_index}	#{@group}' 2>/dev/null |
        awk -F'\t' 'NF == 3 && $3 != "" && $3 != "Default"' > "$tmp"
@@ -23,6 +44,7 @@ save() {
 
 load() {
   local session index group
+  width
   [[ -r $FILE ]] || return 0
   while IFS=$'\t' read -r session index group; do
     [[ -z $session || -z $index || -z $group ]] && continue
@@ -36,6 +58,7 @@ load() {
 case $1 in
   save) save ;;
   load) load ;;
-  *) echo "usage: tabrail-groups-keep save | load" >&2
+  width) width; true ;;
+  *) echo "usage: tabrail-groups-keep save | width | load" >&2
      exit 2 ;;
 esac

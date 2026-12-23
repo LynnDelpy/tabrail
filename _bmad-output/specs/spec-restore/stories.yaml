@@ -1,0 +1,31 @@
+- id: "1"
+  title: The hub's client is invisible to continuum
+  description: >-
+    The hub starts its tmux control client under another argv[0] so continuum's
+    process count stays 1 and the restore after a reboot runs (SPEC.md CAP-1).
+  invoke_dev_with: >-
+    One line in src/hub.rs:34 plus its test: the test copies continuum's
+    all_tmux_processes pipeline and, where ~/.tmux/plugins/tmux-continuum exists,
+    sources its helpers.sh too. README paragraph, AGENTS.md pitfall, CHANGELOG.
+    Never test against her live tmux: it has two hubs and her restore state.
+- id: "2"
+  title: tabrail never marks a work pane as a sidebar
+  description: >-
+    An unknown argument prints usage and exits 2 before touching tmux; a window
+    that already has a sidebar refuses a second one (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    Start after story 1 is merged (both touch the hub's world, not the same
+    files). A restored sidebar is a shell's foreground job, so pane_start_command
+    is no test of "started by tabrail".
+- id: "3"
+  title: Restored Claude tabs resume their own conversation
+  description: >-
+    tabrail-claude-keep (save) and tabrail-claude-resume (restore) carry the
+    session id per pane across a save and a restore; vmConfig's resurrect entry
+    calls the helper (SPEC.md CAP-3).
+  invoke_dev_with: >-
+    Start after story 2. Two parts: tabrail (the two scripts, the hook line in
+    tabrail-resurrect.tmux, tests with a stub claude and fake records in an
+    isolated CLAUDE_CONFIG_DIR, docs) and vmConfig tmux.conf:91 (its own lde
+    branch, PR, merge --merge, pull --ff-only, groups hash unchanged; do it
+    last, after the tabrail PR is up, and tell the orchestrator both).

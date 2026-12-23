@@ -1,0 +1,20 @@
+# shellcheck shell=bash
+# The save hook and the resurrect entry, sourced by tabrail-claude-keep-test (its server, $R, $T, check): a server that
+# loaded an earlier version of tabrail-resurrect.tmux has its hook replaced, one set by hand is left alone; the entry
+# vmConfig's tmux.conf gets (the copy, patched) types `withproxy HELPER claude`, and its match part takes what a save
+# records: a Claude started by hand or resumed (the helper execs it, nothing of it stays), never the reader bar's `claude -p`.
+h=$R/tabrail-groups-keep d=$R/tabrail-dash hk=@resurrect-hook-post-save-all
+src() { t set -g $hk "$1"; t source-file "$R/tabrail-resurrect.tmux"; t show -gv $hk; }
+a=$(src "$h save") b=$(src "$h save; $d save") c=$(src "$h save; mine"); t set -gu $hk; t source-file "$R/tabrail-resurrect.tmux"; e=$(t show -gv $hk)
+check "the save hook of an earlier version (two, the second with the dashboard) is replaced, a hand-set one is left alone, none is set" \
+  '[[ $a == "$h save; $d save; $R/tabrail-claude-keep save" && $b == "$a" && $c == "$h save; mine" && $e == "$a" ]]'
+eval "set -- $(t show -gv @resurrect-processes)"; for x; do [[ $x == *tabrail-claude-resume* ]] && ent=$x; done
+m=${ent%%->*} m=${m#\~}
+check "vmConfig's entry: withproxy first, then the helper, then claude ($ent)" \
+  '[[ ${ent#*->} == "withproxy $R/tabrail-claude-resume claude" ]] && grep -qF "withproxy ~/Dev/tabrail/tabrail-claude-resume claude" "$T/vm/tmux.conf"'
+check "its match part takes claude, claude --resume ID, claude --continue (what a save records, the helper is gone by then), not the reader bar's claude -p" \
+  '[[ claude =~ ($m) && "claude --resume x" =~ ($m) && "claude --continue" =~ ($m) && ! "claude -p --input-format stream-json" =~ ($m) ]]'
+rk=@resurrect-hook-pre-restore-pane-processes; t set -gu $rk; t source-file "$R/tabrail-resurrect.tmux"; e1=$(t show -gv $rk)
+t set -g $rk "$R/tabrail-claude-keep load"; t source-file "$R/tabrail-resurrect.tmux"; e3=$(t show -gv $rk)
+t set -g $rk mine; t source-file "$R/tabrail-resurrect.tmux"; e2=$(t show -gv $rk)
+check "the pre-restore hook that sets the width and gives each pane its conversation is set, an earlier version's replaced, one set by hand left alone ($e1, $e2)" '[[ $e1 == "$R/tabrail-groups-keep width; $R/tabrail-claude-keep load" && $e3 == "$e1" && $e2 == mine ]]'

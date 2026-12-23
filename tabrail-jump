@@ -2,34 +2,47 @@
 # Alt+0 (tabrail.tmux): go to the Claude tab of this session that has waited longest for you. The
 # order: every tab whose Claude is waiting, then every one whose Claude is done or failed (a turn
 # that ended on an API error still wants you), each by @claude_waits (when it began to wait, epoch
-# seconds) oldest first, unset or not a number last, ties by window index; only tabs whose content
-# pane runs claude, picked as model.rs picks it (sidebar, reader, slot and corner panes skipped, the
-# first left, the active one wins). Goes to the tab after the current one in that order, after the
-# last back to the first, or to the first when the current one is not in it.
+# seconds) oldest first, unset or not a number last, ties by window index; only tabs with a content
+# pane that runs claude, any one of them (sidebar, reader, slot and corner panes skipped; @claude and
+# @claude_waits are the window's). Goes to the tab after the current one in that order, after the
+# last back to the first, or to the first when the current one is not in it. A tab of two or more panes also gives
+# the keyboard to its Claude, in the same tmux call: the pane @claude_multi names (the winner of two or more, the hook's
+# flag) when it is one of this window's own panes that runs claude, else the first such pane (Tab::jump_pane).
 # Called as  tabrail-jump SESSION_ID WINDOW_ID;  prints nothing and exits 0, as run-shell shows output
 # and a failure in the pane. One tmux call to look, at most one to move.
 session=$1 current=$2
 
 f='#{window_id}	#{window_index}	#{@sidebar}	#{@reader}	#{@reader_slot}#{@corner}	#{pane_active}'
-f+='	#{pane_current_command}	#{@claude}	#{@claude_waits}'
+f+='	#{pane_current_command}	#{@claude}	#{@claude_waits}	#{pane_id}	#{@claude_multi}'
 mapfile -t order < <(
   tmux list-panes -s -t "$session" -F "$f" 2>/dev/null | awk -F '\t' '
     $3 == "1" || $4 == "1" || $5 == "1" { next }   # sidebar, reader, slot or corner
+    { n[$2]++ }                                     # content panes
+    $7 == "claude" {                                # claude in any content pane: the first one, and the one the flag names
+      cl[$2] = 1; if (!($2 in first)) first[$2] = $10
+      if ($10 == $11) flag[$2] = $10
+    }
     ($2 in pane) && $6 != "1" { next }              # the first content pane, the active one wins
     { pane[$2] = $0 }
     END {
       for (i in pane) {
         split(pane[i], p, "\t")
-        if (p[7] != "claude" || p[8] !~ /^(waiting|done|failed)$/) continue
+        if (!(i in cl) || p[8] !~ /^(waiting|done|failed)$/) continue
         tier = p[8] == "waiting" ? 0 : 1   # done and failed share the second tier
         waits = p[9] ~ /^[0-9]+$/ ? p[9] : "999999999999"
-        print tier, waits, p[2], p[1]
+        print tier, waits, p[2], p[1], n[i] < 2 ? "-" : (i in flag ? flag[i] : first[i])   # no pane to name in a one-pane tab
       }
-    }' | sort -k1,1n -k2,2n -k3,3n | cut -d' ' -f4)
+    }' | sort -k1,1n -k2,2n -k3,3n | cut -d' ' -f4,5)
 
 next=${order[0]}
 for i in "${!order[@]}"; do
-  [[ ${order[i]} == "$current" ]] && next=${order[(i + 1) % ${#order[@]}]}
+  [[ ${order[i]%% *} == "$current" ]] && next=${order[(i + 1) % ${#order[@]}]}
 done
-[[ -n $next && $next != "$current" ]] && tmux select-window -t "$session:$next" 2>/dev/null
+win=${next%% *} pane=${next#* }
+[[ -n $win && $win != "$current" ]] || exit 0
+if [[ $pane =~ ^%[0-9]+$ ]]; then   # a pane id as tmux names it, from its own reply
+  tmux select-window -t "$session:$win" \; select-pane -Z -t "$pane" 2>/dev/null
+else
+  tmux select-window -t "$session:$win" 2>/dev/null
+fi
 exit 0

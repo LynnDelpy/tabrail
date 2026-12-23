@@ -3,6 +3,105 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-19
+
+Third release: saved tabs come back after a reboot (GitHub issue #96), a progress mark on a tab's row (#95) and a tab's work area split into panes (#94) (spec-restore, spec-progress, spec-split-tab). Merged: restore story 1 (tmux-continuum no longer counts the hub's tmux client, so its restore runs), restore story 2 (`tabrail --version` or a typo no longer turns a work pane into a sidebar), restore story 3 (a restored Claude tab resumes its own conversation), progress story 3 (qBittorrent and Steam downloads as rows of the CI panel, vmConfig only), progress story 1 (a tab's row shows the progress its pane reports: `tabrail-progress`), split story 1 (a split tab is one row with a pane count `▥N`, and Alt+0 finds a Claude in any of its panes), split story 2 (with two Claudes in a tab the row shows the most urgent one: the hook keeps each Claude's state in its pane, vmConfig PR #67 already live), split story 3 (split, close and move between a tab's panes from the keyboard, Alt+0 and the agents panel's Enter give the keyboard to the tab's Claude; vmConfig PR #68, the menu's four entries, is merged only after tabrail is pulled), progress story 2 (the hub reads OSC 9;4 from pane output, so a program that reports its progress with it needs no wrapper), split story 4 (a split tab and a dragged sidebar width survive a save, a restore and `tabrail-tmux restart`). Also in this release: `@tabrail_mouse_after` (PR #111; vmConfig PR #69 sets it).
+
+- Saved tabs come back after a reboot: tmux-continuum restored nothing because it counted tabrail's own tmux client (the one
+  tabrail keeps per session to hear tmux's notifications) as another tmux, skipped its restore, and the next autosave replaced
+  the 21 saved tabs with one. That client now runs under the name `tabrail-hub-tmux`, so continuum counts what it counts without
+  tabrail's one long-lived tmux process. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (restore):** `ps -u $UID -o command | grep '^tmux'` shows your own tmux processes and no `-C attach-session` line, and
+  `pgrep -af tabrail-hub-tmux` shows the hub's client, one line per session (for about three seconds after `tabrail-tmux restart` an
+  old hub may still show its old `tmux -C attach-session`); after the next reboot, with `@continuum-restore on`, the tabs are back.
+- `tabrail --version` no longer turns the pane it is typed in into a sidebar: it prints `tabrail VERSION`, `--help` prints the usage, and
+  any argument tabrail does not know prints the usage on stderr and exits 2, so the tab stays a tab. A bare `tabrail` typed into a tab
+  that has its sidebar says so and exits 2. (Before, such a pane was marked as a sidebar, left every sidebar, and the next
+  `tabrail-tmux restart` respawned it as one and killed its shell.) Go live:
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`; first mend a pane that the old
+  behaviour already turned into a sidebar (`tmux list-panes -a -F '#{pane_id} #{@sidebar} #{pane_current_command}'` shows a mark on a
+  shell; the repair is in the README), or its window's two sidebars refuse each other at the restart.
+- **Check (no sidebar in a work pane):** in a tab, `tabrail --version` prints a version line, `tabrail --verison` the usage with `echo $?`
+  saying 2, and `tmux show -pqv @sidebar` prints nothing there: the tab is still in the sidebar, also after `tabrail-tmux restart`.
+- A restored Claude tab resumes its own conversation: after a restore every Claude tab of a folder used to start `claude --continue`, the
+  newest conversation of the folder (eight tabs, one conversation). Every save now records which conversation each tab holds
+  (`tabrail-claude-keep`) and the restore starts `claude --resume ID` for it (`tabrail-claude-resume`); a tab without a record, or one whose
+  conversation Claude has cleaned up, gets `--continue` as before. Go live, in this order: `cd ~/Dev/tabrail && git pull --ff-only && cargo build
+  --release --offline && tabrail-tmux restart`, then `git -C ~/Dev/vmConfig pull --ff-only` (its entry names the helper the first brings), then
+  Ctrl+Space `r` (reloads tmux.conf: the new entry, and the save hook that now also keeps the conversations).
+- **Check (Claude tabs):** two Claude tabs in one folder with their own conversations: after the next save `cat ~/.local/state/tabrail/claude`
+  has two lines, `SESSION:WINDOW.PANE`, a tab and two different ids; after the reboot each tab shows its own conversation, not the folder's
+  newest (two tabs of one folder showing the same conversation means the ids read as gone: Claude moved its `projects/*/ID.jsonl` transcripts),
+  and `pgrep -a claude` shows `claude --resume ID` for each.
+- Downloads in the CI panel: qBittorrent's torrents and Steam's running updates, which never send OSC 9;4, show as rows of the CI panel after the
+  GitHub and Jenkins ones when `~/.config/tabrail/downloads` names them (`qbittorrent=URL`, `steam=DIR`: README), each with its name and a stage like
+  `43% 2.1 of 4.9 GB 3 min`; a finished one stays for 15 minutes from its completion; qBittorrent's login, if it asks, comes from `~/.netrc` and is not
+  retried for 10 minutes after a failure. Nothing in tabrail changed: `~/Dev/vmConfig/tabrail-ci/{source,downloads}`. Unverified against the real programs.
+  Go live: `git -C ~/Dev/vmConfig pull --ff-only`, write the config, and the next refresh of the panel (30 s) lists them.
+- **Check (downloads):** `qbittorrent=http://127.0.0.1:8080` (your Web UI) in `~/.config/tabrail/downloads`, a torrent downloading:
+  `~/Dev/vmConfig/tabrail-ci/source | tail -3` lists it with its percent, and the CI panel (open the dashboard with Alt+v, then →) shows it as a
+  running row; if the Web UI asks for a login, put `machine 127.0.0.1 login USER password PASS` in `~/.netrc` (`chmod 600`). Steam:
+  `steam=~/.local/share/Steam/steamapps`: while a game updates the same command lists it; if it does not, `grep StateFlags
+  ~/.local/share/Steam/steamapps/appmanifest_*.acf` shows the value it carries: tell the builder.
+- A tab's row shows what its pane reports of its progress: `tabrail-progress 1 42` in a pane (or `tabrail-progress run -- CMD`, `◌` while CMD runs) puts a
+  one-cell bar glyph and ` 42%` at the right of that tab's row, in front of its status (`✗` red for an error, `◌` indeterminate, `⏸` paused); it ends with the
+  work: `tabrail-progress 0`, the shell back in the foreground, or 5 minutes without a report. A row with no progress is exactly what it was. Go live:
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (progress):** in a tab, `tabrail-progress run -- sleep 5`: its row shows `◌` at the right edge for the whole 5 seconds (not only 3), then none;
+  `tabrail-progress run -- false` leaves a red `✗` for 10 seconds and the exit status is still 1 (`echo $?`); and with `sleep 60`
+  running in one pane, `tabrail-progress --pane %N 1 40` from another (`%N`: `tmux display -p -t THATPANE '#{pane_id}'`) shows `▄ 40%` on the first
+  pane's tab until the sleep ends (a report from an idle shell ends after 3 seconds, as a shell's does).
+- A program that reports its progress with OSC 9;4 (pacman and systemd tools, curl wrappers) shows on its tab's row without a wrapper: the hub reads it from the
+  pane's output and sets the same mark as `tabrail-progress` (`printf '\e]9;4;1;57\a'` gives 57%, `printf '\e]9;4;0\a'` clears it); a `claude` pane keeps its own state. The hub no
+  longer asks tmux to leave out pane output, so a pane that floods (`yes`, `cat` of a big file) is paused towards the sidebars for as long as it floods, or they
+  would wait for it; the program itself runs on. The first moment of such a flood holds a tab switch back for about a second, and a flood that goes on does so again
+  after a minute, then after 2, 4 and every 5 minutes. Go live:
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (OSC 9;4):** in a tab, `bash -c "printf '\e]9;4;1;57\a'; exec sleep 60"` shows `▅ 57%` on its row within a second, and
+  `bash -c "printf '\e]9;4;1;57\a\e]9;4;0\a'; exec sleep 60"` shows no mark; in another pane `yes` for 30 seconds (Ctrl+C ends it), and switching tabs meanwhile stays
+  as quick as before once the first moment is over (a longer flood holds one more back after about 1 and 3 minutes, then ever more rarely); `pgrep -af tabrail-hub-tmux` shows `-f ignore-size` and no `no-output`.
+- A tab split into panes is still one row, with a count: `tmux split-window` in a tab (the sidebar and the reader bar stay where they are) gives its row
+  `▥2` after the name (`▥3`, up to `▥+` from ten panes), and a Claude running in a pane that is not the active one now gives the row its state
+  (`● waits`, `✓ 3m`, `✎ 2m`) and Alt+0 and the agents panel find the tab. Name, program and progress are still the active pane's; a tab of one pane is
+  exactly what it was. Go live:
+  `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (split tab):** in a tab run `tmux split-window -h`: the row gets `▥2` after its name and the sidebar does not move; `tmux kill-pane` in the new
+  pane takes the mark away and the tab stays; start `claude` in one pane and click the other: the row still shows Claude's state, and Alt+0 from another tab
+  goes to this one while it waits.
+- With two Claudes in one tab the row shows the state of the one that needs you most: waiting, failed, done, working, idle, the oldest turn first on a tie
+  (before, whichever Claude spoke last, and one finished session cleared the state of both). Each Claude now keeps its own state in the options of its
+  pane (`@pclaude*`) and the hook, in its one tmux call, makes the tab's `@claude*` those of the winner (vmConfig's `tmux-claude-state` and its new
+  `tmux-claude-state-winner.conf`); a tab with one Claude is written as before. An idle Claude in a pane that is not the active one now gives way, on the
+  sidebar row, to the active shell's `⏱`, `✗` or `✓`. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`, and
+  the vmConfig change (`git -C ~/Dev/vmConfig pull --ff-only`, nothing to restart: the hook runs per event; a Claude already running carries over at its next event; if another Claude of its tab already has pane options, its running turn may restart its clock).
+- **Check (most urgent Claude):** in a tab with two `claude` panes, let one ask for a permission and keep the other working: the row says `● waits` whichever pane
+  is active; answer it and the row shows the other's `…` state; `tmux show -w @claude_multi` names the winner's pane while both run and nothing once one is left;
+  close one pane and the next event of the other makes the row its own.
+- Split, close and move between a tab's panes from the keyboard: Ctrl+Space `v` splits the pane you are in beside itself (in its folder, the keyboard in the
+  new one), `b` splits it below, `k` closes it (after a yes/no, the last pane of a tab is refused: use Close), and `p` opens a key table: the arrows or `h j k l`
+  move to the nearest pane that way, `v` or `|` and `-` split, `x` closes, Enter, Escape or `q` leave. The sidebar, the reader bar and every other tab stay exactly
+  where they were (no resize is ever used), the sidebar and the bar are never entered, an edge says so in a message, and the dashboard is not split. Alt+0 and Enter or a
+  click on the agents panel's row now also give the keyboard to the tab's Claude in a split tab (the pane the hook names as the winner while two run, else the first), so
+  what you type after the jump reaches Claude; and with two Claudes the winner's session record corrects a state it no longer matches (Esc at a permission prompt no longer
+  pins the row until that Claude's next event). Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`, then
+  `git -C ~/Dev/vmConfig pull --ff-only` and reload the config (Ctrl+Space `r`) for the menu's four entries; the keys `v b k p` were free.
+- **Check (panes from the keyboard):** Ctrl+Space `v`: a pane beside, in the same folder, the row's count mark `▥2`, the sidebar and the bar not moved; Ctrl+Space `p`,
+  the arrows to move, `-` to split below, `x` to close, Escape to leave; at the last pane `x` says `the last pane: close the tab instead`; in the dashboard every key
+  says `the dashboard is not split`; with two `claude` panes in a tab and one waiting, Alt+0 from another tab lands in that Claude's pane.
+- Your own mouse bindings survive a reload of tabrail: `@tabrail_mouse_after` names a file that tabrail-mouse.tmux sources after its
+  own (a re-source of tabrail alone had replaced them, so a dragged selection vanished on release). Go live: `git -C ~/Dev/tabrail pull
+  --ff-only`, `git -C ~/Dev/vmConfig pull --ff-only` (sets the option), then `tmux source-file ~/.tmux.conf`.
+- **Check (selection):** `tmux source-file ~/Dev/tabrail/tabrail.tmux`, then drag over text in a Claude pane: it stays highlighted
+  after the release.
+- A split tab survives a reboot and `tabrail-tmux restart`: its panes, their folders, the layout, the sidebar and the reader strip come back as saved,
+  with the programs resurrect restores (its own list and `@resurrect-processes`; any other pane comes back as a shell, as before), each Claude pane in
+  its own conversation once vmConfig's entry for that is pulled (the restored-Claude-tab line above). A sidebar width set by dragging the border
+  survives a reboot too (before, the restored sidebars went back to 26). Go live: `cd ~/Dev/tabrail && git pull --ff-only`, then Ctrl+Space `r`
+  (the hooks), before the next reboot.
+- **Check (split tab, restore):** split a tab, drag the sidebar wider, then save: `tmux run-shell ~/.tmux/plugins/tmux-resurrect/scripts/save.sh`;
+  `cat ~/.local/state/tabrail/width` shows the new width. After `tabrail-tmux restart` the panes and their programs are alive; after the next reboot
+  the split is back, the sidebar as wide as you left it.
+
 ## 2026-12-18
 
 Second dashboard release: arrow keys between panels, the dashboard as its own sidebar row, tunnels up and down from the page, clickable CI runs opened in place with restart, stop and log, Jenkins in the CI list, a git panel, sidebar keys (spec-dashboard stories 7 to 14, spec-sidebar-keys). Merged: story 7 (arrow keys between panels), story 8 (the dashboard as a pinned sidebar row), story 9 (tunnels up and down from the connections panel), story 12 (a click opens a CI run in place, no click grows a panel), story 13 (restart and stop CI runs from the panel), story 14 (Jenkins in the CI list), story 10 (the git panel), story 11 (the default git source), sidebar-keys story 1 (walk the tab list from the keyboard: Alt+arrows and the sidenav key table).

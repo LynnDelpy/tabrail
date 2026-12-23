@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Tests for what tabrail does with its arguments and with a work pane (src/args.rs, GitHub issue #96) on a throwaway tmux server
+# (tabrail-test-lib): outside tmux `--version` (Cargo's version), `--help` and an unknown flag exit 0, 0 and 2; typed into a work pane
+# they print a line and leave @sidebar and the pane's terminal (title, mouse, cursor) as they were, so a `tabrail-tmux restart` leaves the
+# pane a shell with its history; a bare `tabrail` typed into a work pane of a window that has its sidebar prints one line on stderr and
+# exits 2 and sets nothing, the real sidebar untouched (same process); a sidebar's own pane respawned by `restart` runs as a sidebar; a
+# bare `tabrail` typed into a shell pane of a window without a sidebar (what resurrect restores a sidebar into: no start command) is
+# the sidebar; a window without one gets it from `ensure`. One line per check, exits 1 if one failed.
+L=ax
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"; echo 'set -g default-shell /bin/bash' >> "$T/conf"   # no reader bar: not what this tests
+tb=$R/target/release/tabrail; ver=$(grep -m1 '^version' "$R/Cargo.toml" | cut -d'"' -f2)
+typein() { t send-keys -t "$1" "$2" Enter; sleep 1; }   # a line into a pane
+scr() { t capture-pane -p -S - -t "$1"; }              # all of it, the history too
+state() { t display -p -t "$1" '#{pane_title}|#{mouse_any_flag}|#{cursor_flag}'; }   # what a sidebar's start changes in a pane's terminal
+draws() { [[ $(t capture-pane -p -t "$1" | grep -c .) -gt 1 ]]; }
+serve; settle 2
+wp=$(own main:1); sb=$(side main:1); w=$(win main:1); s0=$(state "$wp"); sp0=$(t display -p -t "$sb" '#{pane_pid}')
+out=$(env -u TMUX -u TMUX_PANE "$tb" --version 2>&1); a=$?; h=$(env -u TMUX -u TMUX_PANE "$tb" --help 2> /dev/null); b=$?
+bad=$(env -u TMUX -u TMUX_PANE "$tb" --nonsense 2>&1 > /dev/null); c=$?
+check "outside tmux (no TMUX_PANE): --version prints \`tabrail $ver\` and exits 0 ($a), --help prints the usage and exits 0 ($b), --nonsense prints it on stderr and exits 2 ($c)" \
+  '[[ $out == "tabrail $ver" && $a == 0 && $h == usage:*"[--version|--help]"*"--agents | --ci | --conn | --git | --corner | --hub SESSION SOCKET" && $b == 0 && $bad == usage:* && $c == 2 ]]'
+for x in --hub --hub-x /tmp/not-a-flag ''; do env -u TMUX -u TMUX_PANE "$tb" "$x" > /dev/null 2>&1; r+=" $?"; done
+check "a bare --hub, a typo, a path and an empty argument are refused too ($r)" '[[ $r == " 2 2 2 2" ]]'
+typein "$wp" "$tb --version; echo \"[v=\$?]\""; typein "$wp" "$tb --help | head -1; echo \"[h=\${PIPESTATUS[0]}]\""; typein "$wp" "$tb --nonsense; echo \"[n=\$?]\""
+check "typed into a work pane: --version, --help and --nonsense exit 0, 0 and 2 and print a line each ($(scr "$wp" | grep -o '\[[vhn]=[0-9]\]' | tr -d '\n'))" \
+  '[[ $(scr "$wp" | grep -o "\[[vhn]=[0-9]\]" | tr -d "\n") == "[v=0][h=0][n=2]" && $(scr "$wp" | grep -c "^tabrail $ver\$") == 1 && $(scr "$wp" | grep -c "^usage: tabrail") == 2 ]]'
+check "and the work pane is no sidebar: @sidebar unset on it ($(t show -pqv -t "$wp" @sidebar)), its terminal as it was ($(state "$wp")), the window has the one ($(side main:1 | wc -l)) and it is the same" \
+  '[[ -z $(t show -pqv -t "$wp" @sidebar) && $(state "$wp") == "$s0" && $(side main:1 | wc -l) == 1 && $(side main:1) == "$sb" ]]'
+typein "$wp" "$tb > /dev/null; echo \"[b=\$?]\""; sleep 1
+check "a bare tabrail typed into a work pane of a window that has its sidebar: one line on stderr (stdout was dropped), exit 2, nothing set, the terminal as it was ($(scr "$wp" | grep -o '\[b=[0-9]\]'))" \
+  '[[ $(scr "$wp" | grep -c "^tabrail: this tab already has a sidebar (pane $sb)\$") == 1 && $(scr "$wp" | grep -c "^\[b=2\]\$") == 1 && -z $(t show -pqv -t "$wp" @sidebar) && $(state "$wp") == "$s0" && $(side main:1) == "$sb" ]]'
+check "the real sidebar of that window is untouched: the same process, still tabrail, still drawing" \
+  '[[ $(t display -p -t "$sb" "#{pane_pid}") == "$sp0" && $(t display -p -t "$sb" "#{pane_current_command}") == tabrail ]] && draws "$sb"'
+pp=$(t display -p -t "$wp" '#{pane_pid}'); TMUX=$(sock),0,0 "$R/tabrail-tmux" restart; settle 3
+check "tabrail-tmux restart afterwards leaves the work pane a shell, the same process, with its history ($(scr "$wp" | grep -c '^\[[vhnb]=[0-9]\]$') lines)" \
+  '[[ $(t display -p -t "$wp" "#{pane_pid}") == "$pp" && $(scr "$wp" | grep -c "^\[[vhnb]=[0-9]\]\$") -ge 4 && -z $(t show -pqv -t "$wp" @sidebar) ]]'
+check "and the sidebar's own pane, respawned by restart, runs as a sidebar again ($(side main:1))" \
+  '[[ $(side main:1) == "$sb" && $(t display -p -t "$sb" "#{pane_current_command}") == tabrail ]] && draws "$sb"'
+t kill-pane -t "$sb"; settle 1; check "a window without its sidebar has none ($(side main:1 | wc -l))" '[[ $(side main:1 | wc -l) == 0 ]]'
+rp=$(t split-window -hbf -d -l 26 -t "$w" -P -F '#{pane_id}'); typein "$rp" "$tb"; settle 2
+check "a bare tabrail typed into a shell pane of a window without a sidebar (what a restore makes of a sidebar: no start command, [$(t display -p -t "$rp" '#{pane_start_command}')]) is the sidebar: marked, running tabrail, drawing" \
+  '[[ -z $(t display -p -t "$rp" "#{pane_start_command}") && $(t show -pqv -t "$rp" @sidebar) == 1 && $(t display -p -t "$rp" "#{pane_current_command}") == tabrail ]] && draws "$rp"'
+t kill-pane -t "$rp"; settle 1; TMUX=$(sock),0,0 "$R/tabrail-tmux" ensure "$w"; settle 3
+check "ensure makes the window a sidebar again: a pane marked @sidebar, running tabrail, drawing ($(side main:1))" \
+  '[[ $(side main:1 | wc -l) == 1 && $(t display -p -t "$(side main:1)" "#{pane_current_command}") == tabrail ]] && draws "$(side main:1)"'
+exit $((fails > 0))

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Tests for the hub's tmux client and tmux-continuum's restore decision (GitHub issue #96) on throwaway tmux servers
+# (tabrail-test-lib): continuum restores after a reboot only when it finds no other tmux process, which it counts as the
+# user's processes whose command starts with `tmux` (not `tmux source`), minus the server's own line; the hub's
+# `tmux -C attach-session` client is one, so a server with its one attached client counted 2 and the restore was skipped.
+# The hub starts it as `tabrail-hub-tmux` now. Continuum's pipeline is copied here, and where the plugin is installed its own
+# number_tmux_processes_except_current_server runs too (not touched, only sourced), both through a `ps` that shows only this
+# test's own tmux processes (their environment names its TMUX_TMPDIR; the outer server that shows the inner one is left out):
+# the user's own tmux, which continuum would count as well, is never looked at. One line per check, exits 1 if one failed.
+L=hc
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+# the reader bar stays (it is the one a user runs): its slots start no tmux client that lives on, `grep 'Command::new("tmux")' src` finds only the hub's
+serve; settle 2
+export REALPS=$(command -v ps) OUTER=$(o display -p '#{pid}'); ipid=$(t display -p '#{pid}')
+mkdir "$T/psbin"; cat > "$T/psbin/ps" <<'STUB'
+#!/usr/bin/env bash
+"$REALPS" "$@" | while IFS= read -r l; do
+  p=${l##* }
+  [[ $p =~ ^[0-9]+$ ]] || { echo "$l"; continue; }   # the header
+  [[ $p != "$OUTER" ]] && grep -qFa "TMUX_TMPDIR=$TMUX_TMPDIR" "/proc/$p/environ" 2> /dev/null && echo "$l"
+done
+STUB
+chmod +x "$T/psbin/ps"
+cont() { "$T/psbin/ps" -u "$(id -u)" -o "command pid" | grep "^tmux" | grep -v "^tmux source"; }   # continuum's all_tmux_processes
+others() { cont | grep -v " $ipid$" | wc -l; }   # and its number_tmux_processes_except_current_server
+hubs() { pgrep -f -- "--hub .*/$spid-hub-" | tr '\n' ' '; }
+cl() { local p; for p in $(hubs); do pgrep -P "$p"; done; }   # the hub's tmux clients: its children
+within() { local i; for i in $(seq "$2"); do eval "$1" && return 0; sleep 0.2; done; return 1; }   # CMD TRIES: a momentary tmux call of ours may show in one sample
+within '[[ -n $(cl) ]]' 40   # the hub's client is there: what the next checks are about
+c=$(cl)
+check "the stub ps does list the hub's client, by its new name: $("$T/psbin/ps" -u "$(id -u)" -o "command pid" | grep " ${c:-0}$" | cut -c1-60)" \
+  '[[ -n $c && $("$T/psbin/ps" -u "$(id -u)" -o "command pid" | grep -c "^tabrail-hub-tmux .* $c$") == 1 ]]'   # so its absence from the pipeline is the name's doing
+check "a hub runs for the session ($(hubs)), its tmux client is attached ($(cl | xargs)) and the server has its one other client" '[[ $(wc -w <<< "$(hubs)") == 1 && -n $(cl) && $(t list-clients -F "#{client_control_mode}" | grep -c 0) == 1 ]]'
+check "continuum's pipeline lists the server and the one attached client, no line of tabrail's: $(cont | cut -c1-48 | tr '\n' '|')" \
+  'within "[[ \$(cont | wc -l) == 2 && \$(cont | grep -c -- \"-C\\|attach-session\") == 0 ]]" 25'
+check "and the number it compares with 1 is 1 ($(others))" 'within "[[ \$(others) == 1 ]]" 25'
+helpers=$HOME/.tmux/plugins/tmux-continuum/scripts/helpers.sh
+if [[ -r $helpers ]]; then
+  plugin() { (export TMUX=$(sock),$ipid,0 PATH=$T/psbin:$PATH; source "$helpers"; "$@"); }   # continuum's own functions, run in a subshell
+  within '[[ $(plugin number_tmux_processes_except_current_server) == 1 ]]' 25
+  check "continuum's own number_tmux_processes_except_current_server says $(plugin number_tmux_processes_except_current_server), and another_tmux_server_running_on_startup no" \
+    '[[ $(plugin number_tmux_processes_except_current_server) == 1 ]] && ! plugin another_tmux_server_running_on_startup'
+else echo "skip the plugin is not installed here: only the copy of its pipeline ran"; fi
+check "the hub's client is still the tmux executable ($(readlink /proc/${c:-0}/exe 2> /dev/null)) with its arguments, under the name tabrail-hub-tmux (tmux names its process after it: comm $(cat /proc/${c:-0}/comm 2> /dev/null), nothing here goes by comm): $(tr '\0' ' ' < /proc/${c:-0}/cmdline 2> /dev/null)" \
+  '[[ -n $c && $(basename "$(readlink /proc/$c/exe)") == tmux && $(tr "\0" " " < /proc/$c/cmdline) == "tabrail-hub-tmux -C attach-session -f ignore-size -t $(t display -p -t main: "#{session_id}") " ]]'
+t new-session -d -s two -c "$T/work"; within '[[ $(wc -w <<< "$(hubs)") == 2 && $(wc -w <<< "$(cl)") == 2 ]]' 50
+check "a second session has its own hub ($(wc -w <<< "$(hubs)") hubs, $(wc -w <<< "$(cl)") clients) and the count is still 1 ($(others))" 'within "[[ \$(wc -w <<< \"\$(hubs)\") == 2 && \$(wc -w <<< \"\$(cl)\") == 2 && \$(others) == 1 ]]" 25'
+exit $((fails > 0))

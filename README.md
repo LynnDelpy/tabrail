@@ -649,7 +649,7 @@ Optional inputs, shown when present:
   of the CI panel above; none: the panel says so) and, for a test, `set -g @tabrail_ci_every <seconds>` (30).
   `~/Dev/vmConfig/tabrail-ci/source` is that command for GitHub (the repos in `tabrail-ci/repos`, through `gh`) and, when
   `~/.config/tabrail/jenkins` has a `url=https://HOST` line (and `view=NAME` lines for the views to list, else the top level), for a Jenkins
-  (`tabrail-ci/jenkins`: the builds that run with their stage, the queue, the builds finished in the last 15 minutes, two levels of folders or
+  (`tabrail-ci/jenkins`: the builds that run with their stage, the queue, the builds finished in the last 7 days, two levels of folders or
   branches deep, from `curl` with `tree=` filters and a 5 s limit each; the credential is the user's own API token in `~/.netrc`, which only `curl`
   reads). Each part's failure costs only its rows; the command fails when every part did. `tabrail-ci/ctl` has the Jenkins side of the control command
   for a URL under that address (`detail`, `log`, `rerun`, `cancel`, with the CSRF crumb Jenkins asks of a POST); a build with a parameter whose value

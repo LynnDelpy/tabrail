@@ -1,11 +1,10 @@
-//! tabrail, the tmux sidebar, running in the left pane of every tab (`tabrail-tmux ensure` starts it):
-//! all tabs of the session grouped by project (groups.conf, or the file in tmux option @tabrail_groups) and what each is doing. Left button: go to a tab,
-//! fold a group, drag a tab (its ghost: ghost.rs) or group (drag.rs); right button: a menu (menu.rs).
-//! While its tab is shown (shown.rs) it redraws when tmux reports a change over its control connection,
-//! and every second for the timers and the clock; hidden, it draws nothing and asks tmux only what
-//! shown.rs needs. Each turn of its loop: turn.rs.
+//! tabrail, the tmux sidebar, running in the left pane of every tab (`tabrail-tmux ensure` starts it): all tabs of the session grouped by project
+//! (groups.conf, or the file in tmux option @tabrail_groups) and what each is doing. Left button: go to a tab, fold a group, drag a tab (its ghost:
+//! ghost.rs) or group (drag.rs); right button: a menu (menu.rs). While its tab is shown (shown.rs) it redraws when tmux reports a change over its control
+//! connection, and every second for the timers and the clock; hidden, it draws nothing and asks tmux only what shown.rs needs. Each turn of its loop: turn.rs.
 mod agents;
 mod args;
+mod backup;
 mod ci;
 mod conn;
 mod control;
@@ -48,10 +47,11 @@ fn main() {
     if let Some(code) = args::answer(&mode) { std::process::exit(code) } // --version and --help: 0; an argument it does not know: 2
     match mode {
         Mode::Hub => return hub::run(&args[2], Path::new(&args[3])), // the session's one control connection (hub.rs)
-        Mode::Agents => return agents::run(), // the dashboard's panels, each a mode of its own: agents.rs, ci.rs, conn.rs, git.rs
+        Mode::Agents => return agents::run(), // the dashboard's panels, each a mode of its own: agents.rs, ci.rs, conn.rs, git.rs, backup.rs
         Mode::Ci => return ci::run(),
         Mode::Conn => return conn::run(),
         Mode::Git => return git::run(),
+        Mode::Backup => return backup::run(),
         _ => {}
     }
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))

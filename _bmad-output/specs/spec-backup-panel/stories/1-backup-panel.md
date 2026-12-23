@@ -2,7 +2,8 @@
 title: 'The backup panel'
 type: 'feature'
 created: '2026-12-23'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '477c0498fa8cb5b348f250b376c9f47e1d8d3632'
 route: ''
 review_loop_iteration: 0
 context:

@@ -19,7 +19,7 @@ wp=$(own main:1); sb=$(side main:1); w=$(win main:1); s0=$(state "$wp"); sp0=$(t
 out=$(env -u TMUX -u TMUX_PANE "$tb" --version 2>&1); a=$?; h=$(env -u TMUX -u TMUX_PANE "$tb" --help 2> /dev/null); b=$?
 bad=$(env -u TMUX -u TMUX_PANE "$tb" --nonsense 2>&1 > /dev/null); c=$?
 check "outside tmux (no TMUX_PANE): --version prints \`tabrail $ver\` and exits 0 ($a), --help prints the usage and exits 0 ($b), --nonsense prints it on stderr and exits 2 ($c)" \
-  '[[ $out == "tabrail $ver" && $a == 0 && $h == usage:*"[--version|--help]"*"--agents | --ci | --conn | --git | --corner | --hub SESSION SOCKET" && $b == 0 && $bad == usage:* && $c == 2 ]]'
+  '[[ $out == "tabrail $ver" && $a == 0 && $h == usage:*"[--version|--help]"*"--agents | --ci | --conn | --git | --backup | --corner | --hub SESSION SOCKET" && $b == 0 && $bad == usage:* && $c == 2 ]]'
 for x in --hub --hub-x /tmp/not-a-flag ''; do env -u TMUX -u TMUX_PANE "$tb" "$x" > /dev/null 2>&1; r+=" $?"; done
 check "a bare --hub, a typo, a path and an empty argument are refused too ($r)" '[[ $r == " 2 2 2 2" ]]'
 typein "$wp" "$tb --version; echo \"[v=\$?]\""; typein "$wp" "$tb --help | head -1; echo \"[h=\${PIPESTATUS[0]}]\""; typein "$wp" "$tb --nonsense; echo \"[n=\$?]\""

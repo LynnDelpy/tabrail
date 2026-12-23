@@ -277,17 +277,27 @@ grouped by project, with what each one is doing.
   line. No git action is done here: tabrail fetches and runs nothing of its own, the command does. It dials the session's hub and is no sidebar.
   A dashboard open before the git panel existed keeps its four panels until it is closed and opened again.
   The default source is `~/Dev/vmConfig/tabrail-git/source` (it lives there, not here; `tmux.conf` sets `@tabrail_git` to it): one `gh api
-  graphql` call a refresh, your open pull requests and the ones waiting for your review, then `git status` (never a fetch, 3 s, eight at a
+  graphql` call a refresh with one search each for what concerns you, all `is:pr is:open archived:false created:>=` the day `days` back (30): your own (`author`),
+  the ones asked of you personally (`user-review-requested`), the ones assigned to you (`assignee`) and, for each team you name, that team's (`team-review-requested:ORG/SLUG`),
+  never the plain `review-requested`, which also matches the teams you belong to. A pull request in several lists is one row; yours keep their state, every other row has
+  the state `review` and a note, `asks you`, `assigned to you` or `asks ORG/SLUG` (in that order of precedence, the teams in the order of the config). Your own pull requests older than
+  `days` drop out too. The config is `~/.config/tabrail/git` (`TABRAIL_GIT_CONFIG`), no secret: `days=30` (1 to 365, else 30) and `team=org-a/team-a` (up to five; a line that is no `ORG/SLUG`,
+  a repeat or a sixth is ignored and said once on stderr); without it 30 days and no team search. Each search takes at most 50 pull requests (a longer list is cut), and a team gh cannot search
+  (a typo, no access) can fail the whole call (not verified against GitHub): the panel then says `stale` and keeps its rows until the config is fixed (nothing retries without the teams), and the first
+  run shows it. The 8 s limit (`TABRAIL_GIT_TIMEOUT`) now covers up to eight searches in one call: the first suspect if the first start says `no rows yet`. The three searches that are not yours leave out
+  your own pull requests (`-author:@me`, GitHub's exclusion syntax; whether its GraphQL search takes it only the first real run shows, and if it does not the whole call fails, `stale`), so one you assigned
+  to yourself or that a team owns by a code-owners rule stays yours, with its state, counted under `PRs`; the source also lets yours win if one comes in another list anyway. The note is drawn
+  after the title, so a narrow panel cuts it first. Then `git status` (never a fetch, 3 s, eight at a
   time) of the folders of `tabrail-git/repos` (a path a line) or, without that file, of every folder under `~/Dev` with a `.git` directory,
   and the `stat` counts (`PRs`, `to review`, `dirty`, `ahead`). A pull request's id is `owner/repo#N` and a repo's its path, so none shares
   one. A gh that gives no answer (it fails, takes over 8 s, sends no data) leaves its lines and the `stat` lines out, the folders still print
   and the exit is 1: the panel keeps its pull request rows and counts and says `stale`, where an exit 0 would erase them on a down tunnel; a
   partial answer (data with errors) lists what came. `TABRAIL_GIT_ME=login` replaces `@me` in the searches (write it in front of the command in `@tabrail_git` where `@me` is not
-  taken), and `TABRAIL_GIT_DEV`, `TABRAIL_GIT_PROXY`, `TABRAIL_GIT_TIMEOUT` (gh, 8 s) and `TABRAIL_GIT_GIT_TIMEOUT` (git, 3 s) move the rest.
+  taken), `TABRAIL_GIT_NOW` (epoch seconds) moves the clock of the date for a test, and `TABRAIL_GIT_DEV`, `TABRAIL_GIT_PROXY`, `TABRAIL_GIT_TIMEOUT` (gh, 8 s) and `TABRAIL_GIT_GIT_TIMEOUT` (git, 3 s) move the rest.
   Git runs a folder's own configuration for a status, so the source switches off `core.fsmonitor`, a `gpg.program` for signatures, lazy
   fetches and every transport, and the scan leaves out (a line on stderr) a folder whose config names a filter driver (`clean`, `process`,
   includes followed) or an `lfs.extension`: git-crypt and local git-lfs folders belong in `repos`, whose folders are trusted. Its tests,
-  `tabrail-git/source-test` and `repo-test`, use a stub gh and throwaway repos and never contact GitHub.
+  `tabrail-git/source-test` (and `source-test-more`) and `repo-test`, use a stub gh and throwaway repos and never contact GitHub.
 - Connections panel (`tabrail --conn`, the dashboard's fourth panel, under the agents panel): every 2 s while the page is
   shown it reads the machine, locally, and lists: the egress pair first (`@tabrail_egress`, `name:port` words, default
   `jump:5050 privoxy:8118`: up when anything listens on the port, red `▼ down` when not), then each Host of the ssh

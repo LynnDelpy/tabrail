@@ -12,7 +12,7 @@ Lynn merges the release PR into main; nobody else pushes to main. Never edit, bu
 ## Order (ids are per spec, `spec-dashboard-trim`)
 
 1. Story 1 (vmConfig only: `tabrail-git/source`, the PR filter): `/bmad-build _bmad-output/specs/spec-dashboard-trim 1`. Smallest; Lynn's real check is the count comparison in the story. Stories are built by `/bmad-build _bmad-output/specs/spec-dashboard-trim N`.
-2. Story 2 (the CI legend): `/bmad-build _bmad-output/specs/spec-dashboard-trim 2`.
+2. Story 2 (the CI legend): `/bmad-build _bmad-output/specs/spec-dashboard-trim 2`. Merged (#121, c3b3cfb).
 3. Story 3 (btop out): `/bmad-build _bmad-output/specs/spec-dashboard-trim 3`, after 2 is merged (both touch the dashboard tests). Then story 4 (the backup panel: overview list, problems behind Enter), then story 5 (the source prints `item` rows; vmConfig, built after 4, merged only after Lynn has 4 live). Order: 1, 2, 3, 4, 5 (btop out before the backup overview: story 4's tests are then written once against the final layout).
 
 ## Rules

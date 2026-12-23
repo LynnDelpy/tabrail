@@ -18,7 +18,7 @@ context:
 
 **Problem:** Enter opens a run with its stages, `l` shows the log, `r` restarts and `c` stops (README, `src/ci/open*`), but nothing on screen names these keys: Lynn does not know they are there (SPEC CAP-2).
 
-**Approach:** `src/ci/open/legend.rs` (new, `screen.rs` is 87 lines): `legend(&Open, width) -> Option<String>`, drawn by `screen()` as one dim row above the URL row. Keys, joined by two blanks, only those that act: `l log` (`l stages` in the log view), `c stop` while the run runs or waits, `r restart` when it is over, `← back` always; with no `@tabrail_ci_ctl` only `← back`; a run gone from the list only the keys that still act (read `keys.rs`). The legend row gives way first when the panel is too short for the run's line, one body row and the URL row.
+**Approach:** `src/ci/open/legend.rs` (new, `screen.rs` is 87 lines): `legend(&Open, width) -> Option<String>`, drawn by `screen()` as one dim row above the URL row. Keys, joined by two blanks, only those that act: `l log` (`l stages` in the log view), `c stop` while the run runs or waits, `r restart` when it is over, `← back` always; with no `@tabrail_ci_ctl` only `← back`; a run gone from the list only the keys that still act (read `keys.rs`). The legend row gives way first: a panel of four rows or fewer has the run's line, its body and the URL row only (the matrix and the criteria decide, five rows give the legend).
 
 ## Boundaries & Constraints
 

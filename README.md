@@ -226,8 +226,8 @@ grouped by project, with what each one is doing.
   `stage` (may be empty), `start` (epoch seconds), `state` (`running`, `queued`, `passed`, `failed`, `cancelled`) and
   `url`; `id` is unique among the lines (a repeat is dropped); a line with fewer fields, no id, a start that is no number or
   another state is skipped, control characters dropped, and output of which no line is a run (an error page) is a failure. Running runs first, longest first, with `⟳` and the time they have run, counted each second from `start`
-  (not from the refresh), then queued (`◌`), failed (`✗`) and passed or cancelled (`✓`, `⊘`) with the result word, for 15
-  minutes from the refresh that saw them finish (one never seen running counts from its start: the format has no end
+  (not from the refresh), then queued (`◌`), failed (`✗`) and passed or cancelled (`✓`, `⊘`) with the result word, for 7
+  days from the refresh that saw them finish (one never seen running counts from its start: the format has no end
   time). A command that exits non-zero keeps the rows it does not name and updates those it prints, one that hangs or
   cannot start leaves all: the last row reads `stale` and the age of the last good answer (`stale 2m`, or why there is
   none), `+N more` counts the rows with no room. `j` and `k`, the arrows or the wheel move `❯` (only while the panel

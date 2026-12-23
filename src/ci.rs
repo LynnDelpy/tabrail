@@ -1,7 +1,7 @@
 //! The dashboard's CI panel, `tabrail --ci` (tabrail-dash runs it in the dashboard's second pane): while its page is
 //! shown, runs the command the global option @tabrail_ci names every 30 s (@tabrail_ci_every: the seconds, source.rs)
 //! and lists the runs it prints (runs.rs, one per line: id, name, ref, stage, start, state, url, tab-separated): running
-//! ones with the time they have run, counted each second, and finished ones for 15 minutes. A command that fails or hangs
+//! ones with the time they have run, counted each second, and finished ones for 7 days. A command that fails or hangs
 //! (at two thirds of the interval it is killed) leaves the rows and marks them `stale` with their age. `j` and `k` or the
 //! arrows move the selection, a press selects a row and a second one on it, or Enter, opens the run in place (open.rs): its
 //! stages and its log, from the command @tabrail_ci_ctl names, which also takes `r` (restart a run that is over) and `c` (stop one that

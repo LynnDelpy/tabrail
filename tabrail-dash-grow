@@ -47,6 +47,7 @@ shrink() {   # window $1: the layout as it was, scaled to the page's size now; 1
     elif [[ -n ${P[ci]} && -n ${P[agents]} ]]; then tmux resize-pane -t "${P[ci]}" -x "$cw"
     elif [[ -n ${P[git]} && -n ${P[ci]}${P[agents]} ]]; then tmux resize-pane -t "${P[git]}" -x "$gw"; fi   # a pair with git: the right one has its width
     if [[ -n ${P[backup]} && -n ${P[conn]} && -n ${P[system]} ]]; then   # three below: from the right, system and then connections: backup is what is left
+      (( PW - sw - bw - 2 >= 24 )) || { sw=$dw; bw=$db; }   # the saved widths scaled to a page that leaves connections under its 24: the defaults, which keep them
       tmux resize-pane -t "${P[system]}" -x "$sw" \; resize-pane -t "${P[conn]}" -x "$((PW - sw - bw - 2 > 0 ? PW - sw - bw - 2 : 1))"
     elif [[ -n ${P[system]} && -n ${P[conn]}${P[backup]} ]]; then tmux resize-pane -t "${P[system]}" -x "$sw"
     elif [[ -n ${P[backup]} && -n ${P[conn]} ]]; then tmux resize-pane -t "${P[backup]}" -x "$bw"; fi   # a pair: the right one has its width

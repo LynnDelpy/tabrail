@@ -1,14 +1,21 @@
 //! The backup panel's lines (rows.rs): one per row, tab-separated, `kind`, `id`, `name`, `ref`, `state`, `since` (epoch seconds), then `url` and `note`
 //! if there are any; more fields are ignored. `backup`: the backup (`backup-a`), what it covers (`daily, 41 hosts`), `failed`, `late`, `running` or `ok`,
 //! the epoch its last run ended (a running one: started), a log or board, a note; `stat`: a label and a value (`failed`, `1`) for the title. Any other
-//! kind, a line with fewer fields, no id, a repeated one (of its kind: the first stands), a `since` that is no number or a state that is none of the four
-//! is skipped; control characters are dropped. The panel never judges an age: `late` is the source's call.
+//! kind, a line with fewer fields, no id, a repeated one (of its kind: the first line that is a row or a count stands), a `since` that is no number (its
+//! fraction, `1766300000.5`, is dropped) or a state that is none of the four is skipped; control characters are dropped, an empty name is the id. The panel
+//! never judges an age: `late` is the source's call, and a `since` is seconds.
 use super::rows::{Row, State};
 use std::collections::HashSet;
 
 /// `text` without control characters: nothing a command prints steers the panel's terminal.
 fn clean(text: &str) -> String {
     text.chars().filter(|c| !c.is_control()).collect()
+}
+
+/// An epoch in seconds, with or without a fraction (`date +%s.%N`): the fraction is dropped.
+fn seconds(text: &str) -> Option<i64> {
+    let (whole, fraction) = text.trim().split_once('.').unwrap_or((text.trim(), ""));
+    fraction.bytes().all(|b| b.is_ascii_digit()).then(|| whole.parse().ok()).flatten()
 }
 
 /// The rows and the counts `text` lists.
@@ -18,16 +25,24 @@ pub fn parse(text: &str) -> (Vec<Row>, Vec<(String, String)>) {
         let f: Vec<&str> = line.split('\t').collect();
         let [kind, id, name, ref_, state, since, rest @ ..] = &f[..] else { continue };
         let id = clean(id).trim().to_string();
-        if id.is_empty() || !matches!(*kind, "backup" | "stat") || !seen.insert((*kind == "stat", id.clone())) {
-            continue; // no id, any other kind, an id seen already
+        if id.is_empty() || !matches!(*kind, "backup" | "stat") {
+            continue; // no id, any other kind
         }
-        if *kind == "stat" {
-            stats.push((clean(name), clean(ref_)));
-            continue;
+        let stat = *kind == "stat";
+        let (state, since) = match (State::parse(state.trim()), seconds(since)) {
+            (Some(state), Some(since)) => (Some(state), since),
+            _ if stat => (None, 0), // a count's state and since mean nothing
+            _ => continue,
+        };
+        if !seen.insert((stat, id.clone())) {
+            continue; // an id seen already: the first stands (a line that is no row has not taken its id)
         }
-        let (Some(state), Ok(since)) = (State::parse(state.trim()), since.trim().parse()) else { continue };
-        rows.push(Row { id, name: clean(name), ref_: clean(ref_), state, since,
-                        url: clean(rest.first().unwrap_or(&"")).trim().to_string(), note: clean(rest.get(1).unwrap_or(&"")) });
+        let name = clean(name).trim().to_string();
+        match state.filter(|_| !stat) {
+            None => stats.push((name, clean(ref_))),
+            Some(state) => rows.push(Row { name: if name.is_empty() { id.clone() } else { name }, id, ref_: clean(ref_), state, since,
+                                           url: clean(rest.first().unwrap_or(&"")).trim().to_string(), note: clean(rest.get(1).unwrap_or(&"")).trim().to_string() }),
+        }
     }
     (rows, stats)
 }

@@ -329,19 +329,20 @@ grouped by project, with what each one is doing.
   if there are any, more fields ignored. A `backup` is `name` the backup (`backup-a`), `ref` what it covers (`daily, 41 hosts`), `state` `failed`,
   `late`, `running` or `ok` (any other skips the line; the panel never judges an age: `late` is the source's call), `since` the epoch its last run
   ended (a running one: started), `url` a log or a board, `note` free text (`2 of 41 hosts failed`); a `stat` is a label (`name`) and a value (`ref`),
-  `failed` and `1`, which the title row shows as `backup  1 failed · 2 ok` in the source's order. Another kind, a line with fewer fields, no id,
-  a `since` that is no number is skipped, control characters dropped, a repeated id dropped (the first stands); output of which no line is a row or a
-  count (an error page) is a failure, none is an empty answer. Rows: `failed`, `late`, `running`, `ok`, each oldest first, with a mark (`✗`, `◔`, `↻`,
+  `failed` and `1`, which the title row shows as `backup  1 failed · 2 ok` in the source's order (it still has its six fields: the state and `since` empty). Another kind, a line with fewer fields, no id,
+  a `since` that is no number (a fraction is dropped, milliseconds are not seconds) is skipped, control characters dropped, an empty name is the id, a repeated id dropped (the first line that is a
+  row stands); output of which no line is a row or a count (an error page) is a failure, none is an empty answer: a source that fails must exit non-zero, or its rows go as if there were no
+  backups. Rows: `failed`, `late`, `running`, `ok`, each oldest first, with a mark (`✗`, `◔`, `↻`,
   `✓`), the name, the state word and the age counted each second from `since`, and, where the panel is wider than its 30 columns (grown, or a wide
   window), what the backup covers and its note. `j` and `k`, the arrows or the wheel move `❯` (only while the panel holds the keyboard), a left
   press on a row selects it (it only gives the keyboard and never grows the panel), Enter puts the row's note and then its URL on the last row
   (`2 of 41 hosts failed · https://boards.example/backup-a`, cut to the panel's width: grown it shows whole) until the next move, `+N more`
   counts the rows with no room, and `stale 2m` on the last row marks rows while the command fails or hangs, as the git panel's. With no
-  `@tabrail_backup` the panel says `set @tabrail_backup (README)`. Hidden page: no command runs and one that does is killed. Another
+  `@tabrail_backup` the panel says `set @tabrail_backup (README)` and looks at the options every 5 s, so a command set on an open page starts within seconds. Hidden page: no command runs and one that does is killed. Another
   `@tabrail_backup` forgets the rows. Nothing is done to a backup from here (no start, restart, check or delete): tabrail runs nothing of its
   own, the command does. It dials the session's hub and is no sidebar. The bottom row is connections (24 columns or more), backup (30, 24 at least
-  where the page is narrow) and btop (55% of the page, 80 columns, what is left under that): a window under about 165 columns gives btop less than
-  its 80 and btop says so itself, nothing else moves. A dashboard open before the backup panel existed keeps its five panels until it is closed and
+  where the page is narrow) and btop (55% of the page, 80 columns, what is left under that): a window under about 164 columns gives btop less than
+  its 80 and btop says so itself, and connections, which had about 50 columns beside btop in a window of 160, has its 24 (60 in 231); nothing else moves. A dashboard open before the backup panel existed keeps its five panels until it is closed and
   opened again; a restore brings back what was saved. The default source is vmConfig's, not this repository's: until it is set the panel says so.
   `test/tabrail-dash-backup-fake` is the stand-in the tests run, and no test contacts a backup host, a metrics backend or Grafana.
 - System panel (`tabrail-dash-system`, the dashboard's lower right panel, beside the connections panel): btop while the page is shown, from `PATH`, its

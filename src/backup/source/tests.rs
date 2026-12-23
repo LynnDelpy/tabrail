@@ -77,3 +77,18 @@ fn the_interval_is_the_option_from_1_to_86400_seconds_else_300() {
     }
     assert_eq!(Source::new().every, 300);
 }
+
+#[test]
+fn a_failing_command_that_printed_rows_updates_and_adds_them_and_keeps_the_others() {
+    let mut s = started();
+    s.settle(done(true, ROWS), 1000);
+    s.settle(done(false, "backup\ta1\tbackup-a\tdaily\tok\t950\nbackup\tc1\tbackup-c\tdaily\trunning\t940\n"), 1060);
+    let words: Vec<String> = s.table.view().iter().map(|r| format!("{} {}", r.id, r.state.word())).collect();
+    assert_eq!(words, ["c1 running", "b1 ok", "a1 ok"], "c1 is new, a1 updated (its newer run), b1 kept");
+    assert_eq!(note(&s, 1060), "stale 60");
+}
+
+#[test]
+fn the_options_are_read_again_in_5_seconds_while_no_command_is_named_else_after_the_interval() {
+    assert_eq!((super::wait("", 300), super::wait("", 3), super::wait("fake", 300)), (5, 3, 300));
+}

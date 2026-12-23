@@ -20,14 +20,14 @@ fn text(r: &Row) -> String {
 }
 
 /// The columns' widths: the name as wide as its widest and never wider than the room (a panel of 30 columns has room for the mark, a name, the
-/// state and the age and no more), the age, and what is left, if it is four columns or more, for the text.
+/// state and the age and no more), the age, and what is left, if it is twelve columns or more, for the text (a cut of four is no text).
 fn widths(rows: &[&Row], width: usize, now: i64) -> [usize; 3] {
     let wide = |f: &dyn Fn(&Row) -> String| rows.iter().map(|r| f(r).chars().count()).max().unwrap_or(0);
     let age = wide(&|r| ago(now.saturating_sub(r.since)));
     let avail = width.saturating_sub(2 + 1 + 1 + 2 + 7 + 2 + age); // ❯ , the mark and its gap, the name's gap, the state (7), the age's gap
     let name = wide(&|r| r.name.clone()).min(avail);
     let room = avail.saturating_sub(name + 2);
-    [name, if room >= 4 { room.min(wide(&text)) } else { 0 }, age]
+    [name, if room >= 12 { room.min(wide(&text)) } else { 0 }, age]
 }
 
 fn line(r: &Row, on: bool, w: [usize; 3], now: i64) -> String {

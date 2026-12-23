@@ -43,3 +43,17 @@ fn lines_and_none_valid_is_no_answer_nothing_printed_is_an_answer_of_none() {
     assert!(answer("").is_some_and(|(r, s)| r.is_empty() && s.is_empty()));
     assert!(answer("stat\tok\tok\t0\t\t\n").is_some_and(|(r, s)| r.is_empty() && s.len() == 1), "a count alone is an answer");
 }
+
+#[test]
+fn a_line_that_is_no_row_has_not_taken_its_id() {
+    let (rows, stats) = parse("backup\ta\tbad\tr\tpending\t5\nbackup\ta\tgood\tr\tok\t6\nstat\tok\tok\t1\t\t\nstat\tok\tok\t9\t\t\n");
+    assert_eq!(rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["good"]);
+    assert_eq!(stats, [("ok".to_string(), "1".to_string())]);
+}
+
+#[test]
+fn an_epoch_with_a_fraction_is_its_seconds_a_note_is_trimmed_and_an_empty_name_is_the_id() {
+    let (rows, _) = parse("backup\ta1\t\tr\tok\t1766300000.75\t\t  all fine \nbackup\ta2\tn\tr\tok\t.5\nbackup\ta3\tn\tr\tok\t17.x\n");
+    assert_eq!(rows.len(), 1, "a fraction without seconds and a number with a letter are no epoch");
+    assert_eq!((rows[0].name.as_str(), rows[0].since, rows[0].note.as_str()), ("a1", 1766300000, "all fine"));
+}

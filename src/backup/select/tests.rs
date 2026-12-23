@@ -88,3 +88,5 @@ fn an_arrow_toward_another_panel_is_asked_for_once_and_what_is_typed_behind_it_i
     s.input(vec![Key::Left, Key::Right, Key::Down, Key::Enter], &refs(&r));
     assert_eq!((s.toward, s.at, s.text.is_none()), (Some(Dir::Left), 0, true));
 }
+
+mod scrolled;

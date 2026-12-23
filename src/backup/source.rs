@@ -12,6 +12,12 @@ fn every_of(text: &str) -> i64 {
     text.trim().parse().ok().filter(|e| (1..=86400).contains(e)).unwrap_or(300)
 }
 
+/// When the options are read again: after the interval, but in 5 s while no command is named, so that one set on a page that is open starts
+/// then and not in minutes.
+fn wait(cmd: &str, every: i64) -> i64 {
+    if cmd.is_empty() { every.min(5) } else { every }
+}
+
 pub struct Source {
     pub table: Table,
     job: Option<Job>,
@@ -71,7 +77,7 @@ impl Source {
         if cmd.trim() != self.cmd {
             (self.cmd, self.table, self.good, self.failed) = (cmd.trim().into(), Table::default(), 0, None);
         }
-        self.next = now + self.every;
+        self.next = now + wait(&self.cmd, self.every);
         if !self.cmd.is_empty() {
             self.job = Job::start(&self.cmd, Duration::from_secs((self.every * 2 / 3).max(1) as u64));
             self.failed = if self.job.is_none() { Some("the command did not start") } else { self.failed };

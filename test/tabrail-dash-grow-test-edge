@@ -18,8 +18,11 @@ g2 conn; t resize-window -t "$w2" -x 120 -y 40; settle 2; pw1=$(pg); ph1=$(side 
 check "connections grown, the window resized to 120x40: it has the page again ($(p2 conn '#{pane_width}')x$(p2 conn '#{pane_height}') of $pw1x$ph1)" \
   '[[ -n $(p2 conn "#{@dash_big}") && $(p2 conn "#{pane_width}") == $((pw1 - 4)) && $(p2 conn "#{pane_height}") == $((ph1 - 2)) ]]'
 g2 conn
-check "and given back: CI $cw0 became $((cw0 * pw1 / pw0)), the bottom row $sh0 became $((sh0 * ph1 / ph0)), system $sw0 became $((sw0 * pw1 / pw0)), as the page went from $pw0x$ph0 to $pw1x$ph1" \
-  '[[ $(p2 ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(p2 system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(p2 system "#{pane_width}") == $((sw0 * pw1 / pw0)) ]]'
+check "and given back: CI $cw0 became $((cw0 * pw1 / pw0)), the bottom row $sh0 became $((sh0 * ph1 / ph0)), as the page went from $pw0x$ph0 to $pw1x$ph1; system and backup scaled would leave connections under its 24, so they have the defaults: system $(p2 system '#{pane_width}'), backup $(p2 backup '#{pane_width}'), connections $(p2 conn '#{pane_width}')" \
+  '[[ $(p2 ci "#{pane_width}") == $((cw0 * pw1 / pw0)) && $(p2 system "#{pane_height}") == $((sh0 * ph1 / ph0)) && $(p2 system "#{pane_width}") == $((pw1 - 56)) && $(p2 backup "#{pane_width}") == 30 && $(p2 conn "#{pane_width}") == 24 ]]'
+sw1=$(p2 system '#{pane_width}'); bw1=$(p2 backup '#{pane_width}'); g2 conn; t resize-window -t "$w2" -x 200 -y 46; settle 2; pw2=$(pg); g2 conn
+check "a window made wider while connections has the page: given back, the saved widths scaled to it (system $sw1 to $((sw1 * pw2 / pw1)), backup $bw1 to $((bw1 * pw2 / pw1)), connections the rest, $(p2 conn '#{pane_width}'))" \
+  '[[ $(p2 system "#{pane_width}") == $((sw1 * pw2 / pw1)) && $(p2 backup "#{pane_width}") == $((bw1 * pw2 / pw1)) && $(p2 conn "#{pane_width}") -ge 24 && -z $(p2 conn "#{@dash_big}") ]]'
 PW=$(( $(t display -p -t "$w2" '#{window_width}') - $(side "$w2" '#{pane_width}') - 1 )); PH=$(side "$w2" '#{pane_height}'); W2=$(side "$w2" '#{pane_width}')
 dc=$((PW / 3)); dh=$((PH * 45 / 100)); m=$((PH - 9 < 24 ? PH - 9 : 24)); (( dh >= m )) || dh=$m
 dw=$((PW * 55 / 100)); (( dw >= 80 )) || dw=80; (( dw <= PW - 56 )) || dw=$((PW - 56))   # connections keeps 24, backup 30, and two borders

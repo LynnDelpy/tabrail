@@ -11,10 +11,10 @@ Fourth release: the backups on the dashboard (GitHub issue #114) (spec-backup-pa
   its age counting each second and its state, the counts in the panel's title, and on Enter the row's note and URL on the last row. It runs the command the global
   option `@tabrail_backup` names (every 300 s while the page is shown, `@tabrail_backup_every`; `stale 2m` marks the rows while it fails) and lists the lines it prints
   (the format is in the README). Nothing sets the option yet: until the default source comes (vmConfig, a story of its own) the panel says `set @tabrail_backup (README)`.
-  The bottom row is now connections (24 columns or more), backup (30) and btop (the rest: in a window under about 165 columns btop shows its own "too small" line, nothing else
-  moves); Alt+e walks agents, CI, git, connections, backup, btop; a dashboard that is open keeps its five panels until it is closed (kill its tab) and opened again. Go live:
+  The bottom row is now connections (24 columns or more: it had about 50 in a window of 160), backup (30) and btop (the rest: in a window under about 164 columns btop shows its own
+  "too small" line, the top row does not move); Alt+e walks agents, CI, git, connections, backup, btop; a dashboard that is open keeps its five panels until it is closed (kill its tab) and opened again. Go live:
   `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
-- **Check (backup panel):** close an open dashboard and open it again (Alt+v): six panels, the keyboard walks to backup with Alt+e (five times) and its line says `set @tabrail_backup (README)`;
+- **Check (backup panel):** close an open dashboard and open it again (Alt+v): six panels, the keyboard walks to backup with Alt+e (four times from agents) and its line says `set @tabrail_backup (README)`;
   then `tmux set -g @tabrail_backup_every 5; tmux set -g @tabrail_backup 'printf "backup\ta1\tbackup-a\tdaily\tfailed\t$(date +%s)\n"'` shows `✗ backup-a  failed` and a count of seconds within 5 seconds, Enter on it
   says `no note, no URL`, Alt+o grows the panel and Alt+o gives the page back; `tmux set -gu @tabrail_backup; tmux set -gu @tabrail_backup_every` clears it.
 

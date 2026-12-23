@@ -30,3 +30,23 @@
     focus-order and width check (do not weaken them), keep @dash_big's
     positional fields, unset the old session-window-changed[51] hook. Never
     tabrail-tmux restart against her server.
+- id: "4"
+  title: The backup panel lists overviews, the problems behind Enter
+  description: >-
+    The backup panel shows its backup rows only; Enter opens a page with the
+    item rows that belong to the row, back with the left arrow or Esc
+    (SPEC.md CAP-4, panel side).
+  invoke_dev_with: >-
+    src/backup.rs (89) and source.rs (99) are nearly full: new state goes in
+    src/backup/open.rs and open/screen.rs. A panel without item rows (the old
+    source) works as now. Build before story 5.
+- id: "5"
+  title: The backup source prints the problems as item rows
+  description: >-
+    tabrail-backup prints failed, late and running items as `item` rows whose
+    ref is their summary row's id, no longer as backup rows (SPEC.md CAP-4,
+    source side).
+  invoke_dev_with: >-
+    Only ~/Dev/vmConfig (tabrail-backup/, lde/ branch, PR, wait for the spec
+    chat's review before merging), after story 4 is merged and live on her
+    checkout. The stub kubectl and canned answers as in backup story 2.

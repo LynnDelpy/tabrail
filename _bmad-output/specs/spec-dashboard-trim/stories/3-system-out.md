@@ -2,8 +2,8 @@
 title: 'btop out of the dashboard'
 type: 'feature'
 created: '2026-12-23'
-status: 'ready-for-dev'
-baseline_commit: ''
+status: 'done'
+baseline_commit: '3fd9d49'
 route: ''
 review_loop_iteration: 0
 context:
@@ -57,7 +57,7 @@ Files naming the system panel or btop (counts of lines from a grep; read each): 
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] The code, the hook, the old-dashboard and old-save paths, the tests above updated or deleted, README, AGENTS.md, CHANGELOG with the `Check:` bullet (after go-live: close the dashboard tab, open it with Alt+v: five panels, no btop, Alt+e walks five).
+- [x] The code, the hook, the old-dashboard and old-save paths, the tests above updated or deleted, README, AGENTS.md, CHANGELOG with the `Check:` bullet (after go-live: close the dashboard tab, open it with Alt+v: five panels, no btop, Alt+e walks five).
 
 **Acceptance Criteria:**
 - Given the matrix, then each row as written, with `window_layout` checks for the invariant and a `ps` check that no `btop` or `tabrail-dash-system` runs under the test server.
@@ -68,3 +68,37 @@ Files naming the system panel or btop (counts of lines from a grep; read each): 
 
 **Commands:**
 - `cargo test`; every `test/*-test`, one at a time, her groups hash unchanged around each (the dashboard tests are long); `DASH=1 tabrail-perf-test 5 75` ABBA against main: no regression, the hidden panels' memory one panel fewer.
+
+## Implementation Notes
+
+- **The change:** `tabrail-dash` (five `PANELS`, no `wake`, `restart` retires an old system pane), `tabrail-dash-build` (`bottom`, `widths`, `size`, `build`), `tabrail-dash-grow` (`dflt`, `fill`, `shrink`, `grow`: SW is an ignored slot written 0), `tabrail-dash-keep` (`retire`, `load` drops a system entry), `tabrail-dash.tmux` (the btop swap and its `WRONG` format gone, `session-window-changed[51]` unset and the page's shrink on a return in `[52]`), `tabrail-mouse.tmux` (the three press bindings lose their `system` branch), comments in `tabrail-dash-go`, `-panel`, `tabrail-keys.tmux`, `src/backup.rs`, `src/conn/detail.rs`, a fixture name in `src/draw/pin/tests.rs` and `src/model/tests.rs`; deleted: `tabrail-dash-system`, `test/tabrail-dash-system-test`, `-test-edge`, `test/tabrail-btop-stub`; `test/tabrail-test-lib` keeps its `$T/stub` folder on PATH and no longer fills it. Tests: the dashboard family updated (counts, orders, widths, sweeps: nothing weakened), `test/tabrail-dash-old-test` new. README (the dashboard, backup, arrows, grow paragraphs, the file table), AGENTS.md (the `@dash_panel` values, `SW`, the `TOLD` rule kept and worded for any program that acts on every key, the pitfalls), CHANGELOG with a `Check:` bullet.
+- **The layout, measured on throwaway servers** (window: connections / backup): 160: 66 / 66; 231: 102 / 101; 200x60: 86 / 86; 136: 54 / 54; 100: 36 / 36; 80: 24 / 28; 70: 21 / 21 (halves: under 49 columns neither has its floor). `bottom` is 35% of the page's rows capped at the page less 9 (so the top row keeps 8): 16 of 46, 21 of 60. `widths` is half of what the one border leaves, backup 30 at least, connections 24 at least (backup then gives way down to 24). The `+1` that `size` added for the three-panel row is gone: backup is the last child now, and tmux's scaling gives it exactly `widths` (checked at 13 widths and 7 heights).
+- **What happens to her dashboard tab:** until `tabrail-tmux restart` an open six-pane dashboard works as before, but a grow or an arrow on it sizes the sixth pane by what tmux leaves it, and after a pull and before the restart a tab switch can make the old `[51]` hook respawn the deleted `tabrail-dash-system`: that pane then exits (remain-on-exit is off in vmConfig) and closes. `tabrail-tmux restart` closes the old pane (`retire`: the layout given back first if it had the page, the keyboard moved to backup if it had it), renews and tells the five, and backup takes the closed pane's columns; connections keeps its old width. Close the dashboard tab and open it with Alt+v and the bottom row is half and half. A restore of a save made with six panels respawns five and closes the system line's restored shell. The hooks of a running server change only when tmux.conf is loaded again; the old `[51]` stays harmless until then.
+- **Read the spec one way (deviations from the frozen text):** (1) the hook is not only unset: `session-window-changed[51]` also carried the page's shrink on a return, which stays, in `[52]`; sourcing the file twice over a server with an old `[51]` leaves none and one `[52]`. (2) The story's "a pane tagged `system` is closed there" for `ensure` is `restart` and `load`: `ensure` closes a session's second dashboard only. (3) A `@dash_big` with a width in the SW slot (an older build) gives the defaults for the bottom row's height and backup's width as well, not only for the system slot: its bottom row was three panels. (4) `size` lost the 24-row compensation for the system panel: the bottom row is 35% of the window's rows when the panels are made, before the reader's rows come out; `dflt` uses the settled page, so in windows of about 10 to 20 rows the top row ends under 8 (the basis of the old code too). (5) `tabrail-dash-conn-test` and the conn and system windows of 231 and 200 columns are gone: connections has 66 columns at the default window. (6) The press bindings send every dashboard panel `select-pane` and the press alike.
+- **Limits:** the grow and arrows of an open six-pane dashboard before the restart (above); the bottom row is not re-fitted by `restart` or `load`, only by closing and opening the dashboard; a hand-driven `load` (a stand-in restore pid and a saved file) is the test of a save with six panels, not a real resurrect restore of six; vmConfig's menu entry `n` is not in this repository; the tmux version's `show-hooks -gw` and `list-keys` one-line formats are what the tests read.
+- **vmConfig (read, not changed):** `grep -rn 'tabrail-dash-system\|btop' ~/Dev/vmConfig` finds `setup.md:130`, a package list that names btop among the tools to install: nothing to change, nothing there depends on the panel.
+- **Verification:** `cargo test` 502 + 7; the whole shell suite, one test at a time with her groups hash `d42e44bd9c47` unchanged around each: 55 tests, no FAIL (on the first commit of this story; after the review fixes `tabrail-dash-old-test` 9, `-backup-test` 41, `-dash-test` 35 and `-grow-test` 69 were rerun, no FAIL); `git grep -n -i btop -- . ':(exclude)_bmad-output' ':(exclude)CHANGELOG.md'` leaves one line, the note in `tabrail-dash` and three in `test/tabrail-dash-old-test`; no `btop` or `tabrail-dash-system` process under the server in the tests that open a dashboard (the check is proved to see one first); `DASH=1 tabrail-perf-test 5 75` (the dashboard open, its page hidden), head, the release tip 3fd9d49, the tip, head (ABBA, one run at a time, the machine busy: load 1.3 to 6): switch 38 and 33 ms against 40 and 29, max 102 and 56 against 107 and 50, idle 0.70 and 0.73% against 0.72 and 0.75%, a hook call 13.5 and 16.1 ms against 16.4 and 12.5, PSS 53.6 and 53.5 MiB against 53.8 and 53.8 (the hidden system panel's `sleep` is gone; the hidden panels' own memory lines are the same five), no regression through the noise. Not run: mutation runs of my own.
+
+## Review Triage Log
+
+Three read-only reviewers (blind, edge-case, verification-gap), one round.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| `restart` closed an old system pane that had the page: the others stayed a cell wide and a row high, no `@dash_big` left to give it back (blind, edge: medium) | medium | patch | `retire` gives the layout back first; `test/tabrail-dash-old-test` squeezes the dashboard as an older build did and checks the top row, the bar and the sidebar after |
+| the closed pane had the keyboard: tmux gave it to the sidebar (edge: low) | low | patch | `retire` selects backup first; a check |
+| heights: 35% and the floor of 8 were pinned at one height (gap: medium) | medium | patch | a sweep of windows 160 wide and 10 to 100 rows high: the bottom row exactly the rule, both panels one height, the top row 8 or more |
+| narrow pages: 49 to 60 columns pinned only as sums (gap: medium) | medium | patch | widths 76 and 86 added: backup the page less 25 up to 30, connections 24 |
+| nothing proved the process check sees btop; it ran only in one test (gap: medium) | medium | patch | a stand-in named btop is found then gone; the check is in the core dashboard test too |
+| the press bindings' check had no positive control (gap: medium) | medium | patch | three bindings found, each with `send-keys -M`, none naming a panel |
+| `load` with the system line last could not show the deferred close; reader bar and sidebar unchecked after restart and load (gap: medium) | medium | patch | the old pane swapped into the middle of the indices before the save; the reader bar's size, the sidebar's and the other tabs' checked after both |
+| the old hook was never shown to exist before sourcing (gap: low) | low | patch | the check asserts one `[51]` before and none after |
+| the backup keys test could start before its five rows were there (a flake seen once) | low | patch | the test waits for the rows first |
+| the backup panel's docs still said 30 columns (gap: low) | low | patch | README and AGENTS.md say what the panel shows where it has room |
+| the CHANGELOG go-live left out that a reload brings the new hook (edge, gap: low) | low | patch | said, and that the old one is harmless until then |
+| grow or arrows on an old six-pane dashboard before the restart size the sixth pane by what tmux leaves (blind, edge: low) | low | document | notes and README; closed by the restart |
+| `restart` and `load` do not re-fit the bottom row (edge: low) | low | document | notes; close and open |
+| windows of 10 to 20 rows: the top row under 8 after the reader's rows (edge: low) | low | document | the old basis; notes |
+| a real resurrect restore of six panels is not built (gap: medium) | medium | document | `load` is driven by hand with a stand-in restore pid; notes |
+| the story's "`ensure` closes the pane" (edge: low) | low | document | `restart` and `load` do; notes |
+| the pre-existing race between the sidebar's `ensure` and the one `display` in `build` (edge: low) | low | reject | not this story's, as before |

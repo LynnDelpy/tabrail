@@ -59,12 +59,14 @@ fn a_tab_dropped_on_a_row_lands_after_the_tab_drawn_above_it_at_every_offset() {
             for y in (2..H).filter(|&y| y != from) {
                 let mut d = Drag { row: from, col: 5, what: Row::Tab(src.clone()), at: None, x: 5, spot: None };
                 d.to(y, 5);
-                let shown = ghost::screen(&f, &mut d).map_or(f.screen.lines.clone(), |s| s.0);
+                let (shown, mut rows) = (ghost::screen(&f, &mut d), f.screen.rows.clone());
+                rows.remove(from); // the list without the dragged tab, as the ghost reads it
+                if matches!(rows.get(y - 1), Some(Row::Tab(id)) if *id != src) || matches!(rows.get(y - 1), Some(Row::Group(..))) {
+                    let lines = shown.expect("a ghost where a tab or a header is above the pointer").0;
+                    assert!(lines.len() == H && lines[y - 1].contains("\x1b[7m"), "{at}: {src} from {from} to {y}: the ghost on row {y}");
+                }
                 ghost::place(&f, &mut d);
                 let sent = left(&click(y, true), f.screen.rows.get(y), &f.tabs, &f.groups, &f.folded, &P, &mut Some(d));
-                let mut rows = f.screen.rows.clone();
-                rows.remove(from); // the list without the dragged tab, as the ghost reads it
-                assert_eq!(shown.len(), H, "{at}: {src} from {from} to {y}");
                 if let (Some(Row::Tab(id)), false) = (rows.get(y - 1), sent.is_empty()) {
                     assert!(*id == src || sent.contains(&format!("move-window -a -s {src} -t {id}")), "{at}: {src} {from} to {y}: {sent:?}");
                     checked += 1;
@@ -75,27 +77,4 @@ fn a_tab_dropped_on_a_row_lands_after_the_tab_drawn_above_it_at_every_offset() {
     assert!(checked > 30, "{checked} drops checked");
 }
 
-#[test]
-fn a_group_dragged_over_any_row_at_any_offset_never_panics_and_never_grows_the_list() {
-    for at in 0..=12 {
-        let f = frame(at);
-        for from in (1..H).filter(|&r| matches!(&f.screen.rows[r], Row::Group(g, ..) if g != "Default")) {
-            for (y, x) in (1..=H).flat_map(|y| (1..=14).map(move |x| (y, x))) {
-                let mut d = Drag { row: from, col: 5, what: f.screen.rows[from].clone(), at: Some(y), x, spot: None };
-                if let Some((lines, _)) = ghost::screen(&f, &mut d) {
-                    assert_eq!(lines.len(), H, "{at}: {from} over {y},{x}");
-                }
-                ghost::place(&f, &mut d);
-            }
-        }
-    }
-}
-
-#[test]
-fn a_tree_cut_by_the_down_marker_keeps_the_marker_while_it_is_dragged() {
-    let f = frame(0);
-    let from = f.screen.rows.iter().position(|r| matches!(r, Row::Group(g, ..) if g == "Kunden")).unwrap();
-    let mut d = Drag { row: from, col: 5, what: f.screen.rows[from].clone(), at: Some(5), x: 5, spot: None };
-    let (lines, _) = ghost::place(&f, &mut d).unwrap();
-    assert_eq!(lines.iter().filter(|l| text(l).contains('▼')).count(), 1, "{:?}", lines.iter().map(|l| text(l)).collect::<Vec<_>>());
-}
+mod groups;

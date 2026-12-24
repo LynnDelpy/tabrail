@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # The rest of tabrail-scroll-test (sourced by it, after its own checks): the current tab follows a switch to a tab out of view by the
 # least (Alt+Down from the last visible tab shows the next one a line further), a tab in view leaves the offset, ten seconds of ticks
-# and a redraw never move it, a drag from a scrolled row, a new tab and a restarted sidebar show the current tab on their first frame.
+# and a redraw never move it, a drag from a scrolled row, a new tab and a restarted sidebar show the current tab on their first frame, and a
+# sidebar that is resized on its first turn follows on its next.
 key() { o send-keys -t o "$@"; settle 0.6; }
 go() { t select-window -t "main:=$1"; settle 1.2; }
 scroll 3; go t33
@@ -17,10 +18,13 @@ go t40; checkp "A switch to t40, out of view: the view goes to the end, t40 on t
 go t30; check "A switch to t30, in view: untouched ($(opt))" '[[ $(opt) == 11 ]]'
 go t01; checkp "A switch to t01, above the view: back to the top, grp-a's header too ($(opt))" "offset" '[[ $(opt) == 0 ]]' "header" '[[ $(ln 2) == *grp-a* ]]'
 scroll 10; sgr 0 3 M; sgr 32 9 M; sgr 0 9 m; settle 1.5; order=$(t list-windows -t main -F '#{window_name}' | xargs)
-check "A real drag of t09 (row 3) onto row 9 (t13's): it joins grp-c right after t12, the tab drawn above the pointer ($(t show -wv -t main:=t09 @group))" \
-  '[[ $(t show -wv -t main:=t09 @group) == grp-c && $order == *"t12 t09 t13"* ]]'
+check "A real drag of t09 (row 3) onto row 9 (t13's row, the list without t09 shifted up by one): it joins grp-c right after t13, the tab drawn above the pointer ($order)" \
+  '[[ $(t show -wv -t main:=t09 @group) == grp-c && $order == *"t13 t09 t14"* ]]'
 scroll 0; t new-window -n tnew -c "$T/work"; settle 4
 checkp "A new tab, below the whole list: its sidebar's first frame shows it ($(opt))" "tab" '[[ $(cur) == tnew ]]' "shown" '[[ $(scr) == *tnew* ]]' \
   "offset" '[[ $(opt) -gt 0 ]]'
 want=$(opt); scroll 0; [[ -S $(sock) ]] && TMUX=$(sock),0,0 "$R/tabrail-tmux" restart; settle 5
 checkp "A restart: the sidebars start again, the first frame shows tnew ($(opt) was $want)" "offset" '[[ $(opt) == "$want" ]]' "shown" '[[ $(scr) == *tnew* ]]'
+t set -g @sidebar_width 30; t set-buffer -b sidebar-refresh x; settle 2; scroll 0; go t40; settle 1
+checkp "A switch to t40 whose sidebar is resized on its first turn (the shared width changed): the follow outlives that turn ($(opt))" \
+  "width" '[[ $(t display -p -t "$(side main:)" "#{pane_width}") == 30 ]]' "offset" '[[ $(opt) -gt 0 ]]' "shown" '[[ $(scr) == *t40* ]]'

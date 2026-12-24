@@ -1,5 +1,5 @@
 //! draw/view.rs: the marker counts, the rows beside their lines, a fold and the dashboard, at every offset.
-use super::world::{draw, text, world, N};
+use super::world::{draw, plain, text, world, N};
 use crate::draw::Row;
 
 #[test]
@@ -13,6 +13,35 @@ fn the_markers_count_the_rows_out_of_view_the_ones_they_stand_on_too_at_every_of
             assert_eq!(more + shown, 40 + 8, "{height} high at {at}: {t:?}");
             assert!(s.rows.len() == t.len() || height > 56, "rows are the lines' and a dummy: {height} {at}");
         }
+    }
+}
+
+#[test]
+fn with_the_dashboard_pinned_the_counts_and_the_rows_still_add_up_at_every_offset() {
+    for height in 7..=60 {
+        for at in 0..=N + 3 {
+            let s = draw(&world(0, true), &[], height, (at, false));
+            let t = text(&s);
+            let more: usize = t.iter().filter(|l| l.contains("more")).map(|l| l.split_whitespace().nth(1).unwrap().parse::<usize>().unwrap()).sum();
+            let shown = s.rows.iter().filter(|r| !matches!(r, Row::Nothing)).count();
+            assert_eq!((more + shown, t.len() == height || height > 57), (40 + 8 + 1, true), "{height} high at {at}: {t:?}");
+            assert!(t[1].contains("dashboard"), "{height} {at}");
+        }
+    }
+}
+
+#[test]
+fn a_pane_of_a_few_lines_or_columns_draws_what_it_can_and_nothing_wider() {
+    for height in 1..=6 {
+        for at in [0, 3, 500] {
+            assert_eq!(draw(&world(5, true), &[], height, (at, true)).lines.len(), height, "{height} high at {at}");
+        }
+    }
+    for width in 2..=12 { // a column less has no room for a glyph
+        let (all, groups) = (world(0, false), crate::groups::read(&(1..=8).map(|i| format!("g{i} #4f4821 ✚\n")).collect::<String>()));
+        let s = crate::draw::screen(&all, &groups, &Default::default(), &crate::timer::Timers::parse(""), "", (width, 25), 0, crate::draw::view::Scroll { at: 10, follow: false });
+        let marks: Vec<usize> = s.lines.iter().map(|l| plain(l)).filter(|l| l.contains('▲') || l.contains('▼')).map(|l| l.chars().count()).collect();
+        assert!(marks.len() == 2 && marks.iter().all(|&c| c <= width), "{width} wide: {marks:?}");
     }
 }
 

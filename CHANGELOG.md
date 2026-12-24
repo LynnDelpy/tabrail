@@ -11,11 +11,11 @@ Sixth release: scrolling in the sidebar (spec-sidebar-scroll). Merged: none yet.
   `▲ N more` and `▼ N more` say how many tab and group rows are out of view, and a click, a fold click, a right-click menu and a drag act on the row drawn where you point. The place is the global tmux option `@sidebar_scroll` (lines above the window, shared by
   every tab's sidebar); a switch to a tab out of view (a click, Alt+Down, a new tab, `tabrail-tmux restart`) scrolls it into view by the least, its group's header too where both fit, and a tab in view moves nothing. A list that fits looks as before. The wheel
   comes with the next story. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart` (nothing to configure).
-- **Check (sidebar scroll):** with more tabs than rows (a test server: `tmux -L scroll new -d -s main -x 80 -y 24`, 40 windows named t01 … t40 by `for i in $(seq -w 40); do tmux -L scroll new-window -d -n t$i; done`, tabrail from `tabrail.tmux` loaded, attached
-  in a terminal), the list ends in a dim `▼ N more` on the last row above the clock and the first rows read as ever; `tmux -L scroll set -g @sidebar_scroll 10` (and `tmux -L scroll set-buffer -b sidebar-refresh x`) shows `▲ N more` on the first row under the header,
-  the list from its eleventh line and `▼ N more` on the last row; 500 is the end (only `▲`, the last tab right above the clock), `x` or `-4` the top; a click, a right click and a click on a group's arrow act on the row you point at; Alt+Down on the last visible
-  tab of a group shows the next tab one line further, `tmux -L scroll select-window -t :t40` and `-t :t01` bring the view to them, a switch to a tab in view leaves `tmux -L scroll show -gv @sidebar_scroll` as it was, and ten seconds of waiting leave it as it was
-  too. On your own server the same with a real list: `tmux show -gv @sidebar_scroll` is empty until a switch to a tab out of view writes it. Nothing to undo: `tmux set -gu @sidebar_scroll`.
+- **Check (sidebar scroll):** with your real list, longer than the sidebar: the list ends in a dim `▼ N more` on the last row above the clock, N the tab and group rows below it; `tmux set -g @sidebar_scroll 10` and `tmux set-buffer -b sidebar-refresh x`
+  show `▲ N more` on the first row under the header and the list from its eleventh line, a number past the end is the end (only `▲`, the last tab right above the clock), `x` or `-4` the top; a click, a click on a group's arrow and a right
+  click act on the row you point at, a tab dragged onto a row lands under the tab drawn above it. Alt+Down on the last visible tab of a group shows the next tab one line further, a switch to a tab out of view (a click on a row, Alt+0, `tmux select-window`)
+  brings it into view (`tmux show -gv @sidebar_scroll` is the offset it wrote), a switch to one in view leaves it as it was, and ten seconds of waiting do too. On a throwaway server (40 tabs): `./test/tabrail-scroll-test` from the repo root.
+  Nothing to undo: `tmux set -gu @sidebar_scroll`.
 
 ## 2026-12-24
 

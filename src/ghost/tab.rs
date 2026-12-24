@@ -59,8 +59,9 @@ pub fn screen(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let i = groups::find(&f.groups, group)?;
     let lead = &f.screen.tree.iter().find(|s| s.group == i)?.tabs;
     let tab = f.tabs.iter().find(|t| &t.id == src)?;
-    let lit = rows[..=anchor].iter().rposition(|r| matches!(r, Row::Group(n, ..) if n == group))?;
-    lines[lit - 1] = head::lit(&lines[lit - 1], &f.groups[i].tint);
+    if let Some(lit) = rows[..=anchor].iter().rposition(|r| matches!(r, Row::Group(n, ..) if n == group)) { // none: scrolled off
+        lines[lit - 1] = head::lit(&lines[lit - 1], &f.groups[i].tint);
+    }
     lines.insert(anchor, reverse(&row::tab(tab, lead, f.size.0, f.now), lead));
     rows.insert(anchor + 1, Row::Tab(src.clone()));
     lines.push(f.screen.lines.last()?.clone()); // the clock

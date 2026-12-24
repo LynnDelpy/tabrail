@@ -14,7 +14,7 @@ fn pinned() -> Frame {
     let mut raw = vec![String::new(); FIELDS.len()];
     (raw[0], raw[2], raw[4], raw[19], raw[26]) = ("@11".into(), "dashboard".into(), "Default".into(), "0".into(), "1".into());
     f.tabs.push(model::tabs(&[raw.join("\t")]).remove(0));
-    f.screen = draw::screen(&f.tabs, &f.groups, &f.folded, &f.timers, "", f.size, 0, Default::default());
+    f.screen = draw::screen(&f.tabs, &f.groups, &f.folded, &f.timers, "", f.size, 0, crate::draw::view::Scroll::default());
     f
 }
 

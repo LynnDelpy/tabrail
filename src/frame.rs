@@ -42,7 +42,8 @@ pub struct Source<'a> {
 /// height, the groups file, the scroll offset (draw/view.rs) and the drag mark.
 const HEAD: &str = "%H:%M  %a %d.%m.\t#{@sidebar_fold}\t#{pane_width}\t#{pane_height}\t\
                     #{@tabrail_groups}\t#{@sidebar_scroll}\t#{@sidebar_drag}";
-const MARK: usize = 6; // h[MARK] is the drag mark, h[MARK - 1] the scroll offset, h[MARK + 1..] width.rs's fields
+const SCROLL: usize = 5; // h[SCROLL] is the scroll offset (draw/view.rs)
+const MARK: usize = SCROLL + 1; // h[MARK] is the drag mark, h[MARK + 1..] width.rs's fields
 // A field added to either string without moving MARK would hand width.rs the mark and switch every
 // drag off, with every unit test still green: these two counts must hold.
 const _: () = assert!(fields(HEAD) == MARK + 1 && fields(width::FORMAT) == width::FIELDS);
@@ -79,7 +80,8 @@ impl Source<'_> {
         let groups = groups::read(&fs::read_to_string(conf).unwrap_or_default());
         let timers = timer::Timers::read(); // every redraw: tabrail-timer changes it from any sidebar
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-        let scroll = view::Scroll { at: view::read(h.get(MARK - 1).unwrap_or(&"")), follow: std::mem::take(&mut self.follow) };
+        let scroll = view::Scroll { at: view::read(h.get(SCROLL).unwrap_or(&"")), follow: self.follow };
+        self.follow &= tabs.is_empty(); // spent, unless the hub lost the tabs between the two asks
         let screen = draw::screen(&tabs, &groups, &folded, &timers, h.first().unwrap_or(&""), size, now, scroll);
         if let Some(to) = screen.moved { // the only write of the offset: a switch to a tab out of view (every other sidebar redraws on it)
             t.ask(&format!("set -g @sidebar_scroll {to}"));

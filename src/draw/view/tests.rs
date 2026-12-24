@@ -36,6 +36,8 @@ fn at_the_end_only_the_up_marker_is_left_and_the_last_row_is_above_the_clock() {
 fn an_offset_too_far_is_the_end_and_junk_is_nothing() {
     assert_eq!(plain_world(25, 500), plain_world(25, 32));
     assert_eq!((read("-3"), read("x"), read(""), read(" 7 "), read("1.5")), (0, 0, 0, 7, 0));
+    assert_eq!(read("99999999999999999999999"), usize::MAX, "too big for a number is past the end, not the top");
+    assert_eq!(plain_world(25, usize::MAX), plain_world(25, 32));
 }
 
 #[test]

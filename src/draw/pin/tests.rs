@@ -1,6 +1,6 @@
 //! draw/pin.rs: the dashboard's row (glyph, name, no mark), what draws and counts without it, and `unpin`.
 use super::{is, top, unpin};
-use crate::draw::{screen, Row};
+use crate::draw::{screen, view::Scroll, Row};
 use crate::drag::tab::drop;
 use crate::ghost::Spot;
 use crate::groups::read;
@@ -45,7 +45,7 @@ fn a_tab_called_dashboard_without_the_option_is_an_ordinary_tab() {
     let (lines, rows) = top(&[tab("@3", "dashboard", false, "", false)], 20);
     assert!(lines.len() == 1 && rows.len() == 2, "no row of its own");
     let (groups, now) = (read("Work #4f4821 ✚\n"), vec![tab("@3", "dashboard", false, "", false)]);
-    let s = screen(&now, &groups, &Default::default(), &Timers::parse(""), "", (20, 10), 0, Default::default());
+    let s = screen(&now, &groups, &Default::default(), &Timers::parse(""), "", (20, 10), 0, Scroll::default());
     assert!(s.rows.iter().any(|r| matches!(r, Row::Group(g, ..) if g == "Default")), "drawn in Default");
     assert!(s.lines.iter().any(|l| plain(l).contains("dashboard")));
 }
@@ -53,11 +53,11 @@ fn a_tab_called_dashboard_without_the_option_is_an_ordinary_tab() {
 #[test]
 fn the_dashboard_alone_in_default_draws_no_default_and_counts_for_no_group() {
     let (groups, ts) = (read("Work #4f4821 ✚\n"), vec![tab("@3", "dashboard", true, "", false)]);
-    let s = screen(&ts, &groups, &Default::default(), &Timers::parse(""), "", (20, 10), 0, Default::default());
+    let s = screen(&ts, &groups, &Default::default(), &Timers::parse(""), "", (20, 10), 0, Scroll::default());
     assert!(s.rows.iter().all(|r| !matches!(r, Row::Group(..))), "no header for it");
     assert!(matches!(s.rows.get(2), Some(Row::Tab(id)) if id == "@3"));
     let both = [tab("@3", "dashboard", true, "", false), tab("@4", "one", false, "", false)];
-    let s = screen(&both, &groups, &Default::default(), &Timers::parse(""), "", (20, 10), 0, Default::default());
+    let s = screen(&both, &groups, &Default::default(), &Timers::parse(""), "", (20, 10), 0, Scroll::default());
     let shown: Vec<String> = s.lines.iter().map(|l| plain(l)).collect();
     assert!(shown[3].contains("Default") && shown[4].contains("one"), "Default's header and its one tab under the dashboard's row: {shown:?}");
 }
@@ -86,7 +86,7 @@ fn its_menu_offers_close_only_and_an_ordinary_tab_keeps_all_of_its_items() {
 fn it_is_drawn_while_default_is_folded_and_the_drop_code_refuses_it_as_source_and_as_target() {
     let (groups, ts) = (read("Work #4f4821 ✚\n"), [tab("@3", "dashboard", true, "", false), tab("@4", "one", false, "", false)]);
     let folded: HashSet<String> = ["Default".to_string()].into();
-    let s = screen(&ts, &groups, &folded, &Timers::parse(""), "", (20, 10), 0, Default::default());
+    let s = screen(&ts, &groups, &folded, &Timers::parse(""), "", (20, 10), 0, Scroll::default());
     assert!(matches!(s.rows.get(2), Some(Row::Tab(id)) if id == "@3"), "the pinned row is no part of Default's fold");
     assert!(drop("@3", Some(&Spot::First("Default".into())), &ts).is_empty(), "never moved");
     assert!(drop("@4", Some(&Spot::After("@3".into())), &ts).is_empty(), "nothing drops after it");

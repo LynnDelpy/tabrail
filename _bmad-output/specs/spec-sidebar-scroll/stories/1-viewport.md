@@ -79,3 +79,34 @@ context:
 - **Ghost.** One guard in `ghost/group.rs`: the blank line that goes with a top-level tree when it is dragged is taken only if the line is empty, so the `▼` marker (a `Row::Nothing` too) is not eaten when the tree is cut by it (`scrolled.rs` fails without it, the one red-before-green run). With the tree's rows gone the marker rides up under the last row shown, its count still true.
 - **Tests.** Unit: `draw/view/tests.rs`, `tests/sweep.rs` (every height from 6 to 57 and every offset: the markers' counts plus the rows on screen equal the rows of the list, every row beside the line drawn for it), `tests/follow.rs` (every current tab at every offset on five heights against an oracle that reads the rendered text: on screen, by the least, header where both fit), `ghost/tests/scrolled.rs` (click, fold click, menu, tab drop, group drag over every row and column at every offset: no panic, never longer than the pane, the marker kept). Shell: `test/tabrail-scroll-test`, `-follow` (40 tabs, real clicks, real right click, real drag, Alt+Down, a new tab, a restart).
 
+## Review Triage Log
+
+Three read-only reviewers (blind, edge-case, verification-gap), one round, over the diff of `src`, `test` and the three docs.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| a marker's row is `Row::Nothing`, which `ghost/level.rs` reads as a blank row: a group dragged onto the row under `▲` or next to `▼` is offered the top level and lands last at top level, not where its ghost shows (blind, edge, gap) | medium | patch | `ghost::bare` hands a dragged group's code each marker's row (a `Nothing` whose line is not blank) as a tab of no id, beside which no group shows; `no_level_is_offered_on_or_beside_a_marker...` is red without it (one run) and `ghost/group.rs`'s own guard for the blank after a tree is no longer needed |
+| the `▼` marker floats mid-screen with blank rows under it while a cut tree is dragged (blind) | low | dismiss | the tree's rows are taken out as for any group, the marker stays under the last row shown and its count is still true (the rows below stay hidden); `a_tree_cut_by_the_down_marker_keeps_the_marker` pins it |
+| a ghost is never asserted to show on a scrolled frame (gap) | medium | patch | `scrolled.rs` asserts `Some` and a reverse-video line at the pointer's row for every tab drag with a tab or header above the pointer |
+| no ghost at all where the receiving group's header is scrolled off (gap, blind) | medium | patch | the lit header is optional in `ghost/tab.rs` and `ghost/group.rs` (`?` became `if let`); two tests, red before |
+| a follow lost to a width resize on the first turn is not exercised (gap, blind) | medium | patch | `tabrail-scroll-test-follow` sets `@sidebar_width 30`, then a switch to t40: the pane is resized and the follow outlives that turn |
+| `read` turns an overflowing number into 0, the README says past the end is the end (blind, edge) | medium | patch | all-digit text that does not parse is `usize::MAX`; a test |
+| my shell check expected the drop after t12; the ghost reads the list without the dragged tab, so after t13 (edge) | medium | patch | expectation and label corrected (the unit oracle always read it so) |
+| follow flag spent on a frame whose tab list came back empty (edge) | low | patch | `self.follow &= tabs.is_empty()` |
+| the marker rule written twice, `pin::lines` called twice (blind) | low | patch | `cut` asks `visible()` for where the rows stop, one `top`; `pin::top`, `below` and `lines` each counting the dashboard stay: draw.rs may not grow |
+| test gaps: dashboard with markers, a pane of one to six lines, a narrow pane, a subgroup's header in `follow` (blind) | low | patch | `sweep.rs` two tests, `follow.rs` one |
+| `scrolled.rs` was 101 lines, a double blank line in `tests.rs` (blind, edge) | low | patch | split to `scrolled/groups.rs` (80 and 77 lines) |
+| README Files table lacks `draw/view.rs` and its tests; a trailing period; the wheel described as shipped; the AGENTS.md pitfall for a marker's row (blind) | low | patch | the row, the period, `By hand: ...`, and a clause in AGENTS.md's option text |
+| the CHANGELOG Check is one run-on bullet with no way to build the server (blind, edge) | low | patch | rewritten for her real list, the throwaway server is `./test/tabrail-scroll-test` |
+| `Default::default()` at seven call sites, a magic `MARK - 1` (blind) | low | patch | `Scroll::default()`, `const SCROLL` |
+| a follow lost where `tabrail-act new` sets the group a command after the window exists (blind) | low | dismiss | two back-to-back tmux calls against a sidebar that must be started by the ensure hook and attach first: timing only, no test can make it fail; the tab then shows under Default, as it always did |
+| other ways the current tab leaves the view (the tab's menu, a drag) are not followed (blind) | low | dismiss | the spec: "only a change of the current tab moves the view"; README says so |
+| a current tab in a folded group has no row, so nothing scrolls (blind) | low | dismiss | no row to show; README says so; a question for the spec chat (scroll to the folded group's header) |
+| `@sidebar_scroll` is global, the lists are per session: a follow in one session moves the others (blind, edge) | low | dismiss | the spec: one global option shared by every tab's sidebar, as `@sidebar_fold` is; a question for the spec chat |
+| a tab character in `@sidebar_scroll` shifts the fields (edge) | low | dismiss | the option is written by tabrail with a number only; `@sidebar_fold` and `@tabrail_groups`, read in the same query, have the same exposure |
+| two fast switches land in one batch: `Wake::Shown`, no follow (edge) | low | dismiss | a sidebar hidden at any look gets `Wake::Again` from `Shown::wait`'s loop; away and back within one batch is no switch |
+| `draw::screen` takes eight arguments; the tab builder is copied again in two test files (blind) | low | dismiss | clippy is not used in this repo; every test module here keeps its own builder |
+| `REFRESH` is `pub(crate)` and the set-plus-refresh pair exists twice (blind) | low | dismiss | two lines, one constant |
+| fixed `settle` and `sleep 10` in the shell tests, long check lines (blind) | low | dismiss | the neighbours' style; the ten seconds are the point of that check |
+| the Check says 40 tabs, the story's text 60 (edge) | low | dismiss | the text was an example |
+

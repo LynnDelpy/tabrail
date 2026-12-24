@@ -65,3 +65,14 @@ fn a_tab_drawn_twice_is_in_view_while_one_copy_shows() {
     assert_eq!(follow(2, "@1"), Some(0), "neither shows: the first copy and its header come into view");
     assert_eq!(follow(2, "@9"), None, "no such tab");
 }
+
+#[test]
+fn a_subgroups_tab_brings_its_own_header_not_its_parents() {
+    let g = |n: &str| Row::Group(n.into(), None, None);
+    let tab = |n: &str| Row::Tab(n.into());
+    let list = [g("p"), tab("@1"), g("c"), tab("@2"), tab("@3"), tab("@4"), tab("@5"), tab("@6"), Row::Nothing, g("q"), tab("@7")];
+    // five lines with a marker at each end: three rows show; six lines: four
+    assert_eq!(super::super::follow(&list, 6, 5, Some("@3")), Some(1), "c's header (2) and its tab (4) come together, the parent's (0) stays out");
+    assert_eq!(super::super::follow(&list, 0, 6, Some("@4")), Some(1), "the child's header (2) and a tab three lines below it (5): both fit in four");
+    assert_eq!(super::super::follow(&list, 6, 5, Some("@4")), Some(4), "header (2) and tab (5) are four apart: the tab alone, by the least");
+}

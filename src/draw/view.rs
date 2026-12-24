@@ -18,9 +18,10 @@ pub struct Scroll {
     pub follow: bool,
 }
 
-/// `@sidebar_scroll`'s text as an offset: nothing, junk and a negative number read as 0.
+/// `@sidebar_scroll`'s text as an offset: nothing, junk and a negative number read as 0, a number too big for one the end.
 pub fn read(text: &str) -> usize {
-    text.trim().parse().unwrap_or(0)
+    let text = text.trim();
+    text.parse().unwrap_or(if !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()) { usize::MAX } else { 0 })
 }
 
 /// The lines of a list of `n` that a window `w` high shows from offset `s` as rows: a marker takes the first line below the
@@ -33,7 +34,8 @@ fn visible(s: usize, n: usize, w: usize) -> Range<usize> {
 /// The lines before the clock, the rows that go with them and the offset the follow moved to, if it did.
 pub fn cut(mut lines: Vec<String>, mut rows: Vec<Row>, tabs: &[Tab], (room, width): (usize, usize), scroll: Scroll)
            -> (Vec<String>, Vec<Row>, Option<usize>) {
-    let (top, w) = (pin::lines(tabs), room.saturating_sub(pin::lines(tabs)));
+    let top = pin::lines(tabs);
+    let w = room.saturating_sub(top);
     // rows[0] is none of the lines': row r is lines[r - 1]. The list ends at its last row
     let n = rows.iter().rposition(|r| !matches!(r, Row::Nothing)).unwrap_or(0).saturating_sub(top);
     if top + n <= room || w == 0 {
@@ -51,10 +53,11 @@ pub fn cut(mut lines: Vec<String>, mut rows: Vec<Row>, tabs: &[Tab], (room, widt
     };
     let mut shown: Vec<String> = lines.split_off(top).drain(at..at + w).collect();
     let mut seen = list[at..at + w].to_vec();
-    if w > 3 && at > 0 {
+    let rows_in = visible(at, n, w); // the marker stands where the rows stop
+    if rows_in.start > at {
         (shown[0], seen[0]) = (more('▲', 0..at + 1), Row::Nothing);
     }
-    if w > 3 && at + w < n {
+    if rows_in.end < at + w {
         (shown[w - 1], seen[w - 1]) = (more('▼', at + w - 1..n), Row::Nothing);
     }
     lines.extend(shown);

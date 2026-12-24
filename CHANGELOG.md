@@ -5,7 +5,7 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 ## 2026-12-25 (in progress)
 
-Sixth release: scrolling in the sidebar (spec-sidebar-scroll). Merged: none yet.
+Sixth release: scrolling in the sidebar (spec-sidebar-scroll). Merged: story 1 (the sidebar is a window onto its list: markers, the current tab brought into view, clicks and drags on the row on screen; the wheel is story 2).
 
 - The sidebar scrolls: a list longer than the pane was cut at the pane's height, the tabs below it unseen and unclickable. Now the groups and tabs are a window onto the list, the header line, the dashboard's row and the clock stay, a dim
   `▲ N more` and `▼ N more` say how many tab and group rows are out of view, and a click, a fold click, a right-click menu and a drag act on the row drawn where you point. The place is the global tmux option `@sidebar_scroll` (lines above the window, shared by

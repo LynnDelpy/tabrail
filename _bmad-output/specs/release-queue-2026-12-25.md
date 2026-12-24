@@ -12,7 +12,7 @@ Lynn merges the release PR into main; nobody else pushes to main. Never edit, bu
 
 ## Order (ids are per spec, `spec-sidebar-scroll`)
 
-1. Story 1 (the view, markers, follow, hit tests): `/bmad-build _bmad-output/specs/spec-sidebar-scroll 1`.
+1. Story 1 (the view, markers, follow, hit tests): `/bmad-build _bmad-output/specs/spec-sidebar-scroll 1`. Merged (#126, 30ffd36).
 2. Story 2 (the wheel), after 1 is merged: `/bmad-build _bmad-output/specs/spec-sidebar-scroll 2`.
 
 ## Rules

@@ -28,6 +28,13 @@ Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the 
   close the dashboard tab (Alt+v back to a tab, kill the dashboard tab) and open it with Alt+v, which sets the bottom row half and half again.
 - **Check (no btop):** after the go-live steps `pgrep -a btop` shows no btop of the dashboard (one you started yourself in another tab aside); Alt+v opens a dashboard of five panels with connections and backup side by side,
   about half the page each, and no "too small" line; Alt+e walks agents, CI, git, connections, backup and back to agents; Alt+o grows a panel and gives it back (the layout exactly as it was).
+- The backup panel's list is an overview now: one row per backup, and a row that has problems opens a page of them with Enter: the backup's own line on top, then its items (failed, late, running, each oldest first) with
+  the name, state, age and where there is room the note, Enter on an item puts its note and URL on the last row, `←` or Esc goes back with the selection kept (in a grown panel Esc gives the dashboard page back and `←` goes back to the
+  list). While the selected backup has items its last row says `Enter: the 3 problems`. The line format gains the kind `item` (`item id name ref state since [url [note]]`, `ref` the id of its `backup` row); the source in vmConfig
+  prints no item yet, so until its own story is live the panel is as before: Enter on a row shows its note and URL. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`.
+- **Check (backup page):** note `tmux show -gv @tabrail_backup`, then `D=$(mktemp -d); printf 'backup|k1|backup-a|daily|failed|18000|https://boards.example/a|2 hosts failed\nbackup|k2|backup-b|weekly|ok|9000|https://boards.example/b|all fine\nitem|j1|ns-a/data|k1|failed|3600||backup job x failed\nitem|j2|ns-b/data|k1|late|7200||no success for 40 h\nstat|failed|failed|1||\n' > $D/rows; tmux set -g @tabrail_backup "$HOME/Dev/tabrail/test/tabrail-dash-backup-fake $D"`
+  and open the dashboard (Alt+v): within a refresh the list shows the two backups and no item, its last row says `Enter: the 2 problems` on `backup-a`; Enter on it opens its page (its own line, then `ns-a/data` failed and `ns-b/data` late, the older failed one first); `j` and Enter on an item shows its note and URL
+  on the last row; `←` (or Esc) is back on `backup-a`; `j` and Enter on `backup-b`, which has no item, shows `all fine · https://boards.example/b` as before; Alt+o, Enter, Esc gives the dashboard page back with the items' page still open, `←` then goes to the list. Undo: `tmux set -g @tabrail_backup 'the value you noted'`, or `tmux set -gu @tabrail_backup` if there was none.
 
 ## 2026-12-23
 

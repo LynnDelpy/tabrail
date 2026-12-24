@@ -5,7 +5,7 @@
 # late, running, ok) in the panel with the counts in the title and the ages counting each second, a failing source and a hanging one (the rows stay,
 # `stale` and an age, the agents panel updating meanwhile, the command killed at its limit, a good answer clearing it), lines that are no rows skipped and an answer
 # of nothing but those no answer, a hidden page running nothing and killing what runs; then tabrail-dash-backup-test-keys (the keyboard, a press, the focus order,
-# the grown panel, the layout at 160 and 231 columns, a dashboard of five panels). The default of 300 s is `source::every_of`'s unit test. One line per check,
+# the grown panel, the layout at 160 and 231 columns, a dashboard of five panels) and tabrail-dash-backup-test-page (a backup's page of items). The default of 300 s is `source::every_of`'s unit test. One line per check,
 # exits 1 if one failed.
 L=bp; export LC_ALL=C.UTF-8
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
@@ -84,4 +84,5 @@ check "@tabrail_backup unset while shown: the one line saying so, no rows, no co
   'until_ "[[ \$(rows) == 0 && \$(scr | grep -c \"set @tabrail_backup\") == 1 ]]" 7 && settle 6 && [[ $(wc -l < "$bd/log") == "$n2" ]]'
 t set -g @tabrail_backup "$D/tabrail-dash-backup-fake $bd"
 source "$D/tabrail-dash-backup-test-keys"
+source "$D/tabrail-dash-backup-test-page"
 exit $((fails > 0))

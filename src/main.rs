@@ -91,7 +91,7 @@ fn main() {
     t.ask(&format!("set -p -t {pane} scroll-on-clear off"));
     t.ask(&format!("clear-history -t {pane}"));
     let place = menu::Place { pane: &pane, helper, mover, nester, namer, timer, colourer, grouper };
-    let source = frame::Source { pane: &pane, list: model::list(session), conf: dir.join("groups.conf"), place, menus, keep: Default::default() };
+    let source = frame::Source { pane: &pane, list: model::list(session), conf: dir.join("groups.conf"), place, menus, keep: Default::default(), follow: true };
     let mut sidebar = turn::Loop { source, view, drag: None, frame: None, shown: Vec::new(), drawn: (0, 0), menu_open: None,
                                    ghost: false };
     loop {

@@ -3,7 +3,7 @@
 //! would join, that group's header lit (none at top level). The pointer's column picks among the
 //! levels that row offers (level.rs); a row offering none leaves the ghost where it last stood, at
 //! first its own place. Default never moves, so a drag of it shows nothing.
-use super::{drawn, level, reverse, Spot};
+use super::{bare, level, reverse, Spot};
 use crate::drag::group::home;
 use crate::drag::Drag;
 use crate::draw::{pin, tree::{colour, Lead}, Row};
@@ -18,12 +18,12 @@ pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     // Default never moves, and a name tmux's command strings cannot carry has no drop to promise
     let i = groups::find(&f.groups, src).filter(|_| src != "Default" && clean(src) == *src && !src.contains('`'))?;
     let end = f.screen.lines.len().checked_sub(1)?; // the clock's line
-    let (mut lines, mut rows) = (f.screen.lines[..end].to_vec(), pin::unpin(&f.tabs, drawn(f)));
+    let (mut lines, mut rows) = (f.screen.lines[..end].to_vec(), pin::unpin(&f.tabs, &bare(f)));
     let names = names(f, src)?;
     let from = rows.iter().position(|r| matches!(r, Row::Group(n, ..) if n == src))?;
     let mut n = 1 + rows[from + 1..].iter().take_while(|r| within(f, &names, r)).count();
     if f.groups[i].depth == 0 && matches!(rows.get(from + n), Some(Row::Nothing)) {
-        n += 1; // the blank line after a top-level tree goes with it
+        n += 1; // the blank line after a top-level tree goes with it, not a scroll marker's (bare)
     }
     lines.drain(from.checked_sub(1)?..from - 1 + n);
     rows.drain(from..from + n);
@@ -56,9 +56,9 @@ pub fn screen(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let timed = time.is_some(); // without one head.rs draws a ▷, which a ghost has no click for
     let line = head::row(&f.groups[i], &lead, true, n, time, f.size.0).0;
     if let Some(p) = parent.as_deref().filter(|_| level > 0) {
-        let head = |r: &Row| matches!(r, Row::Group(n, ..) if n == p);
-        let lit = rows[..=anchor.min(rows.len().saturating_sub(1))].iter().rposition(head)?;
-        lines[lit - 1] = head::lit(&lines[lit - 1], &f.groups[groups::find(&f.groups, p)?].tint);
+        if let Some(lit) = rows[..=anchor.min(rows.len().saturating_sub(1))].iter().rposition(|r| matches!(r, Row::Group(n, ..) if n == p)) { // none: scrolled off
+            lines[lit - 1] = head::lit(&lines[lit - 1], &f.groups[groups::find(&f.groups, p)?].tint);
+        }
     }
     lines.insert(anchor, reverse(&head::ghost(&line, src, timed), &lead));
     rows.insert(anchor + 1, Row::Group(src.clone(), None, None));

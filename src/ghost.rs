@@ -50,9 +50,17 @@ pub fn gone(f: &Frame, d: &Drag) -> bool {
 }
 
 /// The rows on screen: draw.rs pads the lines to the pane's height but leaves `rows` as long as the
-/// list, so rows past the last line hold no ghost (`lines` counts the clock's, `rows` does not).
+/// list, so rows past the last line hold no ghost (`lines` counts the clock's, `rows` does not); a list the
+/// view cuts (draw/view.rs) has the pane's rows and no more.
 fn drawn(f: &Frame) -> &[Row] {
     &f.screen.rows[..f.screen.rows.len().min(f.screen.lines.len())]
+}
+
+/// The rows for a dragged group (group.rs, level.rs): `drawn`, with the row of each scroll marker (a `Row::Nothing` whose line is not
+/// blank, draw/view.rs) a tab of no id, beside which no group shows: rows lie hidden there, and a blank row would offer the top level.
+fn bare(f: &Frame) -> Vec<Row> {
+    let blank = |i: usize| f.screen.lines.get(i.wrapping_sub(1)).is_none_or(String::is_empty);
+    drawn(f).iter().enumerate().map(|(i, r)| if matches!(r, Row::Nothing) && !blank(i) { Row::Tab(String::new()) } else { r.clone() }).collect()
 }
 
 /// `line`, a row after `lead`, in reverse video after its guides.

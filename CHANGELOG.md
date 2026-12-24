@@ -39,9 +39,11 @@ Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the 
   its summary row, `prod-cnpg`, its note why), no longer as more `backup` rows, so the list shows the summary rows only and Enter on one opens its problems (the page of the entry above). The summary rows and the counts
   are as they were. Go live in this order: the panel first (`cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`: a panel from before the page skips `item` rows, so the problems
   would vanish from the list), then `cd ~/Dev/vmConfig && git pull --ff-only` (the source's PR); the next refresh brings the rows. Nothing to set: the source is inert until `@tabrail_backup` names it.
-- **Check (backup source items):** with `@tabrail_backup` set to the source and the panel as above: `~/Dev/vmConfig/tabrail-backup/source | awk -F'\t' '{print $1}' | sort | uniq -c` shows `backup` as many times as there are environments times kinds
-  (six for two environments), `item` for what is not ok, `stat` as many as there are states, and `source | awk -F'\t' '$1 == "item" && $4 !~ /-(cnpg|k8up|solr)$/'` prints nothing; the panel's list is the summary rows,
-  its last row says `Enter: the N problems` on one that has items, and Enter opens the problems with the note of each (`last backup failed`, `no success for 40 h`).
+- **Check (backup source items):** first the panel: the Check of the backup page above passes with the fake source (an older panel skips `item` rows). Then, with the proxy and your Teleport login, run the source once into a file and read it twice:
+  `O=$(mktemp); ~/Dev/vmConfig/tabrail-backup/source > $O; cut -f1 $O | sort | uniq -c` shows `backup` (a summary per environment and kind, at most six for two environments: a kind with no series has none), `item` (one for each problem) and `stat` (one for each
+  state that has items); `awk -F'\t' 'NR == FNR { if ($1 == "backup") b[$2] = 1; next } $1 == "item" && !($4 in b)' $O $O` prints nothing (every item's `ref` is a summary's id), and no item's id is one of a `backup` row. In the panel the list is the
+  summary rows only, its last row says `Enter: the N problems` on one that has items, and Enter opens them with the note of each (`last backup failed`, `no success for 40 h`, `in progress`). Nothing to undo: the source is inert until `@tabrail_backup`
+  names it; a list that shows no problems at all with the source set means the panel is older than the page: build it and `tabrail-tmux restart`.
 
 ## 2026-12-23
 

@@ -2,7 +2,7 @@
 title: 'The sidebar is a window onto its list, kept on the current tab'
 type: 'feature'
 created: '2026-12-24'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '7f0cba31f49724436bd6690cb48949bb9b1ed18b'
 route: ''
 review_loop_iteration: 0
@@ -78,6 +78,9 @@ context:
 - **Read the spec one way (decisions for the spec chat):** (1) the list ends at its last row, not at the blank the draw adds after the last tree: "fits" means no row falls below the room, so a list whose last row sits on the pane's last line is not cut for the blank, and at the end the last row is right above the clock ("the list's last line above the clock"). (2) A window of three lines or fewer (the matrix's "Tiny") has no marker and still honours the offset; the follow agrees with it. (3) A current tab with no row (the pinned dashboard, a tab in a folded group) moves nothing; a tab drawn twice (Default's hand-written line) is in view while one copy shows. (4) "In view" excludes the line a marker stands on: Alt+Down from the last visible tab scrolls one line.
 - **Ghost.** One guard in `ghost/group.rs`: the blank line that goes with a top-level tree when it is dragged is taken only if the line is empty, so the `▼` marker (a `Row::Nothing` too) is not eaten when the tree is cut by it (`scrolled.rs` fails without it, the one red-before-green run). With the tree's rows gone the marker rides up under the last row shown, its count still true.
 - **Tests.** Unit: `draw/view/tests.rs`, `tests/sweep.rs` (every height from 6 to 57 and every offset: the markers' counts plus the rows on screen equal the rows of the list, every row beside the line drawn for it), `tests/follow.rs` (every current tab at every offset on five heights against an oracle that reads the rendered text: on screen, by the least, header where both fit), `ghost/tests/scrolled.rs` (click, fold click, menu, tab drop, group drag over every row and column at every offset: no panic, never longer than the pane, the marker kept). Shell: `test/tabrail-scroll-test`, `-follow` (40 tabs, real clicks, real right click, real drag, Alt+Down, a new tab, a restart).
+
+- **Verification (tree at the commit before this record):** `cargo test` 559 + 7 (534 + 7 before; 25 new: 15 in `draw/view`, 2 of the sweep, 8 in `ghost/tests/scrolled`), no warning of mine. One at a time, her groups hash `d42e44bd9c47` the same around each, no FAIL: `tabrail-scroll-test` 24 (new, with `-follow`), `tabrail-tab-drag-test` 47, `tabrail-group-drag-test` 24, `tabrail-tree-drag-test` 5, `tabrail-reader-test` 34, `tabrail-nav-test` 40, `tabrail-shown-test` 17, `tabrail-subgroup-test` 18, `tabrail-dash-test` 35 (all after the review fixes), `tabrail-ensure-test` 3 (before them). Perf, `tabrail-perf-test 5 75`, ABBA against the release tip 7f0cba3 (load average 3 to 7): switch 40 and 33 ms against 34 and 33, idle 0.77 and 0.70 % against 0.72 and 0.73, PSS 52.2 and 52.3 MiB against 52.6 and 52.5: no regression (the 75 tabs fit the test's pane, so it times the list that fits). Red before green, one run each: the marker kept while a cut tree is dragged (`ghost/group.rs`'s old blank rule), the ghost where a header is scrolled off, no level beside a marker. Scrub of the added lines against her real names: 0 hits; frozen block identical (`dcd25463cab6`); every file under 100 lines but `draw.rs` (118, as before) and `main.rs` (100, as before).
+- **Not run:** the whole suite and the mutants (the spec chat's), a real wheel (story 2), her real list, a second session with its own current tab.
 
 ## Review Triage Log
 

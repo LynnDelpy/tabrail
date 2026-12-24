@@ -56,7 +56,7 @@ fn three_lines_of_room_or_fewer_have_no_marker_and_still_show_the_offset() {
 fn a_list_whose_rows_fit_has_no_marker_and_the_offset_changes_nothing() {
     let (fit, tight) = (draw(&world(0, false), &[], 57, (0, false)), draw(&world(0, false), &[], 56, (0, false)));
     assert!(plain(&fit.lines[55]).contains("t40"), "the last row, then the clock: all of it fits");
-    assert!(!text(&fit).concat().contains("more") && fit.moved.is_none());
+    assert!(!text(&fit).concat().contains("more") && fit.view.moved.is_none());
     assert_eq!(text(&draw(&world(0, false), &[], 57, (30, true))), text(&fit), "an offset and a follow, nothing to scroll");
     assert!(text(&tight)[54].contains("▼ 2 more"), "one row too many: its last line is a marker");
 }
@@ -64,4 +64,5 @@ fn a_list_whose_rows_fit_has_no_marker_and_the_offset_changes_nothing() {
 
 mod follow;
 mod sweep;
+mod wheel;
 mod world;

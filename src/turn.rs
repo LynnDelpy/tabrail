@@ -9,8 +9,9 @@ use crate::control::Tmux;
 use crate::frame::{Frame, Source};
 use crate::shown::{Shown, Wake};
 use crate::{draw, drag::{self, Drag}, ghost};
-use std::io::Write;
-use std::time::{Duration, Instant};
+use std::{io::Write, time::{Duration, Instant}};
+
+mod wheel;
 
 pub struct Loop<'a> {
     pub source: Source<'a>,
@@ -27,12 +28,12 @@ pub struct Loop<'a> {
 
 impl Loop<'_> {
     pub fn turn(&mut self, t: &mut Tmux) {
-        let calm = t.notes.is_empty() && !t.clicks.is_empty(); // clicks at entry, nothing from tmux
+        let calm = t.notes.is_empty() && !(t.clicks.is_empty() && t.notches == 0); // clicks or notches at entry, nothing from tmux
         let (before, wake) = (self.view.is(), self.view.wait(t));
         // hidden now, or when the notes were followed for pending clicks (one that seemed hidden and
         // is clicked is shown after all): no menu, no drag left, and every line repainted
         let shown = wake == Wake::Shown && (self.view.is() || !before);
-        if !shown { (self.menu_open, self.drawn, self.drag) = (None, (0, 0), None); }
+        if !shown { (self.menu_open, self.drawn, self.drag, t.notches) = (None, (0, 0), None, 0); } // a notch of a hidden tab is none
         let last = shown && self.frame.is_some(); // the frame last drawn is still on screen
         let mut moved = calm; // a turn of moves alone: the ghost from that frame, tmux asked nothing
         if let Some(at) = last.then(|| t.clicks.iter().position(|c| c.release && !c.right)).flatten() {
@@ -50,6 +51,7 @@ impl Loop<'_> {
         if !self.clicks(t) {
             self.draw(); // the ghost moved or went; a command's own change redraws when tmux reports it
         }
+        self.wheel(t);
         let woke = t.wait((!self.ghost).then_some(Duration::from_secs(1)));
         let age = self.menu_open.map_or(Duration::ZERO, |since| since.elapsed());
         if (woke && age > Duration::from_millis(500)) || age > Duration::from_secs(10) {

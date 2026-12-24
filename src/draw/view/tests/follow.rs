@@ -23,7 +23,7 @@ fn the_current_tab_is_on_screen_after_a_follow_at_every_offset_by_the_least_with
             let wanted: Vec<usize> = if both.is_empty() { (0..tab.len()).filter(|&s| tab[s]).collect() } else { both };
             for at in [0, 1, 7, 20, 31, 32, 53, 400] {
                 let (at, s) = (at.min(N - w), draw(&world(cur, false), &[], height, (at, true)));
-                let moved = s.moved;
+                let moved = s.view.moved;
                 if tab[at] {
                     assert_eq!(moved, None, "{height} high, tab {cur} on screen at {at}");
                     continue;
@@ -40,20 +40,20 @@ fn the_current_tab_is_on_screen_after_a_follow_at_every_offset_by_the_least_with
 #[test]
 fn a_redraw_never_moves_it_and_a_tab_in_view_leaves_the_offset_alone() {
     let (s, t) = (draw(&world(40, false), &[], 25, (0, false)), draw(&world(3, false), &[], 25, (0, true)));
-    assert_eq!((s.moved, t.moved), (None, None));
+    assert_eq!((s.view.moved, t.view.moved), (None, None));
     assert!(text(&s).concat().contains("▼") && !text(&s).concat().contains("t40"), "no follow: the tab stays out of view");
 }
 
 #[test]
 fn one_step_down_from_the_last_visible_tab_is_one_line_further() {
     let (a, b) = (draw(&world(16, false), &[], 25, (0, true)), draw(&world(17, false), &[], 25, (1, true)));
-    assert_eq!((a.moved, b.moved), (Some(1), Some(2)), "t16 sits under the marker, t17 one line below it");
+    assert_eq!((a.view.moved, b.view.moved), (Some(1), Some(2)), "t16 sits under the marker, t17 one line below it");
 }
 
 #[test]
 fn the_pinned_dashboard_and_a_tab_in_a_folded_group_have_no_row_to_follow() {
-    assert_eq!(draw(&world(99, true), &[], 25, (30, true)).moved, None);
-    assert_eq!(draw(&world(38, false), &["g8"], 25, (0, true)).moved, None, "t38's group is folded");
+    assert_eq!(draw(&world(99, true), &[], 25, (30, true)).view.moved, None);
+    assert_eq!(draw(&world(38, false), &["g8"], 25, (0, true)).view.moved, None, "t38's group is folded");
 }
 
 #[test]

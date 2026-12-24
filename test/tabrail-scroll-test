@@ -3,8 +3,9 @@
 # (tabrail-test-lib): 40 tabs t01…t40 in 8 groups of five (grp-a…grp-h, a 7-line block each: header, five tabs, a blank: the list
 # is 55 lines under the header) in a 46-row sidebar, so 44 lines of it show. The option set from the shell: the markers ▲ and ▼
 # with the rows they hide at the top, in the middle, at the end, too far and junk, a list that fits, then a real left click, a click on
-# a group's row and a real right click on the row drawn at a scrolled place (the menu's file by the screen row). The current tab
-# follows a switch, a new tab and a restart, and never a redraw: tabrail-scroll-test-follow. One line per check, exits 1 if one failed.
+# a group's row and a real right click on the row drawn at a scrolled place (the menu's file by the screen row), the wheel
+# (tabrail-scroll-test-wheel). The current tab follows a switch, a new tab and a restart, and never a redraw:
+# tabrail-scroll-test-follow. One line per check, exits 1 if one failed.
 L=scroll
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 sed -i '/@tabrail_reader/d' "$T/conf"; printf '%s\n' 'set -g prefix None' "set -g @tabrail_groups $T/groups.conf" >> "$T/conf"
@@ -47,5 +48,6 @@ checkp "A right click on row 3 opens t09's menu: the menu on screen, the file fo
   "menu" '[[ $(o capture-pane -p -t o) == *Duplicate* ]]' \
   "file" 'grep -q "tabrail-tmux close $(win main:=t09)" "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-2.conf"'
 o send-keys -t o Escape; settle 0.5
+source "$D/tabrail-scroll-test-wheel"
 source "$D/tabrail-scroll-test-follow"
 exit $((fails > 0))

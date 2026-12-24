@@ -4,11 +4,8 @@
 //! serves all the sidebars of a session (hub.rs, reached by link.rs).
 mod focus;
 
-use crate::input::{keys::Key, Click};
-use crate::link::Link;
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::sync::Arc;
-use std::{thread, time::Duration};
+use crate::{input::{keys::Key, Click}, link::Link};
+use std::{sync::{mpsc::{channel, Receiver, RecvTimeoutError, Sender}, Arc}, thread, time::Duration};
 
 /// The note a lost and found hub leaves in `notes`: notifications went by while it was gone.
 pub const LOST: &str = "%tabrail-lost";
@@ -16,6 +13,7 @@ pub const LOST: &str = "%tabrail-lost";
 pub enum Event {
     Click(Click),
     Key(Key), // only the dashboard's panels read any (input/keys.rs)
+    Wheel(bool), // a notch of the wheel over the sidebar, true for up (input.rs)
     Note(String), // a notification line (`%session-window-changed $1 @4`)
     Reply(Vec<String>),
     Lost(u64), // the hub was lost and dialled again: this connection's number
@@ -28,6 +26,7 @@ pub struct Tmux {
     pub tx: Sender<Event>,
     pub clicks: Vec<Click>,
     pub keys: Vec<Key>,
+    pub notches: i32, // the wheel's notches that came in and are not scrolled yet, down positive (turn/wheel.rs)
     pub notes: Vec<String>,
     focus: focus::Focus, // which press gave the panel the keyboard
 }
@@ -39,7 +38,7 @@ impl Tmux {
         let (tx, rx) = channel();
         let (reader, events) = (link.clone(), tx.clone());
         thread::spawn(move || reader.read(events));
-        Some(Tmux { link, rx, tx, clicks: vec![], keys: vec![], notes: vec![], focus: Default::default() })
+        Some(Tmux { link, rx, tx, clicks: vec![], keys: vec![], notches: 0, notes: vec![], focus: Default::default() })
     }
 
     /// Whether this sidebar's tab is shown: a hidden one is sent only what it follows (route.rs).
@@ -91,6 +90,7 @@ impl Tmux {
                 }
                 self.keys.push(k);
             }
+            Event::Wheel(up) => self.notches += if up { -1 } else { 1 },
             Event::Note(line) => self.notes.push(line),
             Event::Lost(_) => self.notes.push(LOST.into()), // what it missed meanwhile: shown.rs asks again
             Event::Reply(_) => {}

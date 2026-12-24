@@ -58,6 +58,12 @@ const fn fields(f: &str) -> usize {
     n
 }
 
+/// Set the offset every sidebar draws its list from, and have them all redraw on it.
+pub fn scroll_to(t: &mut Tmux, to: usize) {
+    t.ask(&format!("set -g @sidebar_scroll {to}"));
+    t.ask(REFRESH);
+}
+
 impl Source<'_> {
     /// A new frame from tmux; none to draw if the sidebar was resized, or is hidden and only its tab's
     /// layout changed.
@@ -83,9 +89,8 @@ impl Source<'_> {
         let scroll = view::Scroll { at: view::read(h.get(SCROLL).unwrap_or(&"")), follow: self.follow };
         self.follow &= tabs.is_empty(); // spent, unless the hub lost the tabs between the two asks
         let screen = draw::screen(&tabs, &groups, &folded, &timers, h.first().unwrap_or(&""), size, now, scroll);
-        if let Some(to) = screen.moved { // the only write of the offset: a switch to a tab out of view (every other sidebar redraws on it)
-            t.ask(&format!("set -g @sidebar_scroll {to}"));
-            t.ask(REFRESH);
+        if let Some(to) = screen.view.moved { // a switch to a tab out of view (the wheel's write is the other: turn/wheel.rs)
+            scroll_to(t, to);
         }
         self.menus.write(size.1, &screen.rows, &tabs, &folded, &timers, &self.place);
         Some(Frame { tabs, groups, folded, screen, size, now, timers, held: h.get(MARK) == Some(&"1") })

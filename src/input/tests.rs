@@ -67,3 +67,30 @@ fn a_sequence_split_between_reads_waits_for_its_tail() {
     assert_eq!(words(&mut buf), ["click 3"]);
     assert!(buf.is_empty());
 }
+
+/// What the sidebar's own reader makes of a report: a click `click ROW`, a wheel notch `wheel up` or `wheel down`, or nothing.
+fn report(params: &str, press: bool) -> String {
+    match super::report(params, press) {
+        Some(Event::Click(c)) => format!("click {}", c.row),
+        Some(Event::Wheel(up)) => format!("wheel {}", if up { "up" } else { "down" }),
+        _ => "nothing".into(),
+    }
+}
+
+#[test]
+fn the_sidebars_wheel_is_its_own_event_and_never_a_click() {
+    for (params, press, want) in [("64;5;3", true, "wheel up"), ("65;5;3", true, "wheel down"), ("0;5;3", true, "click 3"),
+                                  ("64;5;3", false, "nothing"), ("65;5;3", false, "nothing")] { // tmux sends no release of a notch
+        assert_eq!(report(params, press), want, "{params} {press}");
+    }
+}
+
+#[test]
+fn a_wheel_with_a_modifier_or_not_a_vertical_one_is_nothing() {
+    for b in [68, 69, 72, 73, 80, 81, 84, 66, 67, 96, 128] {
+        assert_eq!(report(&format!("{b};5;3"), true), "nothing", "button {b}");
+    }
+    for params in ["64;5;3;9", "64;5", "64", ""] {
+        assert_eq!(report(params, true), "nothing", "{params:?}");
+    }
+}

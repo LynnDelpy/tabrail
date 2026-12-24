@@ -6,14 +6,14 @@ Lynn merges the release PR into main; nobody else pushes to main. Never edit, bu
 
 ## Branches
 
-- Release branch `lde/release-2026-12-25`, stacked on `lde/release-2026-12-24` (tip f253159, release PR #119 not yet merged by Lynn; the sidebar files are untouched there, only
-  README, AGENTS.md and CHANGELOG overlap). Story branches `lde/scroll-<id>-<slug>` from `origin/lde/release-2026-12-25`; PR base the release branch. When #119 is merged the
-  orchestrator retargets this release PR to main.
+- Release branch `lde/release-2026-12-25`, stacked on `lde/release-2026-12-24` (release PR #119 merged by Lynn 2026-12-24, 7dde998, main merged in; was tip f253159; the sidebar files are untouched there, only
+  README, AGENTS.md and CHANGELOG overlap). Story branches `lde/scroll-<id>-<slug>` from `origin/lde/release-2026-12-25`; PR base the release branch. #125 is retargeted to main: the
+  release PR for Lynn.
 
 ## Order (ids are per spec, `spec-sidebar-scroll`)
 
 1. Story 1 (the view, markers, follow, hit tests): `/bmad-build _bmad-output/specs/spec-sidebar-scroll 1`. Merged (#126, 30ffd36).
-2. Story 2 (the wheel), after 1 is merged: `/bmad-build _bmad-output/specs/spec-sidebar-scroll 2`.
+2. Story 2 (the wheel), after 1 is merged: `/bmad-build _bmad-output/specs/spec-sidebar-scroll 2`. Merged (#127, 44091cf).
 
 ## Rules
 

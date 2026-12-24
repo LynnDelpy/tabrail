@@ -3,9 +3,9 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
-## 2026-12-25 (in progress)
+## 2026-12-25
 
-Sixth release: scrolling in the sidebar (spec-sidebar-scroll). Merged: story 1 (the sidebar is a window onto its list: markers, the current tab brought into view, clicks and drags on the row on screen; the wheel is story 2).
+Sixth release: scrolling in the sidebar (spec-sidebar-scroll). Merged: story 1 (the sidebar is a window onto its list: markers, the current tab brought into view, clicks and drags on the row on screen), story 2 (the wheel over the sidebar scrolls it, 3 lines a notch, to both ends).
 
 - The sidebar scrolls: a list longer than the pane was cut at the pane's height, the tabs below it unseen and unclickable. Now the groups and tabs are a window onto the list, the header line, the dashboard's row and the clock stay, a dim
   `▲ N more` and `▼ N more` say how many tab and group rows are out of view, and a click, a fold click, a right-click menu and a drag act on the row drawn where you point. The place is the global tmux option `@sidebar_scroll` (lines above the window, shared by

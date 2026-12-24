@@ -363,7 +363,8 @@ grouped by project, with what each one is doing.
   `tmux.conf` sets `@tabrail_backup` to it once it is live): until it is set the panel says so. It asks the Prometheus of each environment, through the
   Teleport kube login that is open (`kubectl get --raw` on the API server's service proxy: read only, never `tsh`, never Grafana), for the last success and the failures of
   CloudNativePG clusters, K8up paths and Solr collections, and prints a summary row per environment and kind (`prod cnpg`: the worst state of its items, the oldest
-  last success, `2 failed, 1 late` as its note), a row for each item that failed or is late, and the counts of items. Its config, `~/.config/tabrail/backup`
+  last success, `2 failed, 1 late` as its note), an `item` row for each item that failed, is late or runs (its `ref` the summary row's id, `prod-cnpg`; its note why: `last backup failed`, `no success for 40 h`, `in progress`) that the
+  panel shows on the page behind Enter on the summary, and the counts of items; a kind that did not answer is one summary row, `failed`, `no answer`, with no item. Its config, `~/.config/tabrail/backup`
   (`TABRAIL_BACKUP_CONFIG`), has no secret: `env=prod ctx-prod` (a name for the rows and the kube context, one line per environment), `prometheus=ns-p/prom-svc:9090`
   (namespace, service and port of the Prometheus, the same in each), `maxage=26` (hours after which a last success is late) and `maxage.cnpg`, `maxage.k8up`, `maxage.solr`
   for one kind (`maxage.solr=HOURS`), wherever they stand in the file; `kubectl` and `jq` are needed. Every call of every environment starts at once (about 7 s each,

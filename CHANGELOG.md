@@ -35,6 +35,13 @@ Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the 
 - **Check (backup page):** note `tmux show -gv @tabrail_backup`, then `D=$(mktemp -d); printf 'backup|k1|backup-a|daily|failed|18000|https://boards.example/a|2 hosts failed\nbackup|k2|backup-b|weekly|ok|9000|https://boards.example/b|all fine\nitem|j1|ns-a/data|k1|failed|3600||backup job x failed\nitem|j2|ns-b/data|k1|late|7200||no success for 40 h\nstat|failed|failed|1||\n' > $D/rows; tmux set -g @tabrail_backup "$HOME/Dev/tabrail/test/tabrail-dash-backup-fake $D"`
   and open the dashboard (Alt+v): within a refresh the list shows the two backups and no item, its last row says `Enter: the 2 problems` on `backup-a`; Enter on it opens its page (its own line, then `ns-a/data` failed and `ns-b/data` late, the older failed one first); `j` and Enter on an item shows its note and URL
   on the last row; `←` (or Esc) is back on `backup-a`; `j` and Enter on `backup-b`, which has no item, shows `all fine · https://boards.example/b` as before; Alt+o, Enter, Esc gives the dashboard page back with the items' page still open, `←` then goes to the list. Undo: `tmux set -g @tabrail_backup 'the value you noted'`, or `tmux set -gu @tabrail_backup` if there was none.
+- The default backup source (`~/Dev/vmConfig/tabrail-backup/source`) prints the problems as `item` rows: one for each CloudNativePG cluster, K8up path or Solr collection that failed, is late or runs (its `ref` the id of
+  its summary row, `prod-cnpg`, its note why), no longer as more `backup` rows, so the list shows the summary rows only and Enter on one opens its problems (the page of the entry above). The summary rows and the counts
+  are as they were. Go live in this order: the panel first (`cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart`: a panel from before the page skips `item` rows, so the problems
+  would vanish from the list), then `cd ~/Dev/vmConfig && git pull --ff-only` (the source's PR); the next refresh brings the rows. Nothing to set: the source is inert until `@tabrail_backup` names it.
+- **Check (backup source items):** with `@tabrail_backup` set to the source and the panel as above: `~/Dev/vmConfig/tabrail-backup/source | awk -F'\t' '{print $1}' | sort | uniq -c` shows `backup` as many times as there are environments times kinds
+  (six for two environments), `item` for what is not ok, `stat` as many as there are states, and `source | awk -F'\t' '$1 == "item" && $4 !~ /-(cnpg|k8up|solr)$/'` prints nothing; the panel's list is the summary rows,
+  its last row says `Enter: the N problems` on one that has items, and Enter opens the problems with the note of each (`last backup failed`, `no success for 40 h`).
 
 ## 2026-12-23
 

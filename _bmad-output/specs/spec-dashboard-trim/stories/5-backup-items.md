@@ -2,8 +2,8 @@
 title: 'The backup source prints the problems as item rows'
 type: 'feature'
 created: '2026-12-23'
-status: 'ready-for-dev'
-baseline_commit: ''
+status: 'in-progress'
+baseline_commit: '4a8a7d1cfd9abe68c6f63f1bd0a13e89452fb0f6'
 route: ''
 review_loop_iteration: 0
 context:

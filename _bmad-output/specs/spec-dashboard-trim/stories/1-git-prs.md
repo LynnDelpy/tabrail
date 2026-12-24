@@ -63,7 +63,7 @@ context:
 ## Verification
 
 **Commands:**
-- `tabrail-git/source-test` (and `-more`), `tabrail-ci/source-test`, `tabrail-backup/source-test` -- expected: no FAIL. Lynn's real check, once merged: `gh api search/issues -f q='is:pr is:open review-requested:@me' --jq .total_count` against the same with `user-review-requested:@me`, then `~/Dev/vmConfig/tabrail-git/source | grep -c '^pr'`; add `team=ORG/SLUG` (`gh api user/teams --jq '.[]|.organization.login+"/"+.slug'` lists hers) to `~/.config/tabrail/git`.
+- `tabrail-git/source-test` (and `-more`), `tabrail-ci/source-test`, `tabrail-backup/source-test` -- expected: no FAIL. Lynn's real check, once merged: `withproxy gh api -X GET search/issues -f q='is:pr is:open review-requested:@me' --jq .total_count` against the same with `user-review-requested:@me`, then `~/Dev/vmConfig/tabrail-git/source | grep -c '^pr'`; add `team=ORG/SLUG` (`gh api user/teams --jq '.[]|.organization.login+"/"+.slug'` lists hers) to `~/.config/tabrail/git`.
 
 ## Implementation Notes
 

@@ -20,6 +20,7 @@ scr() { t capture-pane -p -t "$(pn ci)" | sed 's/ *$//'; }                  # th
 rows() { scr | grep -c '[⟳◌✓✗⊘]'; }                                          # its rows with a mark
 row() { scr | sed -n "$1p"; }
 mark() { scr | grep -n '^❯' | cut -d: -f1; }                                 # the line ❯ is on
+leg() { scr | tail -2 | head -1; }                                            # the open run's legend: the row above the URL row
 lay() { t display -p -t "$(dw)" '#{window_layout}' | sed -E 's/,"(a|l)":(true|[0-9]+)//g; s/,"I":"%[0-9]+"//g'; }
 cur() { t display -p -t main: '#{window_id}'; }                                 # the tab shown
 ctl() { t list-clients -F '#{client_control_mode}' | grep -c 1; }              # tmux's control clients: one, the sidebars' hub
@@ -38,7 +39,7 @@ runs() { printf '%s\n' '1|repo-a|PR #412|plan|192|running|https://ci.example/r1'
 serve; t select-window -t main:3; settle
 t set -g @tabrail_ci "$D/tabrail-dash-ci-fake $ci"; t set -g @tabrail_ci_every 4; runs; : > "$ctl/calls"
 KS=3 key M-v; until_ '[[ $(rows) == 3 ]]' 6; L0=$(lay); n0=$(ctl)
-for p in agents conn backup system git ci; do
+for p in agents conn backup git ci; do
   click $(xy "$p" 6 2)
   check "a press into the $p panel: the keyboard there ($(at)), nothing grown ($(big)), the layout exactly as it was, the dashboard still shown" '[[ $(at) == "$p" && -z $(big) && $(lay) == "$L0" && $(cur) == "$(dw)" ]]'
 done
@@ -65,8 +66,9 @@ check "a second press on it: the run opens in place, its line on top, what the l
   '[[ $(row 1) == *repo-b*main* && $(scr | grep -c "state    running") == 1 && $(scr | grep -c "name     repo-b") == 1 && $(scr | tail -1) == "https://ci.example/r2" && $(rows) == 1 && $(lay) == "$L0" && $(ctl) == "$n0" ]]'
 click $(xy ci 6 3)
 check "a press on a row of the open run does nothing" '[[ $(rows) == 1 && $(row 1) == *repo-b* ]]'
+check "no @tabrail_ci_ctl: the legend is the way back alone ($(leg))" '[[ $(leg) == "  ← back" ]]'
 key l
-check "l with no @tabrail_ci_ctl: it says how to set it" '[[ $(scr | grep -c "no @tabrail_ci_ctl (README)") == 1 ]]'
+check "l with no @tabrail_ci_ctl: it says how to set it, the legend still the way back alone" '[[ $(scr | grep -c "no @tabrail_ci_ctl (README)") == 1 && $(leg) == "  ← back" ]]'
 key l; KS=1.5 key Escape
 check "l back, Esc: the list again, the selection on the second row ($(mark)), nothing resized" '[[ $(rows) == 3 && $(mark) == 2 && $(lay) == "$L0" ]]'
 source "$D/tabrail-dash-ci-open-test-keys"

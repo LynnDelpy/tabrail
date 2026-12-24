@@ -58,3 +58,19 @@ fn a_url_with_shell_characters_is_one_argument_and_the_name_is_cut_so_the_questi
         assert!(ask.unwrap().chars().count() <= width.max(14), "{width}");
     }
 }
+
+#[test]
+fn the_open_runs_legend_names_c_and_r_exactly_where_plan_runs_them() {
+    use crate::ci::open::{legend, Open};
+    for state in ["running", "queued", "passed", "failed", "cancelled"] {
+        for url in ["https://ci.example/1", "", "ftp://ci.example/1"] {
+            for c in [Some(cmd()), None] {
+                let (r, shown) = (run(state, url), legend(&Open::new(run(state, url), c.clone()), 80).unwrap());
+                for (key, word) in [('c', "c stop"), ('r', "r restart")] {
+                    assert_eq!(plan(&r, key, c.as_ref(), 60).is_ok(), shown.contains(word), "{state} {url:?} command {} key {key}", c.is_some());
+                }
+            }
+        }
+    }
+}
+

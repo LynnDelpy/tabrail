@@ -46,7 +46,7 @@ pub(super) fn lines(select: &mut Select, source: &Source, rows: &[&Run], size: (
         Some(open) => {
             open.msg = say;
             open.tick(rows, now);
-            open.fit(size.1.saturating_sub(2));
+            open.fit(open::body(size.1).0);
             open::screen(open, size, now)
         }
         None => screen::screen(rows, (select.at, select.top, select.has), &say.map_or_else(|| source.note(now), Note::Say), size, now),

@@ -5,8 +5,8 @@
 # tabrail-dash.tmux tells a panel with send-keys when it gains or loses the keyboard (it is the window's
 # active pane): ESC [ I when it gains it, ESC [ O when it loses it, the focus-in and focus-out sequences of
 # a terminal, sent because tmux's `focus-events` is not ours to set. A panel reads the pair whole, the way
-# the sidebar reads a mouse report, and ignores any other key. A panel that must not be sent them (btop,
-# which acts on every key) unsets its pane option @dash_told.
+# the sidebar reads a mouse report, and ignores any other key. A panel that must not be sent them (a program
+# that acts on every key) unsets its pane option @dash_told.
 name=$1 told='' has=''
 active() { [[ $(tmux display -p -t "$TMUX_PANE" '#{pane_active}' 2>/dev/null) == 1 ]]; }
 draw() {   # the alternate screen keeps no history: nothing of this reaches a resurrect save

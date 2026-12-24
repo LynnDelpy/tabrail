@@ -1,0 +1,52 @@
+- id: "1"
+  title: The git panel lists only what concerns Lynn
+  description: >-
+    The git source asks GitHub for her own PRs, the ones that ask her
+    personally for review or are assigned to her, and the ones that ask a team
+    named in her config, all created in the last N days (SPEC.md CAP-1).
+  invoke_dev_with: >-
+    Only ~/Dev/vmConfig (tabrail-git/, lde/ branch, PR, then wait for the spec
+    chat's review before gh pr merge --merge, end on main). A stub gh first on
+    PATH, synthetic names (org-a/team-a); her real team only in her own
+    ~/.config/tabrail/git, never in a repo or PR text. Never a call to GitHub
+    or any company service from a build or a test.
+- id: "2"
+  title: The open CI run names its keys
+  description: >-
+    A dim legend row above the URL row of an open run: l log, r restart or
+    c stop by the run's state, back (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    src/ci/open/screen.rs is 87 lines: put the legend in a sibling file. The
+    open-run tests assert rows by position: update them, do not weaken them.
+    Lynn's Jenkins files do not exist yet: test with the CI fake.
+- id: "3"
+  title: btop out of the dashboard
+  description: >-
+    Remove the system panel; the bottom row is connections and backup, half the
+    page each, 35% of the rows (SPEC.md CAP-3, trim-layout.md).
+  invoke_dev_with: >-
+    Story 1 of spec-backup-panel's Code Map in reverse: the story's Code Map
+    lists every place that names the system panel. Update every six-panel,
+    focus-order and width check (do not weaken them), keep @dash_big's
+    positional fields, unset the old session-window-changed[51] hook. Never
+    tabrail-tmux restart against her server.
+- id: "4"
+  title: The backup panel lists overviews, the problems behind Enter
+  description: >-
+    The backup panel shows its backup rows only; Enter opens a page with the
+    item rows that belong to the row, back with the left arrow or Esc
+    (SPEC.md CAP-4, panel side).
+  invoke_dev_with: >-
+    src/backup.rs (89) and source.rs (99) are nearly full: new state goes in
+    src/backup/open.rs and open/screen.rs. A panel without item rows (the old
+    source) works as now. Build before story 5.
+- id: "5"
+  title: The backup source prints the problems as item rows
+  description: >-
+    tabrail-backup prints failed, late and running items as `item` rows whose
+    ref is their summary row's id, no longer as backup rows (SPEC.md CAP-4,
+    source side).
+  invoke_dev_with: >-
+    Only ~/Dev/vmConfig (tabrail-backup/, lde/ branch, PR, wait for the spec
+    chat's review before merging), after story 4 is merged and live on her
+    checkout. The stub kubectl and canned answers as in backup story 2.

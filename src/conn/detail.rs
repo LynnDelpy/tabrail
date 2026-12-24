@@ -1,6 +1,6 @@
 //! What a row says in words (conn.rs, screen.rs): its state with the time its process has run (counted from its start on
 //! every draw), and, after Enter, its details: the hops, each forward and whether its port is held, the pid, the age and the
-//! tab. A pane too narrow for them in one row (the panel is 24 columns beside backup and btop in a window of 160, 60 in one of 231) wraps them at their ` · ` into the
+//! tab. A pane too narrow for them in one row (the panel is about half the page: 66 columns in a window of 160, 102 in one of 231) wraps them at their ` · ` into the
 //! rows above the last, at most half of the panel: what does not fit then is cut (the grown panel has room for all).
 use super::rows::{Kind, Row, State};
 use crate::ci::age::ago;

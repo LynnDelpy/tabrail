@@ -1,23 +1,22 @@
 # shellcheck shell=bash
 # Alt+e and what a panel is told, sourced by tabrail-dash-test (its servers, helpers and $T): through the panels
-# agents, ci, git, connections, backup, system, agents; out of a program that reads every key; a panel without @dash_told moved into and out
+# agents, ci, git, connections, backup, agents; out of a program that reads every key; a panel without @dash_told moved into and out
 # of and sent nothing; the dashboard opened again with the keyboard in the agents panel; the key in a work tab
 # going on to its pane.
 key M-v; seen=; ct=
-for i in 1 2 3 4 5 6 7; do key M-e; seen+="$(at) "; [[ $(at) == conn ]] && ct="$(scr conn | head -1) $(told conn)"; done
-check "Alt+e seven times: ci git conn backup system agents ci ($seen)" '[[ $seen == "ci git conn backup system agents ci " ]]'
-check "each panel was told: conn held ❯ and was told in ($ct), ci holds it now and conn was told out; the system panel (btop) has no @dash_told, so is told nothing" \
-  '[[ $ct == "❯ conn in" && $(scr ci | head -1) == "❯ ci" && $(told ci) == in && $(told conn) == out && $(t show -pqv -t "$(pn conn)" @dash_told) == 1 &&
-     -z $(t show -pqv -t "$(pn system)" @dash_told) ]]'
-key M-e; key M-e; key M-e; key M-e   # system has the keyboard now: a program that reads every key takes its place
-t respawn-pane -k -t "$(pn system)" 'stty raw -echo -isig; exec cat -v'; settle
+for i in 1 2 3 4 5 6; do key M-e; seen+="$(at) "; [[ $(at) == conn ]] && ct="$(scr conn | head -1) $(told conn)"; done
+check "Alt+e six times: ci git conn backup agents ci ($seen)" '[[ $seen == "ci git conn backup agents ci " ]]'
+check "each panel was told: conn held ❯ and was told in ($ct), ci holds it now and conn was told out" \
+  '[[ $ct == "❯ conn in" && $(scr ci | head -1) == "❯ ci" && $(told ci) == in && $(told conn) == out && $(t show -pqv -t "$(pn conn)" @dash_told) == 1 ]]'
+key M-e; key M-e; key M-e   # backup has the keyboard now: a program that reads every key takes its place
+t respawn-pane -k -t "$(pn backup)" 'stty raw -echo -isig; exec cat -v'; settle
 key M-e
 check "Alt+e out of a program that reads every key: the keyboard leaves it, it saw nothing of the key" \
-  '[[ $(at) == agents && $(scr system | grep -c "\^\[e") == 0 ]]'
-t respawn-pane -k -t "$(pn system)" 'stty raw -echo -isig; exec cat -v'; t set -pu -t "$(pn system)" @dash_told; settle
-key M-e; key M-e; key M-e; key M-e; key M-e; key M-e   # agents -> ci -> git -> conn -> backup -> system -> agents, the system panel not told (@dash_told unset)
+  '[[ $(at) == agents && $(scr backup | grep -c "\^\[e") == 0 ]]'
+t respawn-pane -k -t "$(pn backup)" 'stty raw -echo -isig; exec cat -v'; t set -pu -t "$(pn backup)" @dash_told; settle
+key M-e; key M-e; key M-e; key M-e; key M-e   # agents -> ci -> git -> conn -> backup -> agents, the backup panel not told (@dash_told unset)
 check "a panel without @dash_told is moved into and out of and sent nothing (the others still are)" \
-  '[[ $(at) == agents && $(scr system | grep -c "\^\[\[[IO]") == 0 && $(told ci) == out && $(told git) == out && $(told backup) == out ]]'
+  '[[ $(at) == agents && $(scr backup | grep -c "\^\[\[[IO]") == 0 && $(told ci) == out && $(told git) == out && $(told conn) == out ]]'
 key M-e; key M-v; key M-v
 check "the dashboard opened again, the keyboard was in ci: back in the agents panel ($(at))" '[[ $(at) == agents ]]'
 key M-v; t select-window -t main:3; settle

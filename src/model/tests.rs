@@ -89,6 +89,6 @@ fn windows_count_apart_whatever_the_order_of_their_lines() {
 #[test]
 fn the_dashboards_panels_are_panes_of_a_pinned_tab() {
     let dash = [(26, "1")];
-    let t = one(&[pane("1", "%1", true, "tabrail", &dash), pane("1", "%2", false, "btop", &dash), pane("1", "%3", false, "tabrail", &dash)]);
+    let t = one(&[pane("1", "%1", true, "tabrail", &dash), pane("1", "%2", false, "htop", &dash), pane("1", "%3", false, "tabrail", &dash)]);
     assert_eq!((t.dash, t.panes, t.claude_any), (true, 3, false));
 }

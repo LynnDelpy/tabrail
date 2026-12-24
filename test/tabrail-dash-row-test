@@ -2,7 +2,7 @@
 # Tests for the dashboard's pinned row in the sidebar (src/draw/pin.rs; the drag and menu guards of src/ghost, src/drag and
 # src/menu.rs) on throwaway tmux servers (tabrail-test-lib) with prefix None and real SGR presses, moves and releases on the
 # row the outer server shows: no row without a dashboard and a work tab called `dashboard` an ordinary one, then the row second
-# under the header above both groups with its glyph, no program mark with btop's panel active, the window still in Default (@group
+# under the header above both groups with its glyph, no program mark with a panel active, the window still in Default (@group
 # unchanged) and no Default header for it, a click on it, on the group header and on the tab row under it, a drag from it and a
 # tab let go on it (nothing moves, no ghost) and its menu: Close only, which closes it. One line per check, exits 1 if one failed.
 L=drw; export LC_ALL=C.UTF-8
@@ -27,11 +27,11 @@ check "with one, back in tab 3: row 2 is the dashboard with its glyph, row 1 bla
   '[[ $(sb | sed -n 1p | tr -d " ") == "" && $(sb | sed -n 2p) == " ▦ dashboard"* && $(y Work) -gt 2 && $(y Play) -gt $(y Work) && $(cur) == 3 ]]'
 check "in none of the groups: one row, no Default header for it (its window keeps @group $(t show -wv -t "$d" @group))" \
   '[[ $(sb | grep -c dashboard) == 1 && $(sb | grep -c Default) == 0 && $(t show -wv -t "$d" @group) == Default ]]'
-t select-pane -t "$(t list-panes -t "$d" -f '#{==:#{@dash_panel},system}' -F '#{pane_id}')"; settle 2.5
+t select-pane -t "$(t list-panes -t "$d" -f '#{==:#{@dash_panel},backup}' -F '#{pane_id}')"; settle 2.5
 pc() { t display -p -t "$d" '#{pane_current_command}'; }
 hid=$(sb | sed -n 2p) hc=$(pc); t select-window -t "$d"; settle 3; shown=$(sb | sed -n 2p) sc=$(pc); t select-window -t main:3; settle
-check "the system panel active (it runs $hc with the page hidden, which was marked · $hc; $sc shown): no program mark on the row, ❯ for it as the current tab" \
-  '[[ $hc == sleep && $hid == " ▦ dashboard"* && $hid != *·* && $shown == " ❯ dashboard"* && $shown != *·* ]]'
+check "the backup panel active (it runs $hc with the page hidden, which was marked · $hc; $sc shown): no program mark on the row, ❯ for it as the current tab" \
+  '[[ -n $hc && $hid == " ▦ dashboard"* && $hid != *·* && $shown == " ❯ dashboard"* && $shown != *·* ]]'
 sgr 0 2 M; sgr 0 2 m; settle
 check "a click on the row: the dashboard is shown ($(cur) is $di)" '[[ $(cur) == "$di" ]]'
 t select-window -t main:3; settle; w=$(y Work); sgr 0 "$w" M; sgr 0 "$w" m; settle

@@ -3,6 +3,10 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-25 (in progress)
+
+Sixth release: scrolling in the sidebar (spec-sidebar-scroll). Merged: none yet.
+
 ## 2026-12-24
 
 Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the CI run's keys in view, no btop (spec-dashboard-trim). Merged: story 1 (the git panel lists only the pull requests that concern you; its source is vmConfig PR #75, merged after the check below), story 2 (the open CI run names its keys), story 3 (no btop: five panels, connections and backup half the page each), story 4 (the backup panel lists one row per backup, a row with problems opens a page of them with Enter), story 5 (the backup source prints the problems as item rows; vmConfig PR #76, merged only once the panel of story 4 is live).

@@ -22,8 +22,8 @@ pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let names = names(f, src)?;
     let from = rows.iter().position(|r| matches!(r, Row::Group(n, ..) if n == src))?;
     let mut n = 1 + rows[from + 1..].iter().take_while(|r| within(f, &names, r)).count();
-    if f.groups[i].depth == 0 && matches!(rows.get(from + n), Some(Row::Nothing)) {
-        n += 1; // the blank line after a top-level tree goes with it
+    if f.groups[i].depth == 0 && matches!(rows.get(from + n), Some(Row::Nothing)) && lines.get(from + n - 1).is_some_and(String::is_empty) {
+        n += 1; // the blank line after a top-level tree goes with it, not a scroll marker's (draw/view.rs)
     }
     lines.drain(from.checked_sub(1)?..from - 1 + n);
     rows.drain(from..from + n);

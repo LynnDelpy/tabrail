@@ -7,6 +7,16 @@ is done and reviewed (one PR per story into it); Lynn merges the release PR into
 
 Sixth release: scrolling in the sidebar (spec-sidebar-scroll). Merged: none yet.
 
+- The sidebar scrolls: a list longer than the pane (75 tabs in 35 groups) was cut at the pane's height, the tabs below it unseen and unclickable. Now the groups and tabs are a window onto the list, the header line, the dashboard's row and the clock stay, a dim
+  `▲ N more` and `▼ N more` say how many tab and group rows are out of view, and a click, a fold click, a right-click menu and a drag act on the row drawn where you point. The place is the global tmux option `@sidebar_scroll` (lines above the window, shared by
+  every tab's sidebar); a switch to a tab out of view (a click, Alt+Down, a new tab, `tabrail-tmux restart`) scrolls it into view by the least, its group's header too where both fit, and a tab in view moves nothing. A list that fits looks as before. The wheel
+  comes with the next story. Go live: `cd ~/Dev/tabrail && git pull --ff-only && cargo build --release --offline && tabrail-tmux restart` (nothing to configure).
+- **Check (sidebar scroll):** with more tabs than rows (a test server: `tmux -L scroll new -d -s main -x 80 -y 24`, 40 windows named t01 … t40 by `for i in $(seq -w 40); do tmux -L scroll new-window -d -n t$i; done`, tabrail from `tabrail.tmux` loaded, attached
+  in a terminal), the list ends in a dim `▼ N more` on the last row above the clock and the first rows read as ever; `tmux -L scroll set -g @sidebar_scroll 10` (and `tmux -L scroll set-buffer -b sidebar-refresh x`) shows `▲ N more` on the first row under the header,
+  the list from its eleventh line and `▼ N more` on the last row; 500 is the end (only `▲`, the last tab right above the clock), `x` or `-4` the top; a click, a right click and a click on a group's arrow act on the row you point at; Alt+Down on the last visible
+  tab of a group shows the next tab one line further, `tmux -L scroll select-window -t :t40` and `-t :t01` bring the view to them, a switch to a tab in view leaves `tmux -L scroll show -gv @sidebar_scroll` as it was, and ten seconds of waiting leave it as it was
+  too. On your own server the same with a real list: `tmux show -gv @sidebar_scroll` is empty until a switch to a tab out of view writes it. Nothing to undo: `tmux set -gu @sidebar_scroll`.
+
 ## 2026-12-24
 
 Fifth release: the dashboard trimmed, fewer pull requests in the git panel, the CI run's keys in view, no btop (spec-dashboard-trim). Merged: story 1 (the git panel lists only the pull requests that concern you; its source is vmConfig PR #75, merged after the check below), story 2 (the open CI run names its keys), story 3 (no btop: five panels, connections and backup half the page each), story 4 (the backup panel lists one row per backup, a row with problems opens a page of them with Enter), story 5 (the backup source prints the problems as item rows; vmConfig PR #76, merged only once the panel of story 4 is live).

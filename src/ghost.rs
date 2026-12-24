@@ -50,7 +50,8 @@ pub fn gone(f: &Frame, d: &Drag) -> bool {
 }
 
 /// The rows on screen: draw.rs pads the lines to the pane's height but leaves `rows` as long as the
-/// list, so rows past the last line hold no ghost (`lines` counts the clock's, `rows` does not).
+/// list, so rows past the last line hold no ghost (`lines` counts the clock's, `rows` does not); a list the
+/// view cuts (draw/view.rs) has the pane's rows and no more.
 fn drawn(f: &Frame) -> &[Row] {
     &f.screen.rows[..f.screen.rows.len().min(f.screen.lines.len())]
 }

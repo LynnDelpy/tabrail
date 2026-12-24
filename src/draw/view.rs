@@ -1,0 +1,84 @@
+//! The sidebar as a window onto its list (draw.rs). The header line and the dashboard's row (pin.rs) stay on top, the clock at
+//! the bottom, and the groups and tabs between them scroll: `@sidebar_scroll`, one tmux option every tab's sidebar reads, is
+//! how many lines of the list lie above the window. A dim `▲ N more` stands on the window's first line and a `▼ N more` on its
+//! last where rows are out of view; N counts the tab and group rows there, the row a marker stands on too and never a blank
+//! line between trees. A marker's row is `Row::Nothing`: menus, clicks and drags read the screen as drawn and know no offset.
+//! The list ends at its last row (the blank after the last tree scrolls with nothing), and a list whose rows all fit is
+//! cut as it always was, with no marker. A window of three lines or fewer has no marker, and still shows the offset.
+//! `Scroll::follow` moves the offset where the current tab is out of view, by the least that shows it (and its group's header
+//! where both fit): the one thing that writes the option (frame.rs, only for a sidebar just shown).
+use super::{fg, fit, pin, Row};
+use crate::model::Tab;
+use std::ops::Range;
+
+/// The offset read from tmux, and whether this frame may move it to the current tab.
+#[derive(Clone, Copy, Default)]
+pub struct Scroll {
+    pub at: usize,
+    pub follow: bool,
+}
+
+/// `@sidebar_scroll`'s text as an offset: nothing, junk and a negative number read as 0.
+pub fn read(text: &str) -> usize {
+    text.trim().parse().unwrap_or(0)
+}
+
+/// The lines of a list of `n` that a window `w` high shows from offset `s` as rows: a marker takes the first line below the
+/// top and the last above the end, so the view and the follow cannot disagree about what is on screen.
+fn visible(s: usize, n: usize, w: usize) -> Range<usize> {
+    let marks = w > 3;
+    (s + (marks && s > 0) as usize)..(s + w - (marks && s + w < n) as usize)
+}
+
+/// The lines before the clock, the rows that go with them and the offset the follow moved to, if it did.
+pub fn cut(mut lines: Vec<String>, mut rows: Vec<Row>, tabs: &[Tab], (room, width): (usize, usize), scroll: Scroll)
+           -> (Vec<String>, Vec<Row>, Option<usize>) {
+    let (top, w) = (pin::lines(tabs), room.saturating_sub(pin::lines(tabs)));
+    // rows[0] is none of the lines': row r is lines[r - 1]. The list ends at its last row
+    let n = rows.iter().rposition(|r| !matches!(r, Row::Nothing)).unwrap_or(0).saturating_sub(top);
+    if top + n <= room || w == 0 {
+        lines.resize(room, String::new());
+        return (lines, rows, None);
+    }
+    let list = rows.split_off(top + 1);
+    let mut at = scroll.at.min(n - w);
+    let current = tabs.iter().find(|t| t.current).map(|t| t.id.as_str());
+    let moved = scroll.follow.then(|| follow(&list[..n], at, w, current)).flatten();
+    at = moved.unwrap_or(at);
+    let more = |glyph: char, range: Range<usize>| {
+        let count = list[range].iter().filter(|r| !matches!(r, Row::Nothing)).count();
+        format!("{}{}\x1b[0m", fg("dim"), fit(&format!(" {glyph} {count} more"), width))
+    };
+    let mut shown: Vec<String> = lines.split_off(top).drain(at..at + w).collect();
+    let mut seen = list[at..at + w].to_vec();
+    if w > 3 && at > 0 {
+        (shown[0], seen[0]) = (more('▲', 0..at + 1), Row::Nothing);
+    }
+    if w > 3 && at + w < n {
+        (shown[w - 1], seen[w - 1]) = (more('▼', at + w - 1..n), Row::Nothing);
+    }
+    lines.extend(shown);
+    rows.extend(seen);
+    (lines, rows, moved)
+}
+
+/// The offset that puts the current tab on screen with the least movement from `at`, and its group's header too where both fit;
+/// None where it is on screen already (a tab drawn twice counts once any copy shows), or is no row of the list: the pinned
+/// dashboard, a tab in a folded group.
+fn follow(list: &[Row], at: usize, w: usize, current: Option<&str>) -> Option<usize> {
+    let own = |r: &Row| matches!((r, current), (Row::Tab(id), Some(c)) if id == c);
+    let tab = list.iter().position(own)?;
+    let shows = |s: usize, i: usize| visible(s, list.len(), w).contains(&i);
+    if list.iter().enumerate().any(|(i, r)| own(r) && shows(at, i)) {
+        return None;
+    }
+    let head = list[..tab].iter().rposition(|r| matches!(r, Row::Group(..)));
+    let best = |both: bool| {
+        (0..=list.len() - w).filter(|&s| shows(s, tab) && (!both || head.map_or(true, |h| shows(s, h))))
+                            .min_by_key(|&s| s.abs_diff(at))
+    };
+    best(true).or_else(|| best(false))
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,7 +1,7 @@
 //! One screen of the sidebar: the group tree (groups.rs) on the terminal's own background, guides
 //! connecting each subgroup to its parent two columns per level (tree.rs), a faint tint behind each
 //! group's row from its fold arrow and its timer after its name (head.rs), a parent's own tabs
-//! (row.rs) above its subgroups, the clock at the bottom. Colours: Catppuccin Mocha, or TABRAIL_PALETTE's.
+//! (row.rs) above its subgroups, the clock at the bottom; a long list is a window onto it (view.rs). Colours: Catppuccin Mocha, or TABRAIL_PALETTE's.
 use crate::groups::{self, Group};
 use crate::model::Tab;
 use crate::timer::Timers;
@@ -57,6 +57,7 @@ pub struct Screen {
     pub lines: Vec<String>,
     pub rows: Vec<Row>,
     pub tree: Vec<tree::Shown>, // the groups shown and their guides, for a dragged tab's ghost (ghost.rs)
+    pub moved: Option<usize>,   // the offset the view moved to, to show the current tab (view.rs)
 }
 
 /// What to write to turn `shown` into `lines`: only the lines that differ, so a menu tmux shows
@@ -80,7 +81,7 @@ pub fn changes(shown: &mut Vec<String>, lines: Vec<String>) -> String {
 }
 
 pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: &Timers,
-              clock: &str, (width, height): (usize, usize), now: i64) -> Screen {
+              clock: &str, (width, height): (usize, usize), now: i64, scroll: view::Scroll) -> Screen {
     let (mut lines, mut rows) = pin::top(tabs, width); // the header line, then the dashboard's row (pin.rs)
     let n: Vec<usize> = groups.iter().map(|g| tabs.iter().filter(|t| t.group == g.name).count()).collect();
     // a group shows while it or one below it holds a tab or has a timer: its time and menu stay in reach
@@ -106,13 +107,12 @@ pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: 
         lines.push(String::new());
         rows.push(Row::Nothing);
     }
-    lines.resize(height.saturating_sub(1), String::new());
+    let (mut lines, rows, moved) = view::cut(lines, rows, tabs, (height.saturating_sub(1), width), scroll);
     lines.push(format!("{}{}\x1b[0m", fg("dim"), fit(&format!("{clock:^width$}"), width)));
-    Screen { lines, rows, tree }
+    Screen { lines, rows, tree, moved }
 }
 
-pub mod pin;
-pub mod tree;
+pub mod pin; pub mod tree; pub mod view;
 
 #[cfg(test)]
 mod tests;

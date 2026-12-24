@@ -1,0 +1,26 @@
+# shellcheck shell=bash
+# The rest of tabrail-scroll-test (sourced by it, after its own checks): the current tab follows a switch to a tab out of view by the
+# least (Alt+Down from the last visible tab shows the next one a line further), a tab in view leaves the offset, ten seconds of ticks
+# and a redraw never move it, a drag from a scrolled row, a new tab and a restarted sidebar show the current tab on their first frame.
+key() { o send-keys -t o "$@"; settle 0.6; }
+go() { t select-window -t "main:=$1"; settle 1.2; }
+scroll 3; go t33
+checkp "In view: a switch to t33 (on row 2 + 45 - 3 = 44) leaves the offset ($(opt))" "offset" '[[ $(opt) == 3 ]]' "row" '[[ $(ln 44) == *t33* ]]'
+key M-Down; checkp "Alt+Down from the last visible tab: t34 is on screen, the view one line further ($(cur), $(opt))" \
+  "tab" '[[ $(cur) == t34 ]]' "offset" '[[ $(opt) == 4 ]]' "row" '[[ $(ln 44) == *t34* && $(ln 45) == *▼* ]]'
+key M-Down; check "and again: t35 on screen, offset 5 ($(cur), $(opt))" '[[ $(cur) == t35 && $(opt) == 5 && $(scr) == *t35* ]]'
+key M-Up; check "Alt+Up to t34, in view: the offset stays ($(cur), $(opt))" '[[ $(cur) == t34 && $(opt) == 5 ]]'
+scroll 0; before=$(scr); sleep 10
+checkp "t34 is out of view at 0: ten seconds of ticks and redraws leave the offset and the screen as they were" \
+  "offset" '[[ $(opt) == 0 ]]' "out" '[[ $(scr) != *t34* && $(ln 45) == *▼* ]]' "same" '[[ $(scr | sed -n 2,45p) == $(sed -n 2,45p <<< "$before") ]]'
+go t40; checkp "A switch to t40, out of view: the view goes to the end, t40 on the last row ($(opt))" "offset" '[[ $(opt) == 11 ]]' "row" '[[ $(ln 45) == *t40* ]]'
+go t30; check "A switch to t30, in view: untouched ($(opt))" '[[ $(opt) == 11 ]]'
+go t01; checkp "A switch to t01, above the view: back to the top, grp-a's header too ($(opt))" "offset" '[[ $(opt) == 0 ]]' "header" '[[ $(ln 2) == *grp-a* ]]'
+scroll 10; sgr 0 3 M; sgr 32 9 M; sgr 0 9 m; settle 1.5; order=$(t list-windows -t main -F '#{window_name}' | xargs)
+check "A real drag of t09 (row 3) onto row 9 (t13's): it joins grp-c right after t12, the tab drawn above the pointer ($(t show -wv -t main:=t09 @group))" \
+  '[[ $(t show -wv -t main:=t09 @group) == grp-c && $order == *"t12 t09 t13"* ]]'
+scroll 0; t new-window -n tnew -c "$T/work"; settle 4
+checkp "A new tab, below the whole list: its sidebar's first frame shows it ($(opt))" "tab" '[[ $(cur) == tnew ]]' "shown" '[[ $(scr) == *tnew* ]]' \
+  "offset" '[[ $(opt) -gt 0 ]]'
+want=$(opt); scroll 0; [[ -S $(sock) ]] && TMUX=$(sock),0,0 "$R/tabrail-tmux" restart; settle 5
+checkp "A restart: the sidebars start again, the first frame shows tnew ($(opt) was $want)" "offset" '[[ $(opt) == "$want" ]]' "shown" '[[ $(scr) == *tnew* ]]'

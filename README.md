@@ -46,7 +46,7 @@ grouped by project, with what each one is doing.
   tab and group rows are out of view (the row a marker stands on counts, the blank lines between trees do not); a list that fits
   draws as it always did, and a window of three lines or fewer has no marker. The place is the global option `@sidebar_scroll`, the
   number of list lines above the window, shared by every tab's sidebar (a value past the end is the end, junk and a negative number are
-  0; nothing writes it on a redraw). Switching to a tab that is out of view (a click, Alt+Down, a new tab, a restarted sidebar) moves
+  0; nothing writes it on a redraw). Switching to a tab that is out of view (Alt+Down, Alt+0, a new tab, a restarted sidebar) moves
   it by the least that shows the tab, and its group's header too where both fit; a tab in view moves nothing. A click, a fold click,
   a right-click menu, a drag and its drop act on the row drawn where the pointer is (a marker's row is a blank one: a click on it does
   nothing). By hand: `tmux set -g @sidebar_scroll 10`. A tab in a folded group has no row to follow, a switch to it moves nothing, and so

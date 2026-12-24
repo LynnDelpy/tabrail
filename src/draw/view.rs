@@ -6,10 +6,13 @@
 //! The list ends at its last row (the blank after the last tree scrolls with nothing), and a list whose rows all fit is
 //! cut as it always was, with no marker. A window of three lines or fewer has no marker, and still shows the offset.
 //! `Scroll::follow` moves the offset where the current tab is out of view, by the least that shows it (and its group's header
-//! where both fit): the one thing that writes the option (frame.rs, only for a sidebar just shown).
+//! where both fit): frame.rs writes it, for a sidebar just shown only; the other writer is the wheel (wheel.rs, turn/wheel.rs).
 use super::{fg, fit, pin, Row};
 use crate::model::Tab;
 use std::ops::Range;
+
+mod wheel;
+pub use wheel::View;
 
 /// The offset read from tmux, and whether this frame may move it to the current tab.
 #[derive(Clone, Copy, Default)]
@@ -31,16 +34,17 @@ fn visible(s: usize, n: usize, w: usize) -> Range<usize> {
     (s + (marks && s > 0) as usize)..(s + w - (marks && s + w < n) as usize)
 }
 
-/// The lines before the clock, the rows that go with them and the offset the follow moved to, if it did.
+/// The lines before the clock, the rows that go with them and the view they are: where it stands, how far it goes and where
+/// the follow moved it, if it did.
 pub fn cut(mut lines: Vec<String>, mut rows: Vec<Row>, tabs: &[Tab], (room, width): (usize, usize), scroll: Scroll)
-           -> (Vec<String>, Vec<Row>, Option<usize>) {
+           -> (Vec<String>, Vec<Row>, View) {
     let top = pin::lines(tabs);
     let w = room.saturating_sub(top);
     // rows[0] is none of the lines': row r is lines[r - 1]. The list ends at its last row
     let n = rows.iter().rposition(|r| !matches!(r, Row::Nothing)).unwrap_or(0).saturating_sub(top);
     if top + n <= room || w == 0 {
         lines.resize(room, String::new());
-        return (lines, rows, None);
+        return (lines, rows, View::default());
     }
     let list = rows.split_off(top + 1);
     let mut at = scroll.at.min(n - w);
@@ -62,7 +66,7 @@ pub fn cut(mut lines: Vec<String>, mut rows: Vec<Row>, tabs: &[Tab], (room, widt
     }
     lines.extend(shown);
     rows.extend(seen);
-    (lines, rows, moved)
+    (lines, rows, View { at, max: n - w, moved })
 }
 
 /// The offset that puts the current tab on screen with the least movement from `at`, and its group's header too where both fit;

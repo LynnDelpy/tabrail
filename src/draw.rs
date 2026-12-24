@@ -57,7 +57,7 @@ pub struct Screen {
     pub lines: Vec<String>,
     pub rows: Vec<Row>,
     pub tree: Vec<tree::Shown>, // the groups shown and their guides, for a dragged tab's ghost (ghost.rs)
-    pub moved: Option<usize>,   // the offset the view moved to, to show the current tab (view.rs)
+    pub view: view::View,       // where the view stands, how far it goes, where it moved to to show the current tab (view.rs)
 }
 
 /// What to write to turn `shown` into `lines`: only the lines that differ, so a menu tmux shows
@@ -107,9 +107,9 @@ pub fn screen(tabs: &[Tab], groups: &[Group], folded: &HashSet<String>, timers: 
         lines.push(String::new());
         rows.push(Row::Nothing);
     }
-    let (mut lines, rows, moved) = view::cut(lines, rows, tabs, (height.saturating_sub(1), width), scroll);
+    let (mut lines, rows, view) = view::cut(lines, rows, tabs, (height.saturating_sub(1), width), scroll);
     lines.push(format!("{}{}\x1b[0m", fg("dim"), fit(&format!("{clock:^width$}"), width)));
-    Screen { lines, rows, tree, moved }
+    Screen { lines, rows, tree, view }
 }
 
 pub mod pin; pub mod tree; pub mod view;

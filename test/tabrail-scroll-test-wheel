@@ -1,0 +1,32 @@
+# shellcheck shell=bash
+# The wheel part of tabrail-scroll-test (sourced by it, after the clicks and before the follow's): real SGR wheel reports (button 65
+# down, 64 up) through the outer server, which tmux hands to the sidebar as it does a click (no binding of ours). 3 lines a notch,
+# several in one read are one move, stops at both ends; nothing where the list fits, with a modifier held (shift 4, meta 8, ctrl 16),
+# while a left press is held, or over a work pane. "Nothing" is read off a value no write of the offset gives: 500 and x.
+notch() { sgr "$1" "${2:-10}" M; settle "${3:-1}"; }     # BUTTON [ROW [SECONDS]]: one report in the sidebar's column 5
+burst() { local k r=; for ((k = 0; k < $2; k++)); do r+=$'\e[<'"$1;5;10M"; done; o send-keys -t o:0 -l "$r"; settle 1; }   # BUTTON COUNT, one read
+scroll 0; notch 65 10 0.4
+checkp "A wheel notch down at 0: the option moves to 3 and the sidebar draws it well before the next tick (0.5 s: the notch's own refresh), ▲ with the 4 rows above, t04 under it ($(opt))" \
+  "offset" '[[ $(opt) == 3 ]]' "up" '[[ $(ln 2) == *"▲ $(rows 0 4) more"* ]]' "list" '[[ $(ln 3) == *t04* ]]'
+scroll 10; notch 64; check "A notch up at 10: 7 ($(opt))" '[[ $(opt) == 7 && $(ln 3) == *t06* ]]'
+scroll 0; burst 65 3; check "Three notches in one read: 9, one move ($(opt))" '[[ $(opt) == 9 ]]'
+burst 65 5; check "and five more: 11, the end, not 24 ($(opt))" '[[ $(opt) == 11 && $(ln 45) == *t40* ]]'
+scroll 500; notch 65; check "A notch down at the end: nothing is written, the 500 stays ($(opt))" '[[ $(opt) == 500 ]]'
+notch 64; check "A notch up from there counts from the end the sidebar shows (11): 8 ($(opt))" '[[ $(opt) == 8 ]]'
+scroll x; notch 64; check "A notch up at the top: nothing is written, the x stays ($(opt))" '[[ $(opt) == x ]]'
+t set -g @sidebar_fold 'grp-a|grp-b|grp-c|grp-d|grp-e|grp-f|grp-g|grp-h'; scroll 500; notch 65; notch 64
+check "Every group folded, the list fits: no notch writes, the 500 stays ($(opt))" '[[ $(opt) == 500 && $(scr) != *more* ]]'
+t set -gu @sidebar_fold; scroll 7
+for b in 69 73 81 68 72 80; do notch "$b" 10 0.5; done; checkp "A notch with shift, meta or ctrl held, down or up (69 73 81 68 72 80), is nothing: the 7 stays ($(opt))" "offset" '[[ $(opt) == 7 ]]' "view" '[[ $(ln 3) == *t06* ]]'
+scroll 4; sgr 0 9 M; notch 65 9; sgr 0 9 m; settle 1
+check "A notch while the left button is held (a press on the current tab's row 9) is nothing: the 4 stays ($(opt), $(cur))" '[[ $(opt) == 4 && $(cur) == t09 ]]'
+notch 65; check "and once the button is up the wheel scrolls again: 7 ($(opt))" '[[ $(opt) == 7 ]]'
+scroll 0; notch 65; t select-window -t main:=t05; settle 1.5
+checkp "A notch in one tab, a switch to t05 (in view): the next tab's sidebar draws the same place ($(opt))" \
+  "offset" '[[ $(opt) == 3 ]]' "up" '[[ $(ln 2) == *"▲ $(rows 0 4) more"* ]]' "list" '[[ $(ln 3) == *t04* ]]' "tab" '[[ $(cur) == t05 ]]'
+scroll 7; o send-keys -t o:0 -l $'\e[<65;60;10M\e[<65;60;10M\e[<64;60;10M'; settle 1
+checkp "Two notches down and one up over a work pane are its own, not the sidebar's: the 7 stays (a misrouted pair would make 13), the one up put the pane in copy mode ($(opt))" \
+  "offset" '[[ $(opt) == 7 ]]' "pane" '[[ $(t display -p -t main: "#{pane_in_mode}") == 1 ]]'
+t send-keys -t main: -X cancel
+scroll 4; sgr 2 9 M; notch 65 9; sgr 2 9 m; settle 1; o send-keys -t o Escape; settle 0.5
+check "A notch while the right button is held (a menu's press on row 9) is nothing: the 4 stays ($(opt))" '[[ $(opt) == 4 ]]'

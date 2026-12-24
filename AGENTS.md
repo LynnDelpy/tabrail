@@ -19,7 +19,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   `tmux -L outer -f /dev/null new -d "TMUX= tmux -L test attach"` (`-f /dev/null`: not the user's
   tmux.conf with its plugins), then `tmux -L outer capture-pane -p` reads the screen and
   `tmux -L outer send-keys -l $'\e[<0;5;3M'` sends a real mouse click (SGR: button 0 left, 2 right,
-  32 drag; `M` press, `m` release) through tmux's own bindings. `tabrail-reader-test` does it so.
+  32 drag; `M` press, `m` release; 64 and 65 the wheel up and down, a press only) through tmux's own bindings. `tabrail-reader-test` does it so.
   Menu files of a test server start with its pid, and so do its hub's socket and lock (`PID-hub-…`, the
   sidebars' one tmux connection per session, `src/hub.rs`): delete only those, never another server's.
 - `tabrail-todo` writes the user's real todo list (`@tabrail_todo`, else `~/.local/state/tabrail/todo`),
@@ -49,7 +49,7 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   sets it between resurrect creating every pane and typing into them, `tabrail-claude-resume` reads it once and unsets it; a pane option, never the
   sidebar's window `@claude*` state), window
   `@group`, `@claude*`, `@finished`, `@sidebar_relayout`, `@corner_at` (the window and sidebar width
-  its corner was fitted to), global `@sidebar_fold`, `@sidebar_scroll` (the list lines above the sidebar's window onto its list, `src/draw/view.rs`, read in the `display -p` every frame asks, shared by every tab's sidebar; written only where a sidebar is shown and its current tab is out of view, `src/frame.rs`, never by a redraw), `@sidebar_width`, `@sidebar_drag`,
+  its corner was fitted to), global `@sidebar_fold`, `@sidebar_scroll` (the list lines above the sidebar's window onto its list, `src/draw/view.rs`, read in the `display -p` every frame asks, shared by every tab's sidebar; written by a sidebar just shown whose current tab is out of view, `src/frame.rs`, and by the wheel over it, `src/turn/wheel.rs`, never by a redraw), `@sidebar_width`, `@sidebar_drag`,
   `@tabrail_out`, `@tabrail_groups`, `@tabrail_dir`, `@tabrail_reader` (the reader pane's command), `@tabrail_ci` (the CI panel's command, `src/ci.rs`) and `@tabrail_ci_every` (its seconds, 30), `@tabrail_git` (the git panel's command, `src/git.rs`) and `@tabrail_git_every` (its seconds, 120), `@tabrail_backup` (the backup panel's command, `src/backup.rs`) and `@tabrail_backup_every` (its seconds, 300), `@tabrail_ci_ctl` (the CI panel's control command: its words, then `detail`, `log`, `rerun` or `cancel` and the run's URL, as arguments of their own and never through a shell, read through the hub when a run is opened (`src/ci/open.rs`: `detail` and `log` are read jobs killed when the view is left) or a key `r` or `c` comes in (`src/ci/select/act.rs`: `rerun` and `cancel` run through `src/ctl.rs`, one at a time, in a session of its own, never killed by a hidden page)), `@tabrail_egress` (the connections panel's pair, `name:port` words, default `jump:5050 privoxy:8118`, `src/conn.rs`), `@tabrail_conn_ctl` (the command `u` and `d` on a connections row run as `CMD up|down NAME`, its words split on blanks and never through a shell, read through the hub at each key: `conn/select/act.rs`, `src/ctl.rs`),
   `@tabrail_reader_started`, `@tabrail_restore` (the pid of a running resurrect `restore.sh`, set by
   tabrail.tmux's pre-restore hook and cleared by its post hook: `tabrail-reader` idles while it names
@@ -94,6 +94,11 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   corner is put back on `window-resized`.
 - A socket file under `/tmp/tmux-$UID` outlives its server: `[[ -S ]]` is no liveness check, and a
   loop keyed on it leaks a process per dead test server. `[[ -d /proc/#{pid} ]]` is the live one.
+- The wheel reaches a sidebar like a click, with no binding of ours: tmux 3.8's `WheelUpPane` sends it on to a pane with `mouse_any_flag`
+  (else it enters copy mode), `WheelDownPane` is unbound and goes to the pane under the pointer as any unbound mouse key does (a config that
+  rebinds either is where a wheel that does nothing comes from: `tmux list-keys -T root | grep -i wheel`). The report is button 64 (up) or 65 (down), a press only (an `m` never comes), with shift 4, meta 8 and ctrl 16
+  added (68, 69, 72, 80 …) and 66 and 67 for a tilt: `input::wheel` takes the two plain ones, `Tmux::notches` sums them, `turn/wheel.rs`
+  writes once a turn. A test that a notch writes nothing needs a value no write gives (`500`, `x`): `show -gv` cannot tell a rewrite of the same.
 - tmux's own `MouseDown3Pane` opens its pane menu over a pane that asks for no mouse reporting, and
   that menu then swallows the release a `MouseUp3Pane` binding of ours needs: a pane whose rows have
   menus of their own must ask for mouse reporting (`\e[?1000h\e[?1006h`), as the sidebar and the

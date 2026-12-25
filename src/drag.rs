@@ -14,7 +14,7 @@ use crate::menu::{clean, Place};
 use crate::model::Tab;
 use std::collections::HashSet;
 
-const REFRESH: &str = "set-buffer -b sidebar-refresh x"; // the other sidebars redraw on it
+pub(crate) const REFRESH: &str = "set-buffer -b sidebar-refresh x"; // the other sidebars redraw on it
 
 /// A left press until its release: the row, column and tab or group pressed; the pointer's row once
 /// it was off that row (a tab's ghost shows from then on) and where the ghost stands (ghost.rs). It

@@ -1,0 +1,24 @@
+- id: "1"
+  title: The sidebar is a window onto its list, kept on the current tab
+  description: >-
+    The groups and tabs scroll between the pinned header, dashboard row and
+    clock from the shared option @sidebar_scroll, with ▲ and ▼ markers, the
+    current tab brought into view when it is shown, and every row action on
+    the row on screen (SPEC.md CAP-1, CAP-3, CAP-4).
+  invoke_dev_with: >-
+    draw.rs is 118 lines: the view goes in src/draw/view.rs. Cut lines and
+    rows together inside draw::screen so menu.rs, turn.rs and the ghost need
+    no offset; ghost/group.rs takes a group's tree from the rows it is given,
+    test a tree cut at either edge. Tests set the option from the shell (the
+    wheel is story 2). Never tabrail-tmux restart against her server.
+- id: "2"
+  title: The wheel scrolls the sidebar
+  description: >-
+    A wheel report over the sidebar moves @sidebar_scroll three lines a notch,
+    clamped, shared by every tab's sidebar (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    After story 1. input.rs click() drops buttons 64 and 65 today and keys.rs
+    already reads them for the panels: a wheel is its own event, summed per
+    turn, never a Click (drag.rs would act on it). Probe first with a real
+    SGR report through the outer server whether tmux hands the wheel to the
+    sidebar; only if it does not, a binding in tabrail-mouse.tmux.

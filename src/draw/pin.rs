@@ -22,6 +22,11 @@ pub fn top(tabs: &[Tab], width: usize) -> (Vec<String>, Vec<Row>) {
     (lines, rows)
 }
 
+/// How many lines `top` makes: the header and a row for each dashboard.
+pub fn lines(tabs: &[Tab]) -> usize {
+    1 + tabs.iter().filter(|t| t.dash).count()
+}
+
 /// ` ▦ dashboard` at `width`; while it is the current tab the glyph gives way to ❯, lavender and bold, as any tab row has it.
 fn row(tab: &Tab, width: usize) -> String {
     if width < 4 {

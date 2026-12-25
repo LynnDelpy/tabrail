@@ -460,3 +460,8 @@ status: open
 - source_spec: `_bmad-output/specs/spec-dashboard/stories/7-arrow-keys-between-panels.md`
   summary: The agents panel waits its 500 ms with a key already pending: its loop ends in an unconditional `t.wait(500 ms)`, where the CI and connections panels skip it when `t.keys`, `t.clicks` or `t.notes` hold something.
   evidence: AGENTS.md's panel-loop rule ("first look whether a key came in during its own asks"); a key that arrives during the agents panel's asks waits up to half a second, an arrow typed behind a move among them. Pre-existing, not caused by story 7.
+
+- source_spec: `_bmad-output/specs/spec-sidebar-scroll/stories/1-viewport.md`
+  summary: AGENTS.md has no pitfall saying that a scroll marker's screen row is `Row::Nothing` (as a blank line's is) and that a dragged group's code reads it through `ghost::bare` as a row with hidden rows beside it.
+  evidence: the blind review of story 1 named it; a later change that adds a drag path reading `Row::Nothing` as "blank" would offer the top level beside a marker (`ghost/tests/scrolled/groups.rs` pins the group drag); the fix edits AGENTS.md, which the workflow defers.
+

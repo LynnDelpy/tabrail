@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Tests for the sidebar's view onto a list longer than its pane (src/draw/view.rs, @sidebar_scroll) on throwaway tmux servers
+# (tabrail-test-lib): 40 tabs t01…t40 in 8 groups of five (grp-a…grp-h, a 7-line block each: header, five tabs, a blank: the list
+# is 55 lines under the header) in a 46-row sidebar, so 44 lines of it show. The option set from the shell: the markers ▲ and ▼
+# with the rows they hide at the top, in the middle, at the end, too far and junk, a list that fits, then a real left click, a click on
+# a group's row and a real right click on the row drawn at a scrolled place (the menu's file by the screen row), the wheel
+# (tabrail-scroll-test-wheel). The current tab follows a switch, a new tab and a restart, and never a redraw:
+# tabrail-scroll-test-follow. One line per check, exits 1 if one failed.
+L=scroll
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"; printf '%s\n' 'set -g prefix None' "set -g @tabrail_groups $T/groups.conf" >> "$T/conf"
+letters=(a b c d e f g h); for g in "${letters[@]}"; do echo "grp-$g #4f4821 ✚"; done > "$T/groups.conf"
+nm() { printf 't%02d' "$1"; }
+inner; t rename-window -t main:1 t01
+for i in {2..40}; do t new-window -d -n "$(nm "$i")" -c "$T/work"; done
+o -f /dev/null new -d -s o -x 160 -y 46 "TMUX= tmux -L tabrail-$L attach -t main; sleep 600"; o set -g status off
+for _ in {1..100}; do [[ $(t list-panes -a -F '#{@sidebar}' | grep -c 1) == 40 ]] && break; sleep 0.5; done
+for _ in {1..50}; do t list-windows -a -F '#{?#{@group},,x}' | grep -q x || break; sleep 0.2; done
+for i in {1..40}; do t set -w -t "main:=$(nm "$i")" @group "grp-${letters[(i - 1) / 5]}"; done
+t select-window -t main:=t01; settle 3
+scr() { t capture-pane -p -t "$(side main:)"; }                      # the shown sidebar's screen: row N is line N
+ln() { scr | sed -n "$1p"; }
+cur() { t display -p -t main: '#{window_name}'; }
+opt() { t show -gv @sidebar_scroll 2>/dev/null; }
+scroll() { if [[ -z $1 ]]; then t set -gu @sidebar_scroll; else t set -g @sidebar_scroll "$1"; fi; t set-buffer -b sidebar-refresh x; settle 1; }
+rows() { local j n=0; for ((j = $1; j < $2; j++)); do (( j % 7 == 6 )) || n=$((n + 1)); done; echo $n; }   # rows among list lines J…K-1
+sgr() { o send-keys -t o:0 -l $'\e[<'"$1;5;$2$3"; sleep 0.1; }                                           # BUTTON ROW M|m, column 5
+[[ -n $(side main:) ]] || { echo "FAIL no sidebar on the test server"; exit 1; }
+check "40 tabs, a sidebar each ($(t list-panes -a -F '#{@sidebar}' | grep -c 1))" '[[ $(t list-panes -a -F "#{@sidebar}" | grep -c 1) == 40 ]]'
+scroll ''; checkp "At the top: the list from its first line, ▼ on the last line of it (row 45) with the 11 rows from its line 43 on, no ▲" \
+  "first line" '[[ $(ln 2) == *grp-a* && $(ln 3) == *t01* ]]' "marker" '[[ $(ln 45) == *"▼ $(rows 43 55) more"* ]]' "no up" '[[ $(scr) != *▲* ]]'
+scroll 10; checkp "Scrolled by 10: ▲ with the rows above on row 2, the list's 12th line (t09) under it, ▼ on row 45" \
+  "up" '[[ $(ln 2) == *"▲ $(rows 0 11) more"* ]]' "list" '[[ $(ln 3) == *t09* ]]' "down" '[[ $(ln 45) == *"▼ $(rows 53 55) more"* ]]'
+scroll 11; checkp "At the end: only ▲, t40 on row 45 right above the clock" \
+  "up" '[[ $(ln 2) == *"▲ $(rows 0 12) more"* ]]' "last" '[[ $(ln 45) == *t40* ]]' "no down" '[[ $(scr) != *▼* ]]'
+scroll 500; check "Too far (500) is the end" '[[ $(ln 45) == *t40* && $(ln 2) == *▲* ]]'
+for junk in x -4 1.5; do scroll "$junk"; check "Junk ($junk) is 0: the top" '[[ $(ln 2) == *grp-a* && $(ln 45) == *▼* ]]'; done
+scroll 11; t set -g @sidebar_fold 'grp-a|grp-b|grp-c|grp-d|grp-e|grp-f|grp-g|grp-h'; t set-buffer -b sidebar-refresh x; settle 1
+check "Every group folded, the list fits: no marker whatever the option says ($(opt))" '[[ $(scr) != *more* && $(scr) == *grp-h* ]]'
+t set -gu @sidebar_fold; scroll 10
+y=3; sgr 0 $y M; sgr 0 $y m; settle 1.5
+checkp "A left click on row 3 (t09, the list's 12th line) switches to t09, and the view stays where it was" \
+  "tab" '[[ $(cur) == t09 ]]' "offset" '[[ $(opt) == 10 ]]' "view" '[[ $(ln 3) == *t09* ]]'
+sgr 0 6 M; sgr 0 6 m; settle 1.2
+check "A click on row 6 (grp-c's header, the list's 15th line) folds that group ($(t show -gv @sidebar_fold))" '[[ $(t show -gv @sidebar_fold) == grp-c ]]'
+t set -gu @sidebar_fold; scroll 10; sgr 2 3 M; sgr 2 3 m; settle 1
+checkp "A right click on row 3 opens t09's menu: the menu on screen, the file for that row naming t09's window" \
+  "menu" '[[ $(o capture-pane -p -t o) == *Duplicate* ]]' \
+  "file" 'grep -q "tabrail-tmux close $(win main:=t09)" "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-2.conf"'
+o send-keys -t o Escape; settle 0.5
+source "$D/tabrail-scroll-test-wheel"
+source "$D/tabrail-scroll-test-follow"
+exit $((fails > 0))

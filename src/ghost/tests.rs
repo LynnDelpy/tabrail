@@ -5,7 +5,7 @@
 use super::screen;
 use crate::drag::{left, Drag};
 use crate::frame::Frame;
-use crate::{draw, draw::Row, groups::read, head, input::Click, menu::Place, model, timer::Timers};
+use crate::{draw, draw::{view::Scroll, Row}, groups::read, head, input::Click, menu::Place, model, timer::Timers};
 
 const TREE: &str = "Kunden #4f4821 ✚\n  EDK #5e3f53 ✚\n  Winterthur #415960 ✚\n  Biel #604b49 ✚\n  Köniz #402f42 ✚\n    \
                     New #2f364f ✚\n    Bern #3e4b6b ✚\n  Zug #3a344e ✚\n4tw #2a383b ●\n";
@@ -27,7 +27,7 @@ fn frame_of(tree: &str, folded: &[&str]) -> Frame {
         model::tabs(&[f.join("\t")]).remove(0)
     }).collect();
     let (groups, folded) = (read(tree), folded.iter().map(|s| s.to_string()).collect());
-    let screen = draw::screen(&tabs, &groups, &folded, &Timers::parse(""), "", (32, 30), 0);
+    let screen = draw::screen(&tabs, &groups, &folded, &Timers::parse(""), "", (32, 30), 0, Scroll::default());
     Frame { tabs, groups, folded, screen, size: (32, 30), now: 0, timers: Timers::parse(""), held: true }
 }
 
@@ -94,4 +94,4 @@ fn under_a_header_first_in_it_folded_last_without_tabs_its_name_only() {
     assert!(lines[20].starts_with("\x1b[48;2;108;112;134m"), "no tint: lit dim {:?}", lines[20]);
 }
 
-mod home; mod order; mod pinned; mod tree;
+mod home; mod order; mod pinned; mod scrolled; mod tree;

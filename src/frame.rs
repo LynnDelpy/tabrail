@@ -2,7 +2,8 @@
 //! a sidebar is still going) and the screen drawn from it (draw.rs), its menus written (menu.rs). It
 //! is kept until the next one: a drag's ghost (ghost.rs) is drawn from it alone.
 use crate::control::Tmux;
-use crate::draw::{self, Screen};
+use crate::draw::{self, view, Screen};
+use crate::drag::REFRESH;
 use crate::groups::{self, Group};
 use crate::menu::{self, Place};
 use crate::model::{self, Tab};
@@ -33,13 +34,16 @@ pub struct Source<'a> {
     pub place: Place<'a>,
     pub menus: menu::Files,
     pub keep: width::Width, // one width for every tab's sidebar
+    // the next frame may move the view to the current tab (draw/view.rs): a sidebar's first frame and the first after it was hidden
+    pub follow: bool,
 }
 
 /// What one `display -p` reports, before width::FORMAT's fields: the clock, the folds, the width, the
-/// height, the groups file and the drag mark.
+/// height, the groups file, the scroll offset (draw/view.rs) and the drag mark.
 const HEAD: &str = "%H:%M  %a %d.%m.\t#{@sidebar_fold}\t#{pane_width}\t#{pane_height}\t\
-                    #{@tabrail_groups}\t#{@sidebar_drag}";
-const MARK: usize = 5; // h[MARK] is the drag mark, h[MARK + 1..] width.rs's fields
+                    #{@tabrail_groups}\t#{@sidebar_scroll}\t#{@sidebar_drag}";
+const SCROLL: usize = 5; // h[SCROLL] is the scroll offset (draw/view.rs)
+const MARK: usize = SCROLL + 1; // h[MARK] is the drag mark, h[MARK + 1..] width.rs's fields
 // A field added to either string without moving MARK would hand width.rs the mark and switch every
 // drag off, with every unit test still green: these two counts must hold.
 const _: () = assert!(fields(HEAD) == MARK + 1 && fields(width::FORMAT) == width::FIELDS);
@@ -54,10 +58,17 @@ const fn fields(f: &str) -> usize {
     n
 }
 
+/// Set the offset every sidebar draws its list from, and have them all redraw on it.
+pub fn scroll_to(t: &mut Tmux, to: usize) {
+    t.ask(&format!("set -g @sidebar_scroll {to}"));
+    t.ask(REFRESH);
+}
+
 impl Source<'_> {
     /// A new frame from tmux; none to draw if the sidebar was resized, or is hidden and only its tab's
     /// layout changed.
     pub fn ask(&mut self, t: &mut Tmux, wake: Wake) -> Option<Frame> {
+        self.follow |= wake == Wake::Again; // kept until a frame comes of it: a resize may take this turn's
         let head = t.ask(&format!("display -p -t {} '{HEAD}\t{}'", self.pane, width::FORMAT));
         if head.is_empty() {
             return None; // the hub was lost (control.rs): no frame of defaults, the next turn asks again
@@ -75,7 +86,12 @@ impl Source<'_> {
         let groups = groups::read(&fs::read_to_string(conf).unwrap_or_default());
         let timers = timer::Timers::read(); // every redraw: tabrail-timer changes it from any sidebar
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-        let screen = draw::screen(&tabs, &groups, &folded, &timers, h.first().unwrap_or(&""), size, now);
+        let scroll = view::Scroll { at: view::read(h.get(SCROLL).unwrap_or(&"")), follow: self.follow };
+        self.follow &= tabs.is_empty(); // spent, unless the hub lost the tabs between the two asks
+        let screen = draw::screen(&tabs, &groups, &folded, &timers, h.first().unwrap_or(&""), size, now, scroll);
+        if let Some(to) = screen.view.moved { // a switch to a tab out of view (the wheel's write is the other: turn/wheel.rs)
+            scroll_to(t, to);
+        }
         self.menus.write(size.1, &screen.rows, &tabs, &folded, &timers, &self.place);
         Some(Frame { tabs, groups, folded, screen, size, now, timers, held: h.get(MARK) == Some(&"1") })
     }

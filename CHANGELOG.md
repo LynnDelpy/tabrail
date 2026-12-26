@@ -3,6 +3,10 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-28 (in progress)
+
+Ninth release: the look: a mark per chat state, the chats at the top of the sidebar, named themes, notifications (spec-workspace-look, part of GitHub issue #128). Merged: nothing yet.
+
 ## 2026-12-27 (in progress)
 
 Eighth release: Ctrl+Space as tabrail's one menu, with sections, the chat's push and merge values and a keys page (spec-tabrail-menu, part of GitHub issue #128). Merged: nothing yet.

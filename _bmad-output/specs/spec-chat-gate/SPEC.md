@@ -19,7 +19,7 @@ Lynn works the whole day in tabrail with a dozen Claude Code chats. A chat pushe
 
 - **CAP-1**
   - **intent:** One page shows every feature this spec adds with its state, and says what is missing where one is off.
-  - **success:** `tabrail --settings` on a throwaway server lists the gate, the menu and the review as rows with on or off, their value and, where off, the reason (`needs jq`, `needs lazygit`, `hook not in settings.json`); a key switches a row and the file keeps it over a server restart; the existing `@tabrail_*` commands show read-only with their value or `not set`; the page says the gate is not a security boundary.
+  - **success:** `tabrail --settings` on a throwaway server lists the gate, the menu and the review as rows with on or off, their value and, where off, the reason (`needs jq`, `needs lazygit`, `needs hook in settings.json`); a key switches a row and the file keeps it over a server restart; the existing `@tabrail_*` commands show read-only with their value or `not set`; the page says the gate is not a security boundary.
 - **CAP-2**
   - **intent:** Every Claude chat has its own push and merge values, blocked, once or allowed, read at every call, with a default per project and a global one.
   - **success:** With two Claude panes in one throwaway server, setting one to allowed leaves the other blocked; the value read by the hook at the next call is the new one, no restart; a pane with no value takes the project's line (by origin URL) in the settings file, else the file's global value, else blocked; a restart of the tmux server leaves every chat blocked again (companion: resolution).

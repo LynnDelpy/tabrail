@@ -1,0 +1,43 @@
+- id: "1"
+  title: State classes and their marks
+  description: >-
+    One function from a tab's state to five classes and a mark per class, dots
+    or shapes by a setting, drawn in the agents panel (SPEC.md CAP-1).
+  invoke_dev_with: >-
+    Read status.rs, record.rs and the agents panel (src/agents/rows.rs) first;
+    do not change them, only map their result. The settings row and its two
+    values go into story 1 of spec-chat-gate's page. Unit tests for every state
+    status.rs knows; the glyph set is a proposal, say what you chose in the
+    README.
+- id: "2"
+  title: The agents block at the top of the sidebar
+  description: >-
+    A pinned AGENTS block with one line per chat, notes, +N more, click to
+    jump, and a PROJECTS heading over the groups (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    The hard part is the line to row mapping: pin.rs and draw/view.rs
+    (the scroll view's pinned height), menu.rs write per screen line, turn.rs
+    clicks, tabrail-nav and ghost.rs must all agree; add a Row variant and
+    test each of them with the block on and off. Perf at 75 tabs with the
+    block on.
+- id: "3"
+  title: Themes
+  description: >-
+    Named themes on top of the palette, light and dark with auto-switch,
+    overrides in the settings file, one source for sidebar, panels and corner
+    (SPEC.md CAP-3).
+  invoke_dev_with: >-
+    The palette is draw.rs's `parse` of TABRAIL_PALETTE over Catppuccin Mocha;
+    TABRAIL_PALETTE keeps winning. The corner and the panels are other
+    processes: they read the same names. catppuccin-mocha must be today's bytes.
+- id: "4"
+  title: Notifications
+  description: >-
+    One notification per change to needs you or done, by a delivery of her
+    choice, never for the tab in view (SPEC.md CAP-4).
+  invoke_dev_with: >-
+    Made where the hub sees the change (src/hub/watch.rs and its state): one
+    per session however many sidebars run; test with three sidebars, a fake
+    notify-send in a folder of its own on PATH, a change of @claude on a
+    non-shown tab. The per-chat done switch is the gate menu's entry
+    (spec-chat-gate story 4); read it, do not add a second place.

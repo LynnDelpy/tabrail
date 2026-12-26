@@ -29,7 +29,7 @@ A restart of the tmux server, a restore by resurrect or a new pane has no option
 | `git push …`, `git -C DIR push`, `git -c k=v push`, `cd DIR && git push`, one after `;`, `&&`, `\|\|`, `\|`, `$(…)`, `bash -c '…'` | push |
 | `git push origin :branch` and `--delete`, `--force`, `--tags`, `--mirror` | push |
 | `gh pr merge …` (also `--auto`), `gh api` with a PUT to a path ending `/merge`, `glab mr merge …` | merge |
-| `git push --dry-run` | a probe decides (does git 2.56 run the hook?) and the story documents it |
+| `git push --dry-run` | counts as a push (probed: git runs the hook with the ref line): refused while blocked, a dry run with changes consumes a once |
 | `git status`, `fetch`, `pull`, `merge`, `remote`, `gh pr create`, `gh pr view`, `gh pr list` | nothing |
 | `echo "git push"`, `grep 'git push' FILE`, a heredoc that mentions one | not counted where the parse sees an argument; a false refusal of such text is allowed, a missed push is not |
 | `./release.sh` that pushes inside | not seen here: the pre-push hook catches the push, a merge in a script is not caught |
@@ -40,7 +40,7 @@ The hook exits 2 and writes to stderr what Claude sees: that pushing or merging 
 
 ## once
 
-One push or one merge, then blocked. A push is consumed by the pre-push hook (a push really happening: `Everything up-to-date` runs no hook and keeps the once), a merge by the PreToolUse hook. Two pushes in one command: the second is blocked.
+One push or one merge, then blocked. A push is consumed by the pre-push hook once per push whose stdin has a ref line (probed on git 2.56.1: `git push --dry-run` runs the hook with its ref line, and `Everything up-to-date` runs it with an empty stdin; the hook cannot tell a dry run from a push, so a dry run with changes eats a once, and an empty stdin passes and keeps it), a merge by the PreToolUse hook. Two pushes in one command: the second is blocked.
 
 ## What waits
 

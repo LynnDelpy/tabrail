@@ -62,8 +62,9 @@
 - id: "6"
   title: Review and push in lazygit
   description: >-
-    A menu entry and a key open lazygit in a popup in the repo of the refusal,
-    in her environment, and count again when it closes (SPEC.md CAP-7).
+    A menu entry, a key and `r` on the dashboard's agents row open lazygit in a
+    popup in the repo of the refusal, in her environment, and count again
+    when it closes (SPEC.md CAP-7).
   invoke_dev_with: >-
     display-popup -E as tabrail-name and tabrail-move do (-c the client). The
     popup's command runs with CLAUDECODE unset. Test with a fake lazygit on

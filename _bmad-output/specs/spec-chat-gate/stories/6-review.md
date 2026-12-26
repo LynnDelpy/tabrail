@@ -18,7 +18,7 @@ context:
 
 **Problem:** the mark says commits wait (story 5) but Lynn has to find the repo and a shell herself (SPEC CAP-7).
 
-**Approach:** a tab whose chat has `@gate_wait` gets the menu entry `Review (N)` (and the story 4 key does it for the current tab when it has the mark): `tabrail-gate review PANE CLIENT` reads `COUNT;REPO`, opens `display-popup -c CLIENT -B -E` in REPO running `lazygit -p REPO` under `env -u CLAUDECODE` (her push goes through the pre-push hook as hers), and when the popup closes counts `git rev-list --count HEAD --not --remotes` again in REPO: 0 unsets `@gate_wait`, more updates the count, both then `sidebar-refresh`. A REPO that is gone unsets the option and says so in a tmux message. The `Review` row off (story 1) or `lazygit` not on PATH: no entry, the page says `needs lazygit`. The dashboard shows the note as in story 5 and Enter switches to the tab as before; it starts no review (spec-dashboard's non-goal).
+**Approach:** a tab whose chat has `@gate_wait` gets the menu entry `Review (N)` (and the story 4 key does it for the current tab when it has the mark): `tabrail-gate review PANE CLIENT` reads `COUNT;REPO`, opens `display-popup -c CLIENT -B -E` in REPO running `lazygit -p REPO` under `env -u CLAUDECODE` (her push goes through the pre-push hook as hers), and when the popup closes counts `git rev-list --count HEAD --not --remotes` again in REPO: 0 unsets `@gate_wait`, more updates the count, both then `sidebar-refresh`. A REPO that is gone unsets the option and says so in a tmux message. The `Review` row off (story 1) or `lazygit` not on PATH: no entry, the page says `needs lazygit`. In the dashboard's agents panel the key `r` on the selected row that has a mark starts the same review (the panel asks tmux to run it as `tabrail-dash-go` is asked, with the client the page is shown on); Enter and a click switch to the tab as before, and no other key of the page pushes, merges or reviews (the one exception to spec-dashboard's non-goal: README's dashboard paragraph says so).
 
 ## Boundaries & Constraints
 
@@ -42,7 +42,8 @@ context:
 | Her push, the gate | blocked chat, the fake runs `git push` under the popup's env | goes through (no `CLAUDECODE`); the same push as the chat is refused | N/A |
 | Repo gone | REPO deleted | option unset, a message | N/A |
 | No lazygit | not on PATH | no entry | N/A |
-| No mark | an unmarked tab | no entry, the menu as before | N/A |
+| No mark | an unmarked tab | no entry, the menu as before; `r` on its agents row does nothing | N/A |
+| Dashboard | `r` on a marked agents row | the same popup on the client showing the dashboard | no client: a message |
 | Merge mark | `merge;REPO` | `Review` opens lazygit in REPO too; the count is of commits only | N/A |
 
 </frozen-after-approval>
@@ -50,12 +51,12 @@ context:
 ## Code Map
 
 - Story 4's `menu/chat.rs` and key, story 5's `@gate_wait`, `tabrail-name` and `tabrail-move` (`display-popup -c "$client" -B -E`), `tabrail-gate` from story 2, lazygit's `-p`, AGENTS.md's popup and `-b` pitfalls (`run-shell` holds tmux's queue: the popup is started with `-b`).
-- Tests: `test/tabrail-gate-test-review`, `src/menu/tests` for the entry.
+- Tests: `test/tabrail-gate-test-review`, `src/menu/tests` for the entry, `src/agents` (`select.rs`, its keys and tests) and `test/tabrail-dash-test` for `r`.
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tabrail-gate review`, the menu entry and the key's branch, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet (a marked tab: `Review`, push in lazygit, close it, the mark goes).
+- [ ] `tabrail-gate review`, the menu entry, the key's branch and `r` in the agents panel, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet (a marked tab: `Review`, push in lazygit, close it, the mark goes).
 
 **Acceptance Criteria:**
 - Given each row, then the popup's command line and environment (read from the fake), the option and the remote's refs.
@@ -64,4 +65,4 @@ context:
 ## Verification
 
 **Commands:**
-- `cargo test`, `test/tabrail-gate-test`, `test/tabrail-gate-test-git`, `test/tabrail-gate-test-review`, `test/tabrail-reader-test`, `test/tabrail-perf-test 5 75` (ABBA) -- expected: no FAIL, no regression, her groups hash unchanged around each, one tmux test at a time.
+- `cargo test`, `test/tabrail-gate-test`, `test/tabrail-gate-test-git`, `test/tabrail-gate-test-review`, `test/tabrail-reader-test`, `test/tabrail-dash-test`, `test/tabrail-perf-test 5 75` (ABBA) -- expected: no FAIL, no regression, her groups hash unchanged around each, one tmux test at a time.

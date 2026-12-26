@@ -37,7 +37,7 @@ Lynn works the whole day in tabrail with a dozen Claude Code chats. A chat pushe
   - **success:** After a refused push of 2 commits the tab's sidebar row shows a mark and the count (`⇡2`, in front of the status as the progress mark is, within `row.rs`'s width rules; rows stay one line) and the agents panel shows `push blocked, 2 commits` as that agent's note; once the commits are pushed by Lynn and the review has counted 0, mark and note are gone; a tab that never had a refusal draws byte for byte as before (the pinned row tests).
 - **CAP-7**
   - **intent:** From that mark Lynn opens the repo in lazygit in a popup, looks through what waits and pushes it herself.
-  - **success:** Enter on a marked tab's menu entry `Review` (and the key) runs `display-popup -E` with `lazygit -p REPO` in the repo the refusal came from, with `CLAUDECODE` unset so her push goes through the pre-push hook; when the popup closes the count is read again, and 0 clears the mark (a fake `lazygit` that pushes, and one that does not).
+  - **success:** The marked tab's menu entry `Review`, the key and `r` on its row in the dashboard's agents panel run `display-popup -E` with `lazygit -p REPO` in the repo the refusal came from, with `CLAUDECODE` unset so her push goes through the pre-push hook; when the popup closes the count is read again, and 0 clears the mark (a fake `lazygit` that pushes, and one that does not).
 
 ## Constraints
 
@@ -45,14 +45,14 @@ Lynn works the whole day in tabrail with a dozen Claude Code chats. A chat pushe
 - tabrail never edits `~/.claude/settings.json` or her git config: `tabrail-gate setup` prints the entries (the PreToolUse hook; the env for the git side) and the table says what is missing. Her `settings.json` is not versioned (vmConfig `setup.md` H2): wiring it is her go-live step.
 - The git side is set for Claude's processes only (env in `settings.json`), never `core.hooksPath` globally, and calls the repo's own pre-push hook first.
 - The hook adds nothing a non-matching Bash call can feel (one read of its JSON, no tmux call); a push or merge costs one tmux call. The sidebar learns the waiting count through the frame's one `list-panes` ask (one more field, as `@progress`), no call per redraw; `tabrail-perf-test` at 75 tabs, ABBA, no regression.
-- The dashboard stays read only: it shows the waiting line, Enter switches tab; spec-dashboard's non-goal stands.
+- The dashboard page shows the waiting line and has one new key, `r` on a marked agents row, that starts the review; Enter and a click switch tab as before. That key is the one exception to spec-dashboard's non-goal of acting on git from the page.
 - Default blocked, push and merge each. A project default (origin URL) is how a config repo is always pushed. Go-live sets one for vmConfig and tabrail before the hook is wired.
 - Public repo: synthetic names only (`org-a/repo-a`, a local bare remote); tests on throwaway servers and scratch repos, one at a time, her groups-file hash around each; files under 100 lines; README, AGENTS.md and CHANGELOG with `Check:` bullets.
 
 ## Non-goals
 
 - A security boundary: `git push --no-verify`, `gh api`, an MCP tool or the setting itself get past it; server-side branch protection is for what must never be pushed.
-- Telling the chat after Lynn pushed (Claude Code has no way in), switching Claude's permission mode, pushing or merging from the dashboard.
+- Telling the chat after Lynn pushed (Claude Code has no way in), switching Claude's permission mode, pushing or merging from the dashboard (its one key starts the review, which Lynn pushes from).
 - Panel choice and plain-command panels (a `btop`), themes, shapes per state, notifications, `?` keys, Obsidian and the browser: later specs of issue #128.
 - Gating other tools than Bash (an MCP github tool), other forges than the forms in the companion, a per-branch value.
 
@@ -66,9 +66,10 @@ On f4l002 with the hook wired and defaults set for vmConfig and tabrail, a chat 
 - A project is a repo by its origin URL (every worktree and clone of it is one project).
 - Waiting commits: `git rev-list --count HEAD --not --remotes` in the repo of the refused command, counted at a refusal and when the review closes.
 - lazygit is on PATH; the review popup runs in her environment, not Claude's.
+- Project defaults of allowed for vmConfig and tabrail are set at go-live, before the hook is wired.
 
 ## Open Questions
 
-1. Should the builder's and spec chat's pushes in tabrail stay unasked (project default allowed, assumed) or go through the gate?
-2. A key or click on the dashboard's agents row to start a review: left out with the read-only rule.
-3. Which further merge or push forms (glab, other forges) belong in the table.
+1. Which further merge or push forms (glab, other forges) belong in the table.
+
+Closed 2026-12-26 by Lynn: pushes of the builder and the spec chat in tabrail and vmConfig stay unasked (project default allowed); the review starts from the dashboard too (key `r`).

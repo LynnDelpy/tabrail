@@ -1,6 +1,6 @@
 //! Right-click menus: one per sidebar row (a tab: new tab, rename, duplicate, move to group, new
 //! group, close; a group, menu/group.rs: new tab, new group, new subgroup, rename, move into group,
-//! colour, fold, start or stop and reset its timer; empty space: new tab, new group), as tmux
+//! colour, fold, start or stop and reset its timer; empty space: new tab, new group, settings), as tmux
 //! display-menu commands at the mouse. A menu only takes clicks when tmux opens it from a mouse key
 //! binding, so the sidebar keeps them as files ($XDG_RUNTIME_DIR/tabrail/SERVERPID-PANE-ROW.conf) and
 //! tmux.conf's right-button binding runs the one under the mouse. Item commands are tmux { } blocks;
@@ -87,7 +87,8 @@ pub fn for_row(row: Option<&Row>, tabs: &[Tab], folded: &HashSet<String>, timers
             let items = group::items(raw, vec![new_tab(&name), new_group(p.pane)], &namer, folded, timers, p);
             (name, items)
         }
-        _ => ("Tabs".into(), vec![new_tab("Default"), new_group(p.pane)]),
+        _ => ("Tabs".into(), vec![new_tab("Default"), new_group(p.pane), "''".into(), // Settings…: tabrail --settings in a popup (tabrail-settings)
+                                  "Settings… s { run-shell -b \"#{@tabrail_dir}/tabrail-settings '#{client_name}'\" }".into()]),
     };
     format!("display-menu -x M -y M -T '#[align=centre] {title} ' {}\n", items.join(" "))
 }

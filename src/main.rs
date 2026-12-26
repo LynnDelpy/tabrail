@@ -29,6 +29,7 @@ mod progress;
 mod row;
 mod record;
 mod route;
+mod settings;
 mod status;
 mod shown;
 mod ssh;
@@ -36,10 +37,8 @@ mod timer;
 mod turn;
 mod width;
 
-use args::Mode;
-use control::Tmux;
-use std::os::unix::process::CommandExt;
-use std::{env, io::Write, path::Path, process::{Command, Stdio}, thread};
+use {args::Mode, control::Tmux};
+use std::{env, io::Write, os::unix::process::CommandExt, path::Path, process::{Command, Stdio}, thread};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -52,6 +51,7 @@ fn main() {
         Mode::Conn => return conn::run(),
         Mode::Git => return git::run(),
         Mode::Backup => return backup::run(),
+        Mode::Settings => return settings::run(), // a popup's page (settings.rs), no tmux pane of its own
         _ => {}
     }
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))

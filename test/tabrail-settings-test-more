@@ -1,0 +1,46 @@
+# shellcheck shell=bash
+# The rest of tabrail-settings-test (sourced by it, after the restart): the page and the bash reader on one file with duplicates, junk, a CR and
+# lines of other keys, the file's other lines kept on a change, a write that fails, a row that needs what the machine lacks, and the empty-space
+# menu's Settings… entry.
+printf 'push once\n  push\tallowed  \r\ngate off\r\nmenu maybe\nreview  off   \n# note\nproject org-a/repo-a once once\nproject org-a/repo-a allowed blocked\r\nproject org-c/repo-c maybe once\nfuture-key 7\ngate\xc2\xa0on\n' > "$F"
+cp "$F" "$T/fixture"; page
+bash="$(get gate on on off) $(get push blocked blocked once allowed) $(get merge blocked blocked once allowed) $(get menu on on off) $(get review on on off)"
+check "The page and the bash reader read one file alike (the last line of a key wins, junk is the default, a CR and blanks are nothing): $(rows) / $bash" \
+  '[[ $(rows) == "$bash" && $bash == "off allowed blocked on off" ]]'
+pr() { ( source "$R/tabrail-settings-read"; settings_project "$@"; rc=$?; echo "$REPLY:$rc" ); }   # URL KIND: the value, then the status
+check "The bash reader's project lines: the last line of the URL by kind, none where the value is junk, for another URL or another kind" \
+  '[[ $(pr org-a/repo-a push) == allowed:0 && $(pr org-a/repo-a merge) == blocked:0 && $(pr org-c/repo-c push) == :1 && $(pr org-c/repo-c merge) == once:0 &&
+     $(pr org-x/y push) == :1 && $(pr org-a/repo-a both) == :1 ]]'
+bashget() { ( cd "$T" && env "$@" bash -c 'IFS=x; source "$0/tabrail-settings-read"; settings_get push blocked blocked once allowed; echo "$REPLY"' "$R" ); }   # ENV...: push as bash reads it
+mkdir -p "$T/rd/tabrail" "$T/home/.config/tabrail"; printf 'merge once' > "$T/rd/tabrail/settings"; printf 'push once\n' > "$T/home/.config/tabrail/settings"
+checkp "The bash reader on what the fixture lacks (a hostile IFS in the caller all through): no file is the default, a last line without a newline is read, HOME's .config where XDG_CONFIG_HOME is unset, no VALUEs gives the value as it is" \
+  "nofile" '[[ $(bashget XDG_CONFIG_HOME="$T/none") == blocked ]]' "nonewline" '[[ $( ( XDG_CONFIG_HOME=$T/rd; source "$R/tabrail-settings-read"; settings_get merge blocked blocked once allowed; echo "$REPLY" ) ) == once ]]' \
+  "home" '[[ $(bashget -u XDG_CONFIG_HOME HOME="$T/home") == once ]]' "novalues" '[[ $( ( source "$R/tabrail-settings-read"; settings_get push blocked; echo "$REPLY" ) ) == allowed ]]'
+key j j j j Enter
+check "Enter on Review changes its line in place and every other line is as it was (the comment, the project line, a later version's key, the junk, the CR)" \
+  'cmp -s "$F" <(sed "s/^review .*/review on/" "$T/fixture")'
+cp "$F" "$T/before"; key q; leaves
+if [[ $(id -u) == 0 ]]; then echo "skip a write that fails (root is not stopped by a mode)"; else
+  chmod 555 "$XDG_CONFIG_HOME/tabrail"; page; key j j j Enter; failed=$(scr | grep -m1 -- "Chat menu")
+  chmod 755 "$XDG_CONFIG_HOME/tabrail"; key q; leaves
+  checkp "A write that fails (the folder is read only): the row says so and still shows on, the file and the folder as they were" \
+    "row" '[[ $failed == *"write failed"* && $failed == *"Chat menu"*on* ]]' "file" 'cmp -s "$F" "$T/before"' "folder" '[[ $(ls -A "$XDG_CONFIG_HOME/tabrail") == settings ]]'
+fi
+need() {   # ENV...: the page in a window of its own on a bare PATH (no jq, no lazygit) with those variables; its screen after Enter on the first row
+  local p; p=$(t new-window -d -P -F '#{pane_id}' "env PATH=$T/bare $* $R/target/release/tabrail --settings"); settle 1.5
+  t send-keys -t "$p" Enter; settle 0.5; t capture-pane -p -t "$p"; t kill-window -t "$p"
+}
+n=$(need CLAUDE_CONFIG_DIR="$T/cc")
+checkp "No jq and no lazygit on PATH: Push gate and Review say off, needs jq and needs lazygit; Enter on the gate writes nothing" \
+  "gate" '[[ $(grep -m1 -- "Push gate" <<<"$n") =~ off\ +needs\ jq ]]' "review" '[[ $(grep -m1 -- "Review" <<<"$n") =~ off\ +needs\ lazygit ]]' "file" 'cmp -s "$F" "$T/before"'
+n=$(need CLAUDE_CONFIG_DIR="$T/cc2" PATH="$T/stub:$T/bare")
+checkp "settings.json without the gate's hook: Push gate says needs hook in settings.json and the command that fixes it, Enter does nothing" \
+  "gate" '[[ $(grep -m1 -- "Push gate" <<<"$n") =~ off\ +needs\ hook\ in\ settings.json ]]' "fix" '[[ $n == *"To fix: run $R/tabrail-gate setup"* ]]' "file" 'cmp -s "$F" "$T/before"'
+o send-keys -t o -l $'\e[<2;5;30M'; o send-keys -t o -l $'\e[<2;5;30m'; settle 0.8; m=$(scr); key s
+check "A right click on empty space of the sidebar: its menu has Settings…, and s opens the page in a popup" '[[ $m == *"New group"*"Settings…"* ]] && waitfor "tabrail settings"'
+key q; leaves
+mkdir "$T/none"   # an empty folder, which has no server: a TMUX_TMPDIR that does not exist makes tmux fall back to /tmp, the user's own socket
+n=$(need TMUX= TMUX_TMPDIR="$T/none" CLAUDE_CONFIG_DIR="$T/cc")
+check "Off tmux, with no server to ask, the options read (tmux did not answer) and never not set" '[[ $(grep -m1 -- @tabrail_ci <<<"$n") == *"(tmux did not answer)"* && $n != *"not set"* ]]'
+printf '# caf\xe9\nmenu on\n' > "$F"; cp "$F" "$T/latin"; page; key j j j Enter; failed=$(scr | grep -m1 -- "Chat menu"); key q; leaves
+checkp "A settings file that is not UTF-8 is never written: the row says so and not one byte changes" "row" '[[ $failed == *"not UTF-8"* ]]' "file" 'cmp -s "$F" "$T/latin"'

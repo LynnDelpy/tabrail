@@ -3,6 +3,10 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-26 (in progress)
+
+Seventh release: what a Claude chat may push, and a place to review it (spec-chat-gate, part 1 to 4 of GitHub issue #128). Merged: nothing yet.
+
 ## 2026-12-25
 
 Sixth release: scrolling in the sidebar (spec-sidebar-scroll). Merged: story 1 (the sidebar is a window onto its list: markers, the current tab brought into view, clicks and drags on the row on screen), story 2 (the wheel over the sidebar scrolls it, 3 lines a notch, to both ends).

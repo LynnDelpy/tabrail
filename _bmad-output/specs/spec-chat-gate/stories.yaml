@@ -1,0 +1,71 @@
+- id: "1"
+  title: The settings file and the settings page
+  description: >-
+    tabrail's own settings file and `tabrail --settings`: one row per feature
+    with on or off, its value and what is missing, the existing @tabrail_*
+    commands read-only (SPEC.md CAP-1).
+  invoke_dev_with: >-
+    No feature exists yet: the rows are the ones the later stories register
+    (gate, menu, review), so build the table from a list a story adds one entry
+    to, and show the three rows with their `needs` checks (jq, lazygit, hook
+    in settings.json, read from CLAUDE_CONFIG_DIR). The file format is yours to
+    fix and document: bash reads it too (the hooks), one key value per line.
+    Never read or write her real settings.json or settings file in a test.
+- id: "2"
+  title: A chat's values and the Claude side of the gate
+  description: >-
+    Per-chat push and merge values with their resolution, and the PreToolUse
+    hook that refuses git push, gh pr merge and the like while blocked
+    (SPEC.md CAP-2, CAP-3, push-gate.md).
+  invoke_dev_with: >-
+    One function resolves a value (pane option, project line by origin URL,
+    global, blocked) and the hook and the pre-push hook of story 3 both call
+    it: put it where bash can source it. Test the hook by feeding it the JSON
+    Claude Code sends, on a throwaway tmux server and scratch repos; a
+    command that is no push costs no tmux call (count calls with a stub in
+    its own folder). tabrail-gate setup prints the settings.json entry; it
+    never edits the file.
+- id: "3"
+  title: The git side of the gate
+  description: >-
+    A pre-push hook that refuses a push made by Claude (CLAUDECODE=1) while
+    blocked, calls the repo's own hook first, and never touches her pushes
+    (SPEC.md CAP-4).
+  invoke_dev_with: >-
+    Set for Claude's processes through env in settings.json
+    (GIT_CONFIG_COUNT and its pairs), not core.hooksPath globally; setup
+    prints it. Scratch repo with a local bare remote, a repo hook that refuses,
+    git -C DIR push, a script that pushes, once consumed here. Probe whether
+    git 2.56 runs the hook on --dry-run and document it.
+- id: "4"
+  title: The chat's menu and key
+  description: >-
+    Push and Merge entries in the right-click menu of a tab whose pane runs
+    Claude, and a key, setting the chat's pane options (SPEC.md CAP-5).
+  invoke_dev_with: >-
+    menu.rs writes one file per screen row and tmux.conf's right-button
+    binding sources it: the entry is a tmux command that runs the helper with
+    the tab's Claude pane (Tab::jump_pane for a split tab). Names go through
+    menu::clean. A key goes in the root table, never prefix (her prefix is
+    None; free Alt letters: e i o r v). Prove it with a real right click
+    through the outer server.
+- id: "5"
+  title: What waits is on the tab
+  description: >-
+    A refused push writes the count of waiting commits, the tab's row shows
+    a mark and the number, the agents panel a note (SPEC.md CAP-6).
+  invoke_dev_with: >-
+    Read the option through the frame's one list-panes ask, one more field
+    (model::FIELDS, a frame.rs assert counts them), parsed strictly as
+    progress is; a tab with none adds not a byte (row/tests.rs pins). Rows
+    stay one line. The agents panel note comes from the same Tab field.
+- id: "6"
+  title: Review and push in lazygit
+  description: >-
+    A menu entry and a key open lazygit in a popup in the repo of the refusal,
+    in her environment, and count again when it closes (SPEC.md CAP-7).
+  invoke_dev_with: >-
+    display-popup -E as tabrail-name and tabrail-move do (-c the client). The
+    popup's command runs with CLAUDECODE unset. Test with a fake lazygit on
+    PATH in a folder of its own, one that pushes to the local bare remote and
+    one that does not; never the real lazygit, never a real remote.

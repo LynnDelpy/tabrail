@@ -3,6 +3,10 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
+## 2026-12-27 (in progress)
+
+Eighth release: Ctrl+Space as tabrail's one menu, with sections, the chat's push and merge values and a keys page (spec-tabrail-menu, part of GitHub issue #128). Merged: nothing yet.
+
 ## 2026-12-26 (in progress)
 
 Seventh release: what a Claude chat may push, and a place to review it (spec-chat-gate, part 1 to 4 of GitHub issue #128). Merged: nothing yet.

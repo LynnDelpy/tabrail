@@ -42,10 +42,10 @@ context:
 | Repo hook passes | its `pre-push` writes a marker | the marker is there, the gate then decides | N/A |
 | Other hooks | the repo's `pre-commit` | runs under Claude's env, arguments intact | N/A |
 | Repo's own path | repo sets `core.hooksPath` to its own folder | that folder's hooks run | N/A |
-| Up to date | `git push` with nothing to send | no hook runs, a once stays | N/A |
+| Up to date | `git push` with nothing to send | the hook runs with an empty stdin (probed): exit 0, a once stays, `@gate_wait` unchanged | N/A |
 | No pane | `CLAUDECODE=1`, no `TMUX_PANE` | the project line, else the global value | N/A |
 | Broken | the library missing | pushes, one stderr line | N/A |
-| Dry run | `git push --dry-run` | whatever git 2.56 does, probed and documented | N/A |
+| Dry run | `git push --dry-run` with changes | the hook runs with the ref line (probed): refused while blocked, a once is consumed (it cannot tell a dry run), documented in README | N/A |
 
 </frozen-after-approval>
 

@@ -11,12 +11,12 @@ Lynn merges the release PR into main; nobody else pushes to main. Never edit, bu
 
 ## Order (ids are per spec, `spec-chat-gate`)
 
-1. Story 1 (the settings file and page): `/bmad-build _bmad-output/specs/spec-chat-gate 1`.
-2. Story 2 (a chat's values and the PreToolUse hook), after 1 is merged: `/bmad-build _bmad-output/specs/spec-chat-gate 2`.
-3. Story 3 (the git side), after 2: `/bmad-build _bmad-output/specs/spec-chat-gate 3`.
-4. Story 4 (the chat's menu and key), after 3: `/bmad-build _bmad-output/specs/spec-chat-gate 4`.
-5. Story 5 (what waits is on the tab), after 4: `/bmad-build _bmad-output/specs/spec-chat-gate 5`.
-6. Story 6 (review in lazygit), after 5: `/bmad-build _bmad-output/specs/spec-chat-gate 6`.
+1. Story 1 (the settings file and page): `/bmad-build _bmad-output/specs/spec-chat-gate 1`. Merged (#133, fe01e33).
+2. Story 2 (a chat's values and the PreToolUse hook), after 1 is merged: `/bmad-build _bmad-output/specs/spec-chat-gate 2`. Merged (#134, 7b67e64).
+3. Story 3 (the git side), after 2: `/bmad-build _bmad-output/specs/spec-chat-gate 3`. Merged (#135, f74cecd).
+4. Story 4 (the chat's menu and key), after 3: `/bmad-build _bmad-output/specs/spec-chat-gate 4`. Merged (#136, fa25503).
+5. Story 5 (what waits is on the tab), after 4: `/bmad-build _bmad-output/specs/spec-chat-gate 5`. Merged (#137, ef0decc).
+6. Story 6 (review in lazygit), after 5: `/bmad-build _bmad-output/specs/spec-chat-gate 6`. Merged (#138, 1ff8eb3).
 
 ## Rules
 

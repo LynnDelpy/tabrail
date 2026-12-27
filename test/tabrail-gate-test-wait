@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Tests for what waits after a refusal (tabrail-gate-resolve's gate_wait, tabrail-gate-prepush, src/model/wait.rs, row.rs, agents/rows.rs) on a throwaway tmux server with the real
+# sidebars and a stand-in Claude (exec -a claude sleep 1d) in scratch repos with a local bare remote, as the chat's pane: a refused push of 2 and of 12 commits (the PreToolUse hook), a
+# refused merge, an overwrite, 0 (nothing waits: unset), the repo of -C, cd and the JSON's cwd, the git side (a script that pushes), a merge that only names its repo, no pane, a pane that
+# is gone, a repo with no commit, a path that ends in a semicolon, junk, and two Claudes in a tab; the sidebar's row each time, and tabrail-gate-test-wait-more the agents panel's note.
+# One line per check, exits 1 if one failed.
+L=gatewait; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+source "$D/tabrail-test-lib-settings"
+source "$D/tabrail-test-lib-gate"
+printf '%s\n' 'set -g prefix None' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "set -g @tabrail_groups $T/groups.conf" "set -g @tabrail_todo $T/todo" >> "$T/conf"; : > "$T/groups.conf"
+mkdir -p "$XDG_CONFIG_HOME/tabrail"; serve; for n in 1:solo 2:chat 3:duo; do t rename-window -t "main:${n%:*}" "${n#*:}"; done
+as() { local p=$1; shift; TMUX="$(sock),0,0" TMUX_PANE=$p "$@"; }   # PANE COMMAND...: a process of that chat
+cl() { t split-window -d -t "main:=$1" -c "$GR/repo-a" "exec -a claude sleep 1d"; }
+cpanes() { t list-panes -t "main:=$1" -F '#{pane_id} #{pane_current_command}' | awk '$2 == "claude" { print $1 }'; }
+wt() { t show -pqv -t "$1" @gate_wait; }                              # a pane's @gate_wait
+lines() { t capture-pane -p -t "$(side main:)" | grep -c .; }               # what the shown tab's sidebar draws: the rows stay one line each
+row() { t capture-pane -p -t "$(side main:)" | grep -- " $1" | head -1; }   # the row of a tab of the shown tab's sidebar
+newc() { git -C "$GR/$1" commit -q --allow-empty -m "${2:-more}"; }
+top() { git -C "$GR/$1" rev-parse --show-toplevel; }
+cl chat; cl duo; cl duo; settle 2; A=$(cpanes chat); B1=$(cpanes duo | head -1); B2=$(cpanes duo | tail -1); t set -w -t main:=duo @claude_multi "$B2"
+t select-window -t main:=chat; settle 1; newc repo-a second; r0=$(row chat); l0=$(lines); t delete-buffer -b sidebar-refresh 2> /dev/null
+as "$A" hook 'git push'; s=$?; n=$(calls); sr=$(grep -c 'set-buffer -b sidebar-refresh x' "$T/calls"); e=$(< "$T/err"); e0=$e; settle 1; r1=$(row chat); l1=$(lines)
+checkp "A refused push of 2 commits: @gate_wait is 2;REPO (REPO the repo's top), two tmux calls (one to decide, one to mark), the refusal's text as before, the sidebars told to redraw in that same call, the row has ⇡2 where it had no mark" \
+  "status" '[[ $s == 2 ]]' "option" '[[ $(wt "$A") == "2;$(top repo-a)" ]]' "calls" '[[ $n == 2 ]]' "text" '[[ $e == "tabrail-gate: git push is blocked for this chat. Commit your work and leave the push to the user, who reviews and does it themself." ]]' \
+  "refresh" '[[ $sr == 1 ]]' "before" '[[ $r0 != *⇡* ]]' "row" '[[ $r1 == *"⇡2"* ]]' "oneline" '[[ $l1 == "$l0" ]]'
+for i in {1..10}; do newc repo-a "c$i"; done; as "$A" hook 'git push'; settle 1; r2=$(row chat)
+checkp "Twelve commits: 12;REPO and ⇡+ on the row" "option" '[[ $(wt "$A") == "12;$(top repo-a)" ]]' "row" '[[ $r2 == *"⇡+"* && $r2 != *"⇡1"* ]]'
+as "$A" hook 'gh pr merge 5'; s=$?; n=$(calls); settle 1; r3=$(row chat)
+checkp "A refused merge: merge;REPO (no count), two tmux calls, the row has ⇡ and no digit" "status" '[[ $s == 2 ]]' "option" '[[ $(wt "$A") == "merge;$(top repo-a)" ]]' "calls" '[[ $n == 2 ]]' "row" '[[ $r3 == *"⇡"* && $r3 != *⇡[0-9+]* ]]'
+as "$A" hook 'git push'; o2=$(wt "$A"); as "$A" hook 'gh pr merge 5'; o3=$(wt "$A")
+check "A later refusal overwrites, whichever kind came first ($o2, then $o3)" '[[ $o2 == "12;$(top repo-a)" && $o3 == "merge;$(top repo-a)" ]]'
+as "$A" hook 'gh pr merge 5 && git push'; both=$(wt "$A")
+check "A command with a refused merge and a refused push leaves the push's count ($both): the more useful mark" '[[ $both == "12;$(top repo-a)" ]]'
+git -C "$GR/repo-a" push -q origin main; as "$A" hook 'git push'; s=$?; n=$(calls); settle 1; r4=$(row chat)
+checkp "Nothing waits (the commits are on the remote), the push is still refused: the option is unset (two tmux calls), the row has no mark" "status" '[[ $s == 2 ]]' "unset" '[[ -z $(wt "$A") ]]' "calls" '[[ $n == 2 ]]' "row" '[[ $r4 != *⇡* ]]'
+newc repo-a again; as "$A" hook 'git push'; a1=$(wt "$A"); newc repo-a again2; as "$A" hook 'git push'; a2=$(wt "$A")
+check "The count follows each refusal: $a1, then $a2" '[[ $a1 == "1;$(top repo-a)" && $a2 == "2;$(top repo-a)" ]]'
+t set -pu -t "$A" @gate_wait; git init -q -b main "$GR/sp ace"; git -C "$GR/sp ace" commit -q --allow-empty -m x; git -C "$GR/wt-a" commit -q --allow-empty -m w; mkdir -p "$GR/repo-a/sub"
+as "$A" hook 'git push' "$GR/repo-a/sub"; w1=$(wt "$A"); as "$A" hook 'git push' "$GR/sp ace"; w2=$(wt "$A"); as "$A" hook 'git push' "$GR/wt-a"; w3=$(wt "$A")
+checkp "REPO is the top of the repo whichever directory the command runs in: a subdirectory, a path with a space, a linked worktree (its own top, one commit of its branch)" \
+  "sub" '[[ $w1 == "2;$(top repo-a)" ]]' "space" '[[ $w2 == "1;$(top "sp ace")" ]]' "worktree" '[[ $w3 == "1;$(top wt-a)" ]]'
+t set -pu -t "$A" @gate_wait; newc repo-b; as "$A" hook "git -C $GR/repo-b push"; c1=$(wt "$A"); t set -pu -t "$A" @gate_wait; as "$A" hook "cd $GR/repo-b && git push"; c2=$(wt "$A")
+t set -pu -t "$A" @gate_wait; as "$A" hook 'git push' "$GR/repo-b"; c3=$(wt "$A")
+checkp "The repo of the command: git -C DIR, cd DIR and the JSON's cwd each count that repo's commits (repo-b: 2), not the cwd's repo-a" "-C" '[[ $c1 == "2;$(top repo-b)" ]]' "cd" '[[ $c2 == "2;$(top repo-b)" ]]' "cwd" '[[ $c3 == "2;$(top repo-b)" ]]'
+printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; t set -pu -t "$A" @gate_wait; as "$A" hook "git push && git -C $GR/repo-b push"; s=$?; x1=$(wt "$A"); rm -f "$F"
+check "Two directories in one command, the first allowed (repo-a's line) and the second refused: the mark is the refused one's (repo-b, 2 commits)" '[[ $s == 2 && $x1 == "2;$(top repo-b)" ]]'
+printf '#!/bin/sh\ncd "%s" && git push origin main\n' "$GR/repo-b" > "$T/push.sh"; chmod +x "$T/push.sh"; t set -pu -t "$A" @gate_wait; newc repo-b
+env CLAUDECODE=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="$R/tabrail-gate-hooks" TMUX="$(sock),0,0" TMUX_PANE="$A" "$T/push.sh" 2> /dev/null; s=$?
+check "A script that pushes is refused by the git side's pre-push hook, which marks the pane the same way (3;REPO, nothing on the remote)" '(( s != 0 )) && [[ $(wt "$A") == "3;$(top repo-b)" && -z $(git -C "$GR/b.git" for-each-ref) ]]'
+t set -p -t "$A" @gate_wait 7\;/keep; as "$A" hook 'gh pr merge 5 -R org-a/repo-a'; m1=$(wt "$A"); mkdir "$T/plain"; as "$A" hook 'gh pr merge 5 -R org-a/repo-a' "$T/plain"; m2=$(wt "$A")
+checkp "A merge that only names its repo takes the cwd's repo for REPO; with a cwd that is no repo nothing is written (the old mark stays)" "named" '[[ $m1 == "merge;$(top repo-a)" ]]' "none" '[[ $m2 == "merge;$(top repo-a)" ]]'
+t set -p -t "$A" @gate_wait 7\;/keep; mkdir "$GR/semi;" "$GR/tab"$'\t'; for d in 'semi;' $'tab\t'; do git init -q -b main "$GR/$d"; git -C "$GR/$d" commit -q --allow-empty -m x; done; git init -q -b main "$GR/repo-u"; bad=0
+refused() { local s=$?; [[ $s == 2 && $(< "$T/err") == "$e0" ]] || bad=$((bad + 1)); }   # after a hook call: refused, with the one line and nothing of git's or tmux's
+hook 'git push'; refused; n1=$(calls); as %99 hook 'git push'; refused; for d in repo-u 'semi;' $'tab\t' a.git; do as "$A" hook 'git push' "$GR/$d"; refused; done; as "$A" hook 'cd /nonexistent/dir && git push'; refused
+checkp "No pane (no tmux call), a pane that is gone, a repo with no commit (no count), a bare repo, a path ending in a semicolon or holding a tab, a cd to nothing: all still refused with the one line and nothing of git's or tmux's, nothing written, the old mark stays" \
+  "refused" '(( bad == 0 ))' "nopane" '[[ $n1 == 0 ]]' "stays" '[[ $(wt "$A") == "7;/keep" ]]'
+printf '#!/bin/sh\ncase "$*" in *rev-list*) [ -e %s/hang ] && exec sleep 4;; esac\nexec %s "$@"\n' "$T" "$(command -v git)" > "$T/stub/git"; chmod +x "$T/stub/git"   # a count that takes 4 s
+t set -p -t "$A" @gate_wait 7\;/keep; : > "$T/hang"; t0=${EPOCHREALTIME/[.,]/}; as "$A" hook 'git push'; s=$?; t1=${EPOCHREALTIME/[.,]/}; rm -f "$T/hang"; h=$(( (t1 - t0) / 1000 ))
+checkp "A count that takes 4 s is let go after 2 s ($h ms): the refusal stands with its one line, nothing is written, the old mark stays" "status" '[[ $s == 2 && $(< "$T/err") == "$e0" ]]' "bounded" '(( h >= 1500 && h < 3500 ))' "stays" '[[ $(wt "$A") == "7;/keep" ]]'
+t set -pu -t "$A" @gate_wait; as "$A" hook 'git status'; as "$A" hook 'git fetch'; as "$A" hook 'gh pr view 5'; n0=$(calls); printf 'push allowed\n' > "$F"; as "$A" hook 'git push'; n1=$(calls); sr=$(grep -c sidebar-refresh "$T/calls"); rm -f "$F"
+checkp "A command that is let through (no push, an allowed one) marks nothing: no tmux call for the first three, one (the decision) for the push" "mark" '[[ -z $(wt "$A") ]]' "free" '[[ $n0 == 0 ]]' "decision" '[[ $n1 == 1 && $sr == 0 ]]'
+t set -p -t "$A" @gate_wait x; t set-buffer -b sidebar-refresh x; settle 1; r5=$(row chat); t set -p -t "$A" @gate_wait 0\;/r; t set-buffer -b sidebar-refresh x; settle 1; r6=$(row chat)
+check "Junk and a count of 0 in the option: no mark on the row" '[[ $r5 != *⇡* && $r6 != *⇡* ]]'
+source "$D/tabrail-gate-test-wait-more"
+exit $((fails > 0))

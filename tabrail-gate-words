@@ -1,0 +1,42 @@
+# shellcheck shell=bash
+# The words of a Bash command, sourced by tabrail-gate-forms (and so by the git side's hook): the regular expressions that cut it, gate_unq, gate_join,
+# gate_note. An operator ends a command (`&& || ; & |`, `(`, `)`, `$(`, a backtick); a redirection and its target are no word of the command; a word is
+# pieces, quoted or not. No fork: the hook runs before every Bash call of every chat.
+
+GATE_OP='^(&&|\|\||[;&|()`]|\$\()'
+GATE_RD='^[0-9]*(>>|>&|>\||<<<|<<-?|<&|<>|>|<)'
+GATE_WORD='^(([^][:space:];&|()<>`'"'"'"\\$]|'"'"'[^'"'"']*'"'"'|"([^"\\]|\\.)*"|\\.|\$\{[^}]*\}|\$[A-Za-z0-9_@*#?!-]*)+)'
+GATE_LOOK='push|popd|merge|cd|for|while|until|done|xargs|[()]|tabrail-gate|@gate_|tabrail/settings'   # a line is read where it names one of these: a push, a merge, a directory, a loop or a subshell (their state runs on to the next line), the gate itself
+GATE_NODIR=/dev/null/none   # a repo that is not the directory's: git finds no origin there, so no project line is looked for (the global value decides)
+
+gate_join() { if [[ $2 == /* || -z $1 ]]; then REPLY=$2; elif [[ $2 == '~'* ]]; then REPLY=$HOME${2#\~}; else REPLY=$1/$2; fi; }   # DIR REL
+
+gate_unq() {   # WORD: REPLY, its text with one level of quotes and backslashes taken off (`bash -c "bash -c 'x'"` keeps the inner pair; `$'x'` is x)
+  local t=$1; REPLY=
+  while [[ -n $t ]]; do
+    if [[ $t =~ ^\$[\'\"] ]]; then t=${t:1}; continue
+    elif [[ $t =~ ^\'([^\']*)\' ]]; then REPLY+=${BASH_REMATCH[1]}
+    elif [[ $t =~ ^\"(([^\"\\]|\\.)*)\" ]]; then REPLY+=${BASH_REMATCH[1]//\\\"/\"}
+    elif [[ $t =~ ^\\(.) ]]; then [[ ${BASH_REMATCH[1]} == $'\n' ]] || REPLY+=${BASH_REMATCH[1]}
+    elif [[ $t =~ ^[^\'\"\\]+ ]]; then REPLY+=${BASH_REMATCH[0]}
+    else REPLY+=${t:0:1}; t=${t:1}; continue; fi   # a quote that never closes: itself
+    t=${t:${#BASH_REMATCH[0]}}
+  done
+}
+
+gate_note() {   # PUSH|MERGE DIR: one more form that runs in DIR; every directory is judged, not the last one's alone
+  local -n d=GATE_$1_DIRS
+  (( ${#d[@]} )) && [[ ${d[${#d[@]} - 1]} == "$2" ]] || d+=("$2")
+  if [[ $1 == PUSH ]]; then GATE_PUSHES=$((GATE_PUSHES + 1)); else GATE_MERGES=$((GATE_MERGES + 1)); fi
+}
+
+gate_named() {   # TEXT: REPLY, the owner/repo that a repo flag, a PR URL, an environment value or `repos/O/R/...` names (lower-case, no .git): its last two path parts; empty where it has fewer
+  local x=${1,,} o r; REPLY=
+  x=${x%%\?*}; x=${x#/}
+  if [[ $x == repos/* ]]; then x=${x#repos/}; o=${x%%/*}; r=${x#*/}; r=${r%%/*}; [[ $x == */* && -n $r ]] && REPLY=$o/$r; return 0; fi
+  x=${x%%/pull/*}; x=${x%%/pulls/*}; x=${x%%/-/*}; x=${x%%/merge_requests/*}; x=${x%/}; x=${x%.git}; x=${x%/}
+  [[ $x == */* ]] || return 0
+  r=${x##*/}; x=${x%/*}; o=${x##*/}; [[ -n $o && -n $r ]] && REPLY=$o/$r
+  return 0
+}
+

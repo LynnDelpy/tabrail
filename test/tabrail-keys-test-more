@@ -1,0 +1,40 @@
+# shellcheck shell=bash
+# The rest of tabrail-keys-test (sourced by it, with its server, its outer server and $LIST): the page for real, every key sent to the outer server. Ctrl+Space then `?`, and `?` in the key tables sidenav and panes, open
+# the popup (the table is left); j, G, g and the wheel scroll it, q and Esc close it. A popup of 10 rows (a session of its own at 10 by 40 on a server that has no tabrail, the program run in it): nothing wider than the pane, the end reachable, the screen,
+# the mouse reporting, the cursor and the terminal modes put back after q, and no call of tmux (a counting stand-in first on PATH) from the program once it is open.
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+scr() { o capture-pane -p -t o; }
+b() { tmux -L "$BASE" "$@"; }   # the server that has no tabrail: a session of its own there has no sidebar next to its pane
+tbl() { t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_key_table}'; }
+lastg=$(awk -F'\t' '/^#/ || NF != 5 { next } { g = $2 } END { print g }' "$LIST"); cl=$(t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_name}' | head -1)
+t select-window -t main:1; settle 1; key C-Space; key '?'; s1=$(scr); key j; s2=$(scr); key G; s3=$(scr); key g; key q; s4=$(scr)
+checkp "Ctrl+Space then ? opens the keys page in a popup: the title, the first group and its first key; j scrolls one line (the title's range moves), G reaches the end (the last group, not the first key), g comes back, q closes it" \
+  "open" '[[ $s1 == *"tabrail keys"* && $s1 == *"Alt+Up"* && $s1 =~ \ Tabs ]]' "j" '[[ $s1 == *" 1-"* && $s2 == *" 2-"* ]]' "G" '[[ $s3 == *"$lastg"* && $s3 != *"Alt+Up"* ]]' "g" '[[ $s4 != *"tabrail keys"* ]]'
+t switch-client -c "$cl" -T sidenav; KS=1.2 key '?'; s5=$(scr); k5=$(tbl); key q; t switch-client -c "$cl" -T panes; KS=1.2 key '?'; s6=$(scr); k6=$(tbl); KS=1.5 key Escape; s7=$(scr)
+checkp "? in the table sidenav and in the table panes opens the page and leaves the table ($k5, $k6); Esc closes it" "sidenav" '[[ $s5 == *"tabrail keys"* && $k5 == root ]]' "panes" '[[ $s6 == *"tabrail keys"* && $k6 == root ]]' "esc" '[[ $s7 != *"tabrail keys"* ]]'
+key C-Space; key '?'; w1=$(scr); o send-keys -t o -l $'\e[<65;40;12M'; settle 0.5; w2=$(scr); o send-keys -t o -l $'\e[<64;40;12M'; settle 0.5; w3=$(scr); key q
+checkp "The wheel scrolls the page: a notch down moves the range ($(grep -o ' [0-9]*-[0-9]* of' <<< "$w1" | head -1) to $(grep -o ' [0-9]*-[0-9]* of' <<< "$w2" | head -1)), a notch up moves it back" "down" '[[ $w1 == *" 1-"* && $w2 == *" 2-"* ]]' "up" '[[ $w3 == *" 1-"* ]]'
+mkdir "$T/count"; printf '#!/bin/sh\necho "$*" >> %s/calls\nexec %s "$@"\n' "$T" "$(command -v tmux)" > "$T/count/tmux"; chmod +x "$T/count/tmux"; : > "$T/calls"; B=$R/target/release/tabrail
+b new-session -d -s small -x 40 -y 10 "stty -echoe; PATH=$T/count:\$PATH $B --keys $LIST; stty -a > $T/stty.out; sleep 30"; settle 1.5
+c1=$(b capture-pane -p -t small:); n1=$(wc -l <<< "$c1"); wd=$(awk '{ if (length($0) > m) m = length($0) } END { print m }' <<< "$c1")
+b send-keys -t small: G; settle 0.5; c2=$(b capture-pane -p -t small:); b send-keys -t small: g; b send-keys -t small: j j j; settle 0.5; c3=$(b capture-pane -p -t small:)
+checkp "A pane of 10 rows by 40 columns: ten lines, none wider than 39 (nothing wraps), the title first and the footer last, G shows the end (the last group's last row), jjj moves the top" \
+  "rows" '[[ $n1 == 10 && $wd -le 39 ]]' "frame" '[[ $(head -1 <<< "$c1") == " tabrail keys"* && $(tail -1 <<< "$c1") == " q Esc close"* ]]' "end" '[[ $c2 == *"1 2 3"* && $c2 != *"Alt+Up"* ]]' "scroll" '[[ $(head -1 <<< "$c3") == *" 4-"* ]]'
+a0=$(b display -p -t small: '#{alternate_on} #{mouse_any_flag}'); b send-keys -t small: q; settle 1; a1=$(b display -p -t small: '#{alternate_on} #{mouse_any_flag} #{cursor_flag}'); st=$(< "$T/stty.out"); nc=$(grep -c . "$T/calls")
+checkp "The screen is put back by q (the alternate screen $a0 then $a1, no mouse reporting, the cursor shown) and the terminal modes are the pane's own again, not tmux's sane ones (icanon and echo, and the -echoe it had before); the program made no call of tmux while it ran ($nc)" \
+  "during" '[[ $a0 == "1 1" ]]' "after" '[[ $a1 == "0 0 1" ]]' "stty" '[[ $st == *" icanon"* && $st == *" echo "* && ! $st =~ (^|[[:space:]])-(icanon|echo)([[:space:];]|$) ]]' "own" '[[ $st =~ (^|[[:space:]])-echoe([[:space:];]|$) ]]' "calls" '[[ $nc == 0 ]]'
+n=$("$R/tabrail-keys-page" 2>&1; echo "rc=$?")
+check "tabrail-keys-page with no client does nothing and says nothing ($n)" '[[ $n == "rc=0" ]]'
+b new-session -d -s esc -x 40 -y 10 "$B --keys $LIST; echo rc=\$? > $T/esc.rc; sleep 30"; b new-session -d -s eof -x 40 -y 10 "$B --keys $LIST < /dev/null; echo rc=\$? > $T/eof.rc; sleep 30"
+b new-session -d -s none -x 40 -y 10 "$B --keys $T/no-such-list; sleep 30"; settle 1.5; e0=$(b display -p -t esc: '#{alternate_on} #{mouse_any_flag}'); b send-keys -t esc: Escape; settle 1.5; none=$(b capture-pane -p -t none: | sed -n 2p)
+checkp "Esc leaves the page and so does input that ends (a client that went): the screen and the mouse reporting are put back, the cursor shown, status 0 (Esc: $(< "$T/esc.rc"), ends: $(< "$T/eof.rc")); a missing list is one line that names it, cut at the pane's width ($none)" \
+  "esc" '[[ $e0 == "1 1" && $(b display -p -t esc: "#{alternate_on} #{mouse_any_flag} #{cursor_flag}") == "0 0 1" && $(< "$T/esc.rc") == rc=0 ]]' "eof" '[[ $(< "$T/eof.rc") == rc=0 && $(b display -p -t eof: "#{alternate_on} #{mouse_any_flag} #{cursor_flag}") == "0 0 1" ]]' "none" '[[ $none == " no list: "* && " no list: $T/no-such-list" == "$none"* ]]'
+mkdir -p "$T/kp/target/release" "$T/kps"; cp "$R/tabrail-keys-page" "$R/tabrail-keys.list" "$T/kp/"; printf '#!/bin/sh\necho "$*" >> %s/kp.log\n' "$T" > "$T/kps/tmux"; chmod +x "$T/kps/tmux"; : > "$T/kp.log"
+PATH=$T/kps:$PATH "$T/kp/tabrail-keys-page" cl; r1=$?; m1=$(< "$T/kp.log"); : > "$T/kp.log"
+printf '#!/bin/sh\necho "usage: tabrail [--version|--help]   other modes: --agents | --settings"\n' > "$T/kp/target/release/tabrail"; chmod +x "$T/kp/target/release/tabrail"; PATH=$T/kps:$PATH "$T/kp/tabrail-keys-page" cl; r2=$?; m2=$(< "$T/kp.log"); : > "$T/kp.log"
+printf '#!/bin/sh\necho "usage: tabrail [--version|--help]   other modes: --settings | --keys FILE"\n' > "$T/kp/target/release/tabrail"; PATH=$T/kps:$PATH "$T/kp/tabrail-keys-page" cl; r3=$?; m3=$(< "$T/kp.log")
+checkp "The launcher: a binary that is not there, and one that is older than the page (it does not know --keys), each say on the client to build it and open nothing (status 0); one that knows it opens the popup on that client for the list" \
+  "absent" '[[ $r1 == 0 && $m1 == "display-message -c cl tabrail-keys-page: build tabrail first (cargo build --release --offline)" ]]' "old" '[[ $r2 == 0 && $m2 == "$m1" ]]' "new" '[[ $r3 == 0 && $m3 == "display-popup -c cl -T  tabrail keys  -E -w 90% -h 90% $T/kp/target/release/tabrail --keys $T/kp/tabrail-keys.list" ]]'
+printf '%s\n' 'before' '<!-- keys:begin -->' 'old table' '<!-- keys:end -->' 'after' > "$T/R.md"; "$R/tabrail-keys-page" --readme "$T/R.md"; rr=$(sed -n '/<!-- keys:begin -->/,/<!-- keys:end -->/p' "$T/R.md" | sed '1d;$d')
+check "tabrail-keys-page --readme puts the table between the marker lines and leaves the rest of the file ($(sed -n 1p "$T/R.md") ... $(tail -1 "$T/R.md"))" '[[ $rr == "$md" && $(sed -n 1p "$T/R.md") == before && $(tail -1 "$T/R.md") == after && $(wc -l < "$T/R.md") == $(( $(wc -l <<< "$md") + 4 )) ]]'
+

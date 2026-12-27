@@ -1,8 +1,8 @@
 # shellcheck shell=bash disable=SC2034
 # The entries of Ctrl+Space's menu that are tabrail's or tmux's own (sourced by tabrail-menu), one `display-menu` item per line as it stands in a tmux.conf (name, key, command,
-# a space and a backslash at the end): the text tmux reads, never bash. All but `i` (the settings page, Alt+i's command) and `u` (restart the sidebars) are the entries of the menu
+# a space and a backslash at the end): the text tmux reads, never bash. All but `i` (the settings page, Alt+i's command), `?` (the keys page) and `u` (restart the sidebars) are the entries of the menu
 # this one replaces, word for word but two (formats as there: `##` stays one `#` for the command that runs later; `c` and `x` defer theirs: see below). The user's own entries (scripts, plugins) are in the file
-# @tabrail_menu_extra names, never here. `?` is the keys page's.
+# @tabrail_menu_extra names, never here.
 # tmux puts the formats of an item's command into its text when the menu OPENS and parses that text when the item is chosen: a folder or a window name with a quote and a `;` in it would be
 # commands. So a command holds only ids, the install dir and what `##` defers to the command that runs (the old menu's `new tab` and `close tab` held the folder and the window name: `c`, `x`).
 IFS= read -r -d '' S_TABS << 'EOF'
@@ -27,6 +27,7 @@ IFS= read -r -d '' S_DASH << 'EOF'
 EOF
 IFS= read -r -d '' S_TABRAIL << 'EOF'
   "settings page"           i       { run-shell -b "#{@tabrail_dir}/tabrail-settings '#{client_name}'" } \
+  "keys page"               ?       { run-shell -b "#{@tabrail_dir}/tabrail-keys-page '#{client_name}'" } \
   "restart the sidebars"    u       { run-shell -b "#{@tabrail_dir}/tabrail-tmux restart" } \
   "reload config"           r       { source-file ~/.tmux.conf ; run-shell -b "#{@tabrail_dir}/tabrail-tmux restart" ; display "config reloaded" } \
 EOF

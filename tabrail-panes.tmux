@@ -4,6 +4,7 @@
 #   Left or h, Right or l, Up or k, Down or j   the pane that way, never the sidebar, the reader bar, a slot or a corner; stays in the table
 #   v or |, -                                   split the pane side by side, stacked; the new one has the keyboard; stays
 #   x                                           close the pane (not the last one: the tab is closed by Close); stays
+#   ?                                           the keys page (tabrail-keys-page, in a popup), and leave
 #   Enter, Escape, q                            leave; any other key leaves too (tmux's rule for a table) and is dropped, one bound in
 #                                               the root table does its job
 # run-shell without -b, as tabrail-nav: each press waits for the one before it, so a quick key reads the pane the last one chose.
@@ -24,3 +25,4 @@ bind -T panes x { run-shell "$PANES close $FROM" ; switch-client -T panes }
 bind -T panes Enter switch-client -T root
 bind -T panes Escape switch-client -T root
 bind -T panes q switch-client -T root
+bind -T panes ? { run-shell -b "#{@tabrail_dir}/tabrail-keys-page '#{client_name}'" ; switch-client -T root }

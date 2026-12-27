@@ -5,7 +5,7 @@
 tbl() { t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_key_table}'; }   # the shown client's key table
 msg() { o capture-pane -p -t o | tail -1 | sed 's/ *$//'; }
 mkey() { KS=0.3 key "$@"; }                                                             # a message lasts a second
-want="- Down Enter Escape Left Right Up h j k l q v x |"
+want="- ? Down Enter Escape Left Right Up h j k l q v x |"
 check "the table panes has $(t list-keys -T panes | awk '{ print $4 }' | sort | xargs | cut -c1-60) and the key file binds no root key and no Shift key" \
   '[[ $(t list-keys -T panes | awk "{ print \$4 }" | LC_ALL=C sort | xargs) == "$want" ]] && ! grep -qE "bind +-n|bind +-T +root|(^| )S-" "$R/tabrail-panes.tmux"'
 p1=$(own main:1); s0=$(snap main:1); b0=$(box main:1)

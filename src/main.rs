@@ -20,6 +20,7 @@ mod grown;
 mod head;
 mod hub;
 mod input;
+mod keypage;
 mod link;
 mod menu;
 mod model;
@@ -52,6 +53,7 @@ fn main() {
         Mode::Git => return git::run(),
         Mode::Backup => return backup::run(),
         Mode::Settings => return settings::run(), // a popup's page (settings.rs), no tmux pane of its own
+        Mode::Keys => return keypage::run(), // the keys page (keypage.rs), the same
         _ => {}
     }
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))
@@ -84,10 +86,8 @@ fn main() {
     let tx = t.tx.clone();
     thread::spawn(move || input::read_clicks(tx));
     t.ask(&format!("set -p -t {pane} @sidebar 1"));
-    // its pane keeps no scrollback: with tmux's scroll-on-clear off a repaint's ESC[2J (draw.rs)
-    // clears the screen without moving it into the pane's history, and what was there before this
-    // started (a resurrect restore writes a pane's saved text back, an older sidebar left its own)
-    // goes once. One command per line: each gets its own reply (control.rs).
+    // its pane keeps no scrollback: with tmux's scroll-on-clear off a repaint's ESC[2J (draw.rs) clears the screen without moving it into the pane's history, and what
+    // was there before this started (a resurrect restore writes a pane's saved text back, an older sidebar left its own) goes once. One command per line: each gets its own reply (control.rs).
     t.ask(&format!("set -p -t {pane} scroll-on-clear off"));
     t.ask(&format!("clear-history -t {pane}"));
     let place = menu::Place { pane: &pane, helper, mover, nester, namer, timer, colourer, grouper };

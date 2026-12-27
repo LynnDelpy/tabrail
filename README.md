@@ -186,13 +186,13 @@ grouped by project, with what each one is doing.
   pressed), so they work in a full-screen program and in Claude Code's chat as long as the terminal sends them; rebind them after
   `source-file tabrail.tmux` in tmux.conf. Where they do nothing (Alt+arrows are Claude Code's, Konsole's or xrdp's), the key table
   `sidenav` needs no Alt key: `switch-client -T sidenav` (Ctrl+Space `s` in vmConfig's menu), then Up or `k` and Down or `j` for tabs,
-  Left or `h` and Right or `l` for groups, Space folds or unfolds the current tab's group, Enter, Escape or `q` leave, and any other
+  Left or `h` and Right or `l` for groups, Space folds or unfolds the current tab's group, `?` opens the keys page and leaves, Enter, Escape or `q` leave, and any other
   key leaves too (one bound in the root table, an Alt+arrow or Alt+0, then does its job, one bound nowhere is dropped). `test/tabrail-nav-test` compares the walk with the sidebar's own rows.
 - Splitting a tab, closing a pane and moving between panes from the keyboard (`tabrail-panes`, the key table in `tabrail-panes.tmux`): there is no prefix key
   and no free Alt letter, so Ctrl+Space's menu in vmConfig has the entries `v` split beside (a pane to the right of this one, in its folder (for a pane running ssh, the folder of the local ssh), the keyboard in it),
   `b` split below, `k` close pane (asks `close this pane? (y/n)` first, like Close for a tab) and `p`, the key table `panes`: Left or `h`, Right or `l`, Up or
   `k`, Down or `j` move to the nearest work pane that way that shares rows (or columns) with this one (among equally near ones the one sharing the most cells, then the first in the tab's order), `v` or `|` and `-` split
-  side by side and stacked, `x` closes the pane that has the keyboard, and all of them stay in the table; Enter, Escape or `q` leave, and any other key
+  side by side and stacked, `x` closes the pane that has the keyboard, and all of them stay in the table; `?` opens the keys page and leaves, Enter, Escape or `q` leave, and any other key
   leaves too and is dropped (one bound in the root table does its job). No root key: the table is entered with `switch-client -T panes`, as `sidenav`.
   The sidebar, the reader bar or its slot and a corner are never split, closed or entered: at an edge a one-second message says `no pane to the left`,
   `above`, `below` or `to the right`; the last work pane is never closed (`the last pane: close the tab instead`: use Close); a dashboard is not split (`the
@@ -205,7 +205,7 @@ grouped by project, with what each one is doing.
   `test/tabrail-panes-menu-test` runs vmConfig's real menu file when it has the entries.
 - The menu (Ctrl+Space, `tabrail-menu CLIENT PANE`, its entries in `tabrail-menu-items`): tabrail's one menu, in sections under greyed headings, made when it opens. **Tabs**: `w` the Claude waiting longest,
   `Tab` the tab tree (its rows are laid out by your own `@tree_format`; with none set they show no more than their numbers, probed on 3.8), `c` a new tab, `m` move it to a group, `x` close it (asks first), `s` the key table `sidenav`; **Panes**: `v` split beside,
-  `b` split below, `k` close the pane (asks first), `p` the key table `panes`, `y` copy mode; **Dashboard**: `d` open or leave it, `n` the next panel, `z` the panel full; **tabrail**: `i` the settings page (Alt+i's),
+  `b` split below, `k` close the pane (asks first), `p` the key table `panes`, `y` copy mode; **Dashboard**: `d` open or leave it, `n` the next panel, `z` the panel full; **tabrail**: `i` the settings page (Alt+i's), `?` the keys page,
   `u` restart the sidebars, `r` reload tmux.conf (which restarts them too); **Tools**: the entries of the file `@tabrail_menu_extra` names, your own scripts and plugins, as you write them; then `send Ctrl+Space`
   (C-Space), which sends the key on to the pane. Each entry that was in the menu this replaces keeps its letter and what it does, its command word for word but for two: `c` and `x` defer a format (`##{pane_current_path}`, `##W`): tmux puts the formats of an item's command into the command's text when the menu opens and parses it when the item is chosen, so a folder or a window named with a quote and a `;` ran as commands in the old menu (the generated commands hold only ids, the install dir and what `##` defers; the test fails on any other format). tabrail binds nothing: the root binding is yours,
   `bind -n C-Space run-shell -b "#{@tabrail_dir}/tabrail-menu '#{client_name}' '#{pane_id}'"` (the menu sits where the old one did: `-t` is the pane the key was pressed in, `-x R -y P`), and
@@ -218,7 +218,7 @@ grouped by project, with what each one is doing.
   (a client of 24 rows shows 22 rows and not 23, probed on 3.8), so where the headings are what does not fit, they are left out and the entries are the same; where not even that fits a note says how many rows it needs. Nothing here edits your tmux-menu.conf:
   the change is yours (vmConfig): the binding above in place of the `display-menu`, `@tabrail_menu_extra`, and your own entries moved into that file. `test/tabrail-menu-test` compares every entry with the old binding's text, drives the
   keys through the outer server (Ctrl+Space, the letters, a broken Tools line) and, where `$TABRAIL_VMCONFIG` or `~/Dev/vmConfig` has `tmux-menu.conf`, compares each letter that file still has with the generated entry (read only).
-  After your change `test/tabrail-panes-menu-test` skips (the file has no pane entries) and `test/tabrail-menu-test` runs the same `v b k p` from the generated menu. The keys page (`?`) and the chat's entries come with the next stories.
+  After your change `test/tabrail-panes-menu-test` skips (the file has no pane entries) and `test/tabrail-menu-test` runs the same `v b k p` from the generated menu. The keys page is `?` (Keys, below); the chat's entries come with the next story.
 - Settings (`tabrail --settings`, `tabrail-settings`): Alt+i, or Settings… in the menu of the sidebar's empty space, opens a page in a popup of the chat
   gate's features and of tabrail's commands (`_bmad-output/specs/spec-chat-gate`: the page and the file come first, so a row's setting is kept
   and does nothing yet where its feature is not shipped). Alt+i is a root key set in `tabrail-keys.tmux`, free of zsh's bindings and the dashboard's
@@ -922,6 +922,87 @@ a restore left by dying, or one that a post hook of your own never clears, holds
 than that restore lived. With a pre hook of your own, run `tmux set -g @tabrail_restore $$` in it, or
 the bar moves while the restore still builds the tabs.
 
+## Keys
+
+Every key of tabrail is one row of `tabrail-keys.list`: the bindings of the tmux files it sources (`tmux`), the letters of Ctrl+Space's menu (`menu`) and the keys that a program reads, a dashboard panel, a popup or the todo corner (`pane`). Five fields with a TAB between them (the first line says so: an editor that turns a TAB into spaces fails the test and names the line). The keys page shows the rows by group in a popup: Ctrl+Space then `?`, or `?` in the tab walk (`sidenav`) and the pane keys (`panes`), which are the two keys that open it (every Alt letter is taken, by the shell's own keymap or by tabrail). `j` and `k`, the arrows or the wheel scroll a line, Space and `b` a page, `g` and `G` the ends, `q` or Esc close it; nothing wraps (a line is cut at the width), a terminal of 10 rows scrolls, and the screen, the mouse reporting and the terminal modes are put back on every way out. `tabrail --keys FILE` is the page (`src/keypage.rs`), `tabrail-keys-page CLIENT` the popup, `tabrail-keys-page --md` the table below.
+
+`test/tabrail-keys-test` fails for a keyboard binding that `tabrail.tmux` makes or changes (a server that sourced it against one that did not) with no row of `tmux`, for a row of `tmux` with no binding, for a letter of the menu with no row of `menu` and a row with no letter, for a line of the list of another shape, and for a README table that is not what `tabrail-keys-page --md` makes of the list. The mouse bindings of the sidebar (155 on tmux 3.8: clicks, drags, the wheel; the test pins the number) are plumbing and have no rows: the test leaves them out by the name of the key, proves each one a mouse key and counts them. The rows of `pane` cannot be looked up (a program reads those keys), so they are kept by hand; the user's own entries of Ctrl+Space's Tools section are in no list of this repo. A new key gets a row, and `tabrail-keys-page --readme` rewrites the table below after any change of the list.
+
+<!-- keys:begin -->
+| Group | Key | What |
+|---|---|---|
+| Tabs | Alt+Up | the previous tab of this tab's group, in the order the sidebar draws |
+|  | Alt+Down | the next tab of the group |
+|  | Alt+Left | the first tab of the previous group that is drawn and not folded |
+|  | Alt+Right | the first tab of the next group |
+|  | Alt+0 | the Claude that waits longest: its tab, the keyboard in its pane |
+| Tab walk (table sidenav: Ctrl+Space s) | Up or k | the previous tab of the group; the table stays |
+|  | Down or j | the next tab of the group |
+|  | Left or h | the first tab of the previous group |
+|  | Right or l | the first tab of the next group |
+|  | Space | fold or unfold this tab's group |
+|  | Enter, Escape, q | leave the table (any other key leaves too) |
+|  | ? | this page |
+| Panes (table panes: Ctrl+Space p) | Left or h | the work pane to the left; never the sidebar, the bar, a slot or a corner; the table stays |
+|  | Right or l | the work pane to the right |
+|  | Up or k | the work pane above |
+|  | Down or j | the work pane below |
+|  | v or \| | split the pane side by side, the new one has the keyboard |
+|  | - | split the pane stacked |
+|  | x | close the pane (never the last one: close the tab) |
+|  | Enter, Escape, q | leave the table (any other key leaves too) |
+|  | ? | this page |
+| Dashboard | Alt+v | open the dashboard; in it, back to the tab left |
+|  | Alt+e | in the dashboard, the keyboard to the next panel (elsewhere the key goes on to the pane) |
+|  | Alt+o | in the dashboard, the panel with the keyboard takes the whole page, or gives it back |
+| In a dashboard panel | j k, wheel | move the selection, never out of the panel |
+|  | Up Down | move the selection; past the first or last row the keyboard goes to the panel above or below |
+|  | Left Right | the keyboard goes to the panel to the left or right (in an open CI run or a backup page: back) |
+|  | Enter | act on the row: show the tab, open the run or the details in place |
+|  | Esc | give a grown page back, leave an open run |
+|  | l c r | in the CI panel: the log of an open run, stop and restart the selected or open run |
+|  | u d | in the connections panel: take a host up or down (d asks) |
+| Chat gate | Alt+r | the chooser for this tab's Claude: Push and Merge values, and the review |
+|  | 1 2 3 4 | in the chooser: Push blocked, once, allowed, default |
+|  | 5 6 7 8 | in the chooser: Merge blocked, once, allowed, default |
+|  | 9 | in the chooser: the review in lazygit, for a chat with commits waiting |
+|  | r | on an agents row whose chat has a mark: the same review |
+| Settings | Alt+i | the settings page |
+|  | j k, Enter, Space, q | in the page: move (the arrows too), switch a row, close it (Esc too) |
+| With a prefix (yours may be None) | prefix M | move this tab to a group |
+|  | prefix t | show or hide the todo corners |
+|  | prefix & | close this tab, asks first |
+|  | prefix Space | the next layout, the sidebar stays where it is |
+| Ctrl+Space menu | w | the Claude waiting longest |
+|  | Tab | the tab tree |
+|  | c | a new tab |
+|  | m | move this tab to a group |
+|  | x | close this tab, asks first |
+|  | s | the tab walk (table sidenav) |
+|  | v | split beside |
+|  | b | split below |
+|  | k | close this pane, asks first |
+|  | p | the pane keys (table panes) |
+|  | y | copy mode |
+|  | d | open or leave the dashboard |
+|  | n | the dashboard: next panel |
+|  | z | the dashboard: this panel full |
+|  | i | the settings page |
+|  | ? | this page |
+|  | u | restart the sidebars |
+|  | r | reload tmux.conf |
+|  | C-Space | send Ctrl+Space on to the pane |
+| Sidebar (mouse) | click | a tab: go there; a group's name: fold it; the time of a group or tab: its timer |
+|  | drag | a tab or a group, onto another row |
+|  | right click | the menu of a tab, a group or the empty space |
+|  | wheel | scroll a list longer than the pane |
+| Todo corner (a click grows it) | j k, arrows | select an item |
+|  | a e x d | add, edit, finish, delete |
+|  | 1 2 3 | the item's level: high, normal, low |
+|  | Enter or i | show where the selected item came from, again hides it |
+|  | Esc | shrink the corner and give the keyboard back (a click elsewhere or a tab switch does too) |
+<!-- keys:end -->
+
 ## Files
 
 The tests are in `test/`, beside the file each one covers in the rows below. Run them from the
@@ -949,6 +1030,7 @@ repo root, one at a time: `./test/tabrail-reader-test`. A test reaches the scrip
 | `test/tabrail-dash-old-test` | What an older dashboard leaves behind, on throwaway tmux servers with prefix None: a dashboard with the old sixth panel (a pane tagged `system`, a `sleep` for its program) after `tabrail-tmux restart` (that pane closed, nothing run in its place, the sidebar, the other tabs and `@sidebar_width` as they were), closed and opened again (five panels, half the page each), a save made with six panels and `tabrail-dash load` (the system line's restored shell closed, five panels respawned, no stray), `tabrail-dash.tmux` sourced twice over the old `session-window-changed[51]` hook (unset, one `[52]`), and no old process under the server |
 | `tabrail-panes`, `tabrail-panes.awk`, `tabrail-panes.tmux` | Split, close and move between a tab's work panes from the keyboard: `tabrail-panes ACTION WINDOW PANE [CLIENT]` looks once (`list-panes`, one line a pane: place, size, the sidebar, bar, slot, corner and dashboard marks), `tabrail-panes.awk` decides (the pane to split or close, the nearest work pane that way, a refusal's message), then one `split-window`, `select-pane` (with `kill-pane` behind it) or `display-message`; `tabrail-panes.tmux` (sourced by `tabrail.tmux`) is the key table `panes` and no root key. Never a resize or layout command |
 | `tabrail-menu`, `tabrail-menu-items` | Ctrl+Space's menu (above): `tabrail-menu CLIENT PANE` reads the option and the client's rows in one `display -p`, puts the sections of `tabrail-menu-items` (the entries as tmux.conf text, sourced) under greyed headings, adds the lines of the `@tabrail_menu_extra` file as Tools (blank, `#` and trailing backslash handled, nothing else read by bash) and sends the text to `source-file -`; headings are left out of a client too short for them, tmux rejecting the text opens it without Tools and says why; status 0 for all that can happen in use (a call with no pane id exits 1) |
+| `tabrail-keys.list`, `tabrail-keys-page`, `src/keypage.rs`, `src/keypage/` | The keys page (Keys, above): `tabrail-keys.list` is the one list of tabrail's keys (five fields with a TAB: WHERE `tmux`, `menu` or `pane`, GROUP, KEY, REF, WHAT), `tabrail-keys-page CLIENT` opens it in a popup (`display-popup`, `run-shell -b`, the menu's `?` and `?` in the tables `sidenav` and `panes`) and `--md` makes README's table of it; `tabrail --keys FILE` (`keypage.rs`, `keypage/lines.rs`: the rows and the lines at a width, none wider than it) draws it, reads the keys with `input::keys` (the wheel, `j k`, arrows, Space, `b`, `g G`, `q`, Esc), writes a frame in one write and puts the screen, the mouse reporting, the cursor and the terminal modes back on every way out; no tmux call, no sidebar, no hub |
 | `tabrail-nav`, `tabrail-nav.awk`, `tabrail-keys.tmux` | Alt+Up, Alt+Down, Alt+Left, Alt+Right (and Alt+i, the settings page: `tabrail-settings`, and Alt+r, the chat gate's chooser: `tabrail-gate-pick`) and the key table `sidenav`: `tabrail-keys.tmux` (sourced by `tabrail.tmux`) binds them as root keys and the table's, each running `tabrail-nav tab\|group -1\|1 WINDOW CLIENT` or `fold WINDOW CLIENT` (`run-shell` without `-b`, so a quick press reads the window the last one chose); `tabrail-nav` looks with one `list-windows -a` (window, `@dash`, `@group`, the global `@sidebar_fold`) and `tabrail-groups tree`, `tabrail-nav.awk` works out the order the sidebar draws (`src/draw.rs`, `draw/tree.rs`: change them together) and `tabrail-nav` makes at most one `select-window`, a one-second `display-message` on the client at an end, or `tabrail-act fold` |
 | `src/settings.rs`, `src/settings/` | `tabrail --settings`, the settings page: `settings.rs` the keys and the loop (a process of its own in a popup, no hub), `file.rs` the settings file (its path, its lines kept, an atomic write), `rows.rs` the rows and what each reads, writes and needs, `env.rs` what it reads of the machine once (`jq`, `lazygit`, settings.json, the `@tabrail_*` options), `page.rs` the lines; `tests.rs` and `tests/{rows,page}.rs` their tests |
 | `tabrail-gate-pick`, `src/menu/chat.rs` | Alt+r (`tabrail-keys.tmux`) and the entries at the end of a Claude tab's right-click menu: `tabrail-gate-pick WINDOW CLIENT` finds the tab's chat (the one Claude pane, else the pane `@claude_multi` names, else the first: `Tab::chat`, `tabrail-jump`'s rule), says so on the client if there is none or `Chat menu` is off, and shows Push and Merge, blocked, once, allowed and default, numbered, in `tabrail-pick`'s popup (a ninth choice, `Review (N)`, for a chat with a mark: the pick leaves a word in a file and this call, which the chooser's popup returns to, starts the review); `menu/chat.rs` writes the same eight into the tab's menu file, with the chat's values and what default resolves to (`File::project`, the origin of the chat's repo from `git remote get-url origin`: `menu/chat/origins.rs` keeps the answers, starts a thread from the frame for the stale or missing ones and wakes the loop once if one is new) read once per write |
@@ -1004,6 +1086,7 @@ repo root, one at a time: `./test/tabrail-reader-test`. A test reaches the scrip
 | `test/tabrail-panes-test`, `-keys` | The helper and the table on a throwaway tmux server with the real sidebars, the reader bar and slots, prefix None, root keys standing for the menu's entries and every key a real one sent to the outer server: the invariant (the sidebar's and the bar's or slot's place and size, `@sidebar_width`, every other tab's `window_layout`) around a split, a stacked split, the close of the first, middle and last pane of three and of two in both directions in the tab with the bar and in one with a slot, a terminal resize with the tab split; the table's keys, the moves and their edges, the keyboard in the sidebar, the dashboard, the last pane, wrong arguments, the calls one action makes, the verdicts of the awk on synthetic panes, no resize or layout command in the code |
 | `test/tabrail-panes-menu-test` | vmConfig's real `tmux-menu.conf` (`$TABRAIL_VMCONFIG`, else `~/Dev/vmConfig`; a copy without the pane entries skips) in a throwaway server: no letter twice, C-Space `v`, `b`, `k` (n and y), `p` and `h`, Escape, the sidebar and the bar never moving |
 | `test/tabrail-menu-test` (+ `-size`, `-more`, `-panes`) | Ctrl+Space's menu: through a stand-in tmux (logs its calls, keeps the text it was given) the sections, every letter of the old menu with its command, no letter twice (and that the check sees one), a Tools file with comments, blanks and a separator, no section for no option, a missing, unreadable, empty or comment-only file, the calls (two), `-t` and `-x R -y P`, the cut-over at the client's rows, a text tmux rejects (message, `#` doubled); on a throwaway server shown in an outer one the real Ctrl+Space (headings, place, twice, the letters c y x s Tab i u and a synthetic Tools entry, v b k p, a broken Tools line, a missing file, a client of 24 rows), and her vmConfig's lines read only |
+| `test/tabrail-keys-test` (+ `-more`) | The keys page and its list: every line of five fields with a TAB (a line of spaces, four fields, a bad WHERE, a pane with a REF named by line), no wide character; the drift both ways between the keyboard bindings that `tabrail.tmux` makes or changes (a server that sourced it against one that did not; mouse bindings left out by the key's name, each proved a mouse key, counted) and the `tmux` rows, and between the menu's letters and the `menu` rows; README's table against `tabrail-keys-page --md`; on a throwaway server shown in an outer one the real keys: Ctrl+Space `?`, `?` in `sidenav` and `panes`, `j G g q`, Esc, the wheel; in a pane of 10 rows by 40: nothing wider than 39, the end reachable, the screen and terminal modes put back after `q`, no call of tmux |
 | `test/tabrail-jump-pane-test` | Alt+0 and the agents panel's Enter and click into a split tab on a throwaway tmux server with stand-in Claudes: two Claudes and a flag naming the second, the first, a shell, another tab's Claude or a hostile text, one Claude with no flag or a stale one, a tab of one pane (no `select-pane` command), the current tab alone (nothing moves), one list-panes and one tmux call to move |
 | `test/tabrail-scroll-test`, `-wheel`, `-follow` | The sidebar's view onto a list longer than its pane on throwaway tmux servers with prefix None (40 tabs in 8 groups, 44 lines of the list showing): the markers and the rows they hide at the top, in the middle, at the end, too far and with junk in `@sidebar_scroll`, a list that fits, a real click, a fold click and a right click on a scrolled row (the menu's file by the screen row), then the wheel (real SGR reports: 3 lines a notch, a burst, both ends, a list that fits, a modifier, a held button, a work pane, another tab's sidebar), then the follow: Alt+Down from the last visible tab, a tab in view, ten seconds of ticks, a switch out of view, a new tab and a restarted sidebar |
 | `test/tabrail-nav-test`, `-keys` | The tab-walking keys on a throwaway tmux server with prefix None, every key a real one sent to the outer server and a synthetic groups file (a subgroup, a folded group, one with no tab, Default), tabs created out of order, a tab of an unknown group, a dashboard window and a pane that logs every key it gets: the walk by Alt+Down and Alt+Right equals the tab names `capture-pane` reads from the sidebar (not `window_index`'s order), the ends and their messages, the subgroup, the folded and the empty group, the unknown tab and the dashboard, two presses in one `send-keys` losing no move, no key reaching a pane, one `list-windows` and one `select-window` per move (a `tmux` stub counting); then the table (every key, `Escape`, `Enter`, `q` and a stray key leaving it, Space folding) |

@@ -40,3 +40,7 @@ gate_value() {
   case ${own#*|} in blocked | once | allowed) REPLY=${own#*|} ;; esac
   return 0
 }
+
+gate_refuse() {   # WHAT: the refusal Claude reads: commit, leave it to the user, nothing about the setting
+  echo "tabrail-gate: $1 is blocked for this chat. Commit your work and leave the $2 to the user, who reviews and does it themself." >&2
+}

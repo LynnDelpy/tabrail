@@ -40,6 +40,10 @@ fn find_on_wants_an_executable_file_in_a_folder_of_the_path() {
 #[test]
 fn the_hook_is_the_entry_that_runs_the_gates_check_and_settings_json_is_claudes_own_folder() {
     assert!(hooked(&format!("{{\"hooks\":{{\"PreToolUse\":[{{\"hooks\":[{{\"command\":\"/x/{HOOK}\"}}]}}]}}}}")) && !hooked("{\"hooks\":{}}"));
+    for named in ["Bash(/x/tabrail-gate setup)", "/x/tabrail-gate", "/x/tabrail-gate-check", "tabrail-gate  check", "check tabrail-gate"] {
+        assert!(!hooked(&format!("{{\"permissions\":{{\"allow\":[\"{named}\"]}}}}")), "{named} names the gate without its check: not wired");
+    }
+    assert!(hooked("\"command\": \"/a\\\\ b/tabrail-gate check\""), "setup quotes a path with a blank for the shell, and the text is still there");
     assert_eq!(claude_settings(Some("/c"), Some("/h")), Some("/c/settings.json".into()));
     assert_eq!(claude_settings(None, Some("/h")), Some("/h/.claude/settings.json".into()));
     assert_eq!((claude_settings(Some(""), None), claude_settings(None, Some(""))), (None, None));

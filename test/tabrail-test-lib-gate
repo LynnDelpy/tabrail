@@ -1,0 +1,19 @@
+# shellcheck shell=bash
+# For the gate's tests (tabrail-gate-test, tabrail-gate-test-forms), sourced after tabrail-test-lib and tabrail-test-lib-settings: scratch repos with a
+# local bare remote (clone, worktree, another project, one with no origin) under $T/r, git with no config of hers, the hook run by hand on the JSON Claude
+# Code sends, and a tmux in a folder of its own that counts its calls ($T/calls) and runs the real one. Never her repos, never a real remote.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+G=$R/tabrail-gate; GR=$T/r
+mkdir "$T/count" "$GR"; printf '#!/bin/sh\necho "$*" >> %s/calls\nexec %s "$@"\n' "$T" "$(command -v tmux)" > "$T/count/tmux"; chmod +x "$T/count/tmux"
+for n in a b; do
+  git init -q --bare "$GR/$n.git"; git init -q -b main "$GR/repo-$n"; git -C "$GR/repo-$n" remote add origin "$GR/$n.git"
+  git -C "$GR/repo-$n" commit -q --allow-empty -m first
+done
+git init -q -b main "$GR/repo-n"   # no origin
+git -C "$GR/repo-a" worktree add -q "$GR/wt-a" -b other
+ORIGIN_A=$(git -C "$GR/repo-a" remote get-url origin)
+hook() {   # COMMAND [CWD]: the hook on the JSON of a Bash call in CWD (repo-a), the counting tmux first on PATH; its status, stderr in $T/err, tmux calls in $T/calls
+  : > "$T/calls"
+  jq -nc --arg c "$1" --arg d "${2:-$GR/repo-a}" '{tool_name: "Bash", cwd: $d, tool_input: {command: $c}}' | PATH=$T/count:$PATH "$G" check 2> "$T/err"
+}
+calls() { wc -l < "$T/calls"; }

@@ -1,0 +1,40 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test (sourced by it): `project` appends the repo's origin to the settings file (the folder made, the other lines and a last line
+# without its newline kept, no write on a bad call or a file the page would not write), `setup` prints the hook's entry and edits nothing, and the settings
+# page counts that entry as wired (the real output) and a settings.json that names tabrail-gate without `check` as not.
+rm -rf "$XDG_CONFIG_HOME"; before=$(herstate); t set -pu -t "$A" @gate_push; t set -pu -t "$A" @gate_merge   # chat A has no value of its own
+proj() { ( cd "$1" && shift && as "$A" "$G" project "$@" ); }   # DIR PUSH MERGE
+out=$(proj "$GR/repo-a" allowed allowed 2> "$T/err"); r=$?
+checkp "project in a repo appends its line, prints it, and makes the folder: the file is that one line" \
+  "status" '[[ $r == 0 ]]' "printed" '[[ $out == "project $ORIGIN_A allowed allowed" ]]' "file" '[[ $(cat "$F") == "$out" ]]' "quiet" '[[ ! -s $T/err ]]'
+v1=$(cd "$GR/repo-a" && as "$A" "$G" value push); v2=$(cd "$GR/wt-a" && as "$A" "$G" value merge); v3=$(cd "$GR/repo-b" && as "$A" "$G" value push)
+as "$A" hook 'git push' "$GR/wt-a"; w=$?
+checkp "and value reads it in the repo and in a worktree of it, not in another repo; the hook too" "repo" '[[ $v1 == allowed ]]' "worktree" '[[ $v2 == allowed ]]' "other" '[[ $v3 == blocked ]]' "hook" '[[ $w == 0 ]]'
+printf '# note\nmenu off\nproject org-c/repo-c once once\nfuture-key 7' > "$F"; cp "$F" "$T/before"
+proj "$GR/repo-b" blocked once > /dev/null; proj "$GR/repo-b" once allowed > /dev/null; B1=$(cd "$GR/repo-b" && git remote get-url origin)
+check "Every other line is kept, a last line with no newline gets one, each call appends, the last line of the URL wins" \
+  '[[ $(cat "$F") == "$(cat "$T/before")"$'"'"'\n'"'"'"project $B1 blocked once"$'"'"'\n'"'"'"project $B1 once allowed" && $(cd "$GR/repo-b" && as "$A" "$G" value push) == once && $(cd "$GR/repo-b" && as "$A" "$G" value merge) == allowed ]]'
+cp "$F" "$T/before"; mkdir "$GR/repo-sp" "$GR/repo-cred"; git -C "$GR/repo-sp" init -q; git -C "$GR/repo-sp" remote add origin 'a b'
+git -C "$GR/repo-cred" init -q; git -C "$GR/repo-cred" remote add origin 'https://user:s3cret@example.org/o/r.git'
+mkdir "$GR/repo-tok"; git -C "$GR/repo-tok" init -q; git -C "$GR/repo-tok" remote add origin 'https://s3cret@example.org/o/r.git'
+bad=; for c in "$GR/repo-n allowed allowed" "$GR/repo-a allowed maybe" "$GR/repo-a once" "$GR/repo-sp blocked blocked" "$GR/repo-cred allowed allowed" "$GR/repo-tok allowed allowed"; do
+  proj $c > /dev/null 2> "$T/err"; [[ $? == 1 && $(wc -l < "$T/err") == 1 ]] || bad+=" [${c#"$GR/"}]"; done
+check "No origin, a junk value, a missing value, an origin URL with a blank, a password or a token in it (never written, never printed): exit 1 with one stderr line and the file byte for byte as it was${bad:+ (not:$bad)}" '[[ -z $bad ]] && cmp -s "$F" "$T/before" && ! grep -q s3cret "$T/err" "$F"'
+printf '# caf\xe9\n' > "$F"; cp "$F" "$T/latin"; proj "$GR/repo-a" allowed allowed > /dev/null 2> "$T/err"; l=$?
+mkdir -p "$T/dirf/tabrail/settings"; s=$(cd "$GR/repo-a" && XDG_CONFIG_HOME=$T/dirf TMUX= "$G" project allowed allowed 2>&1 > /dev/null); ld=$?
+checkp "A file that is not UTF-8, or no file at all where the file belongs, is never written (the page would not write it either)" \
+  "latin" '[[ $l == 1 && $(wc -l < "$T/err") == 1 ]] && cmp -s "$F" "$T/latin"' "dir" '[[ $ld == 1 ]]'
+rm -rf "$XDG_CONFIG_HOME"; mkdir -p "$T/cc3"; as "$A" "$G" setup > "$T/cc3/settings.json" 2> "$T/err"; r=$?
+checkp "setup prints the PreToolUse entry as JSON for Bash whose command is this tabrail-gate and check, the note on stderr, and edits no settings.json" \
+  "status" '[[ $r == 0 ]]' "json" 'jq -e ".hooks.PreToolUse[0] | .matcher == \"Bash\" and .hooks[0].type == \"command\"" "$T/cc3/settings.json" > /dev/null' \
+  "command" '[[ $(jq -r ".hooks.PreToolUse[0].hooks[0].command" "$T/cc3/settings.json") == "$R/tabrail-gate check" ]]' "note" '[[ $(wc -l < "$T/err") == 1 ]]' \
+  "claude" '[[ ! -e $CLAUDE_CONFIG_DIR/settings.json ]]' "file" '[[ ! -e $XDG_CONFIG_HOME ]]'
+mkdir -p "$T/cc4" "$T/cc5"; printf '%s\n' '{"permissions":{"allow":["Bash(/x/tabrail-gate setup)","Bash(tabrail-gate value push)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"/x/tabrail-gate"}]}]}}' > "$T/cc4/settings.json"
+row() {   # DIR: the Push gate row of the page run with that CLAUDE_CONFIG_DIR, on this PATH (jq on it)
+  local p; p=$(t new-window -d -P -F '#{pane_id}' "env CLAUDE_CONFIG_DIR=$1 $R/target/release/tabrail --settings"); settle 1.5
+  t capture-pane -p -t "$p" | grep -m1 -- 'Push gate'; t kill-window -t "$p"
+}
+r3=$(row "$T/cc3"); r4=$(row "$T/cc4"); r5=$(row "$T/cc5")
+checkp "The page counts setup's real output as the hook wired, and not a settings.json that names tabrail-gate without check (a permission for setup, a hook of the bare command) nor none at all" \
+  "wired" '[[ $r3 =~ Push\ gate\ +on ]]' "named" '[[ $r4 =~ Push\ gate\ +off\ +needs\ hook\ in\ settings.json ]]' "none" '[[ $r5 =~ Push\ gate\ +off\ +needs\ hook\ in\ settings.json ]]'
+[[ $before == "$her" ]] || echo "(her file's state moved while the test ran)"

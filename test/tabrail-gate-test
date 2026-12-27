@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Tests for what a chat may push or merge (tabrail-gate, tabrail-gate-resolve, tabrail-gate-check) on a plain throwaway tmux server with panes for
+# chats (no sidebar: the gate needs panes and options only), scratch repos with a local bare remote, the settings file ($XDG_CONFIG_HOME/tabrail/settings)
+# and Claude's settings.json the test's own, and a tmux that counts its calls. Blocked, a pane's value and two chats, once spent by a merge in one tmux call,
+# the project line by origin URL (a worktree too), the global value, no pane, a restarted server, `set` and `value`. The forms are tabrail-gate-test-forms,
+# `project`, `setup` and the page's check of the hook's wiring tabrail-gate-test-more. One line per check, exits 1 if one failed.
+L=gate
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+source "$D/tabrail-test-lib-settings"
+source "$D/tabrail-test-lib-gate"
+plain() { t -f /dev/null new -d -s main -x 100 -y 30 -c "$T/work"; }
+as() { local p=$1; shift; TMUX="$(sock),0,0" TMUX_PANE=$p "$@"; }   # PANE COMMAND...: a process of that chat
+opt() { t show -pqv -t "$1" "@gate_$2"; }                           # PANE push|merge: the pane's own option
+mkdir -p "$XDG_CONFIG_HOME/tabrail"; plain
+A=$(t display -p '#{pane_id}'); B=$(t new-window -d -P -F '#{pane_id}'); [[ -S $(sock) ]] || exit 1
+as "$A" hook 'git push'; r=$?; n=$(calls); as "$A" hook 'gh pr merge 5'; m=$?; nm=$(calls); as "$A" hook 'git status'; ns=$(calls)
+checkp "Blocked with no option, no line and no file: a push and a merge are refused, each costs one tmux call, a command that is none costs none" \
+  "push" '[[ $r == 2 ]]' "merge" '[[ $m == 2 ]]' "pushcalls" '[[ $n == 1 ]]' "mergecalls" '[[ $nm == 1 ]]' "none" '[[ $ns == 0 ]]'
+as "$A" "$G" set push allowed; as "$B" "$G" set merge allowed "$B"
+as "$A" hook 'git push'; a1=$?; as "$B" hook 'git push'; b1=$?; as "$A" hook 'gh pr merge 5'; a2=$?; as "$B" hook 'gh pr merge 5'; b2=$?
+checkp "Two chats: A allowed to push and B to merge, each its own, the other refused, no restart (set names its pane or takes \$TMUX_PANE)" \
+  "A push" '[[ $a1 == 0 ]]' "B push" '[[ $b1 == 2 ]]' "A merge" '[[ $a2 == 2 ]]' "B merge" '[[ $b2 == 0 ]]' "options" '[[ $(opt "$A" push) == allowed && $(opt "$B" merge) == allowed && -z $(opt "$A" merge) ]]' \
+  "refresh" '[[ $(t show-buffer -b sidebar-refresh) == x ]]'
+as "$A" "$G" set push blocked; as "$A" hook 'git push'; c1=$?
+check "A's value changed to blocked is what A's next call reads" '[[ $c1 == 2 ]]'
+as "$A" "$G" set push once; as "$A" hook 'git push'; o1=$?; as "$A" hook 'git push'; o2=$?
+check "A push's once is passed here and not spent (the git side's pre-push hook spends it): twice through, still once" '[[ $o1 == 0 && $o2 == 0 && $(opt "$A" push) == once ]]'
+as "$B" "$G" set merge once; as "$B" hook 'gh pr merge 5'; o1=$?; n1=$(calls); as "$B" hook 'gh pr merge 5'; o2=$?
+checkp "A merge's once: through at once with one tmux call, then blocked at the next call (the pane's option reads blocked, not unset)" \
+  "first" '[[ $o1 == 0 ]]' "calls" '[[ $n1 == 1 ]]' "second" '[[ $o2 == 2 ]]' "option" '[[ $(opt "$B" merge) == blocked ]]'
+as "$B" "$G" set merge once; as "$B" hook 'gh pr merge 5 && glab mr merge 6'; o1=$?
+check "Two merges in one command with a once: blocked, and the once is still there" '[[ $o1 == 2 && $(opt "$B" merge) == once ]]'
+printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; t set -pu -t "$A" @gate_push; t set -pu -t "$A" @gate_merge
+as "$A" hook 'git push'; p1=$?; as "$A" hook 'git push' "$GR/wt-a"; p2=$?; as "$A" hook 'git push' "$GR/repo-b"; p3=$?
+as "$A" hook 'gh pr merge 5'; p4=$?; n4=$(calls); as "$A" hook 'gh pr merge 5'; p5=$?
+checkp "No pane option: the project's line by origin URL (a worktree of the repo too, another repo not), its merge once spent on the pane at the first merge in one call, blocked at the next" \
+  "repo" '[[ $p1 == 0 ]]' "worktree" '[[ $p2 == 0 ]]' "other" '[[ $p3 == 2 ]]' "first" '[[ $p4 == 0 && $n4 == 1 ]]' "second" '[[ $p5 == 2 && $(opt "$A" merge) == blocked ]]'
+printf 'push allowed\nmerge once\nproject %s blocked blocked\n' "$ORIGIN_A" > "$F"; t set -pu -t "$A" @gate_merge
+as "$A" hook 'git push' "$GR/repo-b"; g1=$?; as "$A" hook 'git push'; g2=$?; as "$A" "$G" set push allowed; as "$A" hook 'git push'; g3=$?
+as "$A" hook 'gh pr merge 5' "$GR/repo-b"; g4=$?; as "$A" hook 'gh pr merge 5' "$GR/repo-b"; g5=$?
+checkp "The file's global value for a repo with no line (allowed), a project line over it (blocked), the pane's own over the line; a global once is spent on the pane too" \
+  "global" '[[ $g1 == 0 ]]' "line" '[[ $g2 == 2 ]]' "pane" '[[ $g3 == 0 ]]' "once" '[[ $g4 == 0 && $g5 == 2 ]]'
+printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"
+h1=$(TMUX= hook 'git push'; echo $?); h2=$(TMUX= hook 'gh pr merge 5'; echo $?); h3=$(TMUX= hook 'git push' "$GR/repo-b"; echo $?)
+as %99 hook 'gh pr merge 5'; h4=$?
+checkp "No pane (no TMUX_PANE, or a pane that is gone): the project line, else the global value, blocked; a once with no pane to spend it on is blocked" \
+  "line" '[[ $h1 == 0 ]]' "once" '[[ $h2 == 2 ]]' "global" '[[ $h3 == 2 ]]' "gone" '[[ $h4 == 2 ]]'
+as "$A" "$G" set push allowed; ip=$(t display -p '#{pid}'); t kill-server; for i in {1..50}; do [[ -d /proc/$ip ]] || break; sleep 0.1; done; plain
+printf 'push blocked\n' > "$F"; as "$(t display -p '#{pane_id}')" hook 'git push'; s1=$?
+check "A restarted tmux server: the chat on the same pane id is blocked again" '[[ $s1 == 2 && $A == "$(t display -p "#{pane_id}")" ]]'
+A=$(t display -p '#{pane_id}'); printf 'project %s allowed allowed\n' "$ORIGIN_A" > "$F"
+v1=$(cd "$GR/repo-a" && as "$A" "$G" value push); v2=$(cd "$GR/wt-a" && as "$A" "$G" value merge); v3=$(cd "$GR/repo-b" && as "$A" "$G" value push); v4=$(cd "$GR/repo-n" && as "$A" "$G" value push)
+as "$A" "$G" set merge once; v5=$(cd "$GR/repo-a" && as "$A" "$G" value merge); v6=$(cd "$GR/repo-a" && TMUX= "$G" value merge)
+checkp "value: the resolution, printed (the repo of the directory it runs in; a repo with no origin has no line; the chat's option over the line; no pane skips it); it spends nothing" \
+  "a" '[[ $v1 == allowed ]]' "wt" '[[ $v2 == allowed ]]' "b" '[[ $v3 == blocked ]]' "n" '[[ $v4 == blocked ]]' "pane" '[[ $v5 == once && $(opt "$A" merge) == once ]]' "nopane" '[[ $v6 == allowed ]]'
+bad=; for c in "set push maybe" "set pull allowed" "set push" "set push allowed %x" "set push allowed %99" "value pull" "value" "project allowed" "project once maybe" "nonsense" ""; do
+  as "$A" "$G" $c > /dev/null 2> "$T/err"; s=$?; [[ $s == 1 && $(wc -l < "$T/err") == 1 ]] || bad+=" [$c:$s]"; done
+TMUX= "$G" set push allowed 2> "$T/err"; s=$?
+checkp "A bad call says so on one stderr line and exits 1 (a usage error too: to a hook 2 is a refusal), writes nothing, and set with no pane says so${bad:+ (not:$bad)}" "calls" '[[ -z $bad ]]' "nopane" '[[ $s == 1 && $(wc -l < "$T/err") == 1 ]]' "option" '[[ -z $(opt "$A" push) ]]'
+source "$D/tabrail-gate-test-dirs"; source "$D/tabrail-gate-test-more"
+check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'
+exit $((fails > 0))

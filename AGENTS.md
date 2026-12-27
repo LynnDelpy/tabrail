@@ -67,7 +67,8 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   by them.
 - The settings file, `$XDG_CONFIG_HOME/tabrail/settings` (else `~/.config/tabrail/settings`; README has the format), is tabrail's own and what a tmux restart
   keeps of the chat gate's settings (the per-chat values are pane options and do not). `tabrail --settings` (`src/settings.rs`: a mode of the one binary,
-  run in a popup by `tabrail-settings`, which Alt+i in `tabrail-keys.tmux` and the empty-space menu's Settings… run) is its one writer; it is a process of
+  run in a popup by `tabrail-settings`, which Alt+i in `tabrail-keys.tmux` and the empty-space menu's Settings… run) is its writer, and `tabrail-gate project` (bash)
+  appends a `project` line to it, the one other writer; it is a process of
   its own with no hub, reads the machine once when it opens (`env.rs`: `jq` and `lazygit` on PATH, `tabrail-gate check` as a text in
   `$CLAUDE_CONFIG_DIR/settings.json`, the `@tabrail_*` options) and never edits settings.json or a git config. Its rows are the list in `rows.rs`: a feature
   adds a `Row` (`needs` names what it lacks: a row that needs something reads `off`, says so and takes no key). Bash reads the file through
@@ -77,6 +78,17 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   read (`test/tabrail-settings-test` compares the page and the bash reader on one file; a blank is a space, a tab or a CR in both, the bash loops set their own `IFS`).
   A test sets `XDG_CONFIG_HOME` itself, before the servers start (`test/tabrail-test-lib` has no line for it: without it the page writes hers), and
   `CLAUDE_CONFIG_DIR`; a test that wants tmux to find no server points `TMUX_TMPDIR` at an existing empty folder (a missing one falls back to /tmp: the user's socket); a unit test gives `file::path` and `env::find_on` the variables and the PATH text, and never reads the environment.
+
+- The chat gate (`tabrail-gate`, bash and `jq`: `check` is Claude Code's PreToolUse hook, `value`, `set`, `setup`, `project`; `tabrail-gate-resolve`, `-words`, `-self`, `-forms` and `-check` are sourced
+  files, and the git side's hook sources the resolution too) keeps a chat's values in the pane options `@gate_push` and `@gate_merge` (`blocked`, `once`, `allowed`; any other text reads as not set)
+  on the chat's Claude pane, never `@claude*` or `@pclaude*`, and in the settings file (a project's line by `git remote get-url origin`, the global `push` and `merge`): the one function
+  `gate_value` reads them in that order at every call. A merge's `once` is spent in the one tmux client call that reads it (`display -p … \; if -F … set -p … blocked`): set to `blocked`, never
+  unset (unset falls back to a project line that may say `allowed`), and the format read inherits a window's or global `@gate_*`. The hook costs a call that holds no `push` or `merge` no
+  tmux call and no fork (`check` reads its input in bash, the settings file with `read`), a push or merge one tmux call and one `git` (per kind and repo in the command; a pane that tmux cannot answer for is `blocked`, and `display` of a pane that is gone is no error, so the reply carries `#{pane_id}`); a merge that names its repo is judged by the project line whose URL ends in `/OWNER/REPO` (`settings_project_named`, bash only: the page's reader has no use for it), `check` refuses a command that changes the gate (`tabrail-gate-self`: a speed bump, no boundary), a new form goes in `tabrail-gate-forms` and in
+  `test/tabrail-gate-test-forms`'s lists (a missed push is the failure, a false refusal of text is allowed). A test runs the hook as a process of a chat of its own throwaway server (`TMUX` and
+  `TMUX_PANE` set in front of it, `as` in `test/tabrail-gate-test`) with its own `XDG_CONFIG_HOME`, scratch repos and a local bare remote (`tabrail-test-lib-gate`), and the hook's `tmux` is a stand-in
+  that counts its calls. Never run `tabrail-gate check`, `set` or `value` by hand in a Claude session of the user's: `$TMUX` and `$TMUX_PANE` are the user's server and pane, and `project` writes the user's
+  own settings file: run it with `env -u TMUX -u TMUX_PANE XDG_CONFIG_HOME=<scratch>` in a scratch repo.
 
 ## tmux pitfalls (each cost a debugging round)
 

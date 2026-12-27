@@ -1,0 +1,59 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test (sourced by it, before -more): which repo a form runs in (the project line of the one a -C or cd names, every directory judged, a
+# subshell's cd, a cd that cannot be followed, a merge that names its repo), a pane option that is no value, a once with another refusal in the command and in a
+# race, a pane tmux cannot answer for, and what a command that only names push costs in a pane.
+a=$GR/repo-a; b=$GR/repo-b; B=$(t new-window -d -P -F '#{pane_id}')   # B: the main test restarted the server, its first B is gone
+st() { as "$A" hook "$@"; echo -n "$? "; }   # COMMAND [CWD]: its status, the chat's pane A
+reset() { t set -pu -t "$A" @gate_push; t set -pu -t "$A" @gate_merge; t set -pu -t "$B" @gate_merge; }
+reset; printf 'project %s allowed allowed\n' "$ORIGIN_A" > "$F"   # repo-a is a project, anything else is blocked
+d1=$(st 'git push' "$a"; st 'git -C ../repo-b push' "$a"; st 'cd ../repo-b && git push' "$a"; st "bash -c 'cd ../repo-b && git push'" "$a"
+     st 'git push' "$b"; st 'git -C ../repo-a push' "$b"; st 'cd ../repo-a && git push' "$b"; st "bash -c 'cd ../repo-a && git push'" "$b")
+d2=$(st 'git push; git -C ../repo-b push' "$a"; st 'git -C ../repo-b push; git push' "$a"; st 'git push && git -C ../repo-a push' "$a"
+     st '(cd ../repo-b; true); git push' "$a"; st '(cd ../repo-b; git push); true' "$a"; st '(cd ../repo-a; true); git push' "$b"; st 'cd $REPO && git push' "$a"; st 'cd $REPO && git push' "$b")
+checkp "Each form is judged in the repo it runs in: the project line of repo-a lets a push in repo-a through and refuses the same push in repo-b, from either side, by -C, cd or bash -c" \
+  "move" '[[ $d1 == "0 2 2 2 2 0 0 0 " ]]'
+checkp "Every directory counts (the strictest decides), a subshell's cd ends with it, a cd that cannot be followed (a variable) leaves the command where it was" \
+  "all" '[[ ${d2:0:6} == "2 2 0 " ]]' "subshell" '[[ ${d2:6:6} == "0 2 2 " ]]' "unknown" '[[ ${d2:12:4} == "0 2 " ]]'
+m=$(st 'gh pr merge 5' "$a"; st 'gh pr merge 5 -R org-a/other' "$a"; st 'gh pr -R org-a/other merge 5' "$a"; st 'gh pr merge https://example.org/o/r/pull/5' "$a"
+    st 'gh api -X PUT repos/o/r/pulls/5/merge' "$a"; st 'gh api -X PUT /repos/o/r/pulls/5/merge' "$a"; st 'GH_REPO=org-a/other gh pr merge 5' "$a"
+    st 'gh api -X PUT repos/{owner}/{repo}/pulls/5/merge' "$a"; st 'gh pr merge 6' "$a")
+check "A merge that names its repo (-R, a URL, repos/O/R, GH_REPO=) is judged by the global value (blocked), not by the project line of the directory; {owner}/{repo} is the directory's; merges under an allowed line cost the pane nothing (no option written)" \
+  '[[ $m == "0 2 2 2 2 2 2 0 0 " && -z $(opt "$A" merge) ]]'
+reset; printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; as "$A" "$G" set merge allowed
+r=$(st 'gh pr merge 5' "$a"; st 'gh pr merge 5' "$a")
+check "A pane's allowed over a file's once is not spent (two merges through, the option still allowed)" '[[ $r == "0 0 " && $(opt "$A" merge) == allowed ]]'
+reset; printf 'project %s blocked blocked\n' "$ORIGIN_A" > "$F"; t set -p -t "$A" @gate_push yes; t set -p -t "$A" @gate_merge maybe
+r=$(st 'git push' "$a"; st 'gh pr merge 5' "$a"); v=$(cd "$a" && as "$A" "$G" value push)
+printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; r2=$(st 'gh pr merge 5' "$a"; st 'gh pr merge 5' "$a")
+checkp "A pane option that is none of blocked, once and allowed reads as not set: the file decides (refused, and value says blocked), and a file's once is spent on top of it" \
+  "refused" '[[ $r == "2 2 " && $v == blocked ]]' "once" '[[ $r2 == "0 2 " && $(opt "$A" merge) == blocked ]]'
+reset; as "$A" "$G" set merge once; printf 'project %s allowed allowed\n' "$ORIGIN_A" > "$F"; as "$A" "$G" set push blocked
+r=$(st 'git push && gh pr merge 5' "$a"); r2=$(as "$A" "$G" set push allowed; st 'gh pr merge 5' "$a")
+check "A push refused in the same command spends no merge's once: it is still there, and the merge goes through the next time" '[[ $r == "2 " && $r2 == "0 " && $(opt "$A" merge) == blocked ]]'
+reset; printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; as "$B" "$G" set merge once
+jq -nc --arg c 'gh pr merge 5' --arg d "$a" '{tool_name: "Bash", cwd: $d, tool_input: {command: $c}}' > "$T/json"
+for i in 1 2 3 4 5 6 7 8; do ( as "$B" "$G" check < "$T/json" 2> /dev/null; echo $? > "$T/par$i" ) & done; wait
+z=$(cat "$T"/par? | sort | uniq -c | tr -s ' ' | tr '\n' ' ')
+check "Eight merges of one chat at once with one once: exactly one goes through ($z)" '[[ $z == " 1 0  7 2 " ]]'
+reset; printf 'project %s allowed allowed\n' "$ORIGIN_A" > "$F"
+g1=$(as %99 hook 'git push' "$a"; echo $?); g2=$(as %99 hook 'gh pr merge 5' "$a"; echo $?)
+check "A pane tmux cannot answer for (a pane that is gone) is blocked, whatever the file says: the chat's own value is what is missing" '[[ $g1 == 2 && $g2 == 2 ]]'
+: > "$T/calls"; n=0
+for c in 'git merge x' 'git commit -m "push it"' 'echo "git push"' 'gh pr view 5 --comments merge' 'git log --grep=merge'; do as "$A" hook "$c" "$a"; n=$((n + $(calls))); done
+check "In a chat's pane, a command that only names push or merge exits 0 and costs no tmux call" '(( n == 0 ))'
+reset; printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; as "$A" "$G" set merge once
+r=$(st 'for i in 1 2 3; do gh pr merge $i; done' "$a"; st 'echo 5 | xargs gh pr merge' "$a"); o1=$(opt "$A" merge)
+r2=$(st 'for i in 1; do true; done; gh pr merge 5' "$a")
+check "A merge in a for loop or behind xargs may run many times: a once is refused and not spent (once still there); a merge after the loop's done is one again" '[[ $r == "2 2 " && $o1 == once && $r2 == "0 " && $(opt "$A" merge) == blocked ]]'
+reset; printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; as "$A" "$G" set merge once
+r=$(st $'for i in 1 2 3\ndo\n  gh pr merge $i\ndone' "$a"; st "echo 5 | xargs sh -c 'gh pr merge 5'" "$a"; st 'for i in 1 2; do bash -c "gh pr merge $i"; done' "$a"
+    st "echo 5 | xargs sh -c 'true; done; gh pr merge 5'" "$a"
+    st 'for a in 1 2; do for b in 1; do true; done; gh pr merge 5; done' "$a"); o1=$(opt "$A" merge)
+check "A loop that starts on a line of its own, and a shell run by xargs or in a loop, repeat their merge as well (a done inside the shell's text does not end the outer repeat): a once is refused five times and still there (the inner done of nested loops ends the inner loop only)" '[[ $r == "2 2 2 2 2 " && $o1 == once ]]'
+reset; printf 'project %s allowed allowed\n' "$ORIGIN_A" > "$F"
+r=$(st 'pushd ../repo-b > /dev/null; popd > /dev/null; git push' "$a"; st 'pushd ../repo-b > /dev/null; git push; popd' "$a"; st $'(\ncd ../repo-b\ntrue\n)\ngit push' "$a"; st $'(\ncd ../repo-b\ngit push\n)' "$a"; st $'pushd ../repo-b > /dev/null\npopd\ngit push' "$a")
+check "popd goes back to where pushd left, and a subshell opened on a line of its own ends with its closing line: only a push made inside repo-b is refused" '[[ $r == "0 2 0 2 0 " ]]'
+reset; printf 'project %s allowed allowed\n' "$ORIGIN_A" > "$F"; as "$A" "$G" set push allowed; : > "$T/calls"
+r=$(st 'tabrail-gate set push blocked' "$a"; st 'tmux set -p @gate_push blocked' "$a"); c=$(calls)
+check "A chat that is allowed does not change its own values either: both refused with no tmux call, the option still allowed" '[[ $r == "2 2 " && $c == 0 && $(opt "$A" push) == allowed ]]'
+

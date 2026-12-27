@@ -3,7 +3,7 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
-## 2026-12-26 (in progress)
+## 2026-12-26
 
 Seventh release: what a Claude chat may push, and a place to review it (spec-chat-gate, part 1 to 4 of GitHub issue #128). Merged: story 1 (the settings file and the settings page), story 2 (the PreToolUse hook `tabrail-gate check`, a chat's own values, `project`), story 3 (the git side: a hooks folder whose `pre-push` refuses a Claude process's push, the repo's own hooks still run), story 4 (the chat's menu and key: eight entries in a Claude tab's right-click menu and Alt+r, the origin of a chat's repo looked up on a thread so a tab switch never waits for git), story 5 (what waits is on the tab: a refused push or merge marks the chat's tab `⇡2`, `⇡+` from ten, `⇡` for a merge, and the agents panel's row says `push blocked, 2 commits`), story 6 (review in lazygit: a marked tab has `Review (N)` in its menu, as a ninth choice of Alt+r and as `r` in the agents panel; lazygit opens in a popup in that repo without `CLAUDECODE`, so a push there is yours, and closing it recounts what waits; also a merge nested over four `bash -c` levels is now judged as a merge).
 

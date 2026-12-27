@@ -12,7 +12,7 @@ source "$D/tabrail-test-lib-gate"
 printf '%s\n' 'set -g prefix None' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "set -g @tabrail_groups $T/groups.conf" "set -g @tabrail_todo $T/todo" >> "$T/conf"; : > "$T/groups.conf"
 mkdir -p "$XDG_CONFIG_HOME/tabrail" "$T/fake" "$T/nolg"; ln -s "$(command -v tmux)" "$T/nolg/tmux"; echo none > "$T/mode"; : > "$T/lg-runs"
 printf '#!/bin/bash\necho "$*" > %s/lg-args; pwd -P > %s/lg-pwd; env > %s/lg-env; echo run >> %s/lg-runs; echo FAKE LAZYGIT\n' "$T" "$T" "$T" "$T" > "$T/fake/lazygit"
-printf 'while [[ ! -e %s/go ]]; do sleep 0.1; done\ncase $(< %s/mode) in\n  push) git push -q origin main 2> %s/lg-err; echo $? > %s/lg-rc ;;\n  one) git push -q origin HEAD~1:refs/heads/main 2> %s/lg-err; echo $? > %s/lg-rc ;;\n  gone) rm -rf "$2" ;;\n  other) tmux set -p -t "$(< %s/pane)" @gate_wait "5;%s/elsewhere" ;;\nesac\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" "$T" >> "$T/fake/lazygit"
+printf 'for _ in {1..200}; do [[ -e %s/go ]] && break; sleep 0.1; done\ncase $(< %s/mode) in\n  push) git push -q origin main 2> %s/lg-err; echo $? > %s/lg-rc ;;\n  one) git push -q origin HEAD~1:refs/heads/main 2> %s/lg-err; echo $? > %s/lg-rc ;;\n  gone) rm -rf "$2" ;;\n  other) tmux set -p -t "$(< %s/pane)" @gate_wait "5;%s/elsewhere" ;;\nesac\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" "$T" >> "$T/fake/lazygit"
 chmod +x "$T/fake/lazygit"; export PATH=$T/fake:$PATH
 serve; for n in 1:solo 2:chat 3:calm; do t rename-window -t "main:${n%:*}" "${n#*:}"; done
 t set-environment -g CLAUDECODE 1; t set-environment -g GIT_CONFIG_COUNT 1; t set-environment -g GIT_CONFIG_KEY_0 core.hooksPath; t set-environment -g GIT_CONFIG_VALUE_0 "$R/tabrail-gate-hooks"
@@ -45,15 +45,16 @@ checkp "Key 9: a popup on the client with lazygit started by tmux, in REPO with 
   "hook" 'grep -q "^GIT_CONFIG_COUNT=1" <<< "$e"' "waiting" '[[ $(wt "$A") == "2;$TOP" && $(refs) == "$R0" ]]'
 go; s=$(screen)
 checkp "She does not push (the fake exits): the popup is gone, the count stays 2;REPO, the mark stays on the row, nothing reached the remote" "closed" '[[ $s != *"FAKE LAZYGIT"* ]]' "mark" '[[ $(wt "$A") == "2;$TOP" && $(scr | grep -c "⇡2") == 1 ]]' "remote" '[[ $(refs) == "$R0" ]]'
+tp() { ls /tmp/tabrail-gate-pick.* 2> /dev/null; }; t0=$(tp)   # the chooser's word file: the names there before, so another run's leftover is not ours
 t select-window -t main:=chat; settle 1; n0=$(fakes); o send-keys -t o M-r; settle 1.5; o send-keys -t o Escape; settle 1; e1=$(fakes); o send-keys -t o M-r; settle 1.5; o send-keys -t o 1; settle 1.5; e2=$(fakes); s=$(screen); p1=$(t show -pqv -t "$A" @gate_push); t set -pu -t "$A" @gate_push
-checkp "Alt+r on the marked chat: Esc, and a pick of another row (1, Push blocked), start no review (lazygit ran $n0 times before, $e1 and $e2 after), and the pick still sets the chat's value" "esc" '[[ $e1 == "$n0" ]]' "pick" '[[ $e2 == "$n0" && $s != *"FAKE LAZYGIT"* && $p1 == blocked ]]'
+checkp "Alt+r on the marked chat: Esc, and a pick of another row (1, Push blocked), start no review (lazygit ran $n0 times before, $e1 and $e2 after), the pick still sets the chat's value, and neither leaves its word file in /tmp" "esc" '[[ $e1 == "$n0" ]]' "pick" '[[ $e2 == "$n0" && $s != *"FAKE LAZYGIT"* && $p1 == blocked ]]' "tmp" '[[ $(tp) == "$t0" ]]'
 arm push; o send-keys -t o M-r; settle 1.5; s=$(screen)
 checkp "Alt+r on the marked tab: the chooser has a ninth choice, 9. Review (2), after the eight" "nine" '[[ $s == *"9. "*"Review (2)"* && $s == *"8. "*"Merge default"* ]]'
 o send-keys -t o 9; settle 2; s=$(screen); n=$(fakes)
 checkp "Key 9 in the chooser closes it and opens the review: the popup is lazygit (a second popup from inside the chooser would have been refused)" "popup" '[[ $s == *"FAKE LAZYGIT"* && $s != *"Chat gate"* ]]' "runs" '[[ $n == 2 ]]' "args" '[[ $(< "$T/lg-args") == "-p $TOP" ]]'
 go; h=$(git -C "$GR/repo-a" rev-parse HEAD)
-checkp "She pushes (the fake runs git push in the popup, under the hook's wiring, as hers): it goes through (status 0), the remote has her HEAD, the recount is 0: the option is unset and the mark is gone from the row" \
-  "push" '[[ $(< "$T/lg-rc") == 0 && $(refs) == "refs/heads/main $h" ]]' "unset" '[[ -z $(wt "$A") ]]' "row" '[[ $(scr | grep -c "⇡") == 0 ]]' "noenv" '! grep -q "^CLAUDECODE=" "$T/lg-env"'
+checkp "She pushes (the fake runs git push in the popup, under the hook's wiring, as hers): it goes through (status 0), the remote has her HEAD, the recount is 0: the option is unset and the mark is gone from the row, and the word file key 9 left is gone too" \
+  "push" '[[ $(< "$T/lg-rc") == 0 && $(refs) == "refs/heads/main $h" ]]' "unset" '[[ -z $(wt "$A") ]]' "row" '[[ $(scr | grep -c "⇡") == 0 ]]' "noenv" '! grep -q "^CLAUDECODE=" "$T/lg-env"' "tmp" '[[ $(tp) == "$t0" ]]'
 newc repo-a three; as "$A" hook 'git push'; b0=$(refs); as "$A" env CLAUDECODE=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="$R/tabrail-gate-hooks" git -C "$GR/repo-a" push -q origin main 2> "$T/err"; s=$?
 checkp "The same push as the chat (CLAUDECODE=1, its pane, the same hook wiring) is refused while its value is blocked, and the remote is as it was" "refused" '(( s != 0 ))' "remote" '[[ $(refs) == "$b0" ]]' "marked" '[[ $(wt "$A") == "1;$TOP" ]]'
 source "$D/tabrail-gate-test-review-more"

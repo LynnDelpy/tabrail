@@ -12,8 +12,8 @@ check "A refusal in another repo while lazygit is open (the chat has one slot) i
 git init -q -b main "$GR/vanish"; git -C "$GR/vanish" commit -q --allow-empty -m x; t set -p -t "$A" @gate_wait "1;$GR/vanish"; arm gone; rev "$A" "$CL"; settle 2; go
 check "The repo removed while lazygit is open (a worktree removed in it): the mark goes with it" '[[ -z $(wt "$A") && ! -d $GR/vanish ]]'
 bad=; for v in '2;/srv/repo-a' '12;/srv/repo-a' 'merge;/srv/repo-a' '2;/srv/a;b'; do t set -p -t "$A" @gate_wait "$v"; [[ -n $(gate review --label "$A") ]] || bad+=" [valid $v]"; done
-for v in '' x 2 merge ';/r' '2\;' 'merge\;' '0;/r' '00;/r' '07;/r' '-1;/r' '+1;/r' '1.5;/r' ' 2;/r' '2 ;/r' 'two;/r' 'Merge;/r' 'merges;/r' '99999999999999999999999;/r'; do t set -p -t "$A" @gate_wait "$v"; [[ -z $(gate review --label "$A") ]] || bad+=" [junk $v]"; done
-check "The review reads the mark as the sidebar does (src/model/wait/tests.rs has the same values): the same ones are marks, the same junk is none${bad:+ (not:$bad)}" '[[ -z $bad ]]'
+for v in '' x 2 merge ';/r' '2\;' 'merge\;' '0;/r' '00;/r' '07;/r' '-1;/r' '+1;/r' '1.5;/r' ' 2;/r' '2 ;/r' 'two;/r' 'Merge;/r' 'merges;/r' '99999999999999999999999;/r' $'2;/r\e[2J' $'merge;\a' $'2;\t'; do t set -p -t "$A" @gate_wait "$v"; [[ -z $(gate review --label "$A") ]] || bad+=" [junk ${v@Q}]"; done
+check "The review reads the mark as the sidebar does (src/model/wait/tests.rs has the same values, but \`2;/r\\n\`: \$(…) drops a trailing newline, so bash reads a mark there): the same ones are marks, the same junk, control characters in the path too, is none${bad:+ (not:$bad)}" '[[ -z $bad ]]'
 git -C "$GR/repo-a" push -q origin main; as "$A" hook 'gh pr merge 5'; lbl=$(gate review --label "$A"); r=$(rownum chat); rc "$r"; s=$(screen); o send-keys -t o Escape; settle 0.5
 checkp "A merge's mark (merge;REPO): the entry is Review with no count, in the menu file and as the chooser's label" "mark" '[[ $(wt "$A") == "merge;$TOP" ]]' "label" '[[ $lbl == Review ]]' "screen" '[[ $s == *"Review"* && $s != *"Review ("* ]]' "file" 'grep -qF "'"'"'Review'"'"' 9 {" "$(mf "$r")"'
 arm none; rev "$A" "$CL"; settle 2; p=$(< "$T/lg-args"); go

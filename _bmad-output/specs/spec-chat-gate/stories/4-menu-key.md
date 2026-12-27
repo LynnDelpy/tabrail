@@ -55,6 +55,8 @@ context:
 **Execution:**
 - [ ] The two fields on `Tab`, `menu/chat.rs`, the key and its chooser, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet (right-click a Claude tab, choose `Push allowed`, `tmux show -pv -t PANE @gate_push`).
 
+- [ ] Test pins that story 3's mutants left open (tests only, in `test/tabrail-gate-test-git` or its siblings; no code of story 3 changes): `CLAUDECODE=0` and `CLAUDECODE=true` are not gated (only exactly `1` is); a repo hook file that is not executable is ignored as git ignores it (a commit under the env passes, no exec error from the dispatcher); `tabrail-gate setup` refuses, with one stderr line, where `tabrail-gate-hooks/hook` is not executable.
+
 **Acceptance Criteria:**
 - Given each row, then the menu file's text and the pane's option.
 - Given a real right click through the outer server, then tmux's menu shows the entries.

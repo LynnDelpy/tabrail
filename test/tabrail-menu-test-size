@@ -1,0 +1,26 @@
+# shellcheck shell=bash
+# The rest of tabrail-menu-test (sourced by it, with its gen, items, heads and rows): the client's rows (a menu that does not fit is not shown by tmux, so the headings are left out where
+# they are what does not fit: pinned at the row it changes, and a note where nothing fits), and tmux not reading the text (a Tools line that is no menu text: the menu is made again without Tools and
+# says why; the note is a line of the same text, so no call of its own: three calls at most, and a note that is a format has its `#` and `%` doubled and no quote; only a text of tabrail's own that tmux
+# rejects costs a fourth call, a message, never a status but 0, never a second try without Tools where there are none).
+X=$T/tools; gen c1 %1; r1=$(rows)
+gen c1 %1 "$((r1 + 2))|$X"; ha=$(heads); ra=$(rows); ga=$(grep -c "^display-message" "$MS_TEXT")
+gen c1 %1 "$((r1 + 1))|$X"; hb=$(heads); rb=$(rows); gb=$(grep -c "^display-message" "$MS_TEXT")
+gen c1 %1 "10|$X"; hc=$(heads); rc2=$(rows); gc=$(grep -c "^display-message -c 'c1' 'tabrail-menu: the client has 10 rows, the menu needs $((rc2 + 2))'$" "$MS_TEXT"); nc2=$(grep -c . "$MS_LOG")
+gen c1 %1 "|$X"; hd=$(heads); gen c1 %1 "abc|$X"; he=$(heads)
+checkp "A client with exactly the menu's rows plus two borders ($((r1 + 2)): $r1 rows) keeps the headings; one row less drops them ($rb rows, no note: they fit); where not even that fits (10) the menu is tried with a note in front of it (a line of the same text, two calls) that says what it needs; no or odd rows from tmux: headings kept" \
+  "exact" '[[ $ha == "Tabs Panes Dashboard tabrail Tools" && $ra == "$r1" && $ga == 0 ]]' "less" '[[ -z $hb && $rb == $((r1 - 5)) && $gb == 0 ]]' "small" '[[ -z $hc && $gc == 1 && $nc2 == 2 ]]' "unknown" '[[ $hd == "$ha" && $he == "$ha" ]]'
+want2="display-message -c 'c1' 'tabrail-menu: the Tools file is not menu text, so it is left out: -:4: unknown command: ##(touch $T/pwned) 100%% its'"
+X=$T/tools; MS_FAIL=1 MS_ERR="-:4: unknown command: #(touch $T/pwned) 100% it's" gen c1 %1; sf=$?; hf=$(heads); nf=$(grep -c . "$MS_LOG"); mf=$(head -1 "$MS_TEXT")
+checkp "A Tools line tmux does not read: the menu is made again without Tools (status 0), three calls, a note in front of the menu in the same text says the file is left out and why, with the # and % of the text doubled and the quotes gone so tmux runs nothing of it" \
+  "status" '[[ $sf == 0 ]]' "opened" '[[ $hf == "Tabs Panes Dashboard tabrail" ]]' "calls" '[[ $nf == 3 ]]' "message" '[[ $mf == "$want2" ]]' "never" '[[ ! -e $T/pwned ]]'
+X=$T/tools; MS_FAIL=2 MS_ERR='-:1: syntax error' gen c1 %1; s2=$?; n2=$(grep -c . "$MS_LOG"); m2=$(grep display-message "$MS_LOG")
+X=; MS_FAIL=1 MS_ERR='-:1: syntax error' gen c1 %1; s3=$?; n3=$(grep -c . "$MS_LOG"); m3=$(grep display-message "$MS_LOG")
+checkp "Nothing that opens (also without Tools): one message 'no menu' with tmux's first line, status 0; with no Tools file there is no second try" "both" '[[ $s2 == 0 && $n2 == 4 && $m2 == *"tabrail-menu: no menu: -:1: syntax error" ]]' "notools" '[[ $s3 == 0 && $n3 == 3 && $m3 == *"tabrail-menu: no menu: -:1: syntax error" ]]'
+X=$T/tools; MS_FAIL=1 MS_ERR='no current client' gen c1 %1; s4=$?; n4=$(grep -c . "$MS_LOG"); m4=$(grep display-message "$MS_LOG"); h4=$(heads)
+checkp "A complaint that is no parse error (the client went between the key and the script) with a Tools file there is not the file's fault: no second try, one message with tmux's words, three calls, status 0" "status" '[[ $s4 == 0 ]]' "calls" '[[ $n4 == 3 ]]' "message" '[[ $m4 == *"tabrail-menu: no menu: no current client" ]]' "notried" '[[ $h4 == *Tools ]]'
+want3="display-message -c 'c1' 'tabrail-menu: the Tools file is not menu text, so it is left out: -:3: bad'"
+X=$T/tools; MS_FAIL=1 MS_ERR='-:3: bad' gen c1 %1 "28|$X"; h5=$(heads); n5=$(grep -c . "$MS_LOG"); f5=$(head -1 "$MS_TEXT")
+MS_FAIL=1 MS_ERR='-:3: bad' gen c1 %1 "24|$X"; h6=$(heads); n6=$(grep -c . "$MS_LOG"); f6=$(head -1 "$MS_TEXT"); r6=$(rows)
+checkp "The second try is made for the client's rows too: where the Tools lines were what kept the headings out (28 rows) they come back without Tools; where a client is short even then (24 rows) the menu stays without headings, and it fits (rows $r6): one note, three calls" \
+  "back" '[[ $h5 == "Tabs Panes Dashboard tabrail" && $n5 == 3 && $f5 == "$want3" ]]' "short" '[[ -z $h6 && $n6 == 3 && $f6 == "$want3" && $((r6 + 2)) -le 24 ]]'

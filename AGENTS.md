@@ -90,6 +90,15 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   that counts its calls. Never run `tabrail-gate check`, `set`, `value` or `review` (nor `tabrail-gate-pick`: a popup on her live client) by hand in a Claude session of the user's: `$TMUX` and `$TMUX_PANE` are the user's server and pane, and `project` writes the user's
   own settings file: run it with `env -u TMUX -u TMUX_PANE XDG_CONFIG_HOME=<scratch>` in a scratch repo.
 
+- The Ctrl+Space menu (`tabrail-menu CLIENT PANE`, bash; its entries are tmux.conf text in the sourced `tabrail-menu-items`: `w Tab c m x s`, `v b k p y`, `d n z`, `i u r`, and `C-Space` last; `?` is the keys page's, and the user's own Tools letters are in no file of this repo: a new letter of the menu is checked against the user's own file by the user, and the first entry with a letter wins) is made when it opens and tabrail binds nothing to open it: the
+  root `C-Space` binding is the user's (vmConfig's `bind -n C-Space run-shell -b "#{@tabrail_dir}/tabrail-menu '#{client_name}' '#{pane_id}'"`; a test conf has the same line). The global option `@tabrail_menu_extra` names the
+  file of the user's own entries (the Tools section, a `display-menu` item per line, as in a tmux.conf; bash only trims a line, drops a trailing backslash and the blank and `#` lines, and never reads the syntax): none, missing, unreadable or empty is no
+  section and no message. The menu goes to tmux as config text on stdin of `source-file -` (3.8 reads it; a text that does not parse runs nothing and exits 1, which is how a broken Tools line is found: the menu is made again without Tools and a message
+  says why; the message is a format, so the `#` and `%` of tmux's own error text are doubled). Items follow `--` in the `display-menu` command: a first heading `-Tabs` would otherwise be read as the option `-T`. A heading is a greyed entry (a name that
+  starts with `-`). tmux expands the formats of an item's command when the menu OPENS and parses the result when the item is chosen, so a command holds only ids, the install dir and what `##` defers (`new-window -c "##{pane_current_path}"`, `kill-window ##W`): a folder or window name with a quote and a `;` is command text otherwise (the old menu had that hole); `test/tabrail-menu-test` fails on any other format in a generated command and drives a hostile folder and window name. The menu costs two tmux calls (`display -p` for the option and `#{client_height}`, `source-file -`; three where a Tools line is not read, since the note that says so is a `display-message` line of the same text, never a call of its own, and only tmux rejecting tabrail's own text costs a fourth, a message) and never a redraw; tmux shows no menu taller than the client's rows minus 2 borders, and says nothing (probed on 3.8: on a client
+  of 24 rows 22 rows show, 23 do not), so the headings are left out first. A test drives `tabrail-menu` through a `tmux` stand-in in a folder of its own (it logs its calls and keeps the stdin of `source-file -`: `test/tabrail-menu-test`) and Ctrl+Space through the outer server;
+  it never presses `r` (that sources the user's `~/.tmux.conf` into the throwaway server) and never runs a command of the user's own Tools. A stand-in whose last command is a false `(( ))` exits 1 on success: end its branches with `exit 0`.
+
 ## tmux pitfalls (each cost a debugging round)
 
 - Control mode: every command in a `;` list gets its own `%begin/%end` reply; send one command per line
@@ -253,8 +262,8 @@ tmux.conf loads (it sources `tabrail-mouse.tmux`, and that `tabrail-mouse-mod.tm
   the pane before the dead one first (else tmux hands the keyboard to the pane that had it last, `tabrail-panes-test` pins which one), a move picks the nearest pane that
   shares rows or columns by geometry (as the dashboard's `tabrail-dash-go` does: tmux's own `select-pane -L` can land in the sidebar, and undoing that is two focus changes),
   the pane id in a command is checked as `%N`. An apostrophe in a comment of `tabrail-jump`'s inline awk program is the trap above (`tabrail-panes.awk` is a file, run with `-f`). `tabrail.tmux` is over 100 lines:
-  one `source-file` line more, nothing else. Menu keys of vmConfig are plain letters (no Shift, no AltGr on the Swiss layout): `v b k p` are the panes' (named in its
-  comment line; the others are `g o f w t Tab d n z s c m x y e r`).
+  one `source-file` line more, nothing else. Menu letters are plain (no Shift, no AltGr on the Swiss layout): `v b k p` are the panes' (named in
+  vmConfig's menu file while it has them, and in `tabrail-menu-items` once the menu is tabrail's: see the menu's bullet in Conventions).
 - The hub reads the panes' output (`src/hub/out.rs`, `watch.rs`, `watch/waits.rs`, `pane.rs`, `osc.rs`, `flood.rs`): its tmux client no longer asks for `no-output`, which wins over
   `refresh-client -A '%N:on'` on tmux 3.8 (probed: accepted, nothing arrives). `%output %N DATA` carries a pane's bytes raw above 0x7f, so read the pipe as bytes
   (`read_until`), never `lines()`, whose first non-UTF-8 line would end the reader and with it the hub; an unquoted `%N` in a control command is a parse error

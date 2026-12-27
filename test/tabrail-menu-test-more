@@ -1,0 +1,62 @@
+# shellcheck shell=bash
+# The rest of tabrail-menu-test (sourced by it, with its OLD table, tools2 and items): the real server. The binding of vmConfig's PR (a root C-Space that runs tabrail-menu with the client and the
+# pane, the one the CHANGELOG gives) in a throwaway server shown inside an outer one, every key sent to the outer server: the menu on screen (headings, her entries, place), Ctrl+Space twice, letters
+# for real (c y x s Tab i u v b k p, and her synthetic entry g: all of tabrail's or tmux's own, never a command of hers), a Tools line tmux rejects, a file that is not there, a client too short for the
+# headings; and, where vmConfig's file is there, that each letter of the old menu that it still has is the same text (read, never written; nothing of it printed but the letters that differ).
+printf '%s\n' 'set -g prefix None' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "set -g @tabrail_groups $T/groups.conf" "set -g @tabrail_menu_extra $T/tools-real" \
+  "bind -n C-Space run-shell -b \"#{@tabrail_dir}/tabrail-menu '#{client_name}' '#{pane_id}'\"" >> "$T/conf"; : > "$T/groups.conf"; sed -i '/@tabrail_reader/d' "$T/conf"
+printf '%s\n' '"tool one"  g  { set -g @tool-ran g }' '"tool two"  o  { display-message two }' > "$T/tools-real"; printf '%s\n' '"tool one" g { set -g @tool-ran g }' '"tool bad" b { no-such-command here }' > "$T/tools-bad"
+serve
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+scr() { o capture-pane -p -t o; }
+last() { o capture-pane -p -t o | tail -1 | sed 's/ *$//'; }
+shut() { o send-keys -t o Escape; settle 0.4; }
+tbl() { t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_key_table}'; }
+cw() { own "$1" | wc -l; }
+sg() { t list-panes -t "$1" -f '#{||:#{@sidebar},#{||:#{@reader},#{@reader_slot}}}' -F '#{pane_id}@#{pane_left},#{pane_top} #{pane_width}x#{pane_height}' | sort | xargs; }
+t select-window -t main:1; settle 1; p1=$(own main:1); w1=$(t display -p -t main:1 '#{window_id}')
+kw() { [[ -n $1 && $1 != "$w1" ]] && t kill-window -t "$1"; return 0; }   # a tab a key opened, never the first one if the key did not
+r1="tool one +\\(g\\)" r2="tool two +\\(o\\)" r3="send Ctrl\\+Space +\\(C-Space\\)"
+key C-Space; s=$(scr); line=$(grep -m1 '┌.* tmux ' <<< "$s"); col=${line%%┌*}; col=${#col}; sw=$(t display -p -t "$(side main:1)" '#{pane_width}'); shut
+checkp "Ctrl+Space through the outer server: tabrail's menu with the headings Tabs Panes Dashboard tabrail, Tools with her two entries and their letters, send Ctrl+Space last, over the work pane (its left edge at column $col, the sidebar is $sw wide)" \
+  "headings" '[[ $s == *"│ Tabs "* && $s == *"│ Panes "* && $s == *"│ Dashboard "* && $s == *"│ tabrail "* && $s == *"│ Tools "* ]]' "tools" '[[ $s =~ $r1 && $s =~ $r2 ]]' "last" '[[ $s =~ $r3 ]]' "place" '(( col > sw ))'
+t send-keys -t "$p1" 'cat -v' Enter; settle 0.5; key C-Space; key C-Space; s=$(t capture-pane -p -t "$p1"); m=$(scr)
+checkp "Ctrl+Space twice: the second reaches the pane (a cat -v there shows ^@) and the menu is gone" "sent" '[[ $s == *"^@"* ]]' "closed" '[[ $m != *"│ Tabs "* ]]'
+t send-keys -t "$p1" C-c; settle 0.3; n0=$(t list-windows -t main | wc -l); key C-Space; key c; n1=$(t list-windows -t main | wc -l); kw "$(t display -p -t main: '#{window_id}')"; t select-window -t main:1
+key C-Space; key y; m1=$(t display -p -t "$p1" '#{pane_in_mode}'); t send-keys -t "$p1" q; key C-Space; key Tab; m2=$(t display -p -t "$p1" '#{pane_mode}'); t send-keys -t "$p1" q; settle 0.3
+key C-Space; key s; k1=$(tbl); key Escape; key C-Space; key x; pr=$(last); key n; n2=$(t list-windows -t main | wc -l)
+checkp "Letters pressed for real: c opens a tab ($n0 to $n1), y copy mode ($m1), Tab the tab tree ($m2), s the key table sidenav ($k1, Escape leaves: $(tbl)), x asks first ($pr) and n keeps the tab ($n2)" \
+  "c" '[[ $n1 == $((n0 + 1)) ]]' "y" '[[ $m1 == 1 ]]' "tab" '[[ $m2 == tree-mode ]]' "s" '[[ $k1 == sidenav && $(tbl) == root ]]' "x" '[[ $pr == *"kill-window"*"(y/n)" && $n2 == "$n0" ]]'
+hd="$T/work/x\";set -g @pwned 1;display \"y"; mkdir -p "$hd"; t new-window -d -c "$hd" -n hostile; hw=$(t list-windows -t main -F '#{window_id} #{window_name}' | awk '$2 == "hostile" { print $1 }'); t rename-window -t "$hw" 'x";set -g @pwned2 1;display "y'
+t select-window -t "$hw"; settle 1; key C-Space; key x; pr=$(last); key n; w2=$(t list-windows -t main | wc -l); nb=$w2; key C-Space; key c; na=$(t list-windows -t main | wc -l); np=$(t display -p -t main: '#{pane_current_path}'); settle 0.5; nw=$(t display -p -t main: '#{window_id}')
+checkp "A folder and a window named x\";set -g @pwned 1;display \"y (tmux puts what a menu command holds into its text when the menu opens): c opens the tab in that folder ($np) and x asks with the name as it is ($pr), and neither runs the text of the name" \
+  "folder" '[[ $np == "$hd" && $na == $((nb + 1)) ]]' "prompt" '[[ $pr == *"kill-window x\";set -g @pwned2 1;display \"y? (y/n)" && $w2 == $(( $(t list-windows -t main | wc -l) - 1 )) ]]' "c" '[[ -z $(t show -gqv @pwned) ]]' "x" '[[ -z $(t show -gqv @pwned2) ]]'
+kw "$nw"; kw "$hw"; t select-window -t main:1; settle 0.5
+KS=1.5 key C-Space; KS=2 key i; s=$(scr); key q; key C-Space; key g; ran=$(t show -gqv @tool-ran); sp=$(t list-panes -t main:1 -f '#{@sidebar}' -F '#{pane_pid}'); key C-Space; KS=3 key u; sp2=$(t list-panes -t main:1 -f '#{@sidebar}' -F '#{pane_pid}')
+checkp "i opens the settings page (a popup, its own settings file), q closes it; her synthetic entry g runs (@tool-ran $ran); u restarts the sidebars (the sidebar's process changed: $sp, $sp2)" "i" '[[ $s == *"tabrail settings"* ]]' "tool" '[[ $ran == g ]]' "u" '[[ -n $sp && -n $sp2 && $sp != "$sp2" ]]' "closed" '[[ $(scr) != *"tabrail settings"* ]]'
+printf '%s\n' '"tool c" c { set -g @tool-ran c }' > "$T/tools-dup"; t set -g @tabrail_menu_extra "$T/tools-dup"; t select-window -t main:1; settle 0.5; nb=$(t list-windows -t main | wc -l); key C-Space; key c; na=$(t list-windows -t main | wc -l); nw=$(t display -p -t main: '#{window_id}'); ran2=$(t show -gqv @tool-ran)
+check "A Tools entry on a letter the menu has (c) is not reached: the menu's own entry runs (a tab, $nb to $na) and the entry of the file does not (@tool-ran is $ran2, as before)" '[[ $na == $((nb + 1)) && $ran2 == g ]]'
+kw "$nw"; t set -g @tabrail_menu_extra "$T/tools-real"; t select-window -t main:1; settle 0.5
+source "$D/tabrail-menu-test-panes"
+t set -g @tabrail_menu_extra "$T/tools-bad"; t select-window -t main:1; settle 0.5; n0=$(t list-windows -t main | wc -l); KS=0.35 key C-Space; s=$(scr); m=$(last); key c; n1=$(t list-windows -t main | wc -l)
+checkp "A Tools line tmux rejects: the menu still opens, without Tools, and says why on the last line ($m); a letter still runs (new tab $n0 to $n1)" "menu" '[[ $s == *"│ Tabs "* && $s != *"│ Tools "* && $s != *"tool one"* ]]' "message" '[[ $m == "tabrail-menu: the Tools file is not menu text, so it is left out: "* ]]' "letter" '[[ $n1 == $((n0 + 1)) ]]'
+t set -g @tabrail_menu_extra "$T/no-such-file"; kw "$(t display -p -t main: '#{window_id}')"; t select-window -t main:1; settle 0.5; key C-Space; s=$(scr); m=$(last); shut
+check "A Tools file that is not there: the menu without Tools and no message ($m)" '[[ $s == *"│ Tabs "* && $s != *"│ Tools "* && $m != *"tabrail-menu"* ]]'
+t set -g @tabrail_menu_extra "$T/tools-real"; o resize-window -t o -x 160 -y 24; settle 2; key C-Space; s=$(scr); shut; o resize-window -t o -x 160 -y 46; settle 2
+checkp "A client of 24 rows (too short for the headings, tmux shows nothing then): the menu opens without headings, every letter still there" "shown" '[[ $s =~ new\ tab\ +\(c\) && $s =~ $r3 ]]' "noheads" '[[ $s != *"│ Tabs "* && $s != *"│ Panes "* ]]'
+X=$T/tools-real gen c1 %1; rr=$(rows); o resize-window -t o -x 160 -y $((rr + 2)); settle 2; key C-Space; se1=$(scr); shut; o resize-window -t o -x 160 -y $((rr + 1)); settle 2; key C-Space; se2=$(scr); shut; o resize-window -t o -x 160 -y 46; settle 2
+checkp "At tmux's own limit: a client of exactly the menu's rows plus two borders ($rr + 2 = $((rr + 2)) rows) shows the menu with its headings, one row less ($((rr + 1))) shows it without headings and with every letter: the cut-over is where tmux stops showing a menu, not only where the script says" \
+  "exact" '[[ $se1 == *"│ Tabs "* && $se1 =~ $r3 ]]' "less" '[[ $se2 != *"│ Tabs "* && $se2 =~ new\ tab\ +\(c\) && $se2 =~ $r3 ]]'
+vmdiff() {   # FILE: the letters of the old menu (not c and x: deferred on purpose) that FILE has as an entry of another text than the generated one's; a letter FILE does not have is none
+  local mine k rest l d=; mine=$(sed -n 's/^ *"\([^"-][^"]*\)" \+\([^ ]\+\) \+{ \(.*\) } \\$/\2|\1|\3/p; s/^ *"\([^"-][^"]*\)" \+\([^ ]\+\) \+{ \(.*\) }$/\2|\1|\3/p' "$1")
+  while IFS='|' read -r k rest; do [[ $k == [cx] ]] && continue; l=$(grep -m1 -E "^$k\|" <<< "$mine"); [[ -z $l || $l == "$k|$rest" ]] || d+=" $k"; done <<< "$OLD"
+  echo "$d"
+}
+printf '%s\n' '  "tab tree"  Tab  { choose-tree -Zw -O name -F "##{E:@tree_format}" } \' '  "split below"  b  { run-shell "other" } \' '  "Claude waiting longest"  w       { run-shell "#{@tabrail_dir}/tabrail-jump '"'"'#{session_id}'"'"' '"'"'#{window_id}'"'"'" } \' '  "tool"  q  { display-message x }' > "$T/vm-fake"
+vf=$(vmdiff "$T/vm-fake")
+check "The comparison with vmConfig's file sees a letter that differs ($vf) even where an earlier line holds its letter inside another's (b| in Tab|), and leaves an identical entry (Tab, w), a letter the file lacks and an entry of its own alone" '[[ $vf == " b" ]]'
+M=${TABRAIL_VMCONFIG:-$HOME/Dev/vmConfig}/tmux-menu.conf
+if [[ -r $M ]]; then
+  diff=$(vmdiff "$M")
+  check "Her vmConfig menu file (read only): each letter of the old menu that it still has is the same entry as the generated one (letters that differ:${diff:- none}; c and x are different on purpose: they defer their formats); a letter it no longer has is no failure" '[[ -z $diff ]]'
+else echo "skip: $M is not there"; fi

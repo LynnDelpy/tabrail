@@ -1,0 +1,14 @@
+# shellcheck shell=bash
+# The panes' entries of the menu, driven for real as tabrail-panes-menu-test drives vmConfig's (sourced by tabrail-menu-test-more, with its key, sg, cw, tbl and last): after the vmConfig change that file's
+# own entries are gone and that test skips, so these are the ones that run tabrail-panes from the menu: `v` splits side by side in the pane's folder with the keyboard in the new one, `b` stacked, `k`
+# asks (n keeps the pane, y closes it), `p` enters the key table panes and `h` moves, Escape leaves; the sidebar and the bar never move.
+t select-window -t main:3; settle 1; p3=$(own main:3); s0=$(sg main:3); t send-keys -t "$p3" 'cd /usr' Enter; settle 0.5
+key C-Space; key v; p4=$(t display -p -t main:3 '#{pane_id}')
+checkp "Ctrl+Space v: a pane beside the first, in its folder, the keyboard in it, the sidebar and bar as they were ($(cw main:3) panes)" \
+  "panes" '[[ $(cw main:3) == 2 && $p4 != "$p3" ]]' "folder" '[[ $(t display -p -t "$p4" "#{pane_current_path}") == /usr ]]' "fixed" '[[ $(sg main:3) == "$s0" ]]'
+key C-Space; key b; check "Ctrl+Space b: a third under the active one ($(cw main:3) panes), the sidebar and bar as before" '[[ $(cw main:3) == 3 && $(sg main:3) == "$s0" ]]'
+key C-Space; key k; pr=$(last); key n
+check "Ctrl+Space k asks first ($pr), n keeps the pane ($(cw main:3))" '[[ $pr == *"close"*"(y/n)" && $(cw main:3) == 3 ]]'
+key C-Space; key k; key y; check "and y closes it ($(cw main:3)), the sidebar and the bar as before" '[[ $(cw main:3) == 2 && $(sg main:3) == "$s0" ]]'
+a=$(t display -p -t main:3 '#{pane_id}'); key C-Space; key p; k1=$(tbl); key h; b=$(t display -p -t main:3 '#{pane_id}'); key Escape
+check "Ctrl+Space p enters the table ($k1), h moves ($a to $b), Escape leaves ($(tbl))" '[[ $k1 == panes && $a != "$b" && $(tbl) == root ]]'

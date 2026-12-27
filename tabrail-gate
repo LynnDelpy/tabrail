@@ -14,7 +14,7 @@ kind() { [[ $1 == push || $1 == merge ]] || die "'$1' is neither push nor merge"
 val() { [[ $1 == blocked || $1 == once || $1 == allowed ]] || die "'$1' is none of blocked, once and allowed"; }
 pane() { if [[ -n ${1:-} ]]; then [[ $1 =~ ^%[0-9]+$ ]] || die "'$1' is no pane id (%N)"; GATE_PANE=$1; else gate_pane; fi; }   # PANE or $TMUX_PANE
 case ${1:-} in
-  check) source "$D/tabrail-gate-words"; source "$D/tabrail-gate-forms"; source "$D/tabrail-gate-check"; gate_check; exit ;;
+  check) source "$D/tabrail-gate-words"; source "$D/tabrail-gate-self"; source "$D/tabrail-gate-forms"; source "$D/tabrail-gate-check"; gate_check; exit ;;
   value) kind "${2:-}"; pane "${3:-}"; gate_value "$2" "$PWD" "$GATE_PANE"; echo "$REPLY" ;;
   set)
     kind "${2:-}"; val "${3:-}"; pane "${4:-}"; [[ -n $GATE_PANE ]] || die "no pane: run it in a tmux pane or name one (%N)"

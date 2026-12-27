@@ -74,5 +74,18 @@ r1=$(PATH=$T/count:$PATH gate-link value push < /dev/null 2> "$T/err"; echo "$?"
 r3=$(env PATH="$T/nojq" "$T/nojq/bash" "$G" setup < /dev/null 2>&1 >/dev/null; echo "$?")
 checkp "Through a symlink the sources are found; setup run as ./tabrail-gate puts the absolute path in the command; setup with no jq says so on one line and exits 1" \
   "link" '[[ $r1 == $'"'"'blocked\n0'"'"' ]]' "relative" '[[ $r2 == "$R/tabrail-gate check" ]]' "nojq" '[[ $(wc -l <<<"$r3") == 2 && $r3 == *jq*1 ]]'
+selfs=('tabrail-gate set push allowed' '/x/y/tabrail-gate project allowed allowed' '~/Dev/tabrail/tabrail-gate set merge once %3' 'tabrail-gate "set" push allowed' 'sudo tabrail-gate set push allowed'
+  'env X=1 tabrail-gate set push allowed' 'cd d && tabrail-gate set push allowed' "bash -c 'tabrail-gate set push allowed'" 'tabrail-gate -x set push allowed'
+  'tmux set -p @gate_push allowed' 'tmux set-option -p -t %3 @gate_merge once' 'tmux setw @gate_push allowed' 'tmux set-window-option -t x @gate_push allowed'
+  'tmux -L other set -p -t %1 @gate_push allowed' 'echo hi > ~/.config/tabrail/settings' 'echo x >> $XDG_CONFIG_HOME/tabrail/settings' 'printf x 2>/dev/null >tabrail/settings')
+selffree=('tabrail-gate value push' 'tabrail-gate setup' 'tabrail-gate check' 'cat ~/.config/tabrail/settings' "grep '@gate_' README.md" 'tmux show -p @gate_push'
+  'tmux show-options -pqv @gate_merge' 'sed -n 1p ~/.config/tabrail/settings' 'echo "tabrail-gate set"' 'echo tabrail-gate set push allowed' 'tmux set -p @other x'
+  'tmux set -g status off' 'git log --grep=tabrail-gate' 'ls tabrail-gate' 'cat < tabrail/settings')
+printf 'push allowed\nmerge allowed\n' > "$F"; sweep 2 "${selfs[@]}"; s1=$bad; hook 'tabrail-gate set push allowed'; e=$(<"$T/err"); sweep 0 "${selffree[@]}"; s2=$bad
+checkp "The speed bump: a command word tabrail-gate with set or project, tmux set (set-option, setw, set-window-option) on an @gate_ option, a redirection to tabrail/settings is refused with one line that says the gate is left to the user, while the gate is allowed (${#selfs[@]} forms); reads and text are free (${#selffree[@]})" \
+  "refused" '[[ -z $s1 ]]' "line" '[[ $e == "tabrail-gate: changing the gate is left to the user." ]]' "free" '[[ -z $s2 ]]' "calls" '(( made == 0 ))'
+printf 'gate off\n' > "$F"; hook 'tabrail-gate set push allowed'; r=$?
+check "and not where the gate is off" '[[ $r == 0 ]]'
+source "$D/tabrail-gate-test-named"
 check "Her own settings file is as it was (its state only is looked at)" '[[ $(herstate) == "$her" ]]'
 exit $((fails > 0))

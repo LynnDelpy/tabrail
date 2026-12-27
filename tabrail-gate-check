@@ -17,11 +17,12 @@ gate_check() {
   IFS= read -r -d '' input
   settings_get gate on on off; [[ $REPLY == off ]] && return 0
   command -v jq > /dev/null || { echo "tabrail-gate: jq is not installed, the gate cannot read the hook's input and refuses nothing" >&2; return 1; }
-  d=${input//\\n/}; d=${d//[\'\"\\$]/}; [[ $d == *push* || $d == *merge* ]] || return 0   # (the quotes of a split word, `pu''sh`, are no help to a push)
+  d=${input//\\n/}; d=${d//[\'\"\\$]/}; [[ $d == *push* || $d == *merge* || $d == *tabrail-gate* || $d == *@gate_* || $d == *tabrail/settings* ]] || return 0   # (the quotes of a split word, `pu''sh`, are no help to a push)
   mapfile -d '' -t f < <(jq -j '(.tool_name // ""), "\u0000", (.cwd // ""), "\u0000", (.tool_input.command // ""), "\u0000"' <<< "$input" 2> /dev/null)
   (( ${#f[@]} == 3 )) || { echo "tabrail-gate: the hook's input is not JSON, nothing is refused" >&2; return 1; }
   [[ ${f[0]} == Bash ]] || return 0
   gate_forms "${f[2]}" "${f[1]}"
+  (( GATE_SELF )) && { echo "tabrail-gate: changing the gate is left to the user." >&2; return 2; }   # whatever this chat's value is
   (( GATE_PUSHES + GATE_MERGES )) || return 0
   gate_pane
   for d in "${GATE_PUSH_DIRS[@]}"; do   # every directory a push runs in, the strictest decides

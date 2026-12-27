@@ -12,9 +12,13 @@ gate_origin() {   # DIR: ORIGIN, the URL of its repo's `origin` as git prints it
   ORIGIN=$(git -C "$1" remote get-url origin 2> /dev/null); return 0
 }
 
-gate_file() {   # KIND DIR: REPLY, the file's value of KIND (push or merge) for the repo in DIR: its project line, else the global value, else blocked
-  gate_origin "$2"
-  if [[ -n $ORIGIN ]] && settings_project "$ORIGIN" "$1"; then return 0; fi
+gate_file() {   # KIND DIR: REPLY, the file's value of KIND (push or merge) for the repo in DIR: its project line, else the global value, else blocked. DIR `@O/R`: a repo
+  if [[ $2 == @* ]]; then   # that is only named (a merge's --repo): the project line whose URL ends in /O/R
+    settings_project_named "${2#@}" "$1" && return 0
+  else
+    gate_origin "$2"
+    if [[ -n $ORIGIN ]] && settings_project "$ORIGIN" "$1"; then return 0; fi
+  fi
   settings_get "$1" blocked blocked once allowed
 }
 

@@ -6,7 +6,7 @@
 GATE_OP='^(&&|\|\||[;&|()`]|\$\()'
 GATE_RD='^[0-9]*(>>|>&|>\||<<<|<<-?|<&|<>|>|<)'
 GATE_WORD='^(([^][:space:];&|()<>`'"'"'"\\$]|'"'"'[^'"'"']*'"'"'|"([^"\\]|\\.)*"|\\.|\$\{[^}]*\}|\$[A-Za-z0-9_@*#?!-]*)+)'
-GATE_LOOK='push|popd|merge|cd|for|while|until|done|xargs|[()]'   # a line is read where it names one of these: a push, a merge, a directory, a loop or a subshell (their state runs on to the next line)
+GATE_LOOK='push|popd|merge|cd|for|while|until|done|xargs|[()]|tabrail-gate|@gate_|tabrail/settings'   # a line is read where it names one of these: a push, a merge, a directory, a loop or a subshell (their state runs on to the next line), the gate itself
 GATE_NODIR=/dev/null/none   # a repo that is not the directory's: git finds no origin there, so no project line is looked for (the global value decides)
 
 gate_join() { if [[ $2 == /* || -z $1 ]]; then REPLY=$2; elif [[ $2 == '~'* ]]; then REPLY=$HOME${2#\~}; else REPLY=$1/$2; fi; }   # DIR REL
@@ -29,3 +29,14 @@ gate_note() {   # PUSH|MERGE DIR: one more form that runs in DIR; every director
   (( ${#d[@]} )) && [[ ${d[${#d[@]} - 1]} == "$2" ]] || d+=("$2")
   if [[ $1 == PUSH ]]; then GATE_PUSHES=$((GATE_PUSHES + 1)); else GATE_MERGES=$((GATE_MERGES + 1)); fi
 }
+
+gate_named() {   # TEXT: REPLY, the owner/repo that a repo flag, a PR URL, an environment value or `repos/O/R/...` names (lower-case, no .git): its last two path parts; empty where it has fewer
+  local x=${1,,} o r; REPLY=
+  x=${x%%\?*}; x=${x#/}
+  if [[ $x == repos/* ]]; then x=${x#repos/}; o=${x%%/*}; r=${x#*/}; r=${r%%/*}; [[ $x == */* && -n $r ]] && REPLY=$o/$r; return 0; fi
+  x=${x%%/pull/*}; x=${x%%/pulls/*}; x=${x%%/-/*}; x=${x%%/merge_requests/*}; x=${x%/}; x=${x%.git}; x=${x%/}
+  [[ $x == */* ]] || return 0
+  r=${x##*/}; x=${x%/*}; o=${x##*/}; [[ -n $o && -n $r ]] && REPLY=$o/$r
+  return 0
+}
+

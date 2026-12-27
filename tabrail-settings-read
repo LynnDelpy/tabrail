@@ -38,3 +38,21 @@ settings_project() {
   done < "$SETTINGS_FILE"
   case $got in blocked|once|allowed) REPLY=$got ;; *) return 1 ;; esac
 }
+
+# settings_project_named OWNER/REPO KIND (push or merge): the project of a repo that is only named, as in `gh pr merge 5 --repo O/R`: REPLY is KIND's value in the
+# last `project URL PUSH MERGE` line with a valid value whose URL (lower-case, without a trailing `/` and `.git`) ends in `/O/R` or `:O/R`, so `https://h/O/R.git` and
+# `git@h:O/R` both match, `xO/R` and `O/R2` do not. Returns 1, REPLY empty, where there is none (the global value is then the answer). Not the page's reading: it
+# has no use for a name.
+settings_project_named() {
+  local IFS=$' \t\r\n' name=${1,,} kind=$2 k u p m rest v got=''
+  REPLY=; settings_file
+  [[ $kind == push || $kind == merge ]] && [[ -n $name && -f $SETTINGS_FILE && -r $SETTINGS_FILE ]] || return 1
+  while read -r k u p m rest || [[ -n $k ]]; do
+    [[ $k == project ]] || continue
+    u=${u,,}; u=${u%/}; u=${u%.git}; u=${u%/}
+    [[ $u == */"$name" || $u == *:"$name" ]] || continue
+    if [[ $kind == push ]]; then v=$p; else v=$m; fi
+    case $v in blocked | once | allowed) got=$v ;; esac
+  done < "$SETTINGS_FILE"
+  [[ -n $got ]] && REPLY=$got
+}

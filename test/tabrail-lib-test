@@ -18,6 +18,8 @@ out=$(checkp "x" "first" '[[ 1 == 2 ]]' "second" '[[ 1 == 1 ]]' "third ($((3 * 3
 check "checkp: a FAIL names exactly the parts that did not hold, with the value of a name ($out)" '[[ $out == "FAIL x (not so: first, third (9))" ]]'
 out=$(checkp "x" "only" '[[ 1 == 1 ]]' "stray")
 check "checkp: a name left without a condition is no pass ($out)" '[[ $out == "FAIL x (not so: stray (no condition))" ]]'
+bad=oops label=lbl; out=$(checkp "x" "bad" '[[ $bad == oops ]]' "label" '[[ $label == lbl ]]'); unset bad label
+check "checkp: a part that reads the test's own \$bad or \$label sees it, not a local of checkp's (a part reading \$bad could never fail) ($out)" '[[ $out == "ok   x" ]]'
 check "checkp: a failed part counts as a failure of the test" '[[ $(checkp x a false > /dev/null; echo $fails) == 1 && $fails == 0 ]]'
 serve
 check "a server of the test's own is found by its name, and its socket is under the test's dir" \

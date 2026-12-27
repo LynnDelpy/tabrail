@@ -1,10 +1,14 @@
 # shellcheck shell=bash
 # For tabrail-perf-test (sourced by it, which is full): CLAUDES=N (default 0) gives tabs 2 to N+1 a split pane running a stand-in Claude (`exec -a claude sleep 1d`) in a repo of its
 # own with an origin, so the chat gate's menu (src/menu/chat.rs, one lookup of the origin per Claude tab for a sidebar shown after a minute) is on the path the speed test measures.
+# GATEWAIT=1 gives each of those panes a mark as well (`@gate_wait` 2;REPO: what a refused push leaves, README "Chat gate"), so the Review entry (the menu's ninth, which needs lazygit on PATH:
+# nothing starts it, the entry only names it) and the row's `⇡2` are on that path too.
 claudes() {   # after the tabs exist, before the test waits for them
-  local k; local -x GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null   # no git config of hers in the scratch repos
+  [[ -z ${GATEWAIT:-} ]] || command -v lazygit > /dev/null || echo "GATEWAIT: no lazygit on PATH, so no Review entry is on the measured path" >&2
+  local k p; local -x GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null   # no git config of hers in the scratch repos
   for ((k = 2; k <= ${CLAUDES:-0} + 1 && k <= N; k++)); do
     mkdir -p "$T/work/r$k"; git init -q "$T/work/r$k"; git -C "$T/work/r$k" remote add origin "https://example.test/o/r$k.git"
-    t split-window -d -t ":$k" -c "$T/work/r$k" "exec -a claude sleep 1d"
+    p=$(t split-window -d -P -F '#{pane_id}' -t ":$k" -c "$T/work/r$k" "exec -a claude sleep 1d")
+    [[ -z ${GATEWAIT:-} ]] || { t set -p -t "$p" @gate_wait "2;$T/work/r$k"; [[ -n $(t show -pqv -t "$p" @gate_wait) ]] || echo "GATEWAIT: the mark did not land on $p" >&2; }
   done
 }

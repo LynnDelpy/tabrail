@@ -2,7 +2,7 @@
 //! menu's Settings…). It is a process of its own, no sidebar and no hub: it reads the settings file (file.rs), the machine (env.rs) and the
 //! `@tabrail_*` options once when it opens, draws its rows (rows.rs, page.rs) and writes the file on a key. Up and Down or `j` and `k` move
 //! over the rows, Enter or Space switches a feature or cycles a value, `q` and Esc leave. Nothing here edits settings.json or a git config.
-mod env;
+pub(crate) mod env;
 pub(crate) mod file;
 mod page;
 mod rows;

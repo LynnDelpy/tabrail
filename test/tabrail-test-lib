@@ -20,10 +20,10 @@ mkdir "$T/tmux"; export TMUX_TMPDIR=$T/tmux
 fails=0 spids=()
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 checkp() {   # LABEL NAME COND [NAME COND]...: a check of several parts, each run on its own: a FAIL names the ones that did not hold
-  local label=$1 bad=; shift
-  while (( $# >= 2 )); do eval "$2" || bad+="${bad:+, }$1"; shift 2; done
-  (( $# == 0 )) || bad+="${bad:+, }$1 (no condition)"   # a name left over is a mistake of the test, not a pass
-  if [[ -z $bad ]]; then echo "ok   $label"; else echo "FAIL $label (not so: $bad)"; fails=$((fails + 1)); fi
+  local cp_label=$1 cp_bad=; shift   # (cp_: a condition that reads $bad or $label is the test's own, never these)
+  while (( $# >= 2 )); do eval "$2" || cp_bad+="${cp_bad:+, }$1"; shift 2; done
+  (( $# == 0 )) || cp_bad+="${cp_bad:+, }$1 (no condition)"   # a name left over is a mistake of the test, not a pass
+  if [[ -z $cp_bad ]]; then echo "ok   $cp_label"; else echo "FAIL $cp_label (not so: $cp_bad)"; fails=$((fails + 1)); fi
 }
 t() { tmux -L "tabrail-$L" "$@"; }
 o() { tmux -L "tabrail-$L-o" "$@"; }

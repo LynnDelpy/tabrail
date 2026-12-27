@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The gate's speed bump against itself, sourced by tabrail-gate-forms' callers (tabrail-gate-check): gate_self I counts in GATE_SELF a command that changes the
-# gate: `tabrail-gate set` or `project` (the command word at I, any path, then its first word that is no option), or `tmux` with `set`, `set-option`, `setw`
+# gate or opens the review under her hands: `tabrail-gate set`, `project` or `review` (lazygit without CLAUDECODE in a popup on her terminal: tabrail starts it, never a chat; the command word at I, any path, then its first word that is no option), or `tmux` with `set`, `set-option`, `setw`
 # or `set-window-option` and a word that holds `@gate_`; and in gate_forms a redirection to a word that holds `tabrail/settings`. By command word, like the
 # rest, so `echo "tabrail-gate set"`, `tabrail-gate value`, `cat` and `tmux show -p @gate_push` are free. A speed bump and no boundary: an editor tool, `sed -i`,
 # `tee`, a script or another program pass, and a quote splitting its text does not (`tabrail-gate "set"` is read as set).
@@ -9,7 +9,7 @@ gate_self() {   # I: the words of `seg` from the command word at I (`tabrail-gat
   local j w set='' at=''
   if [[ ${seg[$1]##*/} == tabrail-gate ]]; then
     for ((j = $1 + 1; j < ${#seg[@]}; j++)); do [[ ${seg[j]} == -* ]] || break; done
-    [[ ${seg[j]:-} == set || ${seg[j]:-} == project ]] && GATE_SELF=$((GATE_SELF + 1))
+    [[ ${seg[j]:-} == set || ${seg[j]:-} == project || ${seg[j]:-} == review ]] && GATE_SELF=$((GATE_SELF + 1))
   else
     for w in "${seg[@]:$1 + 1}"; do
       case $w in set | set-option | setw | set-window-option) set=1 ;; *@gate_*) at=1 ;; esac

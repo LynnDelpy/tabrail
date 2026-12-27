@@ -7,7 +7,7 @@
 # server's CPU over IDLE (60) s in % of a core, ms per HOOK call (~/Dev/vmConfig/tmux-claude-state;
 # missing: n/a), then hist, grow, pss, ctl, corner (tabrail-perf-test-mem: corner the todo corners, pss
 # the rest; checked there, one pass with no HOOK, so hist and grow span one). DASH=1: the dashboard opened first,
-# its page hidden, panel= its agents panel's PSS and ci= its CI panel's, git= its git panel's, conn= its connections panel's and backup= its backup panel's (pss leaves them out: a tab's own pane). CLAUDES=N: a stand-in Claude in a repo with an origin in tabs 2 to N+1 (tabrail-perf-test-claude). Waits timed out (10 s)
+# its page hidden, panel= its agents panel's PSS and ci= its CI panel's, git= its git panel's, conn= its connections panel's and backup= its backup panel's (pss leaves them out: a tab's own pane). CLAUDES=N: a stand-in Claude in a repo with an origin in tabs 2 to N+1 (tabrail-perf-test-claude; GATEWAIT=1 marks each as a refused push does, so the Review entry is on the path). Waits timed out (10 s)
 # and idle halves over 25% and 5 ticks apart go to stderr; exit 1 if setup times out or a check failed, 2 on a
 # bad count or an unsourceable helper.
 (( $# )) || set -- 5 50

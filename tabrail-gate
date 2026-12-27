@@ -6,6 +6,7 @@
 #   set push|merge VALUE [PANE] the chat's own value, the pane option @gate_push or @gate_merge, read by the next call; `unset` takes the option away: the
 #                               chat has no value of its own then (the project's line or the file's value decides, as after a restart)
 #   setup                       prints the hook's entry for settings.json (nothing edits it: wiring it is yours)
+#   review PANE CLIENT [WINDOW] lazygit in a popup on CLIENT in the repo the chat's mark names, and a recount of what waits when it closes (tabrail-gate-review; `--label PANE`: the entry's text)
 #   project PUSH MERGE          appends `project ORIGIN PUSH MERGE` to the settings file for this repo's origin, which every clone and worktree shares
 # The settings file is tabrail's own (tabrail-settings-read, the page `tabrail --settings`). A bad call says so on one line of stderr and exits 1 (never 2: to a PreToolUse hook that is a refusal).
 if [[ -L $0 ]]; then D=$(dirname "$(readlink -f "$0")"); else D=${0%/*}; [[ $0 == */* ]] || D=.; fi   # no fork for the hook, which runs before every Bash call
@@ -16,6 +17,7 @@ val() { [[ $1 == blocked || $1 == once || $1 == allowed ]] || die "'$1' is none 
 pane() { if [[ -n ${1:-} ]]; then [[ $1 =~ ^%[0-9]+$ ]] || die "'$1' is no pane id (%N)"; GATE_PANE=$1; else gate_pane; fi; }   # PANE or $TMUX_PANE
 case ${1:-} in
   check) source "$D/tabrail-gate-words"; source "$D/tabrail-gate-self"; source "$D/tabrail-gate-forms"; source "$D/tabrail-gate-check"; gate_check; exit ;;
+  review) source "$D/tabrail-gate-review"; gate_review "${@:2}"; exit ;;
   value) kind "${2:-}"; pane "${3:-}"; gate_value "$2" "$PWD" "$GATE_PANE"; echo "$REPLY" ;;
   set)
     kind "${2:-}"; [[ ${3:-} == unset ]] || val "${3:-}" set; pane "${4:-}"; [[ -n $GATE_PANE ]] || die "no pane: run it in a tmux pane or name one (%N)"
@@ -42,5 +44,5 @@ case ${1:-} in
     nl=; [[ -s $SETTINGS_FILE && -n $(tail -c1 "$SETTINGS_FILE") ]] && nl=$'\n'   # a last line without its newline
     { mkdir -p "${SETTINGS_FILE%/*}" && printf '%sproject %s %s %s\n' "$nl" "$ORIGIN" "$2" "$3" >> "$SETTINGS_FILE"; } 2> /dev/null || die "could not write $SETTINGS_FILE"
     echo "project $ORIGIN $2 $3" ;;
-  *) echo "usage: tabrail-gate check | value push|merge [PANE] | set push|merge blocked|once|allowed|unset [PANE] | setup | project PUSH MERGE" >&2; exit 1 ;;   # never 2: to a hook that is a refusal
+  *) echo "usage: tabrail-gate check | value push|merge [PANE] | set push|merge blocked|once|allowed|unset [PANE] | setup | project PUSH MERGE | review PANE CLIENT" >&2; exit 1 ;;   # never 2: to a hook that is a refusal
 esac

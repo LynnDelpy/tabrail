@@ -59,6 +59,8 @@ context:
 **Execution:**
 - [ ] The hooks folder and dispatchers, the `pre-push` gate, `tabrail-gate setup` printing the env pairs, tests for every matrix row, README (what is and is not caught), AGENTS.md, CHANGELOG with the `Check:` bullet (the env in `settings.json`, a push in a scratch repo through `env CLAUDECODE=1 …`).
 
+- [ ] Test pins that story 2's mutants left open (tests only, in `test/tabrail-gate-test-forms` or its siblings; no code of story 2 changes): `$TMUX_PANE` without `$TMUX` is no pane (no tmux call, the file decides: AGENTS.md's pitfall); `tmux set -g status off` is free (a tmux `set` needs a `@gate_` word to be refused); a project line whose URL has capitals matches a name in any case, and of two lines for one name the last wins; the usage error of `tabrail-gate` (an unknown first word) exits 1; a merge naming a repo with no owner (`--repo tabrail`) is judged by the global value in a directory whose project line says allowed; a `bash -c` nested five deep counts as a push.
+
 **Acceptance Criteria:**
 - Given each row, then git's exit status, the remote's refs and the marker file.
 - Given a repo with its own `pre-commit`, then Claude's commit still runs it.

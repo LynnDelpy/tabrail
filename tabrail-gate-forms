@@ -20,14 +20,16 @@ gate_seg() {   # the words of `seg`, one command: counts a push or a merge, foll
       if | then | elif | else | do | '!' | '{') ;;
       xargs) wrapped=1 rep=1 ;;
       env | command | exec | time | nohup | sudo | builtin | setsid | nice | stdbuf | timeout) wrapped=1 ;;
-      git | gh | glab | bash | sh | zsh | dash | ksh | eval | cd | pushd) break ;;
+      git | gh | glab | bash | sh | zsh | dash | ksh | eval | cd | pushd | popd) break ;;
       *) [[ -n $wrapped ]] || break ;;
     esac; fi
     i=$((i + 1))
   done
   (( i < n )) || return 0
   case ${seg[i]##*/} in
+    popd) (( ${#pstk[@]} )) && { dir=${pstk[-1]}; unset 'pstk[-1]'; } ;;
     cd | pushd)
+      [[ ${seg[i]} == pushd ]] && pstk+=("$dir")
       for ((j = i + 1; j < n; j++)); do [[ ${seg[j]} == -* && ${seg[j]} != - ]] || break; done
       w=${seg[j]:-'~'}   # where it goes is unknown (a variable, `cd -`, `~user`): the command stays where it was
       [[ $w == *'$'* || $w == *'`'* || $w == - || $w == '~'[!/]* ]] || { gate_join "$dir" "$w"; dir=$REPLY; } ;;
@@ -59,17 +61,17 @@ gate_seg() {   # the words of `seg`, one command: counts a push or a merge, foll
       [[ $c == gh && ${nf[0]:-} == pr && ${nf[1]:-} == merge || $c == glab && ${nf[0]:-} == mr && ${nf[1]:-} == merge ||
          $c == gh && ${nf[0]:-} == api && -n $put && -n $path ]] && { [[ -n $far ]] && v=$GATE_NODIR || v=$dir; gate_note MERGE "$v"; [[ -z $rep && -z $loop ]] || gate_note MERGE "$v"; } ;;   # in a loop or behind xargs: twice
     bash | sh | zsh | dash | ksh)
-      for ((j = i + 1; j < n; j++)); do [[ ${seg[j]} =~ ^-[a-zA-Z]*c ]] && { gate_forms "${seg[j + 1]:-}" "$dir" $((GATE_DEPTH + 1)); break; }; done ;;
-    eval) gate_forms "${seg[*]:i + 1}" "$dir" $((GATE_DEPTH + 1)) ;;
+      for ((j = i + 1; j < n; j++)); do [[ ${seg[j]} =~ ^-[a-zA-Z]*c ]] && { gate_forms "${seg[j + 1]:-}" "$dir" $((GATE_DEPTH + 1)) "${rep:-$loop}"; break; }; done ;;
+    eval) gate_forms "${seg[*]:i + 1}" "$dir" $((GATE_DEPTH + 1)) "${rep:-$loop}" ;;
   esac
 }
 
-gate_forms() {   # COMMAND DIR [DEPTH]: a line at a time (a newline ends a command, and a long text costs the square of its length), those that name push, merge or cd
-  local all=${1//\\$'\n'/} dir=$2 line s p tok len skip='' loop='' stk=() seg=() GATE_DEPTH=${3:-0}   # a backslash at the end of a line joins it to the next
+gate_forms() {   # COMMAND DIR [DEPTH [REPEATS]]: a line at a time (a newline ends a command, and a long text costs the square of its length), those that name something of GATE_LOOK
+  local all=${1//\\$'\n'/} dir=$2 line s p tok len skip='' loop=${4:-} stk=() pstk=() seg=() GATE_DEPTH=${3:-0}   # a backslash at the end of a line joins it to the next
   (( GATE_DEPTH )) || { GATE_PUSHES=0 GATE_MERGES=0 GATE_PUSH_DIRS=() GATE_MERGE_DIRS=(); }
   (( GATE_DEPTH < 4 )) || { gate_note PUSH "$2"; return 0; }
   while IFS= read -r line || [[ -n $line ]]; do
-    p=${line//[\'\"\\$]/}; [[ $p == *push* || $p == *merge* || $p == *cd* ]] || continue   # `git pu''sh` is read as `git push`
+    p=${line//[\'\"\\$]/}; [[ $p =~ $GATE_LOOK ]] || continue   # `git pu''sh` is read as `git push`
     s=$line; seg=(); skip=
     while s=${s#"${s%%[![:blank:]]*}"}; [[ -n $s ]]; do
       if [[ $s =~ $GATE_OP ]]; then
@@ -80,7 +82,7 @@ gate_forms() {   # COMMAND DIR [DEPTH]: a line at a time (a newline ends a comma
         tok=${BASH_REMATCH[0]}; len=${#tok}
         if [[ $tok == *[\'\"\\\$]* ]]; then gate_unq "$tok"; tok=$REPLY; fi
         [[ -n $skip || -z $tok ]] || seg+=("$tok")
-        skip=; [[ $tok == *'$('* || $tok == *'`'* ]] && gate_forms "$tok" "$dir" $((GATE_DEPTH + 1))
+        skip=; [[ $tok == *'$('* || $tok == *'`'* ]] && gate_forms "$tok" "$dir" $((GATE_DEPTH + 1)) "$loop"
       else len=1; fi   # a quote that never closes: one character gone, the rest is read on
       s=${s:len}
     done

@@ -6,6 +6,7 @@
 GATE_OP='^(&&|\|\||[;&|()`]|\$\()'
 GATE_RD='^[0-9]*(>>|>&|>\||<<<|<<-?|<&|<>|>|<)'
 GATE_WORD='^(([^][:space:];&|()<>`'"'"'"\\$]|'"'"'[^'"'"']*'"'"'|"([^"\\]|\\.)*"|\\.|\$\{[^}]*\}|\$[A-Za-z0-9_@*#?!-]*)+)'
+GATE_LOOK='push|merge|cd|for|while|until|done|xargs|[()]'   # a line is read where it names one of these: a push, a merge, a directory, a loop or a subshell (their state runs on to the next line)
 GATE_NODIR=/dev/null/none   # a repo that is not the directory's: git finds no origin there, so no project line is looked for (the global value decides)
 
 gate_join() { if [[ $2 == /* || -z $1 ]]; then REPLY=$2; elif [[ $2 == '~'* ]]; then REPLY=$HOME${2#\~}; else REPLY=$1/$2; fi; }   # DIR REL

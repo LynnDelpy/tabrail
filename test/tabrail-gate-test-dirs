@@ -45,3 +45,10 @@ reset; printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; as "$A" "$G" set m
 r=$(st 'for i in 1 2 3; do gh pr merge $i; done' "$a"; st 'echo 5 | xargs gh pr merge' "$a"); o1=$(opt "$A" merge)
 r2=$(st 'for i in 1; do true; done; gh pr merge 5' "$a")
 check "A merge in a for loop or behind xargs may run many times: a once is refused and not spent (once still there); a merge after the loop's done is one again" '[[ $r == "2 2 " && $o1 == once && $r2 == "0 " && $(opt "$A" merge) == blocked ]]'
+reset; printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; as "$A" "$G" set merge once
+r=$(st $'for i in 1 2 3\ndo\n  gh pr merge $i\ndone' "$a"; st "echo 5 | xargs sh -c 'gh pr merge 5'" "$a"; st 'for i in 1 2; do bash -c "gh pr merge $i"; done' "$a"); o1=$(opt "$A" merge)
+check "A loop that starts on a line of its own, and a shell run by xargs or in a loop, repeat their merge as well: a once is refused three times and still there" '[[ $r == "2 2 2 " && $o1 == once ]]'
+reset; printf 'project %s allowed allowed\n' "$ORIGIN_A" > "$F"
+r=$(st 'pushd ../repo-b > /dev/null; popd > /dev/null; git push' "$a"; st 'pushd ../repo-b > /dev/null; git push; popd' "$a"; st $'(\ncd ../repo-b\ntrue\n)\ngit push' "$a"; st $'(\ncd ../repo-b\ngit push\n)' "$a")
+check "popd goes back to where pushd left, and a subshell opened on a line of its own ends with its closing line: only a push made inside repo-b is refused" '[[ $r == "0 2 0 2 " ]]'
+

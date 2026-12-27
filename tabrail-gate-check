@@ -8,10 +8,6 @@
 # A command with two merges and a once is blocked and spends nothing; a once with no pane is blocked (nothing to spend it on). Each directory a push or a
 # merge runs in is judged, one tmux call each, and the strictest decides.
 
-gate_refuse() {   # WHAT: the refusal Claude reads: commit, leave it to the user, nothing about the setting
-  echo "tabrail-gate: $1 is blocked for this chat. Commit your work and leave the $2 to the user, who reviews and does it themself." >&2
-}
-
 gate_check() {
   local input f=() d no=0 spend=
   IFS= read -r -d '' input

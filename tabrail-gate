@@ -23,8 +23,10 @@ case ${1:-} in
   setup)
     command -v jq > /dev/null || die "setup needs jq, as the hook does"
     case $D in /*) ;; .) D=$PWD ;; *) D=$PWD/$D ;; esac   # the command goes into a file read from another directory
-    echo "tabrail-gate: merge this into the hooks of your Claude settings.json (nothing edits it):" >&2
-    jq -n --arg c "$(printf '%q' "$D/tabrail-gate") check" '{hooks: {PreToolUse: [{matcher: "Bash", hooks: [{type: "command", command: $c}]}]}}' ;;
+    [[ -x $D/tabrail-gate-hooks/hook ]] || die "$D/tabrail-gate-hooks/hook is not an executable file: git would run no hook at all"
+    echo "tabrail-gate: merge this into your Claude settings.json; if its env sets GIT_CONFIG_COUNT already, number these pairs after yours and raise the count (nothing edits it):" >&2
+    jq -n --arg c "$(printf '%q' "$D/tabrail-gate") check" --arg h "$D/tabrail-gate-hooks" \
+      '{env: {GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: $h}, hooks: {PreToolUse: [{matcher: "Bash", hooks: [{type: "command", command: $c}]}]}}' ;;
   project)
     val "${2:-}"; val "${3:-}"; gate_origin "$PWD"; [[ -n $ORIGIN ]] || die "this directory's repo has no origin"
     [[ $ORIGIN != *[$' \t\r\n']* ]] || die "the origin URL holds a blank, a project line cannot name it"

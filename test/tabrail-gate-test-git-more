@@ -1,0 +1,40 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test-git (sourced by it): up to date, no pane, a dry run, --no-verify, the gate off, a setup that is broken, and the remote's own hooks.
+mk r10; newc r10; as "$A" "$G" set push allowed; claude git -C "$GR/r10" push origin main 2> /dev/null
+as "$A" "$G" set push once; claude git -C "$GR/r10" push origin main 2> "$T/err"; u=$?
+checkp "Up to date (nothing to send, the hook runs with an empty stdin): exit 0 and no word of the gate (git says Everything up-to-date), a once stays, nothing marked as waiting" "status" '[[ $u == 0 && $(<"$T/err") == "Everything up-to-date" ]]' "once" '[[ $(opt push) == once ]]' "wait" '[[ -z $(opt wait) ]]'
+nopane() { gitenv CLAUDECODE=1 env -u TMUX -u TMUX_PANE "$@"; }
+mk r11; newc r11; printf 'project %s allowed allowed\n' "$(git -C "$GR/r11" remote get-url origin)" > "$F"; nopane git -C "$GR/r11" push origin main 2> /dev/null; n1=$?
+mk r12; newc r12; nopane git -C "$GR/r12" push origin main 2> /dev/null; n2=$?; claude env -u TMUX_PANE git -C "$GR/r12" push origin main 2> /dev/null; n3=$?
+checkp "No pane (no TMUX_PANE, or no TMUX): the project line decides (pushed), else the global value (blocked: refused, the remote empty)" "line" '[[ $n1 == 0 && $(refs r11) == "refs/heads/main " ]]' "global" '(( n2 != 0 && n3 != 0 )) && [[ -z $(refs r12) ]]'
+rm -f "$F"; mk r13; newc r13; as "$A" "$G" set push blocked; claude git -C "$GR/r13" push --dry-run origin main 2> /dev/null; d1=$?
+as "$A" "$G" set push once; claude git -C "$GR/r13" push --dry-run origin main 2> /dev/null; d2=$?; o2=$(opt push)
+checkp "A dry run with changes (the hook cannot tell it from a push): refused while blocked, and it spends a once; nothing reaches the remote" "blocked" '(( d1 != 0 ))' "once" '[[ $d2 == 0 && $o2 == blocked ]]' "remote" '[[ -z $(refs r13) ]]'
+as "$A" "$G" set push blocked; claude git -C "$GR/r13" push --no-verify origin main 2> /dev/null; v1=$?
+mk r14; newc r14; printf 'gate off\n' > "$F"; claude git -C "$GR/r14" push origin main 2> /dev/null; v2=$?; rm -f "$F"
+checkp "--no-verify passes (documented), and so does a push with the gate off in the settings file" "noverify" '[[ $v1 == 0 && $(refs r13) == "refs/heads/main " ]]' "off" '[[ $v2 == 0 && $(refs r14) == "refs/heads/main " ]]'
+mkdir "$T/broken"; cp -P "$H/hook" "$T/broken/"; ln -s hook "$T/broken/pre-push"; mk r15; newc r15
+GH=$T/broken claude git -C "$GR/r15" push origin main 2> "$T/err"; b=$?
+checkp "A setup that is broken (the library not beside the folder): the push goes through with one line on stderr" "status" '[[ $b == 0 && $(refs r15) == "refs/heads/main " ]]' "line" '[[ $(grep -c "tabrail-gate" "$T/err") == 1 && $(grep "tabrail-gate" "$T/err") == *"is missing, this push is not gated"* ]]'
+mk r16; newc r16; hookfile "$GR/r16.git/hooks/post-receive" "echo received >> $T/marker16"; as "$A" "$G" set push allowed; claude git -C "$GR/r16" push origin main 2> /dev/null; q=$?
+checkp "The remote's own hooks still run under Claude's env (git does not hand the override to the receiving side)" "push" '[[ $q == 0 ]]' "hook" '[[ $(cat "$T/marker16") == received ]]'
+mk r17; git -C "$GR/r17" worktree add -q "$GR/wt17" -b other; hookfile "$GR/r17/.git/hooks/pre-commit" "echo pc17 >> $T/marker17; exit 1"
+claude git -C "$GR/wt17" commit -q --allow-empty -m x 2> /dev/null; w1=$?
+mk r18; mkdir -p "$GR/r18/.githooks" "$GR/r18/sub"; git -C "$GR/r18" config core.hooksPath .githooks; hookfile "$GR/r18/.githooks/pre-commit" "echo rel >> $T/marker18"; hookfile "$GR/r18/.git/hooks/pre-commit" "echo default >> $T/marker18"
+(cd "$GR/r18/sub" && claude git commit -q --allow-empty -m x 2> /dev/null); w2=$?
+checkp "The repo's own hooks are found in a linked worktree (a failing pre-commit of the main repo stops its commit) and for a relative core.hooksPath from a subdirectory (that folder's, not .git/hooks)" \
+  "worktree" '(( w1 != 0 )) && [[ $(cat "$T/marker17") == pc17 && $(git -C "$GR/wt17" rev-list --count HEAD) == 1 ]]' "relative" '[[ $w2 == 0 && $(cat "$T/marker18") == rel ]]'
+mk r19; newc r19; git -C "$GR/r19" config alias.p push; as "$A" "$G" set push blocked; claude git -C "$GR/r19" p origin main 2> /dev/null; a1=$?
+check "A push by an alias (git p), which the PreToolUse hook does not see, is refused here" '(( a1 != 0 )) && [[ -z $(refs r19) ]]'
+mk r20; git -C "$GR/r20" branch other; hookfile "$GR/r20/.git/hooks/pre-push" "cat >> $T/marker20"; as "$A" "$G" set push allowed; claude git -C "$GR/r20" push origin main other 2> /dev/null; m1=$?
+checkp "Several refs in one push reach the repo's own hook as they are, one line each, and the push goes through" "status" '[[ $m1 == 0 ]]' "lines" '[[ $(wc -l < "$T/marker20") == 2 && $(cut -d" " -f1 "$T/marker20" | sort | tr "\n" " ") == "refs/heads/main refs/heads/other " ]]'
+mk r21; newc r21; printf 'push allowed\n' > "$F"; : > "$T/calls"; env CLAUDECODE=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="$H" PATH="$T/count:$PATH" TMUX_PANE=%1 git -C "$GR/r21" push origin main 2> /dev/null; x1=$?; rm -f "$F"
+checkp "\$TMUX_PANE with no \$TMUX is no pane here either (the default server's pane of that number): no tmux call, the file decides (allowed: pushed)" "status" '[[ $x1 == 0 && $(refs r21) == "refs/heads/main " ]]' "calls" '[[ $(calls) == 0 ]]'
+mkdir "$T/bad"; cp -P "$H/hook" "$T/bad/"; ln -s hook "$T/bad/pre-push"; cp "$R/tabrail-settings-read" "$R/tabrail-gate-resolve" "$T/"; printf '(\n' > "$T/tabrail-gate-prepush"; mk r22; newc r22
+GH=$T/bad claude git -C "$GR/r22" push origin main 2> "$T/err"; y1=$?
+checkp "A library that does not load (a syntax error) also fails open: the push goes through, one line of ours says it is not gated" "status" '[[ $y1 == 0 && $(refs r22) == "refs/heads/main " ]]' "line" '[[ $(grep -c "this push is not gated" "$T/err") == 1 ]]'
+setup=$("$G" setup 2> /dev/null)
+checkp "tabrail-gate setup prints the three env pairs that make git run this folder (the count, core.hooksPath, the folder with an executable hook), the pairs the tests above use" \
+  "count" '[[ $(jq -r .env.GIT_CONFIG_COUNT <<<"$setup") == 1 ]]' "key" '[[ $(jq -r .env.GIT_CONFIG_KEY_0 <<<"$setup") == core.hooksPath ]]' \
+  "value" '[[ $(jq -r .env.GIT_CONFIG_VALUE_0 <<<"$setup") == "$H" && -x $H/hook ]]'
+

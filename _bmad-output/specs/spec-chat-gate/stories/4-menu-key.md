@@ -18,7 +18,7 @@ context:
 
 **Problem:** the values exist (story 2) but only a shell sets them (SPEC CAP-5).
 
-**Approach:** the right-click menu of a tab whose pane runs Claude (`Tab.claude_any`) gets entries for `Push` and `Merge`: blocked, once, allowed, the chat's current one marked, below a separator and after the existing entries (their order unchanged). An entry runs `tabrail-gate set KIND VALUE PANE` with the chat's pane: the only one that runs claude, else `Tab::jump_pane()` (a split tab with two Claudes: the winner as `tabrail-jump` picks it); a tab with no Claude has no entry; the `Chat menu` row off (story 1) has none. The menu text carries the current values, so the sidebar reads the chat's `@gate_push` and `@gate_merge` through the frame's one `list-panes` ask (two more fields, kept on the `Tab` for that pane) and rewrites the row's menu file when they change. A root key (never prefix) opens a small chooser popup in the style of `tabrail-pick` for the current tab's chat with the same six choices.
+**Approach:** the right-click menu of a tab whose pane runs Claude (`Tab.claude_any`) gets entries for `Push` and `Merge`: blocked, once, allowed and `default` (the chat has no value of its own: the project's line or the file's value decides; marked where the pane has no option), the chat's current one marked, below a separator and after the existing entries (their order unchanged). An entry runs `tabrail-gate set KIND VALUE PANE` with the chat's pane (story 2 wrote `set` for three values: this story adds `unset`, which unsets the pane option, the way back from a merge's once that left `blocked` behind): the only one that runs claude, else `Tab::jump_pane()` (a split tab with two Claudes: the winner as `tabrail-jump` picks it); a tab with no Claude has no entry; the `Chat menu` row off (story 1) has none. The menu text carries the current values, so the sidebar reads the chat's `@gate_push` and `@gate_merge` through the frame's one `list-panes` ask (two more fields, kept on the `Tab` for that pane) and rewrites the row's menu file when they change. A root key (never prefix) opens a small chooser popup in the style of `tabrail-pick` for the current tab's chat with the same six choices.
 
 ## Boundaries & Constraints
 
@@ -34,13 +34,13 @@ context:
 
 | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----------|--------------|---------------------------|----------------|
-| Claude tab | right click on its row | the menu has the six entries, the current ones marked | N/A |
+| Claude tab | right click on its row | the menu has the eight entries, the current ones marked | N/A |
 | No Claude | a shell tab | the menu as before | N/A |
 | Choose | `Push allowed` | the pane's `@gate_push` is `allowed`, the menu file marks it, the next hook call allows | N/A |
 | Split | two Claudes | the entry acts on `Tab::jump_pane`, the other chat is untouched | N/A |
 | Menu off | `Chat menu` off in the file | no entries | N/A |
-| Key | the root key on a Claude tab | the chooser, the same six | no Claude: a message, nothing set |
-| Restart | tmux server restarted | the values are gone, the menu marks `blocked` | N/A |
+| Key | the root key on a Claude tab | the chooser, the same eight | no Claude: a message, nothing set |
+| Restart | tmux server restarted | the values are gone, the menu marks `default` and shows what it resolves to | N/A |
 | Scrolled | the list scrolled by 10 | the menu is the row on screen's | N/A |
 
 </frozen-after-approval>

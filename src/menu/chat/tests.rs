@@ -3,6 +3,8 @@ use super::{entries, extend, items, resolve};
 use crate::{draw::Row, model::{tabs, Tab, FIELDS, GATE, MULTI}, settings::file::File};
 use std::{collections::HashMap, fs};
 
+mod label;
+
 /// One pane's `list-panes` line: window `win`, pane `id` running `command`, active or not, with the gate's own values `push` and `merge`.
 fn pane(win: &str, id: &str, command: &str, active: bool, gate: [&str; 2], flag: &str) -> String {
     let mut f = vec![""; FIELDS.len()];
@@ -22,7 +24,7 @@ fn file(text: &str, name: &str) -> File {
 }
 
 fn menus(ts: &[Tab], f: &File) -> HashMap<String, String> {
-    items(ts, f, &mut |p| (p == "/r/repo").then(|| "git@h:org-a/repo-a".to_string()))
+    items(ts, f, &mut |p| Some((p == "/r/repo").then(|| "git@h:org-a/repo-a".to_string())))
 }
 
 #[test]
@@ -91,5 +93,5 @@ fn the_entries_come_after_the_rows_own_items_and_only_for_a_tab_row() {
     assert_eq!(extend(base.to_string(), None, &chats, 46), base);
     assert_eq!(extend(base.to_string(), Some(&Row::Tab("@1".into())), &chats, 21), base, "tmux shows no menu taller than the terminal: Rename and Close stay");
     assert_ne!(extend(base.to_string(), Some(&Row::Tab("@1".into())), &chats, 22), base);
-    assert_eq!(entries(ts[0].chat().unwrap(), ["blocked", "blocked"]).matches("tabrail-gate set").count(), 8);
+    assert_eq!(entries(ts[0].chat().unwrap(), Some(["blocked", "blocked"])).matches("tabrail-gate set").count(), 8);
 }

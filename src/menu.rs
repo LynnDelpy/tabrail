@@ -23,14 +23,14 @@ pub struct Place<'a> {
 pub struct Files {
     prefix: PathBuf, // the tmux server's pid in the name, as pane ids repeat across servers
     written: Vec<String>,
-    origins: chat::Origins, // where each Claude's repo is (menu/chat.rs)
+    origins: chat::Origins, // where each Claude's repo is, looked up on a thread that wakes the sidebar's loop (menu/chat/origins.rs)
 }
 
 impl Files {
-    pub fn new(server: &str, pane: &str) -> Files {
+    pub fn new(server: &str, pane: &str, wake: std::sync::mpsc::Sender<crate::control::Event>) -> Files {
         let dir = PathBuf::from(env::var("XDG_RUNTIME_DIR").unwrap_or("/tmp".into())).join("tabrail");
         let _ = fs::create_dir_all(&dir);
-        Files { prefix: dir.join(format!("{server}-{pane}")), written: Vec::new(), origins: Default::default() }
+        Files { prefix: dir.join(format!("{server}-{pane}")), written: Vec::new(), origins: chat::Origins::new(wake) }
     }
 
     /// Write the files whose menu changed, one per terminal row (`mouse_y`; `rows` counts from 1).

@@ -5,7 +5,7 @@ retargets this one to main. Story branches `lde/menu-<id>-<slug>` from `origin/l
 
 ## Order (ids are per spec, `spec-tabrail-menu`)
 
-1. Story 1 (the generator, sections, Tools file): `/bmad-build _bmad-output/specs/spec-tabrail-menu 1` after the six stories of spec-chat-gate are merged (release 2026-12-26 is one story at a time, and this spec reads its settings page and values).
+1. Story 1 (the generator, sections, Tools file): `/bmad-build _bmad-output/specs/spec-tabrail-menu 1` after the six stories of spec-chat-gate are merged (release 2026-12-26 is one story at a time, and this spec reads its settings page and values). Merged (#139, e49ec0d).
 2. Story 2 (the keys page): `/bmad-build _bmad-output/specs/spec-tabrail-menu 2`.
 3. Story 3 (the chat section): `/bmad-build _bmad-output/specs/spec-tabrail-menu 3`.
 

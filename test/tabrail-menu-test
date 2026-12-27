@@ -59,6 +59,11 @@ X=$T/tools2; gen c1 %1; h2=$(heads); n2=$(items | grep -c '^[go]|tool')
 check "Tools, a file of 2 entries: a Tools section with those two ($n2 entries)" '[[ $h2 == *Tools && $n2 == 2 ]]'
 printf '%s\r\n%s' '"tool crlf" g { display-message a }' '   "tool last" o { display-message b }' > "$T/tools3"; X=$T/tools3; gen c1 %1; t3=$(sed -n '/"-Tools"/,/^  "" /p' "$MS_TEXT" | sed 1d | sed '$d')
 check "A Tools file with CRLF line ends and no newline at its end: both lines come, trimmed ($(wc -l <<< "$t3") lines, no CR)" '[[ $t3 == "$(printf "%s\n%s" "  \"tool crlf\" g { display-message a } \\" "  \"tool last\" o { display-message b } \\")" ]]'
+printf '%s\r\n%s\r\n' '"tool crlf" g { display-message a } \' '"tool two" o { display-message b }' > "$T/tools4"; X=$T/tools4; gen c1 %1; t4=$(sed -n '/"-Tools"/,/^  "" /p' "$MS_TEXT" | sed 1d | sed '$d')
+exp4=$(printf '%s\n' '  "tool crlf" g { display-message a } \' '  "tool two" o { display-message b } \')
+check "A Tools line that ends in a backslash and a CR (a CRLF file): the CR goes before the backslash is looked for, so the line ends in one backslash and no more ($(wc -l <<< "$t4") lines)" '[[ $t4 == "$exp4" ]]'
+X=; gen "" %4 "10|"; qs=$?; qn=$(grep -c '^display-message' "$MS_TEXT")
+check "No client and a client too short for the menu (a note is due): the text holds no display-message line (a note has nowhere to show), status 0" '[[ $qs == 0 && $qn == 0 ]]'
 mkdir "$T/noitems"; cp "$R/tabrail-menu" "$T/noitems/tabrail-menu"; : > "$MS_LOG"; X=; MS_REPLY="46|" PATH=$T/ms:$PATH "$T/noitems/tabrail-menu" c1 %1; ni=$?; nm=$(grep -c "^display-message -c c1 tabrail-menu: tabrail-menu-items is not readable" "$MS_LOG"); ns=$(grep -c '^source-file' "$MS_LOG")
 MS_DFAIL=1 gen c1 %1; df=$?; dn=$(grep -c . "$MS_LOG")
 checkp "A broken install (no tabrail-menu-items beside the script) says so in one message and exits 0, opening nothing; tmux with no answer for the client (it is gone): nothing opens, nothing is said, exit 0, one call" "items" '[[ $ni == 0 && $nm == 1 && $ns == 0 ]]' "noanswer" '[[ $df == 0 && $dn == 1 && ! -e $MS_TEXT ]]'

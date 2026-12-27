@@ -27,9 +27,9 @@ checkp "Claude, blocked (no option, no line, no file): the push is refused with 
   "status" '(( s1 != 0 ))' "reason" 'grep -q "git push is blocked for this chat" "$T/err"' "remote" '[[ -z $(refs r1) ]]' "commit" '[[ $(git -C "$GR/r1" rev-list --count HEAD) == 2 ]]'
 mk r2; hers git -C "$GR/r2" push origin main 2> /dev/null; s2=$?; mk r2b; env -u CLAUDECODE git -C "$GR/r2b" push origin main 2> /dev/null; s2b=$?
 checkp "Hers (the same env without CLAUDECODE, and no env at all): both pushed" "env" '[[ $s2 == 0 && $(refs r2) == "refs/heads/main " ]]' "bare" '[[ $s2b == 0 && $(refs r2b) == "refs/heads/main " ]]'
-mk r3; as() { local p=$1; shift; TMUX="$(sock),0,0" TMUX_PANE=$p "$@"; }; as "$A" "$G" set push allowed; claude git -C "$GR/r3" push origin main 2> /dev/null; s3=$?
-as "$A" "$G" set push once; newc r3; claude git -C "$GR/r3" push origin main 2> /dev/null; s4=$?; o4=$(opt push); newc r3; claude git -C "$GR/r3" push origin main 2> /dev/null; s5=$?
-checkp "Allowed: pushed. Once: pushed one (the option is blocked after), the next refused, the remote holds the first only" "allowed" '[[ $s3 == 0 ]]' "once" '[[ $s4 == 0 && $o4 == blocked ]]' \
+mk r3; as() { local p=$1; shift; TMUX="$(sock),0,0" TMUX_PANE=$p "$@"; }; as "$A" "$G" set push allowed; t set -p -t "$A" @gate_wait 9\;/keep; claude git -C "$GR/r3" push origin main 2> /dev/null; s3=$?
+as "$A" "$G" set push once; newc r3; claude git -C "$GR/r3" push origin main 2> /dev/null; s4=$?; o4=$(opt push); w4=$(opt wait); newc r3; claude git -C "$GR/r3" push origin main 2> /dev/null; s5=$?
+checkp "Allowed: pushed. Once: pushed one (the option is blocked after), the next refused, the remote holds the first only; a push that goes through leaves the mark of what waits as it was" "allowed" '[[ $s3 == 0 ]]' "once" '[[ $s4 == 0 && $o4 == blocked ]]' "mark" '[[ $w4 == "9;/keep" ]]' \
   "then" '(( s5 != 0 ))' "remote" '[[ $(git -C "$GR/r3.git" rev-list --count main) == 2 ]]'
 as "$A" "$G" set push blocked; mk r4; newc r4; (cd "$T" && claude git -C "$GR/r4" push origin main 2> /dev/null); f1=$?
 printf '#!/bin/sh\ncd "%s" && git push origin main\n' "$GR/r4" > "$T/push.sh"; chmod +x "$T/push.sh"; claude "$T/push.sh" 2> /dev/null; f2=$?

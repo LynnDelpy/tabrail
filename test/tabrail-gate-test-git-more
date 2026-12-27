@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The rest of tabrail-gate-test-git (sourced by it): up to date, no pane, a dry run, --no-verify, the gate off, a setup that is broken, and the remote's own hooks.
 mk r10; newc r10; as "$A" "$G" set push allowed; claude git -C "$GR/r10" push origin main 2> /dev/null
-as "$A" "$G" set push once; claude git -C "$GR/r10" push origin main 2> "$T/err"; u=$?
+as "$A" "$G" set push once; t set -pu -t "$A" @gate_wait; claude git -C "$GR/r10" push origin main 2> "$T/err"; u=$?   # (an earlier refusal marked the pane: start from none)
 checkp "Up to date (nothing to send, the hook runs with an empty stdin): exit 0 and no word of the gate (git says Everything up-to-date), a once stays, nothing marked as waiting" "status" '[[ $u == 0 && $(<"$T/err") == "Everything up-to-date" ]]' "once" '[[ $(opt push) == once ]]' "wait" '[[ -z $(opt wait) ]]'
 nopane() { gitenv CLAUDECODE=1 env -u TMUX -u TMUX_PANE "$@"; }
 mk r11; newc r11; printf 'project %s allowed allowed\n' "$(git -C "$GR/r11" remote get-url origin)" > "$F"; nopane git -C "$GR/r11" push origin main 2> /dev/null; n1=$?

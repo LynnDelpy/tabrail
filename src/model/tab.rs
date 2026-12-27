@@ -1,6 +1,15 @@
 //! One tab as the sidebar and the agents panel know it: the fields of its active content pane and what the window's panes add.
 use crate::progress::Progress;
 
+/// A content pane of a tab that runs claude, with what the chat gate keeps on it (`@gate_push`, `@gate_merge`: the chat's own values, empty where it has
+/// none) and where it is (the repo whose project line is the chat's default): the tab's menu is about this pane, not the active one (menu/chat.rs).
+pub struct Seat {
+    pub pane: String,
+    pub path: String,
+    pub push: String,
+    pub merge: String,
+}
+
 pub struct Tab {
     pub id: String,
     pub name: String,
@@ -12,7 +21,7 @@ pub struct Tab {
     pub progress: Option<Progress>,    // what its pane reports (`@progress`, tabrail-progress), as the row draws it: progress.rs
     pub panes: usize,                  // its content panes (the dashboard's panels too): the row shows a count from two, row.rs
     pub claude_any: bool,              // claude runs in one of them, whichever is active: status.rs, Alt+0 (tabrail-jump)
-    pub(super) claude: Vec<String>,    // those panes, in the order `list-panes` gives them
+    pub(super) claude: Vec<Seat>,      // those panes, in the order `list-panes` gives them
     pub(super) f: Vec<String>,
 }
 
@@ -25,7 +34,7 @@ impl Tab {
     /// content panes that runs claude: the window's `@claude*` are its pane's, so is its session record. A flag left by
     /// a Claude that has gone, or an id of another window, names nothing.
     fn winner(&self) -> Option<&str> {
-        self.claude.iter().map(String::as_str).find(|p| *p == self.field(super::MULTI))
+        self.claude.iter().map(|s| s.pane.as_str()).find(|p| *p == self.field(super::MULTI))
     }
 
     /// The pane whose session record says what Claude does (record.rs): the only one that runs it, the winner of two or
@@ -33,7 +42,7 @@ impl Tab {
     pub fn record_pane(&self) -> &str {
         match self.claude.len() {
             0 => self.pane(),
-            1 => &self.claude[0],
+            1 => &self.claude[0].pane,
             _ => self.winner().unwrap_or(""),
         }
     }
@@ -42,7 +51,14 @@ impl Tab {
     /// one pane or none that runs claude: the winner, else the first pane that runs claude, as tabrail-jump's awk reads it.
     pub fn jump_pane(&self) -> &str {
         if self.panes < 2 { return ""; }
-        self.winner().or(self.claude.first().map(String::as_str)).unwrap_or("")
+        self.winner().or(self.claude.first().map(|s| s.pane.as_str())).unwrap_or("")
+    }
+
+    /// The Claude pane the tab's chat gate menu and key are about: the only one that runs claude, else `jump_pane`'s (the winner, else the first); none
+    /// where no pane runs it. A third place the rule is written: tabrail-jump's awk and tabrail-gate-pick must agree (test/tabrail-gate-test-menu).
+    pub fn chat(&self) -> Option<&Seat> {
+        let winner = self.winner();
+        self.claude.iter().find(|s| Some(s.pane.as_str()) == winner).or(self.claude.first())
     }
 
     /// One of FIELDS by index, empty where a line was short: what status.rs and row.rs read.

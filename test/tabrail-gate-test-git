@@ -51,5 +51,6 @@ as "$A" "$G" set push allowed; claude git -C "$GR/r9" push origin main 2> /dev/n
 git -C "$GR/r9" config core.hooksPath "$H"; newc r9; claude git -C "$GR/r9" push origin main 2> /dev/null; p9b=$?
 checkp "A repo that sets its own core.hooksPath: that folder's hooks run (not .git/hooks); a repo that sets ours does not loop (and its push goes through)" "own" '[[ $p9 == 0 && $(cat "$T/marker9") == own ]]' "loop" '[[ $p9b == 0 ]]'
 source "$D/tabrail-gate-test-git-more"
+source "$D/tabrail-gate-test-git-pins"
 check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'
 exit $((fails > 0))

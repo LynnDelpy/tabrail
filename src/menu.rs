@@ -23,21 +23,23 @@ pub struct Place<'a> {
 pub struct Files {
     prefix: PathBuf, // the tmux server's pid in the name, as pane ids repeat across servers
     written: Vec<String>,
+    origins: chat::Origins, // where each Claude's repo is (menu/chat.rs)
 }
 
 impl Files {
     pub fn new(server: &str, pane: &str) -> Files {
         let dir = PathBuf::from(env::var("XDG_RUNTIME_DIR").unwrap_or("/tmp".into())).join("tabrail");
         let _ = fs::create_dir_all(&dir);
-        Files { prefix: dir.join(format!("{server}-{pane}")), written: Vec::new() }
+        Files { prefix: dir.join(format!("{server}-{pane}")), written: Vec::new(), origins: Default::default() }
     }
 
     /// Write the files whose menu changed, one per terminal row (`mouse_y`; `rows` counts from 1).
     pub fn write(&mut self, height: usize, rows: &[Row], tabs: &[Tab], folded: &HashSet<String>, timers: &Timers,
                  p: &Place) {
         self.written.resize(height, String::new());
+        let chats = chat::read(tabs, &mut self.origins); // once a write: the chat gate's entries of the Claude tabs
         for (y, file) in self.written.iter_mut().enumerate() {
-            let text = for_row(rows.get(y + 1), tabs, folded, timers, p);
+            let text = chat::extend(for_row(rows.get(y + 1), tabs, folded, timers, p), rows.get(y + 1), &chats, height);
             if *file != text && fs::write(format!("{}-{y}.conf", self.prefix.display()), &text).is_ok() {
                 *file = text;
             }
@@ -93,4 +95,5 @@ pub fn for_row(row: Option<&Row>, tabs: &[Tab], folded: &HashSet<String>, timers
     format!("display-menu -x M -y M -T '#[align=centre] {title} ' {}\n", items.join(" "))
 }
 
+mod chat;
 mod group;

@@ -16,6 +16,11 @@ pub fn path(xdg: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
     Some(base.join("tabrail/settings"))
 }
 
+/// The file's path from the three variables, not read here: TABRAIL_SETTINGS first (a test's own), then `path`; an empty one is none.
+pub fn from_vars(tabrail: Option<&str>, xdg: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
+    tabrail.filter(|s| !s.is_empty()).map(PathBuf::from).or_else(|| path(xdg, home))
+}
+
 const BLANK: [char; 3] = [' ', '\t', '\r'];
 
 /// A line as key and value: the first word, then the rest with the blanks at both ends gone.
@@ -47,6 +52,21 @@ impl File {
     /// The value of the last line of `key`: none where no line has it, empty where the line has no value.
     pub fn get(&self, key: &str) -> Option<&str> {
         self.lines.iter().rev().map(|l| split(l)).find(|(k, _)| *k == key).map(|(_, v)| v)
+    }
+
+    /// The file where the environment says it is: TABRAIL_SETTINGS if set (a test's own, as TABRAIL_SSH_CONFIG is for the connections panel), else `path`
+    /// from XDG_CONFIG_HOME and HOME. The page writes it, the sidebar's menus read it (menu/chat.rs).
+    pub fn from_env() -> File {
+        let var = |k| std::env::var(k).ok();
+        File::load(from_vars(var("TABRAIL_SETTINGS").as_deref(), var("XDG_CONFIG_HOME").as_deref(), var("HOME").as_deref()))
+    }
+
+    /// The project's value of `kind` (push or merge) for the repo whose origin URL is `url`, as tabrail-settings-read's `settings_project` reads it: the last
+    /// `project URL PUSH MERGE` line of that URL decides, and a value that is none of blocked, once and allowed is none (the global value then answers).
+    pub fn project(&self, url: &str, kind: &str) -> Option<&str> {
+        let at = match kind { "push" => 1, "merge" => 2, _ => return None };
+        let words = self.lines.iter().rev().map(|l| split(l)).find(|(k, rest)| *k == "project" && rest.split(BLANK).next() == Some(url))?.1;
+        words.split(BLANK).filter(|w| !w.is_empty()).nth(at).filter(|v| matches!(*v, "blocked" | "once" | "allowed"))
     }
 
     /// Set `key` to `value` in what the file holds now (a second page or a hand edit since this one read it is kept); the file and what this

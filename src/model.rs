@@ -4,17 +4,20 @@ use crate::{name, program, progress};
 use std::collections::BTreeMap;
 
 mod tab;
-pub use tab::Tab;
+pub use tab::{Seat, Tab};
 
-pub const FIELDS: [&str; 29] = [
+pub const FIELDS: [&str; 31] = [
     "window_id", "window_index", "window_name", "window_active", "@group", "@sidebar",
     "pane_active", "@claude", "@claude_since", "@claude_took", "@finished",
     "pane_command_running", "pane_command_start_time", "pane_command_end_time",
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
     "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash", "@progress", "@claude_multi",
+    "@gate_push", "@gate_merge",
 ];   // new names go at the end: the indexes above are read by number (status.rs, name.rs)
 pub const MULTI: usize = 28;   // @claude_multi, the hook's flag (tab.rs)
 const _: () = assert!(matches!(FIELDS[MULTI].as_bytes(), b"@claude_multi"));
+pub const GATE: usize = 29;   // @gate_push, then @gate_merge: a chat's own values of the gate (the Seat of a Claude pane, tab.rs)
+const _: () = assert!(matches!(FIELDS[GATE].as_bytes(), b"@gate_push") && matches!(FIELDS[GATE + 1].as_bytes(), b"@gate_merge"));
 
 /// The command that lists the tabs' own panes of `session` with FIELDS, the sidebar's and the agents panel's: those
 /// panes only, as tmux reads /proc (current command and path) for these alone.
@@ -27,7 +30,7 @@ pub fn list(session: &str) -> String {
 /// are several, and how many there are and how many run claude; sidebar, reader, reader slot and corner panes are skipped.
 pub fn tabs(lines: &[String]) -> Vec<Tab> {
     let mut by_window: BTreeMap<u32, Tab> = BTreeMap::new();
-    let mut seen: BTreeMap<u32, (usize, Vec<String>)> = BTreeMap::new();   // per window: its content panes, those that run claude
+    let mut seen: BTreeMap<u32, (usize, Vec<Seat>)> = BTreeMap::new();   // per window: its content panes, those that run claude
     for line in lines {
         let f: Vec<String> = line.split('\t').map(str::to_string).collect();
         if f.len() < FIELDS.len() || f[5] == "1" || f[21] == "1" || f[22] == "1" || f[23] == "1" {
@@ -37,7 +40,7 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
         let (n, claude) = seen.entry(index).or_default();
         *n += 1;
         if f[17] == "claude" {
-            claude.push(f[15].clone());
+            claude.push(Seat { pane: f[15].clone(), path: f[18].clone(), push: f[GATE].clone(), merge: f[GATE + 1].clone() });
         }
         if by_window.contains_key(&index) && f[6] != "1" {
             continue;

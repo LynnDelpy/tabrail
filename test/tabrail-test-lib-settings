@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # For a test that opens the settings page or touches its file, sourced after tabrail-test-lib (which is full): tabrail's own settings file in
-# the test's own folder, never hers. Exported before the servers start, as they pass their environment on to their popups; without it Alt+i and a
-# click on Enter write hers. `herstate` is the state of her own file (where XDG_CONFIG_HOME or HOME has it, taken before the export), never
-# what it holds; a test ends with a check that it is as `$her` was.
+# the test's own folder, never hers: tabrail-test-lib exports TABRAIL_SETTINGS (for every test, as the sidebars read the file for their menus), this exports
+# XDG_CONFIG_HOME before the servers start as well, as they pass their environment on to their popups and tabrail-gate reads either alike. `herstate` is the state
+# of her own file (taken before the export), never what it holds; a test ends with a check that it is as `$her` was.
 herfile=${XDG_CONFIG_HOME:-$HOME/.config}/tabrail/settings
 herstate() { stat -c '%Y %s' "$herfile" 2>&1; }
 her=$(herstate)

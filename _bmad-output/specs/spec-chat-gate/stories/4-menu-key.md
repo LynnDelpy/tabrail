@@ -2,8 +2,8 @@
 title: "The chat's menu and key"
 type: 'feature'
 created: '2026-12-26'
-status: 'ready-for-dev'
-baseline_commit: '9e94cef'
+status: 'in-review'
+baseline_commit: '5b7b048648722df22ec6a34caf95820716dcc68e'
 route: ''
 review_loop_iteration: 0
 context:
@@ -53,9 +53,9 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] The two fields on `Tab`, `menu/chat.rs`, the key and its chooser, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet (right-click a Claude tab, choose `Push allowed`, `tmux show -pv -t PANE @gate_push`).
+- [x] The two fields on `Tab`, `menu/chat.rs`, the key and its chooser, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet (right-click a Claude tab, choose `Push allowed`, `tmux show -pv -t PANE @gate_push`).
 
-- [ ] Test pins that story 3's mutants left open (tests only, in `test/tabrail-gate-test-git` or its siblings; no code of story 3 changes): `CLAUDECODE=0` and `CLAUDECODE=true` are not gated (only exactly `1` is); a repo hook file that is not executable is ignored as git ignores it (a commit under the env passes, no exec error from the dispatcher); `tabrail-gate setup` refuses, with one stderr line, where `tabrail-gate-hooks/hook` is not executable.
+- [x] Test pins that story 3's mutants left open (tests only, in `test/tabrail-gate-test-git` or its siblings; no code of story 3 changes): `CLAUDECODE=0` and `CLAUDECODE=true` are not gated (only exactly `1` is); a repo hook file that is not executable is ignored as git ignores it (a commit under the env passes, no exec error from the dispatcher); `tabrail-gate setup` refuses, with one stderr line, where `tabrail-gate-hooks/hook` is not executable.
 
 **Acceptance Criteria:**
 - Given each row, then the menu file's text and the pane's option.
@@ -66,3 +66,50 @@ context:
 
 **Commands:**
 - `cargo test`, `test/tabrail-gate-test-menu`, `test/tabrail-reader-test`, `test/tabrail-split-test`, `test/tabrail-perf-test 5 75` (ABBA) -- expected: no FAIL, no regression, her groups hash unchanged around each, one tmux test at a time.
+
+## Implementation Notes
+
+Files: `src/menu/chat.rs` (the entries, the origin cache, `read`, `extend`; 83 lines) with `src/menu/chat/tests.rs`, `src/menu.rs` (99 lines: `mod chat;`, an `origins` field in `Files`, two lines in `write`), `src/model.rs` and `src/model/tab.rs` (FIELDS 29 and 30, `Seat` per Claude pane, `Tab::chat`), `src/settings/file.rs` (`File::project`, `File::from_env`, `pub(crate) mod file`), `tabrail-gate` (`set KIND unset`), `tabrail-gate-pick` (the chooser) and its Alt+r binding in `tabrail-keys.tmux`. `main.rs` and `frame.rs` are untouched, `Place` unchanged (the item commands use `#{@tabrail_dir}` as `Settings…` does). Tests: `test/tabrail-gate-test-menu` (+ `-more`), `test/tabrail-gate-test-git-pins` (story 3's three pins), unit tests beside the module and in `settings/tests/file.rs`.
+
+Readings (for the spec chat's yes):
+- Eight entries, keys 1 to 8, after a separator and after `Close` (the existing entries unchanged); the frozen Approach says "six choices" and the matrix eight: eight (six predates `default`). A tick marks the current one; `default (X)` is ticked where the pane has no value of its own or one that is none of the three, and X is what `tabrail-gate value` gives with no pane for that repo (`File::project` mirrors `settings_project`: the last line of the URL decides, a junk value falls to the global one; `test/tabrail-gate-test-menu` compares the menu with the hook on a file with duplicates, junk and a CR).
+- The chat is `Tab::chat`: the only Claude pane, else the pane `@claude_multi` names, else the first; its values and path come from the frame's one `list-panes` (two more fields), kept per Claude pane because the active pane of a split tab is often not the Claude. Three places state the rule now (`Tab::chat`, `tabrail-jump`'s awk, `tabrail-gate-pick`): the shell test drives the menu and the key (the flag, no flag, a flag that names the shell pane), a unit test pins `chat()` to `jump_pane()` for tabs of several panes, and `tabrail-jump` has its own tests.
+- Where the repo's origin comes from: `git remote get-url origin` in the chat pane's directory (as `tabrail-gate` reads it, `insteadOf` applied), forked by the sidebar only for a Claude tab, kept a minute per path (a path with none included), never per frame; the settings file is read once per `Files::write`, and only where a Claude tab exists.
+- `Chat menu` off hides the entries; Alt+r honours it too (a message, nothing set): asked of the spec chat. A tab with no Claude, and the dashboard, get none (the pinned menu tests pass as they were). Alt+r is the one Alt letter left (README, AGENTS.md: none now); Alt+r on a tab with no Claude says `no Claude in this tab` on the client.
+- `tabrail-gate set KIND unset` takes the pane's option away (`tmux set -pu`); `project` still refuses it, `value` and `check` read a pane with none as always.
+- The tests' settings file: every sidebar now reads it for its menus, and `tabrail-test-lib` exported no `XDG_CONFIG_HOME`, so every test that has a Claude tab would have read hers. First attempt, `XDG_CONFIG_HOME` at the test's folder in the lib, made a startup program of the login shell, which keeps its config there, run its first-time setup in every pane (reader-test failed: the pane's command was no longer the shell). Now `TABRAIL_SETTINGS` (a path that wins over `XDG_CONFIG_HOME`, in Rust and in `tabrail-settings-read`, as `TABRAIL_SSH_CONFIG` is for the ssh config) is exported by the lib; `tabrail-settings-test-more` runs its bash-reader cases with it unset.
+- A menu taller than the terminal is refused by tmux: a Claude tab's menu is about 20 lines, so a window shorter than 22 rows gets no gate entries (Rename and Close stay; Alt+r has the eight). `default (X)` is for the repo of the chat pane's directory (an approximation of the hook, which goes by each command's directory, `cd` or `-C`, or the repo a merge names). The menu and the chooser do not look at the `Push gate` row (with the gate off the values are set and not read). The git lookup of the origin runs through `timeout 2`, an empty pane path is none, expired entries go when a new one is made.
+
+## Review Triage Log
+
+Three read-only reviewers (blind, edge-case, verification-gap) over the diff of the code, the tests and the docs (79 kB), one round. The automated security review of the commit did not run (its credentials were refused, HTTP 401). Per the spec chat's rule for this release: a finding is acted on where it is a concrete miss, a crash or costs nothing (tests, docs); the rest are known limits.
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| `tabrail-gate-test-more`'s directory-in-place-of-the-file case no longer runs: the lib's `TABRAIL_SETTINGS` wins over its inline `XDG_CONFIG_HOME` (blind, edge, gap) | high | patch | `env -u TABRAIL_SETTINGS`, and the check reads the refusal's words; AGENTS.md says an inline `XDG_CONFIG_HOME=` is dead while the variable is exported |
+| an empty pane path: `git -C ''` looks in the sidebar's own repo, and the chooser's `cd ""` stays where it is, so `default (X)` is another repo's (blind, edge) | medium | patch | empty is none in `Origins::get`; the chooser goes to `/` when the path is empty or gone, so the file's global value shows, as the menu does |
+| the origin lookup: a sidebar hidden for a minute asks again for each Claude tab serially on the frame path, git has no timeout, the cache is never pruned, nothing tests that it is once (blind, edge, gap) | medium | patch | `timeout 2 git`, expired entries dropped on insert, the cost said in the doc comment; `-menu` has a counting `git` on the sidebars' PATH: lookups made, four more frames, none more |
+| the perf test has no Claude tab, so the ABBA does not reach the menu path (blind, gap) | medium | patch | the counting-git check, and the PR says what the ABBA covers |
+| `default (X)` is for the pane's directory, the docs say it is what the hook resolves (blind) | low | patch | README: an approximation, and where the hook differs |
+| the chooser's ticks, the default row with a project line, and a pick of default are not asserted (blind, gap) | medium | patch | `-menu-more`: `✓` on the defaults with no file; own Push once ticked and `default (allowed)`, `Merge default (once)` from a project line; key 4 takes the option away |
+| the key with no flag, and with a flag that names the shell pane, is not driven (gap) | medium | patch | `-menu-more`: Alt+r acts on the first Claude both ways, the second untouched |
+| `File::from_env`'s precedence and its XDG and HOME branches are tested by nothing, as the lib exports `TABRAIL_SETTINGS` (blind, edge, gap) | medium | patch | `file::from_vars` is pure with a unit test; `tabrail-settings-test-more` runs the real page without the variable (XDG_CONFIG_HOME's folder, HOME's `.config`) and the bash reader's precedence and empty case |
+| `project` refusing `unset` is unpinned (gap) | low | patch | two entries in the bad-call loop |
+| an empty `CLAUDECODE` is in the pin's label and not in its loop (gap, edge) | low | patch | `empty` in the loop |
+| `Tab::chat` and `jump_pane` are two statements of one rule (blind) | low | patch | a unit test pins them equal for tabs of several panes (a flag, none, a stale one) |
+| the README says one separator and the code writes two (blind) | low | patch | reworded |
+| the menu grows from 8 to 18 lines and tmux shows no menu taller than its client (blind, edge) | medium | patch | no entries in a window under 22 rows (unit test at 21 and 22), the key stays; README says so |
+| the entries do not look at the `Push gate` row (blind) | low | patch | README says so |
+| Alt+r shadows readline's revert-line, no undo in the CHANGELOG (blind) | low | patch | CHANGELOG: `unbind -n M-r`; the key file says it is the last free letter |
+| `TABRAIL_SETTINGS` moves the gate's policy file past the speed bump; the `project` message did not name it (blind) | low | patch | README names it among what the speed bump does not see; the message names it |
+| `set` rejects with a message that does not list `unset` (blind) | low | patch | the message says so for `set` |
+| `unset` leaves a window's or global `@gate_push` that the format read inherits (edge) | low | dismiss | nothing of ours sets one (README, story 2) |
+| non-UTF-8 values of `TABRAIL_SETTINGS`, `XDG_CONFIG_HOME`, `HOME` read as unset in Rust (edge) | low | dismiss | a path that is not UTF-8 in the environment is not one the page or the hook is expected to find |
+| the frozen Approach says six choices for the key and eight are built (edge) | low | dismiss | a reading, in the notes: six predates `default`; asked of the spec chat |
+| "every file under 100 lines" while `test/tabrail-test-lib` is 109 and the docs are long (edge) | low | dismiss | the story's files are under 100 (`menu.rs` 99); the lib and the docs were over before |
+| the awk of `tabrail-gate-pick` skips a pane on any text in the four marks, the model on exactly `1`, and has no dashboard exclusion (blind) | low | dismiss | the marks are `1` or empty; a dashboard's panels never run claude, so none is found |
+
+## Verification record
+
+On the final tree: `cargo test --offline` 602 passed + 7 (595 + 7 before, 7 new unit tests), `cargo build --release --offline` ok (the one warning that was there). The shell tests one at a time with the groups file's hash `d42e44bd9c47` unchanged around each: `tabrail-gate-test-menu` 19, `tabrail-gate-test-git` 26, `tabrail-gate-test` 33, `tabrail-gate-test-forms` 25, `tabrail-settings-test` 22, `tabrail-reader-test` 34, `tabrail-split-test` 15, `tabrail-args-test` 11, `tabrail-nav-test` 40, `tabrail-scroll-test` 38, `tabrail-dash-test` 35, all rc 0, no FAIL. Matrix rows: Claude tab, No Claude, Choose, Split, Menu off, Key, Restart (the tmux server killed and started again, and `unset`: default ticked, with what it resolves to), Scrolled: each has a check in `-menu` or its `-more`; story 3's three pins are in `-git-pins`. A real right click through the outer server and the menu file; the chooser by the key through the outer server. Run only on throwaway servers and in scratch repos; no `settings.json`, git config or settings file of hers read or written. The perf comparison is in the PR. Not run: the menu on her real tmux, a client with fewer rows than the menu, mutants (the spec chat's).
+

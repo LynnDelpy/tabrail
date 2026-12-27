@@ -1,5 +1,5 @@
 //! settings/file.rs: the file's path and its lines (rows.rs and env.rs: tests/rows.rs, the page: tests/page.rs).
-use super::{env::Env, file::{path, File}, rows::{value, ROWS}};
+use super::{env::Env, file::{from_vars, path, File}, rows::{value, ROWS}};
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 mod file;
@@ -38,6 +38,10 @@ fn the_path_is_xdg_first_then_home_and_an_empty_one_is_none() {
     assert_eq!(path(Some("/x"), Some("/h")), Some("/x/tabrail/settings".into()));
     assert_eq!(path(None, Some("/h")), Some("/h/.config/tabrail/settings".into()));
     assert_eq!(path(Some(""), Some("/h")), Some("/h/.config/tabrail/settings".into()), "XDG_CONFIG_HOME set empty is unset");
+    assert_eq!(from_vars(Some("/t/s"), Some("/x"), Some("/h")), Some("/t/s".into()), "TABRAIL_SETTINGS names the file and wins");
+    assert_eq!(from_vars(Some(""), Some("/x"), Some("/h")), Some("/x/tabrail/settings".into()), "an empty one is none: XDG_CONFIG_HOME then");
+    assert_eq!(from_vars(None, None, Some("/h")), Some("/h/.config/tabrail/settings".into()));
+    assert_eq!(from_vars(None, Some(""), None), None);
     assert_eq!((path(None, None), path(Some(""), Some(""))), (None, None));
 }
 

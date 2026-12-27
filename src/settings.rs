@@ -3,7 +3,7 @@
 //! `@tabrail_*` options once when it opens, draws its rows (rows.rs, page.rs) and writes the file on a key. Up and Down or `j` and `k` move
 //! over the rows, Enter or Space switches a feature or cycles a value, `q` and Esc leave. Nothing here edits settings.json or a git config.
 mod env;
-mod file;
+pub(crate) mod file;
 mod page;
 mod rows;
 
@@ -52,8 +52,7 @@ fn size() -> (usize, usize) {
 }
 
 pub fn run() {
-    let (xdg, home) = (std::env::var("XDG_CONFIG_HOME").ok(), std::env::var("HOME").ok());
-    let mut page = Page { file: file::File::load(file::path(xdg.as_deref(), home.as_deref())), env: env::Env::read(), at: 0, failed: None };
+    let mut page = Page { file: file::File::from_env(), env: env::Env::read(), at: 0, failed: None };
     let _ = Command::new("stty").args(["-icanon", "-echo", "-isig", "-ixon", "icrnl"]).stdin(Stdio::inherit()).status();
     let (tx, keys) = channel();
     thread::spawn(move || keys::read(tx));

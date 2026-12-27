@@ -58,6 +58,9 @@ context:
 **Execution:**
 - [ ] `tabrail-gate review`, the menu entry, the key's branch and `r` in the agents panel, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet (a marked tab: `Review`, push in lazygit, close it, the mark goes).
 
+- [ ] Test pin that story 5's one surviving mutant left open (tests only, `test/tabrail-gate-test-wait`): a refused merge run from a subdirectory of the repo (`cd sub && gh pr merge 5`, or the JSON's cwd) writes `merge;TOP` with the repo's top, not the subdirectory (`tabrail-gate-resolve`'s `v="merge;$top"`; the tests ran every merge in the top itself).
+- [ ] A fix of story 2's parser that the automated security review of story 5's push found (`tabrail-gate-forms`, one line and its test; nothing else of that file changes): at the depth bound (`GATE_DEPTH < 4`) only a PUSH is noted, so a `gh pr merge` nested deeper passes while a push there is refused. Note the MERGE there too, twice (as the review suggests: two merges are never spent as a `once`, so a once stays and the command is refused, `blocked` refuses, `allowed` passes), and pin it in `test/tabrail-gate-test-forms` with a merge five `bash -c` levels deep for the three values. The review's two other points (a conditional, piped or backgrounded `cd` replaces the directory the parser follows; an unclosed quote in `bash -c` text is split without quote rules) stay known limits of a speed bump (README says so; a push the parser misses is caught by the git side).
+
 **Acceptance Criteria:**
 - Given each row, then the popup's command line and environment (read from the fake), the option and the remote's refs.
 - Given every file, then none is over 100 lines.

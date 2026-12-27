@@ -56,6 +56,8 @@ context:
 **Execution:**
 - [ ] The count and the write in both hooks, the field, the mark, the note, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet (a refused push in a repo with two unpushed commits: `⇡2` on the tab, the note in the dashboard).
 
+- [ ] Test pins that story 4's mutants left open (tests only, in `test/tabrail-gate-test-menu-more`, `-slow` or siblings; no code of story 4 changes): the chooser (Alt+r) ticks `default` where the pane's own value is none of the three (`tmux set -p -t PANE @gate_push junk`); with the chat pane's directory deleted its `default (X)` is the file's global value, not another repo's (`tabrail-gate-pick`'s `cd "$path" || cd /`); with the Claude pane the ACTIVE pane of its tab and an own value of `once`, `default (X)` is still what the project's line or the file resolves, not `once` (`env -u TMUX -u TMUX_PANE`: the popup's `TMUX_PANE` is the active pane); a git that takes over 2 s (stub sleeping 3 s: `timeout` kills it) leaves `default` plain for good, never `default (blocked)` (`origins/git.rs`: exit 124 and 137 are no answer, not none).
+
 **Acceptance Criteria:**
 - Given each row, then the option, the row and the note.
 - Given a tab without the option, then every pinned test is unchanged.
@@ -64,4 +66,4 @@ context:
 ## Verification
 
 **Commands:**
-- `cargo test`, `test/tabrail-gate-test`, `test/tabrail-gate-test-git`, `test/tabrail-gate-test-wait`, `test/tabrail-reader-test`, `test/tabrail-dash-test`, `test/tabrail-perf-test 5 75` (ABBA) -- expected: no FAIL, no regression, her groups hash unchanged around each, one tmux test at a time.
+- `cargo test`, `test/tabrail-gate-test`, `test/tabrail-gate-test-git`, `test/tabrail-gate-test-wait`, `test/tabrail-reader-test`, `test/tabrail-dash-test`, `test/tabrail-perf-test 5 75` (ABBA) and `CLAUDES=10 test/tabrail-perf-test 75` (ABBA: only that one reaches the sidebar's per-Claude-tab work, story 4's miss) -- expected: no FAIL, no regression, her groups hash unchanged around each, one tmux test at a time.

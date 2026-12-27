@@ -40,6 +40,9 @@ kw "$nw"; t set -g @tabrail_menu_extra "$T/tools-real"; t select-window -t main:
 source "$D/tabrail-menu-test-panes"
 t set -g @tabrail_menu_extra "$T/tools-bad"; t select-window -t main:1; settle 0.5; n0=$(t list-windows -t main | wc -l); KS=0.35 key C-Space; s=$(scr); m=$(last); key c; n1=$(t list-windows -t main | wc -l)
 checkp "A Tools line tmux rejects: the menu still opens, without Tools, and says why on the last line ($m); a letter still runs (new tab $n0 to $n1)" "menu" '[[ $s == *"│ Tabs "* && $s != *"│ Tools "* && $s != *"tool one"* ]]' "message" '[[ $m == "tabrail-menu: the Tools file is not menu text, so it is left out: "* ]]' "letter" '[[ $n1 == $((n0 + 1)) ]]'
+printf '%s\n' '"-My tools"' > "$T/tools-one"; printf '%s\n' '"x" z { display-message hi } junk' > "$T/tools-word"
+t set -g @tabrail_menu_extra "$T/tools-one"; KS=0.35 key C-Space; sa=$(scr); ma=$(last); shut; t set -g @tabrail_menu_extra "$T/tools-word"; KS=0.35 key C-Space; sb=$(scr); mb=$(last); shut
+checkp "A Tools line with the wrong number of words (a name alone, a stray fourth word) is a parse error with a line number like an unknown command: the menu opens without Tools and says why" "alone" '[[ $sa == *"│ Tabs "* && $sa != *"│ Tools "* && $ma == "tabrail-menu: the Tools file is not menu text, so it is left out: "* ]]' "stray" '[[ $sb == *"│ Tabs "* && $sb != *"│ Tools "* && $mb == "tabrail-menu: the Tools file is not menu text, so it is left out: "* ]]'
 t set -g @tabrail_menu_extra "$T/no-such-file"; kw "$(t display -p -t main: '#{window_id}')"; t select-window -t main:1; settle 0.5; key C-Space; s=$(scr); m=$(last); shut
 check "A Tools file that is not there: the menu without Tools and no message ($m)" '[[ $s == *"│ Tabs "* && $s != *"│ Tools "* && $m != *"tabrail-menu"* ]]'
 t set -g @tabrail_menu_extra "$T/tools-real"; o resize-window -t o -x 160 -y 24; settle 2; key C-Space; s=$(scr); shut; o resize-window -t o -x 160 -y 46; settle 2

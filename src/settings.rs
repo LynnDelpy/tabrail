@@ -45,7 +45,7 @@ impl Page {
 }
 
 /// The popup's rows and columns.
-fn size() -> (usize, usize) {
+pub(crate) fn size() -> (usize, usize) {
     let out = Command::new("stty").arg("size").stdin(Stdio::inherit()).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
     let n: Vec<usize> = out.unwrap_or_default().split_whitespace().filter_map(|s| s.parse().ok()).collect();
     if n.len() == 2 && n[0] > 0 && n[1] > 0 { (n[0], n[1]) } else { (24, 80) }

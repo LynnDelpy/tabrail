@@ -70,3 +70,16 @@
     popup's command runs with CLAUDECODE unset. Test with a fake lazygit on
     PATH in a folder of its own, one that pushes to the local bare remote and
     one that does not; never the real lazygit, never a real remote.
+- id: "7"
+  title: Parser gaps, an unreadable cd, a free-text option value, a function body
+  description: >-
+    Three ways the command parser judged a merge by the wrong project line or
+    spent a once too few times: a cd, pushd or git -C target it cannot read,
+    a --body or -f text that looks like owner/repo, a merge in a function body
+    (SPEC.md CAP-3, from the automated security review of 2026-12-27).
+  invoke_dev_with: >-
+    tabrail-gate-forms already has GATE_NODIR (a repo name it cannot read) and
+    the loop depth and `again` (a loop counts a merge twice): reuse both, no
+    second parser. A table of the options of gh pr merge, glab mr merge and gh
+    api that take a value decides what is skipped. Each pin must fail on the
+    old parser (shown), a false refusal is allowed, a missed merge is not.

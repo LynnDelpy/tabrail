@@ -59,15 +59,15 @@ gate_seg() {   # the words of `seg`, one command: counts a push or a merge, foll
         [[ ${w%%\?*} == */merge ]] && path=1
       done
       [[ $c == gh && ${nf[0]:-} == pr && ${nf[1]:-} == merge || $c == glab && ${nf[0]:-} == mr && ${nf[1]:-} == merge ||
-         $c == gh && ${nf[0]:-} == api && -n $put && -n $path ]] && { [[ -n $far ]] && v=$GATE_NODIR || v=$dir; gate_note MERGE "$v"; [[ -z $rep && -z $loop ]] || gate_note MERGE "$v"; } ;;   # in a loop or behind xargs: twice
+         $c == gh && ${nf[0]:-} == api && -n $put && -n $path ]] && { [[ -n $far ]] && v=$GATE_NODIR || v=$dir; gate_note MERGE "$v"; [[ -z $rep && -z $loop && -z $inh ]] || gate_note MERGE "$v"; } ;;   # in a loop or behind xargs: twice
     bash | sh | zsh | dash | ksh)
-      for ((j = i + 1; j < n; j++)); do [[ ${seg[j]} =~ ^-[a-zA-Z]*c ]] && { gate_forms "${seg[j + 1]:-}" "$dir" $((GATE_DEPTH + 1)) "${rep:-$loop}"; break; }; done ;;
-    eval) gate_forms "${seg[*]:i + 1}" "$dir" $((GATE_DEPTH + 1)) "${rep:-$loop}" ;;
+      for ((j = i + 1; j < n; j++)); do [[ ${seg[j]} =~ ^-[a-zA-Z]*c ]] && { gate_forms "${seg[j + 1]:-}" "$dir" $((GATE_DEPTH + 1)) "${rep:-${loop:-$inh}}"; break; }; done ;;
+    eval) gate_forms "${seg[*]:i + 1}" "$dir" $((GATE_DEPTH + 1)) "${rep:-${loop:-$inh}}" ;;
   esac
 }
 
 gate_forms() {   # COMMAND DIR [DEPTH [REPEATS]]: a line at a time (a newline ends a command, and a long text costs the square of its length), those that name something of GATE_LOOK
-  local all=${1//\\$'\n'/} dir=$2 line s p tok len skip='' loop=${4:-} stk=() pstk=() seg=() GATE_DEPTH=${3:-0}   # a backslash at the end of a line joins it to the next
+  local all=${1//\\$'\n'/} dir=$2 line s p tok len skip='' loop='' inh=${4:-} stk=() pstk=() seg=() GATE_DEPTH=${3:-0}   # a backslash at the end of a line joins it to the next
   (( GATE_DEPTH )) || { GATE_PUSHES=0 GATE_MERGES=0 GATE_PUSH_DIRS=() GATE_MERGE_DIRS=(); }
   (( GATE_DEPTH < 4 )) || { gate_note PUSH "$2"; return 0; }
   while IFS= read -r line || [[ -n $line ]]; do
@@ -82,7 +82,7 @@ gate_forms() {   # COMMAND DIR [DEPTH [REPEATS]]: a line at a time (a newline en
         tok=${BASH_REMATCH[0]}; len=${#tok}
         if [[ $tok == *[\'\"\\\$]* ]]; then gate_unq "$tok"; tok=$REPLY; fi
         [[ -n $skip || -z $tok ]] || seg+=("$tok")
-        skip=; [[ $tok == *'$('* || $tok == *'`'* ]] && gate_forms "$tok" "$dir" $((GATE_DEPTH + 1)) "$loop"
+        skip=; [[ $tok == *'$('* || $tok == *'`'* ]] && gate_forms "$tok" "$dir" $((GATE_DEPTH + 1)) "${loop:-$inh}"
       else len=1; fi   # a quote that never closes: one character gone, the rest is read on
       s=${s:len}
     done

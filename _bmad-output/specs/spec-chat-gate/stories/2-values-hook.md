@@ -94,7 +94,7 @@ Readings of the build and the review, for the spec chat's yes:
 
 ## Review Triage Log
 
-Three read-only reviewers (blind, edge-case, verification-gap) and the automated security review of the commit (S, run three times), one round, over the diff of the scripts, the tests, `src` and the docs (59 kB).
+Three read-only reviewers (blind, edge-case, verification-gap) and the automated security review of the commit (S, run four times), one round, over the diff of the scripts, the tests, `src` and the docs (59 kB).
 
 | Finding | Verdict | Route | Evidence / what was done |
 |---|---|---|---|
@@ -136,6 +136,9 @@ Three read-only reviewers (blind, edge-case, verification-gap) and the automated
 | a line that starts a loop, a subshell or a `popd` but names no push or merge is skipped, so a merge in the loop below it counts once (S, third pass) | medium | patch | a line is read where it names `for`, `while`, `until`, `done`, `xargs`, a parenthesis or `cd` besides push and merge (`GATE_LOOK`); `-dirs` has the loop over four lines |
 | the repetition of a loop or `xargs` is lost in a nested `bash -c`, `eval` or `$(…)` (S, third pass) | medium | patch | passed down as a fourth argument of `gate_forms`; `xargs sh -c` and a loop around `bash -c` in `-dirs` |
 | `pushd` is `cd` and `popd` does nothing: the push after a `popd` is judged in the pushed directory (S, third pass) | low | patch | `pushd` stacks the directory and `popd` restores it; in `-dirs` with a subshell opened on its own line |
+| a `popd` on a line of its own is not read (S, fourth pass) | low | patch | `popd` is in `GATE_LOOK`; in `-dirs` |
+| a `done` inside a nested shell's text ends the repetition it inherited from an outer loop or `xargs` (S, fourth pass) | low | patch | the inherited repeat is kept apart from the loop the text opens itself: a `done` ends only the latter; in `-dirs` |
+| a `popd` inside a `( … )` pops an entry of the outer `pushd` stack, which the subshell does not give back (S, fourth pass) | low | dismiss | contrived (a subshell that pops what its parent pushed, then a push in the parent); the stacks are saved as far as `cd` is, not as the shell's own |
 | a push `once` is let through and nothing spends it yet, so `set push once` means unlimited pushes (blind) | low | dismiss | the companion gives the spend to the pre-push hook (story 3); the README and CHANGELOG now say it |
 | no way to clear a chat's value: a spent once leaves `blocked` on the pane over later project edits (blind) | low | dismiss | the story says the once is blocked at the next call and `set` takes the three values; a way back to "no value" is a question for story 4's menu, asked of the spec chat |
 | the hook-wiring check is a bare text match (a `PostToolUse` entry, a permission `Bash(tabrail-gate check:*)`) (blind) | low | dismiss | story 1's reading, accepted: the user-level file holds the text `tabrail-gate check`; nothing is parsed |

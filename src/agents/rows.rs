@@ -13,6 +13,7 @@ pub struct Entry {
     pub(super) group: String,
     pub(super) topic: String,
     pub(super) note: String, // what a refused push or merge left on the chat (`push blocked, 2 commits`), after the topic: none for a chat with no mark
+    pub(super) review: String, // the chat's pane (`Tab::chat`'s, which `pane` is not for a tab of one pane) where it has a mark: what `r` reviews, empty for none
 }
 
 /// The tabs with a content pane that runs claude, in tiers: waiting, done or failed, working, idle, by what the
@@ -25,7 +26,8 @@ pub fn list(tabs: &[Tab], now: i64) -> Vec<Entry> {
         let tier = match kind { "wait" => 0, "done" | "fail" => 1, "busy" => 2, _ => 3 };
         let waits = t.field(WAITS).parse().unwrap_or(u64::MAX);
         ((tier, waits), Entry { window: t.id.clone(), pane: t.jump_pane().to_string(), state: clean(&state), kind, group: clean(&t.group), topic: clean(&t.name),
-                                  note: t.wait.as_ref().map(Wait::note).unwrap_or_default() })
+                                  note: t.wait.as_ref().map(Wait::note).unwrap_or_default(),
+                                  review: t.wait.as_ref().and(t.chat()).map(|s| s.pane.clone()).unwrap_or_default() })
     }).collect();
     rows.sort_by_key(|(key, _)| *key);
     rows.into_iter().map(|(_, e)| e).collect()

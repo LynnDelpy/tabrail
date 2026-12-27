@@ -8,7 +8,7 @@
 # A merge that names its repo (`-R`, a URL, `gh api repos/O/R/...`, GH_REPO=) runs in `@owner/repo`, which tabrail-gate-resolve finds a project line for (GATE_NODIR where
 # the name cannot be read); one in a `for`, `while` or `until` (a depth, so loops nest) or behind `xargs` counts twice (a once is not spent on it). Not followed either: `popd -n`, a
 # pushd inside a subshell, a `$(…)` in a `while` condition (parsed before the loop word is known). A word of a double quote that holds `$(` or a backtick is parsed
-# again, nested deeper than four levels counts as a push. Not followed: `--git-dir`, `GIT_DIR`, aliases, a script that pushes inside, `find -exec`, a shell
+# again, nested deeper than four levels counts as a push and as two merges. Not followed: `--git-dir`, `GIT_DIR`, aliases, a script that pushes inside, `find -exec`, a shell
 # that reads its commands from a pipe, a quote that runs over a newline: the pre-push hook catches the push.
 
 gate_seg() {   # the words of `seg`, one command: counts a push or a merge, follows `cd`. `dir` and `seg` are the caller's (gate_forms)
@@ -75,7 +75,7 @@ gate_seg() {   # the words of `seg`, one command: counts a push or a merge, foll
 gate_forms() {   # COMMAND DIR [DEPTH [REPEATS]]: a line at a time (a newline ends a command, and a long text costs the square of its length), those that name something of GATE_LOOK
   local all=${1//\\$'\n'/} dir=$2 line s p tok len skip='' loop=0 inh=${4:-0} stk=() pstk=() seg=() GATE_DEPTH=${3:-0}   # a backslash at the end of a line joins it to the next
   (( GATE_DEPTH )) || { GATE_PUSHES=0 GATE_MERGES=0 GATE_SELF=0 GATE_PUSH_DIRS=() GATE_MERGE_DIRS=(); }
-  (( GATE_DEPTH < 4 )) || { gate_note PUSH "$2"; return 0; }
+  (( GATE_DEPTH < 4 )) || { gate_note PUSH "$2"; gate_note MERGE "$2"; gate_note MERGE "$2"; return 0; }   # too deep to follow: a push, and a merge counted twice, so a once is never spent on it
   while IFS= read -r line || [[ -n $line ]]; do
     p=${line//[\'\"\\$]/}; [[ $p =~ $GATE_LOOK ]] || continue   # `git pu''sh` is read as `git push`
     s=$line; seg=(); skip=

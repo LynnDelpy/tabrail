@@ -1,9 +1,10 @@
 //! menu/chat.rs: the gate's entries of a Claude tab: which pane they are about, the marks, what default resolves to, and when there are none.
-use super::{entries, extend, items, resolve};
+use super::{entries, extend, items, resolve, Chat};
 use crate::{draw::Row, model::{tabs, Tab, FIELDS, GATE, MULTI}, settings::file::File};
 use std::{collections::HashMap, fs};
 
 mod label;
+mod review;
 
 /// One pane's `list-panes` line: window `win`, pane `id` running `command`, active or not, with the gate's own values `push` and `merge`.
 fn pane(win: &str, id: &str, command: &str, active: bool, gate: [&str; 2], flag: &str) -> String {
@@ -23,9 +24,9 @@ fn file(text: &str, name: &str) -> File {
     f
 }
 
-fn menus(ts: &[Tab], f: &File) -> HashMap<String, String> {
-    items(ts, f, &mut |p| Some((p == "/r/repo").then(|| "git@h:org-a/repo-a".to_string())))
-}
+fn chats(ts: &[Tab], f: &File, review: bool) -> HashMap<String, Chat> { items(ts, f, &mut |p| Some((p == "/r/repo").then(|| "git@h:org-a/repo-a".to_string())), review) }
+
+fn menus(ts: &[Tab], f: &File) -> HashMap<String, String> { chats(ts, f, true).into_iter().map(|(id, c)| (id, c.gate + &c.review)).collect() }
 
 #[test]
 fn a_chat_with_values_of_its_own_gets_them_ticked_and_each_entry_sets_that_pane() {
@@ -84,7 +85,7 @@ fn no_claude_the_dashboard_or_menu_off_means_no_entries() {
 #[test]
 fn the_entries_come_after_the_rows_own_items_and_only_for_a_tab_row() {
     let ts = tabs(&[pane("@1", "%5", "claude", true, ["", ""], "")]);
-    let chats = menus(&ts, &file("", "ext"));
+    let chats = chats(&ts, &file("", "ext"), true);
     let base = "display-menu -x M -y M -T ' x ' 'New tab' n { run-shell -b 'a' } '' Close x { run-shell -b 'b' }\n";
     let out = extend(base.to_string(), Some(&Row::Tab("@1".into())), &chats, 46);
     assert!(out.starts_with(&base[..base.len() - 1]) && out.contains(" Close x { run-shell -b 'b' } '' '  Push blocked' 1") && out.ends_with("}\n"), "{out}");

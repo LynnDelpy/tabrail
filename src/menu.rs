@@ -24,20 +24,21 @@ pub struct Files {
     prefix: PathBuf, // the tmux server's pid in the name, as pane ids repeat across servers
     written: Vec<String>,
     origins: chat::Origins, // where each Claude's repo is, looked up on a thread that wakes the sidebar's loop (menu/chat/origins.rs)
+    lazygit: chat::Lazygit, // whether lazygit is on PATH, asked once a minute while a tab has a mark (menu/chat/lazygit.rs)
 }
 
 impl Files {
     pub fn new(server: &str, pane: &str, wake: std::sync::mpsc::Sender<crate::control::Event>) -> Files {
         let dir = PathBuf::from(env::var("XDG_RUNTIME_DIR").unwrap_or("/tmp".into())).join("tabrail");
         let _ = fs::create_dir_all(&dir);
-        Files { prefix: dir.join(format!("{server}-{pane}")), written: Vec::new(), origins: chat::Origins::new(wake) }
+        Files { prefix: dir.join(format!("{server}-{pane}")), written: Vec::new(), origins: chat::Origins::new(wake), lazygit: chat::Lazygit::new() }
     }
 
     /// Write the files whose menu changed, one per terminal row (`mouse_y`; `rows` counts from 1).
     pub fn write(&mut self, height: usize, rows: &[Row], tabs: &[Tab], folded: &HashSet<String>, timers: &Timers,
                  p: &Place) {
         self.written.resize(height, String::new());
-        let chats = chat::read(tabs, &mut self.origins); // once a write: the chat gate's entries of the Claude tabs
+        let chats = chat::read(tabs, &mut self.origins, &mut self.lazygit); // once a write: the chat gate's entries of the Claude tabs
         for (y, file) in self.written.iter_mut().enumerate() {
             let text = chat::extend(for_row(rows.get(y + 1), tabs, folded, timers, p), rows.get(y + 1), &chats, height);
             if *file != text && fs::write(format!("{}-{y}.conf", self.prefix.display()), &text).is_ok() {

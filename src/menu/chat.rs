@@ -1,39 +1,47 @@
 //! menu.rs: the chat gate's entries at the end of a Claude tab's menu (spec chat-gate, story 4): `Push` and `Merge`, each with blocked, once, allowed and
 //! `default` (the chat has no value of its own: the project's line, else the file's value decides, and the entry says which), the chat's current one
-//! marked with a tick. An entry runs `tabrail-gate set KIND VALUE PANE` (`unset` for default) for the tab's chat, `Tab::chat`: the only Claude pane, else the
+//! marked with a tick; and for a chat with a mark (story 5's `@gate_wait`) a ninth, `Review (N)` (`Review` for a merge), which opens lazygit (story 6, tabrail-gate-review) where the
+//! `review` row is not off and lazygit is on PATH (lazygit.rs). An entry runs `tabrail-gate set KIND VALUE PANE` (`unset` for default) for the tab's chat, `Tab::chat`: the only Claude pane, else the
 //! winner. The values come with the frame's one `list-panes` (model.rs), the file is read here once per write and the origin of the chat's repo is what origins.rs
 //! has kept: no tmux call, no `git` and no wait on the frame (an origin not known yet reads `default` with no parenthesis until its answer comes). A tab with no
 //! Claude, the dashboard and a file that says `menu off` get none.
 use super::clean;
 use crate::{draw::Row, model::{Seat, Tab}, settings::file::File};
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Instant};
 
+mod lazygit;
 mod origins;
+mod review;
+pub use lazygit::Lazygit;
 pub use origins::Origins;
+use review::{review_entry, review_on, Chat, TALL_REVIEW};
 
 const KINDS: [(&str, &str); 2] = [("push", "Push"), ("merge", "Merge")];
 const VALUES: [&str; 3] = ["blocked", "once", "allowed"];
 const TALL: usize = 22; // rows: the tab's own 8 lines, the 2 separators and 8 entries, the title and the border, and a line of room
 
 /// The items for each Claude tab's menu by tab id; none, and no file read, where no tab runs claude.
-pub fn read(tabs: &[Tab], origins: &mut Origins) -> HashMap<String, String> {
+pub fn read(tabs: &[Tab], origins: &mut Origins, lazygit: &mut Lazygit) -> HashMap<String, Chat> {
     if !tabs.iter().any(|t| t.claude_any && !t.dash) {
         return HashMap::new();
     }
     origins.take(); // the answers that came in since the last frame
-    let chats = items(tabs, &File::from_env(), &mut |path| origins.get(path));
+    let file = File::from_env();
+    let review = review_on(tabs, &file, lazygit, Instant::now());
+    let chats = items(tabs, &file, &mut |path| origins.get(path), review);
     origins.start(); // a lookup for each path with none or an old one, on a thread: this frame has drawn from what was kept
     chats
 }
 
 /// `origin` is what is kept for a path: none yet, or the URL of its repo's origin (an inner none for no repo or no origin).
-fn items(tabs: &[Tab], file: &File, origin: &mut dyn FnMut(&str) -> Option<Option<String>>) -> HashMap<String, String> {
+/// `review`: the review is on (not off in the file, lazygit on PATH), so a marked tab's menu has its entry.
+fn items(tabs: &[Tab], file: &File, origin: &mut dyn FnMut(&str) -> Option<Option<String>>, review: bool) -> HashMap<String, Chat> {
     if file.get("menu") == Some("off") {
         return HashMap::new();
     }
     let seat = |t: &Tab| t.chat().filter(|_| !t.dash).map(|s| {
         let resolved = origin(&s.path).map(|url| ["push", "merge"].map(|kind| resolve(file, url.as_deref(), kind)));
-        (t.id.clone(), entries(s, resolved))
+        (t.id.clone(), Chat { gate: entries(s, resolved), review: if review { review_entry(t.wait.as_ref(), &s.pane) } else { String::new() } })
     });
     tabs.iter().filter_map(seat).collect()
 }
@@ -63,11 +71,15 @@ fn entries(s: &Seat, resolved: Option<[&str; 2]>) -> String {
 }
 
 /// A tab row's menu text with the chat's entries after its own, if the terminal is tall enough for them: tmux shows no menu taller than its client
-/// (the rows are the sidebar's, the window's: a Claude tab's menu is about 20 lines), and Rename and Close must not go for the eight, which Alt+r also has.
-pub fn extend(mut text: String, row: Option<&Row>, chats: &HashMap<String, String>, height: usize) -> String {
-    if let Some(items) = if let Some(Row::Tab(id)) = row { chats.get(id).filter(|_| height >= TALL) } else { None } {
+/// (the rows are the sidebar's, the window's: a Claude tab's menu is about 20 lines), and Rename and Close must not go for the eight, which Alt+r also has,
+/// nor for the Review entry that comes after them (two rows more: the entry is left out below TALL_REVIEW).
+pub fn extend(mut text: String, row: Option<&Row>, chats: &HashMap<String, Chat>, height: usize) -> String {
+    if let Some(chat) = if let Some(Row::Tab(id)) = row { chats.get(id).filter(|_| height >= TALL) } else { None } {
         text.truncate(text.trim_end().len());
-        text.push_str(items);
+        text.push_str(&chat.gate);
+        if height >= TALL_REVIEW {
+            text.push_str(&chat.review);
+        }
         text.push('\n');
     }
     text

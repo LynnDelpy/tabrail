@@ -1,0 +1,67 @@
+# shellcheck shell=bash
+# The review (push-gate.md, "Review"), sourced by tabrail-gate after tabrail-settings-read and tabrail-gate-resolve; `die` is tabrail-gate's:
+#   tabrail-gate review PANE CLIENT [WINDOW]   lazygit in a popup on CLIENT, in the repo the chat PANE's mark names (`@gate_wait`, read here and parsed as strictly as
+#                                              src/model/wait.rs does: never a REPO that came from menu text), started by tmux and never by a chat, so without CLAUDECODE
+#                                              (`env -u`, whatever the server's own environment holds): her push in it goes through the pre-push hook as hers. CLIENT empty
+#                                              (the dashboard's key: the hub's client has no screen): the terminal showing WINDOW, the last active.
+#   tabrail-gate review --label PANE           the entry's text, `Review (2)` (`Review` for a merge's mark), or nothing and status 1 where there is none to offer
+# `display-popup -E` from a `run-shell -b` returns when the popup closes (AGENTS.md), so the recount comes after it: the commits no remote has (gate_wait), 0 unsets the
+# mark, a merge's mark becomes the count. A second popup on a client that has one is refused with status 0, so nothing here opens one from inside another popup. Never an error
+# status for what is only not so (a message on the client says it): run-shell would show it in a pane. The `review` row off in the settings file, or no `lazygit` on PATH: none.
+
+review_msg() {   # CLIENT TEXT: a message on the client (any, where none is named); the text is a tmux format, so `#` and `%` (a repo's path) are doubled: never a `#(…)` that runs
+  local m=${2//#/##}; m=${m//%/%%}
+  tmux display-message ${1:+-c "$1"} "tabrail: $m" > /dev/null 2>&1; return 0
+}
+
+review_client() {   # [WINDOW]: REVIEW_CLIENT, the last active terminal client (not control mode: the hub's has no screen), the one that shows WINDOW if one is named; empty for none
+  local f='#{!:#{client_control_mode}}'
+  [[ ${1:-} =~ ^@[0-9]+$ ]] && f="#{&&:$f,#{==:#{window_id},$1}}"
+  REVIEW_CLIENT=$(tmux list-clients -f "$f" -F '#{client_activity} #{client_name}' 2> /dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+}
+
+review_ready() {   # REVIEW_WHY: why there is none, empty where lazygit and the setting allow one; status 1 for a reason
+  settings_get review on on off
+  if [[ $REPLY == off ]]; then REVIEW_WHY="Review is off (Alt+i)"
+  elif ! command -v lazygit > /dev/null; then REVIEW_WHY="lazygit is not on PATH"
+  else REVIEW_WHY=; fi
+  [[ -z $REVIEW_WHY ]]
+}
+
+review_mark() {   # PANE: MARK_COUNT (digits or merge) and MARK_REPO of the pane's @gate_wait; 1 where it holds none, 2 where the pane is gone
+  local got re='^([1-9][0-9]{0,18}|merge);(.+)$'
+  
+  got=$(tmux display -p -t "$1" '#{pane_id}|#{@gate_wait}' 2> /dev/null) && [[ ${got%%|*} == "$1" ]] || return 2   # (display of a pane that is gone is no error: its id is empty)
+  [[ ${got#*|} =~ $re ]] || return 1
+  MARK_COUNT=${BASH_REMATCH[1]} MARK_REPO=${BASH_REMATCH[2]}
+  [[ $MARK_REPO != *[[:cntrl:]]* && $MARK_REPO != *';' ]]   # (a path that ends in `;` would end the popup's command in tmux's argument list, as gate_wait never writes it)
+}
+
+review_gone() {   # PANE CLIENT REPO: the repo is gone, so is its mark
+  tmux set -pu -t "$1" @gate_wait ';' set-buffer -b sidebar-refresh x > /dev/null 2>&1
+  review_msg "$2" "$3 is gone: its mark is removed"
+}
+
+gate_review() {   # the arguments of `tabrail-gate review`
+  local pane client win held rc=0
+  if [[ ${1:-} == --label ]]; then
+    [[ ${2:-} =~ ^%[0-9]+$ ]] || return 1
+    review_ready && review_mark "$2" || return 1
+    if [[ $MARK_COUNT == merge ]]; then echo Review; else echo "Review ($MARK_COUNT)"; fi
+    return 0
+  fi
+  pane=${1:-} client=${2:-} win=${3:-}
+  [[ $pane =~ ^%[0-9]+$ ]] || die "'$pane' is no pane id (%N)"
+  if [[ -z $client && $win =~ ^@[0-9]+$ ]]; then review_client "$win"; client=$REVIEW_CLIENT; fi
+  [[ -n $client ]] || { review_client; review_msg "$REVIEW_CLIENT" "no terminal shows this tab: lazygit has nowhere to open"; return 0; }
+  review_ready || { review_msg "$client" "$REVIEW_WHY"; return 0; }
+  review_mark "$pane" || rc=$?
+  (( rc == 2 )) && { review_msg "$client" "that chat is gone"; return 0; }
+  (( rc == 1 )) && { review_msg "$client" "nothing waits on that chat"; return 0; }
+  [[ -d $MARK_REPO ]] || { review_gone "$pane" "$client" "$MARK_REPO"; return 0; }
+  held=$MARK_REPO
+  tmux display-popup -c "$client" -B -E -w 90% -h 90% -d "${held//#/##}" env -u CLAUDECODE lazygit -p "$held" 2> /dev/null   # (-d is a format: `#` doubled; the words go as they are)
+  review_mark "$pane" && [[ $MARK_REPO == "$held" ]] || return 0   # the chat has one slot: a refusal in another repo while lazygit was open is not ours to overwrite
+  [[ -d $held ]] || { review_gone "$pane" "$client" "$held"; return 0; }
+  gate_wait push "$held" "$pane"
+}

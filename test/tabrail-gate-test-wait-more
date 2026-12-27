@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The rest of tabrail-gate-test-wait (sourced by it): two Claudes in a tab (the row follows the winner, the other chat's mark is its own), and the dashboard's agents panel (a real Alt+v
+# The rest of tabrail-gate-test-wait (sourced by it): two Claudes in a tab (the row follows the winner, the other chat's mark is its own), a merge refused in a subdirectory, and the dashboard's agents panel (a real Alt+v
 # through the outer server): the note after the topic for a refused push (2, then 3 commits), a refused merge, and none once nothing waits; the rows of chats with no mark as they were.
 key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
 dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
@@ -19,4 +19,6 @@ as "$A" hook 'gh pr merge 5'; settle 1.5; p3=$(note chat)
 git -C "$GR/repo-a" push -q origin main; as "$A" hook 'git push'; settle 1.5; p4=$(note chat); q4=$(note duo)
 checkp "A second refusal with one commit more says 4 commits, a refused merge says merge blocked, and with nothing waiting the note is gone (the other chat's stays)" \
   "overwrite" '[[ $p2 == *"push blocked, 4 commits"* ]]' "merge" '[[ $p3 == *"merge blocked"* && $p3 != *commits* ]]' "gone" '[[ $p4 != *blocked* ]]' "other" '[[ $q4 == *"push blocked"* ]]'
+mkdir -p "$GR/repo-a/sub"; t set -pu -t "$A" @gate_wait; as "$A" hook 'cd sub && gh pr merge 5' "$GR/repo-a"; u1=$(wt "$A"); t set -pu -t "$A" @gate_wait; as "$A" hook 'gh pr merge 5' "$GR/repo-a/sub"; u2=$(wt "$A")
+checkp "A refused merge run from a subdirectory of the repo (cd sub, or the JSON's cwd there) writes merge;TOP, the repo's top, not the subdirectory" "cd" '[[ $u1 == "merge;$(top repo-a)" ]]' "cwd" '[[ $u2 == "merge;$(top repo-a)" ]]' "subdir" '[[ $u1 != */sub && $u2 != */sub ]]'
 check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'

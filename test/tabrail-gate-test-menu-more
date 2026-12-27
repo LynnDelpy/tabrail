@@ -20,6 +20,18 @@ checkp "The chooser ticks the chat's own value and says what default is for its 
   "own" '[[ $s == *"2. ✓ Push once"* && $s != *"✓ Push default"* ]]' "default" '[[ $s == *"4.   Push default (allowed)"* && $s == *"8. ✓ Merge default (once)"* ]]'
 o send-keys -t o 4; settle 1.5; rm -f "$F"
 check "Key 4 in the chooser is Push default: the chat's option is taken away" '[[ -z $(opt "$A" push) ]]'
+t set -p -t "$A" @gate_push junk; o send-keys -t o M-r; settle 1.5; s=$(screen); o send-keys -t o Escape; settle 0.5; t set -pu -t "$A" @gate_push
+checkp "The chooser for a chat whose own value is none of the three (junk, as the hook reads it: not set): default is ticked and nothing else" \
+  "default" '[[ $s == *"✓ Push default"* ]]' "others" '[[ $s != *"✓ Push blocked"* && $s != *"✓ Push once"* && $s != *"✓ Push allowed"* ]]'
+printf 'push blocked\nproject %s allowed once\n' "$ORIGIN_A" > "$F"; gate set push once "$A"; t set-environment -g TMUX_PANE "$A"   # a server whose own environment names this chat's pane: the popup has it
+o send-keys -t o M-r; settle 1.5; s=$(screen); o send-keys -t o Escape; settle 0.5; t set-environment -gu TMUX_PANE; gate set push unset "$A"
+checkp "The chooser in a popup whose environment has this chat's pane as TMUX_PANE (an own value of once): default is still what the project's line says (allowed), as tabrail-gate value runs with no TMUX or TMUX_PANE" \
+  "own" '[[ $s == *"2. ✓ Push once"* ]]' "default" '[[ $s == *"4.   Push default (allowed)"* ]]'
+printf 'push once\nmerge allowed\nproject %s blocked blocked\n' "$ORIGIN_A" > "$F"; git init -q "$T/work"; git -C "$T/work" remote add origin "$ORIGIN_A"   # the popup starts in the session's directory: a repo of that project
+mkdir "$T/gone"; t new-window -d -n gone -c "$T/gone" "exec -a claude sleep 1d"; settle 2; rmdir "$T/gone"; t select-window -t main:=gone; settle 1; o send-keys -t o M-r; settle 1.5; s=$(screen); o send-keys -t o Escape; settle 0.5
+t kill-window -t main:=gone; t select-window -t main:=chat; rm -rf "$T/work/.git"; rm -f "$F"; settle 1
+checkp "The chooser for a chat whose directory was deleted: default is the file's own value (push once, merge allowed), not the project line of the directory the popup starts in (blocked)" \
+  "push" '[[ $s == *"Push default (once)"* ]]' "merge" '[[ $s == *"Merge default (allowed)"* ]]'
 t set -w -t main:=duo @claude_multi "$B2"; t select-window -t main:=duo; settle 1; o send-keys -t o M-r; settle 1.5; o send-keys -t o 5; settle 1.5
 check "In a tab of two Claudes the key acts on the pane @claude_multi names (Merge blocked on it), not on the other" '[[ $(opt "$B2" merge) == blocked && -z $(opt "$B1" merge) && $(opt "$B1" push) == once ]]'
 t set -w -t main:=duo -u @claude_multi; refresh; o send-keys -t o M-r; settle 1.5; o send-keys -t o 3; settle 1.5; x1=$(opt "$B1" push)

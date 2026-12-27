@@ -10,7 +10,7 @@ source "$D/tabrail-test-lib-settings"
 source "$D/tabrail-test-lib-gate"
 printf '%s\n' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "set -g @tabrail_groups $T/groups.conf" >> "$T/conf"; : > "$T/groups.conf"
 sed -i '/@tabrail_reader/d' "$T/conf"; mkdir -p "$XDG_CONFIG_HOME/tabrail"; printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"
-printf '#!/bin/sh\ncase "$*" in *"remote get-url origin"*) echo "$*" >> %s/gitcalls; [ -e %s/slow ] && sleep 1.5;; esac\nexec %s "$@"\n' "$T" "$T" "$(command -v git)" > "$T/stub/git"
+printf '#!/bin/sh\ncase "$*" in *"remote get-url origin"*) echo "$*" >> %s/gitcalls; [ -e %s/slow ] && sleep 1.5; [ -e %s/slower ] && sleep 3;; esac\nexec %s "$@"\n' "$T" "$T" "$T" "$(command -v git)" > "$T/stub/git"
 chmod +x "$T/stub/git"; : > "$T/gitcalls"
 serve; for n in 1:solo 2:chat 3:other; do t rename-window -t "main:${n%:*}" "${n#*:}"; done
 scr() { t capture-pane -p -t "$(side main:)"; }
@@ -34,5 +34,10 @@ e=$(until_ms 'grep -q "Push default (allowed)" "$mf" && grep -q "Merge default (
 checkp "The label arrives after: default (allowed) and default (once), the project's line for that repo, $((t3 - t1)) ms after the entries (the lookup took 1.5 s)" \
   "arrived" '[[ $e =~ ^[0-9]+$ ]]' "after" '(( t3 - t1 >= 1000 ))' "tick" 'grep -q "✓ Push default (allowed)" "$mf"'
 sleep 2.5; check "No lookup was repeated while the answer stands, in more frames (calls for the path: $(gitn); before the chooser $g1, and its own two at most)" '(( $(gitn) >= g1 && $(gitn) <= g1 + 2 ))'
+rm -f "$T/slow"; : > "$T/slower"; t split-window -d -t main:=renamed -c "$GR/repo-b" "exec -a claude sleep 1d"
+rb=$(scr | grep -n -- ' renamed' | head -1 | cut -d: -f1); mb="${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-$((rb - 1)).conf"
+until_ms 'grep -q "tabrail-gate set merge unset" "$mb" 2> /dev/null' > /dev/null; sleep 3.5; t set-buffer -b sidebar-refresh x; sleep 1; fb=$(< "$mb")
+checkp "A git that takes over 2 s (3 s here: timeout kills it) is no answer: default stays plain 3.5 s on and in the next frame, never default (blocked) for a repo with no line (no answer is not no origin)" \
+  "asked" '(( $(grep -c -- "-C $GR/repo-b remote get-url origin" "$T/gitcalls") >= 1 ))' "entries" '[[ $fb == *"set merge unset"* ]]' "plain" '[[ $fb == *"Push default'"'"' 4"* && $fb != *"default ("* ]]'
 check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'
 exit $((fails > 0))

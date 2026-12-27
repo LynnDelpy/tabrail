@@ -14,8 +14,8 @@ opt() { t show -pqv -t "$1" "@gate_$2"; }                           # PANE push|
 mkdir -p "$XDG_CONFIG_HOME/tabrail"; plain
 A=$(t display -p '#{pane_id}'); B=$(t new-window -d -P -F '#{pane_id}'); [[ -S $(sock) ]] || exit 1
 as "$A" hook 'git push'; r=$?; n=$(calls); as "$A" hook 'gh pr merge 5'; m=$?; nm=$(calls); as "$A" hook 'git status'; ns=$(calls)
-checkp "Blocked with no option, no line and no file: a push and a merge are refused, each costs one tmux call, a command that is none costs none" \
-  "push" '[[ $r == 2 ]]' "merge" '[[ $m == 2 ]]' "pushcalls" '[[ $n == 1 ]]' "mergecalls" '[[ $nm == 1 ]]' "none" '[[ $ns == 0 ]]'
+checkp "Blocked with no option, no line and no file: a push and a merge are refused, each costs two tmux calls (one to decide, one to mark what waits), a command that is none costs none" \
+  "push" '[[ $r == 2 ]]' "merge" '[[ $m == 2 ]]' "pushcalls" '[[ $n == 2 ]]' "mergecalls" '[[ $nm == 2 ]]' "none" '[[ $ns == 0 ]]'
 as "$A" "$G" set push allowed; as "$B" "$G" set merge allowed "$B"
 as "$A" hook 'git push'; a1=$?; as "$B" hook 'git push'; b1=$?; as "$A" hook 'gh pr merge 5'; a2=$?; as "$B" hook 'gh pr merge 5'; b2=$?
 checkp "Two chats: A allowed to push and B to merge, each its own, the other refused, no restart (set names its pane or takes \$TMUX_PANE)" \

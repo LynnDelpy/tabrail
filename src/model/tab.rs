@@ -2,12 +2,13 @@
 use crate::progress::Progress;
 
 /// A content pane of a tab that runs claude, with what the chat gate keeps on it (`@gate_push`, `@gate_merge`: the chat's own values, empty where it has
-/// none) and where it is (the repo whose project line is the chat's default): the tab's menu is about this pane, not the active one (menu/chat.rs).
+/// none; `@gate_wait`) and where it is (the repo whose project line is the chat's default): the tab's menu is about this pane, not the active one (menu/chat.rs).
 pub struct Seat {
     pub pane: String,
     pub path: String,
     pub push: String,
     pub merge: String,
+    pub wait: String,   // @gate_wait, raw: what a refusal left (wait.rs)
 }
 
 pub struct Tab {
@@ -21,6 +22,7 @@ pub struct Tab {
     pub progress: Option<Progress>,    // what its pane reports (`@progress`, tabrail-progress), as the row draws it: progress.rs
     pub panes: usize,                  // its content panes (the dashboard's panels too): the row shows a count from two, row.rs
     pub claude_any: bool,              // claude runs in one of them, whichever is active: status.rs, Alt+0 (tabrail-jump)
+    pub wait: Option<super::Wait>,     // what a refusal left on the chat's pane (`Tab::chat`, `@gate_wait`), as the row and the agents panel say it: wait.rs
     pub(super) claude: Vec<Seat>,      // those panes, in the order `list-panes` gives them
     pub(super) f: Vec<String>,
 }

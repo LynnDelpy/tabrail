@@ -1,0 +1,43 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test-menu (sourced by it): what default resolves to (as the hook does), `set unset`, `Chat menu` off, the key and its chooser, a scrolled list.
+gate set push unset "$A"; settle 0.5; u1=$(opt "$A" push)
+printf 'push once\nmerge allowed\nproject %s allowed once\r\nproject %s  blocked junk\r\n' "$ORIGIN_A" "$ORIGIN_A" > "$F"; refresh; rc "$r"; s=$(screen); o send-keys -t o Escape; settle 0.5
+v1=$(cd "$GR/repo-a" && env -u TMUX -u TMUX_PANE "$G" value push); v2=$(cd "$GR/repo-a" && env -u TMUX -u TMUX_PANE "$G" value merge)
+checkp "set unset takes the option away and the menu ticks default again; what default shows is what the hook resolves for that repo on a file with duplicates, junk and a CR (last line of the URL, junk falls to the global value): $v1 and $v2" \
+  "unset" '[[ -z $u1 && $(t show -p -t "$A" 2>&1 | grep -c "@gate_push") == 0 ]]' "push" '[[ $v1 == blocked && $s == *"✓ Push default ($v1)"* ]]' "merge" '[[ $v2 == allowed && $s == *"✓ Merge default ($v2)"* ]]'
+printf 'menu off\n' > "$F"; refresh; rc "$r"; s=$(screen); o send-keys -t o Escape; settle 0.5
+check "Chat menu off in the settings file: a Claude tab's menu has none of the entries, on screen or in its file" '[[ $s == *Duplicate* && $s != *Push* && $s != *Merge* ]] && ! grep -q tabrail-gate "$(mf "$r")"'
+t select-window -t main:=chat; settle 1; o send-keys -t o M-r; sleep 0.4; m1=$(o capture-pane -p -t o | tail -1)   # a message stays on the client's last line for 750 ms
+check "Alt+r with the menu off says so on the client and sets nothing ($m1)" '[[ $m1 == *"menu is off"* && -z $(opt "$A" merge) ]]'
+rm -f "$F"; o send-keys -t o M-r; settle 1.5; s=$(screen)
+checkp "Alt+r on a Claude tab (menu on, no file): the chooser, numbered, the eight, default ticked with what it resolves to (blocked)" \
+  "title" '[[ $s == *"Chat gate"* ]]' "eight" '[[ $s == *"1. "*"Push blocked"* && $s == *"4. "*"Push default (blocked)"* && $s == *"8. "*"Merge default (blocked)"* ]]' \
+  "ticks" '[[ $s == *"4. ✓ Push default (blocked)"* && $s == *"8. ✓ Merge default (blocked)"* ]]'
+o send-keys -t o 7; settle 1.5
+check "Key 7 in the chooser is Merge allowed: set on that chat's pane" '[[ $(opt "$A" merge) == allowed ]]'
+printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; gate set push once "$A"; gate set merge unset "$A"; refresh; o send-keys -t o M-r; settle 1.5; s=$(screen)
+checkp "The chooser ticks the chat's own value and says what default is for its repo (the project's line: push allowed, merge once)" \
+  "own" '[[ $s == *"2. ✓ Push once"* && $s != *"✓ Push default"* ]]' "default" '[[ $s == *"4.   Push default (allowed)"* && $s == *"8. ✓ Merge default (once)"* ]]'
+o send-keys -t o 4; settle 1.5; rm -f "$F"
+check "Key 4 in the chooser is Push default: the chat's option is taken away" '[[ -z $(opt "$A" push) ]]'
+t set -w -t main:=duo @claude_multi "$B2"; t select-window -t main:=duo; settle 1; o send-keys -t o M-r; settle 1.5; o send-keys -t o 5; settle 1.5
+check "In a tab of two Claudes the key acts on the pane @claude_multi names (Merge blocked on it), not on the other" '[[ $(opt "$B2" merge) == blocked && -z $(opt "$B1" merge) && $(opt "$B1" push) == once ]]'
+t set -w -t main:=duo -u @claude_multi; refresh; o send-keys -t o M-r; settle 1.5; o send-keys -t o 3; settle 1.5; x1=$(opt "$B1" push)
+sh1=$(t list-panes -t main:=duo -f '#{!:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}}' -F '#{pane_id} #{pane_current_command}' | awk '$2 == "bash" { print $1; exit }')
+t set -w -t main:=duo @claude_multi "$sh1"; o send-keys -t o M-r; settle 1.5; o send-keys -t o 1; settle 1.5
+checkp "With no flag, or one that names the shell pane, the key acts on the first Claude (Push allowed, then Push blocked on it), the second is untouched" "first" '[[ $x1 == allowed && $(opt "$B1" push) == blocked ]]' "second" '[[ -z $(opt "$B2" push) ]]'
+t select-window -t main:=solo; settle 1; o send-keys -t o M-r; sleep 0.4; m2=$(o capture-pane -p -t o | tail -1)
+check "Alt+r on a tab with no Claude: a message ($m2), nothing set" '[[ $m2 == *"no Claude"* && -z $(opt "$A" push) && -z $(opt "$A" merge) && $(opt "$B1" push) == blocked ]]'
+t select-window -t main:=chat; for i in $(seq 1 45); do t new-window -d -n "s$i" -c "$GR/repo-a"; done
+for _ in {1..120}; do [[ $(t list-panes -a -F '#{@sidebar}' | grep -c 1) == 48 ]] && break; sleep 0.5; done
+cl s30; settle 2; S30=$(cpanes s30); t set -g @sidebar_scroll 12; refresh; r30=$(rownum s30); rc "$r30"; o send-keys -t o 2; settle 1.5
+checkp "A scrolled list (by 12): the row on screen's menu, not the list line's: s30 is on row $r30, its Push once sets its own chat only" \
+  "row" '[[ -n $r30 && $r30 -lt 46 ]]' "option" '[[ $(opt "$S30" push) == once ]]' "others" '[[ -z $(opt "$A" push) && $(opt "$B1" push) == blocked ]]'
+restart() { local ip op i; ip=$(t display -p '#{pid}'); op=$(o display -p '#{pid}'); t kill-server; o kill-server; for i in {1..50}; do [[ -d /proc/${ip:-x} || -d /proc/${op:-x} ]] || break; sleep 0.1; done; serve; }
+restart; for n in 1:solo 2:chat 3:duo; do t rename-window -t "main:${n%:*}" "${n#*:}"; done; cl chat; settle 2; A2=$(cpanes chat)
+printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"; refresh; r=$(rownum chat); rc "$r"; s=$(screen)
+v1=$(cd "$GR/repo-a" && env -u TMUX -u TMUX_PANE "$G" value push); v2=$(cd "$GR/repo-a" && env -u TMUX -u TMUX_PANE "$G" value merge)
+checkp "After the tmux server was killed and started again: the new chat has no value of its own and its menu ticks default and shows what it resolves to ($v1 and $v2), as the hook reads it" \
+  "none" '[[ -z $(opt "$A2" push) && -z $(opt "$A2" merge) ]]' "ticks" '[[ $s == *"✓ Push default ($v1)"* && $s == *"✓ Merge default ($v2)"* ]]' "hook" '[[ $v1 == allowed && $v2 == once ]]'
+rm -f "$F"
+

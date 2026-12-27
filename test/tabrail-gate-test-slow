@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Tests that the chat gate's menu and chooser never wait on git (src/menu/chat/origins.rs, tabrail-gate-pick) on a throwaway tmux server with the real sidebars: git is a
+# stand-in that takes 1.5 s over `remote get-url origin` while $T/slow exists (under the sidebar's own 2 s limit) and counts those calls, a stand-in Claude is added to a tab
+# whose repo has never been looked up, and the project line for it differs from the global value, so the label that comes later is seen. In the 1.5 s: the menu file has
+# the entries and `default` with no parenthesis (never a guess), the sidebar shows a rename and its other rows' right-click menu at once, git was asked once for the path
+# and the chooser (Alt+r, its own lookups let go after 0.4 s) is on screen with plain `default`; then the label arrives. One line per check, exits 1 if one failed.
+L=gateslow; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+source "$D/tabrail-test-lib-settings"
+source "$D/tabrail-test-lib-gate"
+printf '%s\n' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "set -g @tabrail_groups $T/groups.conf" >> "$T/conf"; : > "$T/groups.conf"
+sed -i '/@tabrail_reader/d' "$T/conf"; mkdir -p "$XDG_CONFIG_HOME/tabrail"; printf 'project %s allowed once\n' "$ORIGIN_A" > "$F"
+printf '#!/bin/sh\ncase "$*" in *"remote get-url origin"*) echo "$*" >> %s/gitcalls; [ -e %s/slow ] && sleep 1.5;; esac\nexec %s "$@"\n' "$T" "$T" "$(command -v git)" > "$T/stub/git"
+chmod +x "$T/stub/git"; : > "$T/gitcalls"
+serve; for n in 1:solo 2:chat 3:other; do t rename-window -t "main:${n%:*}" "${n#*:}"; done
+scr() { t capture-pane -p -t "$(side main:)"; }
+ms() { printf -v "$1" %s "$((${EPOCHREALTIME/[.,]/} / 1000))"; }
+until_ms() { local c=$1 a b; ms a; until eval "$c"; do ms b; (( b - a < ${2:-6000} )) || return 1; sleep 0.02; done; ms b; echo $((b - a)); }   # ms until COND holds, 1 if never
+t select-window -t main:=chat; settle 1; : > "$T/slow"
+r=$(scr | grep -n -- ' chat' | head -1 | cut -d: -f1); mf="${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-$((r - 1)).conf"
+t split-window -d -t main:=chat -c "$GR/repo-a" "exec -a claude sleep 1d"; ms t0
+until_ms 'grep -q "tabrail-gate set merge unset" "$mf" 2> /dev/null' > /dev/null; ms t1; first=$(< "$mf")
+checkp "The first frame with the Claude tab writes its menu file with the eight entries and default with no parenthesis, as the lookup is only out: it is not waited for" \
+  "entries" '[[ $first == *"Push blocked"* && $first == *"set merge unset"* ]]' "plain" '[[ $first == *"Push default'"'"' 4"* && $first != *"default ("* ]]'
+gitn() { grep -c -- "-C $GR/repo-a remote get-url origin" "$T/gitcalls" || true; }
+t rename-window -t main:=other renamed; e=$(until_ms '[[ $(scr) == *renamed* ]]' 3000)
+check "A rename shows on the sidebar within 0.8 s of the entries ($e ms), not after the 1.5 s lookup: the frame has no wait in it" '[[ $e =~ ^[0-9]+$ ]] && (( e < 800 ))'
+rs=$(scr | grep -n -- ' solo' | head -1 | cut -d: -f1); o send-keys -t o:0 -l $'\e[<2;5;'"${rs}M"; sleep 0.05; o send-keys -t o:0 -l $'\e[<2;5;'"${rs}m"; e=$(until_ms '[[ $(o capture-pane -p -t o) == *Duplicate* ]]' 3000)
+check "The right-click menu of another row is on screen within 0.8 s ($e ms)" '[[ $e =~ ^[0-9]+$ ]] && (( e < 800 ))'; o send-keys -t o Escape; until_ms '[[ $(o capture-pane -p -t o) != *Duplicate* ]]' 3000 > /dev/null
+g1=$(gitn); ms t2; o send-keys -t o M-r; e=$(until_ms '[[ $(o capture-pane -p -t o) == *"Chat gate"* ]]' 4000); s=$(o capture-pane -p -t o); o send-keys -t o Escape; sleep 0.3
+checkp "Alt+r opens the chooser within 1.2 s ($e ms) with default plain: its own lookups are let go after 0.4 s, git (1.5 s) is not waited for; git was asked for the path once, by the shown sidebar, not by the two hidden ones ($g1)" \
+  "fast" '[[ $e =~ ^[0-9]+$ ]] && (( e < 1200 ))' "plain" '[[ $s == *"1. "*"Push blocked"* && $s == *"Push default"* && $s != *"Push default ("* && $s != *"Merge default ("* ]]' "once" '(( g1 == 1 ))'
+e=$(until_ms 'grep -q "Push default (allowed)" "$mf" && grep -q "Merge default (once)" "$mf"' 6000); ms t3
+checkp "The label arrives after: default (allowed) and default (once), the project's line for that repo, $((t3 - t1)) ms after the entries (the lookup took 1.5 s)" \
+  "arrived" '[[ $e =~ ^[0-9]+$ ]]' "after" '(( t3 - t1 >= 1000 ))' "tick" 'grep -q "✓ Push default (allowed)" "$mf"'
+sleep 2.5; check "No lookup was repeated while the answer stands, in more frames (calls for the path: $(gitn); before the chooser $g1, and its own two at most)" '(( $(gitn) >= g1 && $(gitn) <= g1 + 2 ))'
+check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'
+exit $((fails > 0))

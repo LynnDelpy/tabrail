@@ -11,11 +11,17 @@ pr() { ( source "$R/tabrail-settings-read"; settings_project "$@"; rc=$?; echo "
 check "The bash reader's project lines: the last line of the URL by kind, none where the value is junk, for another URL or another kind" \
   '[[ $(pr org-a/repo-a push) == allowed:0 && $(pr org-a/repo-a merge) == blocked:0 && $(pr org-c/repo-c push) == :1 && $(pr org-c/repo-c merge) == once:0 &&
      $(pr org-x/y push) == :1 && $(pr org-a/repo-a both) == :1 ]]'
-bashget() { ( cd "$T" && env "$@" bash -c 'IFS=x; source "$0/tabrail-settings-read"; settings_get push blocked blocked once allowed; echo "$REPLY"' "$R" ); }   # ENV...: push as bash reads it
+bashget() { ( cd "$T" && env -u TABRAIL_SETTINGS "$@" bash -c 'IFS=x; source "$0/tabrail-settings-read"; settings_get push blocked blocked once allowed; echo "$REPLY"' "$R" ); }   # ENV...: push as bash reads it
 mkdir -p "$T/rd/tabrail" "$T/home/.config/tabrail"; printf 'merge once' > "$T/rd/tabrail/settings"; printf 'push once\n' > "$T/home/.config/tabrail/settings"
 checkp "The bash reader on what the fixture lacks (a hostile IFS in the caller all through): no file is the default, a last line without a newline is read, HOME's .config where XDG_CONFIG_HOME is unset, no VALUEs gives the value as it is" \
-  "nofile" '[[ $(bashget XDG_CONFIG_HOME="$T/none") == blocked ]]' "nonewline" '[[ $( ( XDG_CONFIG_HOME=$T/rd; source "$R/tabrail-settings-read"; settings_get merge blocked blocked once allowed; echo "$REPLY" ) ) == once ]]' \
+  "nofile" '[[ $(bashget XDG_CONFIG_HOME="$T/none") == blocked ]]' "nonewline" '[[ $( ( unset TABRAIL_SETTINGS; XDG_CONFIG_HOME=$T/rd; source "$R/tabrail-settings-read"; settings_get merge blocked blocked once allowed; echo "$REPLY" ) ) == once ]]' \
   "home" '[[ $(bashget -u XDG_CONFIG_HOME HOME="$T/home") == once ]]' "novalues" '[[ $( ( source "$R/tabrail-settings-read"; settings_get push blocked; echo "$REPLY" ) ) == allowed ]]'
+pw() { local p; mkdir -p "$T/h"; p=$(t new-window -d -P -F '#{pane_id}' "env -u TABRAIL_SETTINGS $* PATH=$T/stub:$T/bare CLAUDE_CONFIG_DIR=$T/cc $R/target/release/tabrail --settings"); settle 1.5; t send-keys -t "$p" Enter; settle 0.6; t kill-window -t "$p"; }   # the page, ENV..., Enter on its first row
+pw XDG_CONFIG_HOME="$T/x"; pw -u XDG_CONFIG_HOME HOME="$T/h"
+checkp "Without TABRAIL_SETTINGS the page writes where the variables say: XDG_CONFIG_HOME's folder, else HOME's .config; and the bash reader takes TABRAIL_SETTINGS before both (an empty one is none)" \
+  "xdg" '[[ $(cat "$T/x/tabrail/settings" 2>&1) == "gate off" ]]' "home" '[[ $(cat "$T/h/.config/tabrail/settings" 2>&1) == "gate off" ]]' \
+  "bash" '[[ $( ( TABRAIL_SETTINGS=$T/rd/tabrail/settings XDG_CONFIG_HOME=$T/none; source "$R/tabrail-settings-read"; settings_get merge blocked blocked once allowed; echo "$REPLY" ) ) == once ]]' \
+  "empty" '[[ $( ( TABRAIL_SETTINGS=; XDG_CONFIG_HOME=$T/rd; source "$R/tabrail-settings-read"; settings_get merge blocked blocked once allowed; echo "$REPLY" ) ) == once ]]'
 key j j j j Enter
 check "Enter on Review changes its line in place and every other line is as it was (the comment, the project line, a later version's key, the junk, the CR)" \
   'cmp -s "$F" <(sed "s/^review .*/review on/" "$T/fixture")'

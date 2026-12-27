@@ -17,13 +17,13 @@ check "Every other line is kept, a last line with no newline gets one, each call
 cp "$F" "$T/before"; mkdir "$GR/repo-sp" "$GR/repo-cred"; git -C "$GR/repo-sp" init -q; git -C "$GR/repo-sp" remote add origin 'a b'
 git -C "$GR/repo-cred" init -q; git -C "$GR/repo-cred" remote add origin 'https://user:s3cret@example.org/o/r.git'
 mkdir "$GR/repo-tok"; git -C "$GR/repo-tok" init -q; git -C "$GR/repo-tok" remote add origin 'https://s3cret@example.org/o/r.git'
-bad=; for c in "$GR/repo-n allowed allowed" "$GR/repo-a allowed maybe" "$GR/repo-a once" "$GR/repo-sp blocked blocked" "$GR/repo-cred allowed allowed" "$GR/repo-tok allowed allowed"; do
+bad=; for c in "$GR/repo-n allowed allowed" "$GR/repo-a allowed maybe" "$GR/repo-a once" "$GR/repo-sp blocked blocked" "$GR/repo-cred allowed allowed" "$GR/repo-tok allowed allowed" "$GR/repo-a unset allowed" "$GR/repo-a allowed unset"; do
   proj $c > /dev/null 2> "$T/err"; [[ $? == 1 && $(wc -l < "$T/err") == 1 ]] || bad+=" [${c#"$GR/"}]"; done
-check "No origin, a junk value, a missing value, an origin URL with a blank, a password or a token in it (never written, never printed): exit 1 with one stderr line and the file byte for byte as it was${bad:+ (not:$bad)}" '[[ -z $bad ]] && cmp -s "$F" "$T/before" && ! grep -q s3cret "$T/err" "$F"'
+check "No origin, a junk value, a missing value, an origin URL with a blank, a password or a token in it, `unset` (only `set` takes it) (never written, never printed): exit 1 with one stderr line and the file byte for byte as it was${bad:+ (not:$bad)}" '[[ -z $bad ]] && cmp -s "$F" "$T/before" && ! grep -q s3cret "$T/err" "$F"'
 printf '# caf\xe9\n' > "$F"; cp "$F" "$T/latin"; proj "$GR/repo-a" allowed allowed > /dev/null 2> "$T/err"; l=$?
-mkdir -p "$T/dirf/tabrail/settings"; s=$(cd "$GR/repo-a" && XDG_CONFIG_HOME=$T/dirf TMUX= "$G" project allowed allowed 2>&1 > /dev/null); ld=$?
+mkdir -p "$T/dirf/tabrail/settings"; s=$(cd "$GR/repo-a" && env -u TABRAIL_SETTINGS XDG_CONFIG_HOME=$T/dirf TMUX= "$G" project allowed allowed 2>&1 > /dev/null); ld=$?   # (TABRAIL_SETTINGS, the lib's, would win)
 checkp "A file that is not UTF-8, or no file at all where the file belongs, is never written (the page would not write it either)" \
-  "latin" '[[ $l == 1 && $(wc -l < "$T/err") == 1 ]] && cmp -s "$F" "$T/latin"' "dir" '[[ $ld == 1 ]]'
+  "latin" '[[ $l == 1 && $(wc -l < "$T/err") == 1 ]] && cmp -s "$F" "$T/latin"' "dir" '[[ $ld == 1 && $s == *"not a readable file"* ]]'
 rm -rf "$XDG_CONFIG_HOME"; mkdir -p "$T/cc3"; as "$A" "$G" setup > "$T/cc3/settings.json" 2> "$T/err"; r=$?
 checkp "setup prints the PreToolUse entry as JSON for Bash whose command is this tabrail-gate and check, the note on stderr, and edits no settings.json" \
   "status" '[[ $r == 0 ]]' "json" 'jq -e ".hooks.PreToolUse[0] | .matcher == \"Bash\" and .hooks[0].type == \"command\"" "$T/cc3/settings.json" > /dev/null' \

@@ -54,3 +54,16 @@ fn a_blank_is_a_space_a_tab_or_a_cr_and_nothing_else() {
     assert_eq!((f.get("gate"), f.get("review"), f.get("menu"), f.get("push")), (None, None, Some("off"), Some("once")),
                "a no-break space or a form feed joins the word, a CR between words parts it, as bash's read does with its IFS");
 }
+
+#[test]
+fn project_reads_the_fixture_of_the_shell_test_as_settings_project_does() {
+    // test/tabrail-settings-test-more: the same lines, and the answers its `pr` checks pin for the bash reader
+    let (f, _) = file_with("push once\n  push\tallowed  \r\ngate off\r\nmenu maybe\nreview  off   \n# note\nproject org-a/repo-a once once\nproject org-a/repo-a allowed blocked\r\n\
+                            project org-c/repo-c maybe once\nfuture-key 7\ngate\u{a0}on\n", "project");
+    let p = |url, kind| f.project(url, kind);
+    assert_eq!([p("org-a/repo-a", "push"), p("org-a/repo-a", "merge")], [Some("allowed"), Some("blocked")], "the last line of the URL decides, a CR is no part of it");
+    assert_eq!([p("org-c/repo-c", "push"), p("org-c/repo-c", "merge")], [None, Some("once")], "a junk value is none, the other kind stands");
+    assert_eq!([p("org-x/y", "push"), p("org-a/repo-a", "both"), p("ORG-A/repo-a", "push")], [None, None, None], "another URL, another kind, another case");
+    assert_eq!(file_with("project u allowed\nproject v\n", "short").0.project("u", "merge"), None, "a line with no merge value has none");
+}
+

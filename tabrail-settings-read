@@ -1,11 +1,12 @@
 # shellcheck shell=bash
-# The settings file's reader (tabrail's own file, $XDG_CONFIG_HOME/tabrail/settings, else ~/.config/tabrail/settings), sourced by the gate's
+# The settings file's reader (tabrail's own file, $TABRAIL_SETTINGS if set, else $XDG_CONFIG_HOME/tabrail/settings, else ~/.config/tabrail/settings), sourced by the gate's
 # scripts. It reads as src/settings/file.rs does, and the two must agree: one `key value` per line, a blank is a space, a tab or a CR (the IFS
 # of the loops below, whatever the caller's), the first word is the key and the rest the value, the last line of a key wins, and
 # `project URL PUSH MERGE` lines are the project defaults. No fork (the hook runs before every Bash call of every Claude): the functions
 # answer in REPLY, from a `read` loop over the file. The page writes the file (tabrail --settings), and `tabrail-gate project` appends a project line (bash, tabrail-gate).
 
-settings_file() {   # SETTINGS_FILE: the path, empty where neither XDG_CONFIG_HOME nor HOME is set
+settings_file() {   # SETTINGS_FILE: the path (TABRAIL_SETTINGS if set: a test's own), empty where neither XDG_CONFIG_HOME nor HOME is set
+  SETTINGS_FILE=${TABRAIL_SETTINGS:-}; [[ -z $SETTINGS_FILE ]] || return 0
   SETTINGS_FILE=${XDG_CONFIG_HOME:-${HOME:+$HOME/.config}}
   [[ -z $SETTINGS_FILE ]] || SETTINGS_FILE+=/tabrail/settings
 }

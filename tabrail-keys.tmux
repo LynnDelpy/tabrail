@@ -1,4 +1,4 @@
-# Walking the tab list from the keyboard (tabrail-nav), and Alt+i for the settings page; sourced by tabrail.tmux. Root keys, not prefix ones: the user's prefix
+# Walking the tab list from the keyboard (tabrail-nav), Alt+i for the settings page and Alt+r for the chat gate's chooser; sourced by tabrail.tmux. Root keys, not prefix ones: the user's prefix
 # may be None, and tmux takes a root key before any pane does (Claude Code), so they work there too. Alt and no Shift
 # (Claude Code selects text with Shift+arrows); change or rebind them in your tmux.conf after tabrail.tmux. Nothing is sent to
 # the pane, there is no hook, and a format runs only when its key is pressed.
@@ -30,3 +30,6 @@ bind -T sidenav q switch-client -T root
 # Alt+i: the settings page (tabrail --settings, src/settings.rs) in a popup over this client (tabrail-settings). Free of zsh's bindings
 # (`bindkey -L`) and of the dashboard's keys (Alt+v, Alt+e, Alt+o); with -b, as a popup that run-shell waits for would hold tmux's queue.
 bind -n M-i run-shell -b "#{@tabrail_dir}/tabrail-settings '#{client_name}'"
+# Alt+r: the current tab's chat gate in a chooser (tabrail-gate-pick), the entries of a Claude tab's menu (src/menu/chat.rs). The last Alt letter that zsh's bindings
+# (`bindkey -L`) and the dashboard's and the settings page's keys leave (the next key needs a key table); it takes Alt+r from every pane; with -b, as a popup that run-shell waits for would hold tmux's queue.
+bind -n M-r run-shell -b "#{@tabrail_dir}/tabrail-gate-pick '#{window_id}' '#{client_name}'"

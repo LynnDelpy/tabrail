@@ -95,7 +95,7 @@ Readings of the build and the review, for the spec chat's yes:
 
 ## Review Triage Log
 
-Three read-only reviewers (blind, edge-case, verification-gap) and the automated security review of the commit (S, run five times; the spec chat froze the PR after the fourth and asked that a further round only add to this log), one round, over the diff of the scripts, the tests, `src` and the docs (59 kB).
+Three read-only reviewers (blind, edge-case, verification-gap) and the automated security review of the commit (S, run six times; the spec chat froze the PR after the fourth and asked that a further round only add to this log), one round, over the diff of the scripts, the tests, `src` and the docs (59 kB).
 
 | Finding | Verdict | Route | Evidence / what was done |
 |---|---|---|---|
@@ -145,6 +145,8 @@ Three read-only reviewers (blind, edge-case, verification-gap) and the automated
 | a nested loop: the inner `done` ends the outer loop's repeat (S, fifth pass) | medium | patch | a depth counter; `-dirs` has the nested loop with a once |
 | `popd -n` and `popd +N` restore the directory like a bare `popd`, a `pushd` inside `( … )` is not restored by `)` (S, fifth pass) | low | dismiss | known limits by the spec chat's decision (README "not seen") |
 | a `$(…)` in a `while` condition is parsed before the loop word is known (S, fifth pass) | low | dismiss | known limit by the spec chat's decision (README "not seen") |
+| the last repo-naming word wins, and any word with `://` counts as naming one: a free-text option (`--body`, `-t`) that carries a URL, or two names that conflict, picks the repo that is judged (S, sixth pass) | low | dismiss | the spec chat's decision on review: speed-bump class, known limit (README "not seen"); a fix would skip the values of the free-text options and judge every name, the strictest deciding |
+| a repo is its last two path parts: the host and the parent groups of `group/sub/repo` are dropped, so a line for another host with the same `O/R` matches (S, sixth pass) | low | dismiss | the rule the spec chat specified for the named match (`/O/R` or `:O/R` at the end of the URL): its decision, known limit (README "not seen") |
 | a push `once` is let through and nothing spends it yet, so `set push once` means unlimited pushes (blind) | low | dismiss | the companion gives the spend to the pre-push hook (story 3); the README and CHANGELOG now say it |
 | no way to clear a chat's value: a spent once leaves `blocked` on the pane over later project edits (blind) | low | dismiss | the story says the once is blocked at the next call and `set` takes the three values; a way back to "no value" is a question for story 4's menu, asked of the spec chat |
 | the hook-wiring check is a bare text match (a `PostToolUse` entry, a permission `Bash(tabrail-gate check:*)`) (blind) | low | dismiss | story 1's reading, accepted: the user-level file holds the text `tabrail-gate check`; nothing is parsed |

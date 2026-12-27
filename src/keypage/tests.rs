@@ -28,6 +28,13 @@ fn a_row_has_five_tab_separated_fields_a_group_and_a_key_and_nothing_else_is_one
 }
 
 #[test]
+fn a_line_of_four_fields_or_of_six_is_no_row_and_one_of_five_is() {
+    let (four, five) = ("tmux\tTabs\tAlt+Up\tthe tab", "tmux\tTabs\tAlt+Up\troot:M-Up\tthe tab");
+    assert!(parse(four).is_empty() && parse(&format!("{five}\textra")).is_empty() && parse(&format!("{five}\t")).is_empty());
+    assert_eq!(parse(&format!("{four}\n{five}\n{five}\textra\n")).len(), 1);
+}
+
+#[test]
 fn the_lines_are_the_groups_in_the_order_they_appear_with_one_column_of_keys() {
     let lines: Vec<String> = body(&parse(FILE), 80).iter().map(|l| plain(l)).collect();
     assert_eq!(lines[0], " Tabs");

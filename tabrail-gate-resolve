@@ -1,0 +1,38 @@
+# shellcheck shell=bash
+# What a chat may push or merge (push-gate.md, "Resolution"), sourced by tabrail-gate and by the git side's hook, after tabrail-settings-read: one
+# function, read at every call. The chat's pane option `@gate_push` or `@gate_merge` if it holds blocked, once or allowed (any other text reads as
+# not set), else the project's line in the settings file by the repo's `origin` URL (every clone and worktree of it is one project), else the file's
+# global value, else blocked. A restarted tmux server, a restored pane and a new one have no option. The file's side needs no tmux and no fork but git.
+
+gate_pane() {   # GATE_PANE: the chat's pane, `$TMUX_PANE` of a process that runs under tmux (without `$TMUX` the number names the default server's pane)
+  GATE_PANE=; [[ -n ${TMUX:-} && ${TMUX_PANE:-} =~ ^%[0-9]+$ ]] && GATE_PANE=$TMUX_PANE; return 0
+}
+
+gate_origin() {   # DIR: ORIGIN, the URL of its repo's `origin` as git prints it (so value, project and the hook all name a project alike); empty for none
+  ORIGIN=$(git -C "$1" remote get-url origin 2> /dev/null); return 0
+}
+
+gate_file() {   # KIND DIR: REPLY, the file's value of KIND (push or merge) for the repo in DIR: its project line, else the global value, else blocked
+  gate_origin "$2"
+  if [[ -n $ORIGIN ]] && settings_project "$ORIGIN" "$1"; then return 0; fi
+  settings_get "$1" blocked blocked once allowed
+}
+
+# gate_value KIND DIR PANE [consume]: REPLY is blocked, once or allowed. PANE empty: no chat, the file's side alone. With `consume`, a value of once is
+# spent in the same single tmux call that reads the pane (`display` and then `if`, never a second client): the pane's option is set to blocked, never
+# unset, as unset would fall back to a project line that may say allowed. A once that cannot be spent (no pane) reads blocked, and so does a pane tmux
+# could not be asked about (it is the chat's own value that is missing, and the file's side must not stand in for it).
+gate_value() {
+  local kind=$1 pane=$3 own c rc=0; local -a more=()
+  gate_file "$kind" "$2"
+  if [[ -z $pane ]]; then [[ $REPLY == once && -n ${4:-} ]] && REPLY=blocked; return 0; fi
+  if [[ -n ${4:-} ]]; then
+    c="#{==:#{@gate_$kind},once}"
+    [[ $REPLY == once ]] && c="#{||:$c,#{&&:#{!=:#{@gate_$kind},blocked},#{!=:#{@gate_$kind},allowed}}}"   # a file's once is spent on the pane as well
+    more=(';' if -F -t "$pane" "$c" "set -p -t '$pane' @gate_$kind blocked")
+  fi
+  own=$(tmux display -p -t "$pane" "#{pane_id}|#{@gate_$kind}" "${more[@]}" 2> /dev/null) || rc=$?   # (display of a pane that is gone is no error: its id is empty)
+  if [[ $rc != 0 || ${own%%|*} != "$pane" ]]; then REPLY=blocked; return 0; fi   # the chat's own value could not be read (no pane, no server): blocked
+  case ${own#*|} in blocked | once | allowed) REPLY=${own#*|} ;; esac
+  return 0
+}

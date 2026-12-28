@@ -37,8 +37,8 @@ pub const ROWS: [Row; 11] = [
     Row { key: "agents", label: "Agents list", kind: Kind::Feature, needs: &[], note: "" },
     // the theme rows (theme.rs): the names are its NAMES, each row's first its default; read once, when a sidebar, panel or corner starts
     Row { key: "theme", label: "Theme", kind: Kind::Choice(&["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "after a restart" },
-    Row { key: "light-theme", label: "Light theme", kind: Kind::Choice(&["catppuccin-latte", "catppuccin-mocha", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "with Auto switch" },
-    Row { key: "dark-theme", label: "Dark theme", kind: Kind::Choice(&["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "with Auto switch" },
+    Row { key: "light-theme", label: "Light theme", kind: Kind::Choice(&["catppuccin-latte", "catppuccin-mocha", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },
+    Row { key: "dark-theme", label: "Dark theme", kind: Kind::Choice(&["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },
     Row { key: "auto-theme", label: "Auto switch", kind: Kind::Choice(&["off", "on"]), needs: &[], note: "after a restart" },
 ];
 

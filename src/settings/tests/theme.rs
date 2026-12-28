@@ -11,10 +11,10 @@ fn row(text: &str, label: &str) -> Option<String> {
 #[test]
 fn the_page_shows_the_theme_rows_with_their_defaults_and_when_they_apply() {
     assert_eq!(row("", "Theme").as_deref(), Some("Theme catppuccin-mocha after a restart"));
-    assert_eq!(row("", "Light theme").as_deref(), Some("Light theme catppuccin-latte with Auto switch"));
-    assert_eq!(row("", "Dark theme").as_deref(), Some("Dark theme catppuccin-mocha with Auto switch"));
+    assert_eq!(row("", "Light theme").as_deref(), Some("Light theme catppuccin-latte when Auto is on"));
+    assert_eq!(row("", "Dark theme").as_deref(), Some("Dark theme catppuccin-mocha when Auto is on"));
     assert_eq!(row("", "Auto switch").as_deref(), Some("Auto switch off after a restart"), "off by default: no setting is today's colours");
-    assert_eq!(row("theme tokyo-night\nauto-theme on\nlight-theme gruvbox\ndark-theme terminal\n", "Dark theme").as_deref(), Some("Dark theme terminal with Auto switch"));
+    assert_eq!(row("theme tokyo-night\nauto-theme on\nlight-theme gruvbox\ndark-theme terminal\n", "Dark theme").as_deref(), Some("Dark theme terminal when Auto is on"));
     assert_eq!(row("theme nowhere\nauto-theme maybe\n", "Theme").as_deref(), Some("Theme catppuccin-mocha after a restart"), "a name the row does not know reads as its default");
     assert_eq!(row("auto-theme maybe\n", "Auto switch").as_deref(), Some("Auto switch off after a restart"));
 }

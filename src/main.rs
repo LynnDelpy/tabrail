@@ -22,6 +22,7 @@ mod hub;
 mod input;
 mod keypage;
 mod link;
+mod look;
 mod menu;
 mod model;
 mod name;
@@ -38,8 +39,7 @@ mod timer;
 mod turn;
 mod width;
 
-use {args::Mode, control::Tmux};
-use std::{env, io::Write, os::unix::process::CommandExt, path::Path, process::{Command, Stdio}, thread};
+use {args::Mode, control::Tmux, std::{env, io::Write, os::unix::process::CommandExt, path::Path, process::{Command, Stdio}, thread}};
 
 fn main() {
     let args: Vec<String> = env::args().collect();

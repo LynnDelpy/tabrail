@@ -28,8 +28,8 @@ restart() {   # both servers gone, then up again
 serve
 check "No settings file before a change" '[[ ! -e $XDG_CONFIG_HOME ]]'
 page; s=$(scr)
-checkp "Alt+i opens the page in a popup: the five rows with their defaults (gate on, both defaults blocked, the menu and the review on), the options read only (set one with its value, unset one as not set) and the notice" \
-  "title" '[[ $s == *"tabrail settings"* ]]' "rows" '[[ $(rows) == "on blocked blocked on on" ]]' "set" '[[ $s == *"@tabrail_ci"*"ci-cmd --x"* ]]' \
+checkp "Alt+i opens the page in a popup: the five rows with their defaults (gate on, both defaults blocked, the menu and the review on) and Status marks (dots), the options read only (set one with its value, unset one as not set) and the notice" \
+  "title" '[[ $s == *"tabrail settings"* ]]' "rows" '[[ $(rows) == "on blocked blocked on on" && $(st "Status marks") == dots ]]' "set" '[[ $s == *"@tabrail_ci"*"ci-cmd --x"* ]]' \
   "unset" '[[ $(grep -m1 -- @tabrail_git <<<"$s") == *"not set"* ]]' "notice" '[[ $s == *"not a security boundary"* ]]' "nofile" '[[ ! -e $F ]]'
 key q; check "q closes it" 'leaves'
 page; key Escape; check "Esc closes it too" 'leaves'
@@ -43,10 +43,14 @@ check "Enter on the push default cycles: once, allowed, blocked, once (the file 
 check "and the page shows the last: push once, merge and the others as they were" '[[ $(rows) == "on once blocked off on" ]]'
 key j j j j j j j j j j
 checkp "The cursor stops at the last row and never reaches the options: they change no more than the file did" \
-  "row" '[[ $(scr | grep -c -- "> ") == 1 && $(scr | grep -- "> ") == *Review* ]]' "file" '[[ $(cat "$F") == $'"'"'menu off\npush once'"'"' ]]' \
+  "row" '[[ $(scr | grep -c -- "> ") == 1 && $(scr | grep -- "> ") == *"Status marks"* ]]' "file" '[[ $(cat "$F") == $'"'"'menu off\npush once'"'"' ]]' \
   "ci" '[[ $(t show -gqv @tabrail_ci) == "ci-cmd --x" ]]' "git" '[[ -z $(t show -gqv @tabrail_git) ]]'
 key q; leaves; restart; page
 check "After the tmux server was killed and started again every value is still there" '[[ $(rows) == "on once blocked off on" ]]'
+key j j j j j j j j j j; key Enter
+checkp "Status marks, a row with a list of its own, reads dots with no line: Enter makes shapes (the page, the file's line, the bash reader and the sidebar's menus untouched), the next Enter dots" \
+  "page" '[[ $(st "Status marks") == shapes ]]' "file" '[[ $(tail -n1 "$F") == "marks shapes" ]]' "reader" '[[ $(get marks dots dots shapes) == shapes ]]'
+key Enter; check "and Enter again: dots, the line in place" '[[ $(st "Status marks") == dots && $(tail -n1 "$F") == "marks dots" && $(grep -c "^marks" "$F") == 1 ]]'
 key q; leaves
 source "$D/tabrail-settings-test-more"
 check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'

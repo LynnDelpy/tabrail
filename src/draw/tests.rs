@@ -43,4 +43,5 @@ fn a_palette_setting_is_read_pair_by_pair_and_a_bad_colour_dropped() {
 #[test]
 fn without_a_palette_setting_the_colours_are_mocha() {
     assert_eq!((super::hex("current"), super::hex("fail"), super::hex("anything")), ("b4befe".into(), "f38ba8".into(), super::DIM.to_string()));
+    assert_eq!((super::hex("failed"), super::hex("wait")), ("fab387".into(), "f38ba8".into()), "the failed mark has a colour of its own, `fail` is still `wait`'s");
 }

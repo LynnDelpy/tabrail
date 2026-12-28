@@ -3,7 +3,7 @@ use super::{is_id, is_pane, Select};
 use crate::agents::rows::Entry;
 
 fn rows(windows: &[&str]) -> Vec<Entry> {
-    windows.iter().map(|w| Entry { window: w.to_string(), pane: String::new(), state: String::new(), kind: "dim", group: String::new(),
+    windows.iter().map(|w| Entry { window: w.to_string(), pane: String::new(), class: crate::look::class::Class::Idle, state: String::new(), kind: "dim", group: String::new(),
                                    topic: String::new(), note: String::new(), review: String::new() }).collect()
 }
 

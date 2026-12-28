@@ -13,7 +13,7 @@ use crate::control::Tmux;
 use crate::grown;
 use crate::input::{go, keys};
 use crate::shown::{Shown, Wake};
-use crate::{draw, model, record};
+use crate::{draw, look, model, record, settings};
 use std::io::Write;
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -73,7 +73,8 @@ impl Panel {
         let bar = grown::bar(big, height);
         self.bar = bar;
         self.select.follow(&self.rows, height - bar);
-        let mut lines = rows::screen(&self.rows, (self.select.at, self.select.top, self.select.has), (width, height - bar));
+        let shapes = look::shapes(&settings::file::File::from_env()); // the page's `Status marks`, read on every draw like the records: a file, no tmux call
+        let mut lines = rows::screen(&self.rows, (self.select.at, self.select.top, self.select.has), (width, height - bar), shapes);
         if bar == 1 {
             lines.insert(0, grown::top(width));
         }

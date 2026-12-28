@@ -57,3 +57,13 @@ settings_project_named() {
   done < "$SETTINGS_FILE"
   [[ -n $got ]] && REPLY=$got
 }
+
+# settings_any_project: status 0 where the file has a line whose key is `project` (whatever it says after it), 1 where it has none or there is no readable file: a caller that only needs a project
+# line to look up a repo's origin skips the lookup where there is nothing to find. Bash only, as settings_project_named.
+settings_any_project() {
+  local IFS=$' \t\r\n' k
+  settings_file
+  [[ -f $SETTINGS_FILE && -r $SETTINGS_FILE ]] || return 1
+  while read -r k _ || [[ -n $k ]]; do [[ $k == project ]] && return 0; done < "$SETTINGS_FILE"
+  return 1
+}

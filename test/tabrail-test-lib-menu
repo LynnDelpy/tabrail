@@ -1,0 +1,17 @@
+# shellcheck shell=bash
+# For the menu's tests (tabrail-menu-test, tabrail-menu-test-chat), sourced after tabrail-test-lib: a stand-in tmux in a folder of its own that logs its calls and keeps the config text sent to `source-file -`, answers `display` with
+# MS_REPLY (the window's rows|the file) and the window's panes (MS_PANES, the lines `list-panes` gives by tabrail-menu-chat's format: `pl` makes one; a Claude pane %1 by default), and `gen` to run tabrail-menu on it (MS_PATH: a PATH of its own, for a case that needs one).
+# `items` reads KEY|NAME|COMMAND (a greyed entry too, its name with the - it has), `heads` the headings, `rows` the menu's rows: the lines that are no command. End the stand-in's branches with `exit 0`: a false (( )) is status 1.
+mkdir "$T/ms" "$T/home"; export MS_LOG=$T/ms.log MS_TEXT=$T/ms.text MS_N=$T/ms.n
+printf '%s\n' '#!/bin/bash' 'echo "$*" >> "$MS_LOG"' 'case $1 in' '  display) [[ -n $MS_DFAIL ]] && exit 1; printf "%s\n" "$MS_REPLY"; [[ -z $MS_PANES ]] || printf "%s\n" "$MS_PANES"; exit 0 ;;' \
+  '  source-file) n=$(< "$MS_N"); echo $((n + 1)) > "$MS_N"; cat > "$MS_TEXT"; (( n < ${MS_FAIL:-0} )) && { echo "$MS_ERR" >&2; exit 1; }; exit 0 ;;' 'esac' > "$T/ms/tmux"; chmod +x "$T/ms/tmux"
+pl() {   # ID [CMD PUSH MERGE WAIT MULTI PATH PANES FLAGS]: a line of list-panes as tabrail-menu-chat's format gives it (no pane option unless named, `claude`, in /tmp, one pane in the window)
+  printf '%s\t:%s\t:%s\t:%s\t:%s\t:%s\t:%s\t:%s\t:%s\n' "$1" "${8:-1}" "${9:-}" "${2-claude}" "${6:-}" "${3:-}" "${4:-}" "${5:-}" "${7:-/tmp}"
+}
+CL=$(pl %1)
+gen() { : > "$MS_LOG"; echo 0 > "$MS_N"; rm -f "$MS_TEXT"; HOME=$T/home MS_REPLY="${3-46|$X}" MS_PANES="${4-$CL}" PATH=${MS_PATH:-$T/ms:$PATH} "$R/tabrail-menu" "$1" "$2" 2> "$T/gen.err"; }   # CLIENT PANE [REPLY [PANES]]: its status
+items() { sed -n 's/^ *"\(-\?[^"-][^"]*\)" \+\([^ ]\+\) \+{ \(.*\) } \\$/\2|\1|\3/p; s/^ *"\(-\?[^"-][^"]*\)" \+\([^ ]\+\) \+{ \(.*\) }$/\2|\1|\3/p' "$MS_TEXT"; }   # KEY|NAME|COMMAND per entry
+heads() { sed -n 's/^ *"-\([^"]*\)" "" "" \\$/\1/p' "$MS_TEXT" | xargs; }
+dups() { cut -d'|' -f1 | sort | uniq -d | xargs; }
+rows() { grep -v -c -E '^display-(message|menu)' "$MS_TEXT"; }   # the menu's rows: the lines that are no command
+unsafe() { sed -E 's/#\{(@tabrail_dir|session_id|window_id|pane_id|client_name)\}//g; s/##//g' | grep -c '#'; }   # per line: a format that is not an id, the install dir or deferred with ##

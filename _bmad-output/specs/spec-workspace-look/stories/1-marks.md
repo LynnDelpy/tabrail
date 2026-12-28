@@ -54,7 +54,7 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] The class function, the marks, the panel's use, the settings row, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet.
+- [x] The class function, the marks, the panel's use, the settings row, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet.
 
 **Acceptance Criteria:**
 - Given each row, then the class and the mark.
@@ -67,7 +67,7 @@ context:
 
 ## Implementation Notes
 
-Files: `src/look.rs` (the module, `KEY` and `shapes(file)`), `src/look/class.rs` (`Class`, `of(tab, now)`, `mark(class, shapes)`, `unseen`; 56 lines), `src/look/class/tests.rs` and `tests/marks.rs`; `src/agents/rows.rs` (`Entry.class`, the mark in `line`, `shapes` in `line` and `screen`), `src/agents.rs` (reads the settings file on each draw), `src/settings/rows.rs` (`Kind::Choice`, the row `Status marks`), `src/draw.rs` (the palette key `failed`, in two existing lines), `src/main.rs` (`mod look;`, the two `use` lines made one: the file stays at 100 lines). Tests: `test/tabrail-dash-agents-test-marks` (new), `-agents-test` (the `same` helper skips the mark), `test/tabrail-settings-test` (the sixth row), the pinned row texts of `src/agents/rows/tests*.rs` (two columns more, nothing else).
+Files: `src/look.rs` (the module, `KEY` and `shapes(file)`), `src/look/class.rs` (`Class`, `of(tab, now)`, `mark(class, shapes)`, `unseen`; 56 lines), `src/look/class/tests.rs` and `tests/marks.rs`; `src/agents/rows.rs` (`Entry.class`, the mark in `line`, `shapes` in `line` and `screen`), `src/agents.rs` (reads the settings file on each draw), `src/settings/rows.rs` (`Kind::Choice`, the row `Status marks`), `src/draw.rs` (the palette key `failed`: its doc line and two arms of `hex`, and `pick`, the lookup `hex` makes, taken out so a test can give it a palette), `src/main.rs` (`mod look;`, the two `use` lines made one: the file stays at 100 lines). Tests: `test/tabrail-dash-agents-test-marks` (new), `-agents-test` (the `same` helper skips the mark), `test/tabrail-settings-test` (the sixth row), the pinned row texts of `src/agents/rows/tests*.rs` (two columns more, nothing else).
 
 Readings, taken to the spec chat before building and accepted (2026-12-28):
 - **Done needs `@finished`, which nothing sets for a Claude chat** (frozen matrix: `done` and `@finished` is Done, `done` unmarked is Idle). tabrail.tmux's `pane-command-finished` sets it for a shell command of 10 s or more out of sight, `after-select-window` clears it, and `tmux-claude-state` on Stop does `state done; took` and leaves it alone. So built as written a finished chat reads idle in its mark until something writes `@finished`: the spec chat first ruled a one-line hook change (a), then withdrew it (the SPEC's constraint and the story's Never forbid touching the hook; only Lynn renegotiates it) and gave the writer to story 4's hub. `unseen(tab)` is the one place, one line. No departure from the frozen text; a known gap, in README, the Check bullet and the PR.

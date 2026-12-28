@@ -15,7 +15,7 @@ pub const FIELDS: [&str; 32] = [
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
     "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash", "@progress", "@claude_multi",
     "@gate_push", "@gate_merge", "@gate_wait",
-];   // new names go at the end: the indexes above are read by number (status.rs, name.rs)
+];   // new names go at the end: the indexes above are read by number (status.rs, name.rs, look/class.rs)
 pub const MULTI: usize = 28;   // @claude_multi, the hook's flag (tab.rs)
 const _: () = assert!(matches!(FIELDS[MULTI].as_bytes(), b"@claude_multi"));
 pub const GATE: usize = 29;   // @gate_push, then @gate_merge: a chat's own values of the gate (the Seat of a Claude pane, tab.rs)

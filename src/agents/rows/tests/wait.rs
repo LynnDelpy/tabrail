@@ -4,7 +4,7 @@ use super::super::{line, list, screen, widths, Entry};
 use crate::model::{tabs, Tab, FIELDS, WAIT};
 
 /// A Claude tab in window `index`, topic `name`, state `state`, `@gate_wait` as `raw`.
-fn tab(index: u32, name: &str, state: &str, raw: &str) -> Tab {
+pub(super) fn tab(index: u32, name: &str, state: &str, raw: &str) -> Tab {
     let mut f = vec![String::new(); FIELDS.len()];
     let (id, pane) = (format!("@{index}"), format!("%{index}"));
     for (i, v) in [(0, id.as_str()), (1, &index.to_string()), (2, name), (4, "proj"), (6, "1"), (7, state), (8, "700"), (9, "2m"), (15, pane.as_str()),
@@ -14,7 +14,7 @@ fn tab(index: u32, name: &str, state: &str, raw: &str) -> Tab {
     tabs(&[f.join("\t")]).remove(0)
 }
 
-fn plain(s: String) -> String {
+pub(super) fn plain(s: String) -> String {
     let (mut out, mut it) = (String::new(), s.chars());
     while let Some(c) = it.next() { if c == '\x1b' { it.by_ref().find(|&c| c == 'm'); } else { out.push(c); } }
     out

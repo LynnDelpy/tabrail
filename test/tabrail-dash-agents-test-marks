@@ -1,23 +1,33 @@
 # shellcheck shell=bash
 # The chat's mark in front of each agents row, sourced by tabrail-dash-agents-test (its servers, helpers and stand-in tabs wk wA wB wC dn): a dot in the
-# class's colour by default (waiting red, working yellow, done green only where @finished is set, else idle grey), a glyph of its own per class once the settings
-# file says `marks shapes`, back to dots at `marks dots`, and a failed chat's peach. The status text after it is the sidebar's, unchanged (`same` above).
-mk() { t capture-pane -p -e -t "$(pn agents)" | grep -P -m1 "(\x1b\[[0-9;]*m| )$1(\x1b\[[0-9;]*m)?\s*\$" | grep -oP '\x1b\[38;2;[0-9;]+m[●◆▶✓○✗]' | head -1; }   # NAME: its mark with the colour that set it
+# class's colour by default (waiting red, working yellow, done green only where @finished is set, else idle grey), a refused push (@gate_wait) red whatever the state,
+# a glyph of its own per class once the settings file says `marks shapes`, back to dots at `marks dots`, and a failed chat's peach. The status text after the mark is
+# the sidebar's, unchanged (`same` above): a waiting row reads `● ● waits`, so the mark is told from the text's glyph by the row's words, not by the first glyph.
+pre='^(\x1b\[[0-9;]*m)*(  |❯ )\K'; glyph='\x1b\[38;2;[0-9;]+m[●◆▶✓○✗]'
+mk() { t capture-pane -p -e -t "$(pn agents)" | grep -P -m1 "(\x1b\[[0-9;]*m| )$1(\x1b\[[0-9;]*m| |\$)" | grep -oP "$pre$glyph" | head -1; }   # NAME: its mark, with the colour that set it
 sgr() { printf '\033[38;2;%sm%s' "$1" "$2"; }
+words() { rows | grep -cE "^(❯ | )$1 Default ($2)\$"; }   # the rows (spaces squeezed) that read MARK-AND-TEXT ... for one of the topics
 red=243\;139\;168 yel=249\;226\;175 grn=166\;227\;161 gry=108\;112\;134 pch=250\;179\;135
 marks=$TABRAIL_SETTINGS; mkdir -p "$(dirname "$marks")"
 stand fl failed 10; state wk thinking ''; t set -w -t main:=dn @finished 1; settle 1.5
-checkp "Dots by default, each in its class's colour: waiting red, working yellow, a done chat with @finished green, a failed one peach" \
+checkp "Dots by default, each in its class's colour: waiting red, working yellow, a done chat with @finished green, a failed one peach; the text after it unchanged" \
   "wait" '[[ $(mk wA) == "$(sgr $red ●)" && $(mk wC) == "$(sgr $red ●)" ]]' "work" '[[ $(mk wk) == "$(sgr $yel ●)" ]]' \
-  "done" '[[ $(mk dn) == "$(sgr $grn ●)" ]]' "fail" '[[ $(mk fl) == "$(sgr $pch ●)" ]]' "nofile" '[[ ! -e $marks ]]'
+  "done" '[[ $(mk dn) == "$(sgr $grn ●)" ]]' "fail" '[[ $(mk fl) == "$(sgr $pch ●)" ]]' "nofile" '[[ ! -e $marks ]]' \
+  "text" '[[ $(words "● ● waits" "wA|wB|wC") == 3 && $(words "● ✓ 2m" dn) == 1 && $(words "● ✗ 2m" fl) == 1 ]]'
 t set -wu -t main:=dn @finished; settle 1.5
 check "A done chat nobody marked as finished reads idle: grey" '[[ $(mk dn) == "$(sgr $gry ●)" ]]'
+pane=$(own main:=wk); t set -p -t "$pane" @gate_wait '2;/r'; settle 1.5
+checkp "A refused push on a working chat (@gate_wait): its mark is red, the working text and the start of its note as before (the panel is narrow: the note is cut)" \
+  "mark" '[[ $(mk wk) == "$(sgr $red ●)" ]]' "text" '[[ $(rows | grep -cE "^(❯ | )● … [0-9]+[ms] Default wk push blocked") == 1 ]]'
+t set -pu -t "$pane" @gate_wait; settle 1.5
+check "and with the mark gone the chat is yellow again" '[[ $(mk wk) == "$(sgr $yel ●)" ]]'
 t set -w -t main:=dn @finished 1; printf 'marks shapes\n' > "$marks"; settle 1.5
-checkp "marks shapes: a glyph of its own per class within a second, the colours as before" \
-  "wait" '[[ $(mk wA) == "$(sgr $red ◆)" ]]' "work" '[[ $(mk wk) == "$(sgr $yel ▶)" ]]' "done" '[[ $(mk dn) == "$(sgr $grn ✓)" ]]' "fail" '[[ $(mk fl) == "$(sgr $pch ✗)" ]]'
+checkp "marks shapes: a glyph of its own per class on the next draw, the colours as before, the text still after it" \
+  "wait" '[[ $(mk wA) == "$(sgr $red ◆)" && $(words "◆ ● waits" "wA|wB|wC") == 3 ]]' "work" '[[ $(mk wk) == "$(sgr $yel ▶)" ]]' \
+  "done" '[[ $(mk dn) == "$(sgr $grn ✓)" && $(words "✓ ✓ 2m" dn) == 1 ]]' "fail" '[[ $(mk fl) == "$(sgr $pch ✗)" && $(words "✗ ✗ 2m" fl) == 1 ]]'
 t set -wu -t main:=dn @finished; settle 1.5
 check "and an idle chat is ○ in grey" '[[ $(mk dn) == "$(sgr $gry ○)" ]]'
 check "the status text after the mark is the sidebar's still (shapes change the mark only)" 'ok=1; for n in wA wB wC dn wk; do same "$n" || ok=""; done; [[ -n $ok ]]'
 printf 'marks dots\n' > "$marks"; settle 1.5
-check "marks dots: dots again" '[[ $(mk wA) == "$(sgr $red ●)" && $(mk wk) == "$(sgr $yel ●)" ]]'
+check "marks dots: dots again" '[[ $(mk wA) == "$(sgr $red ●)" && $(words "● ● waits" "wA|wB|wC") == 3 && $(mk wk) == "$(sgr $yel ●)" ]]'
 rm "$marks"; t kill-window -t main:=fl; state wk waiting 400; ms=$(until_names "wk wA wB wC dn")

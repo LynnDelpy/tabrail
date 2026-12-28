@@ -88,4 +88,10 @@ fn a_chat_with_no_state_is_idle_whatever_the_pane_next_to_it_does() {
     assert_eq!(of(&t, 1000), Some(NeedsYou), "the window's state is the chat's, whichever pane is active");
 }
 
+#[test]
+fn finished_is_the_windows_and_a_shell_next_to_a_done_chat_sets_it_too() {
+    let both = |fin| split(&[("%1", "claude", false), ("%2", "zsh", true)], "done", fin, "");
+    assert_eq!((of(&both("1"), 1000), of(&both(""), 1000)), (Some(Done), Some(Idle)), "the option is the window's: whichever pane's command ended out of sight set it");
+}
+
 mod marks;

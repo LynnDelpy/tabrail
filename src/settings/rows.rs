@@ -32,7 +32,7 @@ pub const ROWS: [Row; 6] = [
     Row { key: "merge", label: "  merge default", kind: Kind::Value, needs: &[] },
     Row { key: "menu", label: "Chat menu", kind: Kind::Feature, needs: &[] },
     Row { key: "review", label: "Review", kind: Kind::Feature, needs: &[Need::Lazygit] },
-    Row { key: crate::look::KEY, label: "Status marks", kind: Kind::Choice(&["dots", "shapes"]), needs: &[] },
+    Row { key: "marks", label: "Status marks", kind: Kind::Choice(&["dots", "shapes"]), needs: &[] },
 ];
 
 /// What the file says for a row, the default where it says nothing the row knows.

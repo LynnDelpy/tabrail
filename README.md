@@ -332,14 +332,16 @@ grouped by project, with what each one is doing.
   mark, then the state text, which is the sidebar row's and unchanged). A pure function over what the sidebar already knows, the state machine only read: **needs you**
   (`waiting`, or a refused push or merge, `@gate_wait`, whatever the state), **working** (a turn in progress, also the `⚙ shell` and `⧉ agents` the session record says), **done**
   (`done` and `@finished`, below), **idle** (`idle`, `◇`, a chat with no state yet), **failed** (`failed`). The class is of the chat, so what the shell next to it does (a long
-  command, a failed one, its `✓`) is not read, and a tab with no Claude has none (a crashed Claude's leftover `@claude` too). By default a dot `●` in the class's colour (needs you
+  command, a failed one, its `✓`) is not read, except `@finished`, which is the window's (below); a chat with no state yet reads idle even where its row shows the shell's `⏱`.
+  A tab with no Claude has no class (a crashed Claude's leftover `@claude` too). By default a dot `●` in the class's colour (needs you
   red, working yellow, done green, idle grey, failed peach: the palette key `failed`, only this mark's, `TABRAIL_PALETTE` may set it); the settings page's `Status marks` row
   (`marks` in the settings file, `dots` or `shapes`) gives each class a glyph of its own, `◆` needs you, `▶` working, `✓` done, `○` idle, `✗` failed, in the same colours. The
   sidebar's own rows are untouched, and the order of the agents panel is as before (a refused push on an idle chat sits in the idle tier with a red mark and its note). The panel reads
-  the settings file on each draw (a file, no tmux call). Not seen: **done shows only where `@finished` is set**. `@finished` is the mark of a shell command of 10 s or more that ended
-  out of sight (tabrail.tmux clears it when you switch to the tab); Claude's hook (`tmux-claude-state`, not tabrail's) does not set it when a chat stops, so until something writes it
+  the settings file on each draw (a file, no tmux call). Not seen: **done shows only where `@finished` is set**. `@finished` is the window's mark of a shell command of 10 s or more that ended
+  out of sight, in any pane of it (tabrail.tmux clears it when you switch to the tab), so in a split tab a done chat reads done when its neighbour's long command ended, whoever finished; Claude's hook (`tmux-claude-state`, not tabrail's) does not set it when a chat stops, so until something writes it
   on Claude's stop (the hub of the notifications story, a later story) a finished chat reads idle in its mark, its row text still says `✓ 4m`. The mark and the text's own glyph
-  double under the default (`● ● waits` and, with `shapes`, `✓ ✓ 2m`): the text is left as it is.
+  double under the default (`● ● waits` and, with `shapes`, `✓ ✓ 2m`): the text is left as it is. `▶`, `◆` and `○` are ambiguous-width characters: a terminal that draws them
+  double wide (or `▶` as an emoji) shifts that row by a column, as for any glyph the width rule `chars().count()` counts as one; the page has no other glyph set.
 - CI panel (`tabrail --ci`, the dashboard's second panel): while the page is shown it runs the command the global option
   `@tabrail_ci` names (`sh -c`) every 30 s (`@tabrail_ci_every`: the seconds, the command is killed with its children at
   two thirds of that: TERM, KILL a second later; and under a `timeout` three seconds past that, for a panel that dies first) and lists what it prints, one run per line, tab-separated: `id`, `name`, `ref` (branch or PR),
@@ -715,7 +717,7 @@ source-file ~/src/tabrail/tabrail.tmux
 
 The sidebar and the corner are drawn in Catppuccin Mocha. `TABRAIL_PALETTE` in tmux's global environment
 replaces single colours: `key=hex` pairs separated by commas, with the keys `text`, `current` (the current
-tab, a corner's tags), `tab`, `busy`, `pin` (a pinned tab), `wait` (waiting and failed), `done`, `dim` and `dark` (the text on a lit
+tab, a corner's tags), `tab`, `busy`, `pin` (a pinned tab), `wait` (waiting, and a failed row's text), `done`, `dim` and `dark` (the text on a lit
 group header), and `failed` (the failed chat's mark in the agents panel, peach `fab387`). A pair whose colour is not six hex digits is ignored, and a key left out keeps its Mocha colour.
 It is read at start, so run `tabrail-tmux restart` after a change.
 

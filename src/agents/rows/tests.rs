@@ -97,4 +97,4 @@ fn a_sliver_of_a_pane_draws_without_panicking_and_keeps_its_height() {
         assert_eq!(screen(&[], (0, 0, false), (w, h), false).len(), h, "{w}x{h}");
     }
 }
-mod review; mod split; mod wait;
+mod marks; mod review; mod split; mod wait;

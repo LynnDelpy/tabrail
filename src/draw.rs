@@ -22,7 +22,11 @@ pub(crate) const DIM: &str = "6c7086";
 /// text, current, tab, busy, pin, wait, done, dim and dark, the text on a lit header, and failed, only the failed mark's: `fail` is `wait`). Read once.
 pub(crate) fn hex(key: &str) -> String {
     static SET: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
-    let set = SET.get_or_init(|| parse(&std::env::var("TABRAIL_PALETTE").unwrap_or_default()));
+    pick(SET.get_or_init(|| parse(&std::env::var("TABRAIL_PALETTE").unwrap_or_default())), key)
+}
+
+/// The colour of `key` in `set`, else Mocha's.
+fn pick(set: &[(String, String)], key: &str) -> String {
     let key = match key { "text" | "current" | "tab" | "busy" | "pin" | "wait" | "done" | "dark" | "failed" => key, "fail" => "wait", _ => "dim" };
     if let Some((_, v)) = set.iter().find(|(k, _)| k == key) { return v.clone(); }
     match key {

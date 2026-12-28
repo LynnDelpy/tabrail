@@ -2,7 +2,7 @@
 title: 'The agents block at the top of the sidebar'
 type: 'feature'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '67edfa7'
 route: ''
 review_loop_iteration: 0
@@ -51,6 +51,16 @@ context:
 
 - `src/draw.rs` (`screen`), `src/draw/pin.rs`, `src/draw/view.rs`, `src/draw/tree.rs`, `src/menu.rs`, `src/turn.rs`, `src/ghost.rs`, `src/drag.rs`, `src/model/tab.rs`, `tabrail-jump`, `tabrail-nav.awk`, story 1's class and marks.
 - Tests: `src/draw/tests`, `test/tabrail-agents-block-test` (real clicks), the pinned sidebar tests.
+
+## Design Notes (rulings of the spec chat, 2026-12-28; the frozen block above is untouched)
+
+- **Layout, all pinned** (the scroll view's `top`): header blank, the dashboard's row, a dim `AGENTS`, one line per chat (mark, name, state text at the right; the shown tab's name in the `current` colour, bold), a dim note line under it (`   push blocked, 2 commits`) where `@gate_wait` says so, a dim `+N more` where the budget cuts, a dim `PROJECTS`, then the groups. `PROJECTS` takes the place of the blank line before the first group, only with a block; with none (no Claude tab, `agents off`, under 20 rows) the lines are today's byte for byte (the existing pinned tests, unedited, are the proof).
+- **Budget:** `height / 3` lines for everything the block adds (both headings, entries, note lines, `+N more`); 20 rows give 6 lines, 19 none. An entry and its note go together or both into `+N more`, which counts chats, never lines.
+- **Text** (`look/text.rs`, one function, pinned for every class): `status::status`'s text with its leading glyph and blank cut off (`● waits` gives `waits`, `✓ 2m` `2m`, `⚙ shell 1m` `shell 1m`, `…`/`✎` of a working chat gone with them); a waiting chat adds ` ` + `ago(now - @claude_at)` (the hook writes `@claude_at` whenever it enters a state: field 24; `@claude_since` is the turn's start, so a chat that worked 20 minutes and waited 1 must read `waits 1m`); none where `@claude_at` is empty, junk or in the future. A chat with an empty `@claude` has no text (never the shell's `⏱`/`✗`). The tab rows and the agents panel keep their text byte for byte.
+- **Order:** needs you, failed, working, done, idle (the classes of story 1: not the panel's tiers, where done and failed are one and a seen done chat is not idle), within a class `@claude_waits` oldest first (none last), then window order.
+- **Rows:** an entry's line and its note line are `Row::Agent(window)`; headings and `+N more` are `Row::Nothing`. `Screen.top` is the number of pinned lines drawn (every consumer reads it: the view, the drag code, `bare`), `Screen.below` the first row a dragged group's ghost may take. A press on an Agent line and a release on it is the click (`select-window`, then `select-pane -Z` of `Tab::jump_pane` where set); a release elsewhere moves nothing; Agent is no drop target (`unpin`: Nothing). Right click: the tab's menu with the chat section; on a heading or `+N more` the empty-space menu.
+- **Settings:** row `Agents list` (key `agents`, on by default, appended seventh; `tabrail-settings` first goes to `-h 26`, the page test's cap to 24). The sidebar reads the file once per frame where a Claude tab exists (frame.rs), shared with the menu's read; no second read. Each test's own settings file gets `agents off` (`test/tabrail-test-lib-look`, sourced from the lib); a test that rewrites the file keeps it.
+- **Not touched:** `draw.rs` does not grow (122 lines): `screen` keeps its eight parameters, a second function takes the block; `changes()` moves out as a pure move if needed. `tabrail-nav`, the hook, `status.rs` untouched. Perf is the spec chat's (`DASH=1`, plain, `CLAUDES=10 GATEWAIT=1`, block on and off).
 
 ## Tasks & Acceptance
 

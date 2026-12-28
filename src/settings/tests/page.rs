@@ -17,14 +17,14 @@ fn text(p: &Page) -> String {
 }
 
 #[test]
-fn the_selection_walks_the_six_rows_and_stops_at_both_ends() {
+fn the_selection_walks_the_seven_rows_and_stops_at_both_ends() {
     let (mut p, _) = page("", "walk", env(true, true, true));
     keys(&mut p, &[Key::Up, Key::Down]); // j and k come in as these (input/keys.rs)
     assert_eq!(p.at, 1);
     keys(&mut p, &[Key::Down; 9]);
-    assert_eq!(p.at, 5);
+    assert_eq!(p.at, 6);
     keys(&mut p, &[Key::ArrowUp, Key::Up, Key::Char('x'), Key::Left]);
-    assert_eq!(p.at, 3);
+    assert_eq!(p.at, 4);
 }
 
 #[test]
@@ -90,11 +90,12 @@ fn a_gate_without_its_hook_says_so_and_the_command_that_fixes_it() {
 }
 
 #[test]
-fn the_page_fits_the_popup_in_its_worst_case_and_shows_the_status_marks_row() {
-    // tabrail-settings opens a popup of -h 24: 22 rows inside. The worst case is the gate row selected with jq and the hook both missing (two `To fix:` lines):
+fn the_page_fits_the_popup_in_its_worst_case_and_shows_the_last_rows() {
+    // tabrail-settings opens a popup of -h 26: 24 rows inside. The worst case is the gate row selected with jq and the hook both missing (two `To fix:` lines):
     // one more row and settings.rs's truncate cuts the line of keys. Raise -h there before adding a row.
     let (p, _) = page("marks shapes\n", "fits", env(false, true, false));
     let lines = lines(&p, 79);
-    assert!(lines.len() <= 22, "{} lines: {lines:?}", lines.len());
+    assert!(lines.len() <= 24, "{} lines: {lines:?}", lines.len());
     assert!(lines.iter().any(|l| l.starts_with("  Status marks") && l.trim_end().ends_with("shapes")), "{lines:?}");
+    assert!(lines.iter().any(|l| l.starts_with("  Agents list") && l.trim_end().ends_with("on")), "{lines:?}");
 }

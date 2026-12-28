@@ -5,6 +5,7 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 mod file;
 mod page;
 mod rows;
+mod theme;
 
 struct Made(std::cell::RefCell<Vec<PathBuf>>); // the test's folders, removed when its thread ends
 impl Drop for Made {
@@ -58,7 +59,7 @@ fn a_missing_file_is_every_default_and_no_file_is_made_by_reading() {
     assert_eq!(f.get("gate"), None);
     assert!(!p.exists() && !p.parent().unwrap().exists());
     for row in &ROWS {
-        assert!(["on", "blocked", "dots"].contains(&value(&f, row)), "{}", row.key);
+        assert!(["on", "blocked", "dots", "catppuccin-mocha", "catppuccin-latte", "off"].contains(&value(&f, row)), "{}", row.key);
     }
 }
 

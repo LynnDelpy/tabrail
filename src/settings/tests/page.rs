@@ -17,14 +17,14 @@ fn text(p: &Page) -> String {
 }
 
 #[test]
-fn the_selection_walks_the_seven_rows_and_stops_at_both_ends() {
+fn the_selection_walks_the_eleven_rows_and_stops_at_both_ends() {
     let (mut p, _) = page("", "walk", env(true, true, true));
     keys(&mut p, &[Key::Up, Key::Down]); // j and k come in as these (input/keys.rs)
     assert_eq!(p.at, 1);
-    keys(&mut p, &[Key::Down; 9]);
-    assert_eq!(p.at, 6);
+    keys(&mut p, &[Key::Down; 13]);
+    assert_eq!(p.at, 10);
     keys(&mut p, &[Key::ArrowUp, Key::Up, Key::Char('x'), Key::Left]);
-    assert_eq!(p.at, 4);
+    assert_eq!(p.at, 8);
 }
 
 #[test]

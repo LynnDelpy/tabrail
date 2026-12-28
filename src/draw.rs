@@ -17,9 +17,9 @@ pub enum Row {
     Group(String, Option<(usize, usize)>, Option<usize>),
 }
 
-pub(crate) use colour::{fg, hex, rgb};
+pub(crate) use colour::{fg, hex, parse, rgb, set};
 #[cfg(test)]
-pub(crate) use colour::{parse, pick, DIM}; // the colour tests of draw/tests.rs, as they were
+pub(crate) use colour::{pick, DIM}; // the colour tests of draw/tests.rs, as they were
 
 /// Cut or pad to exactly `width` characters.
 pub(crate) fn fit(text: &str, width: usize) -> String {

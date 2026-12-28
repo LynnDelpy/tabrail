@@ -4,7 +4,7 @@
 
 /// The usage text: the sidebar (no argument; `tabrail-tmux` starts it), the two flags and the modes of the other programs.
 pub const USAGE: &str = "usage: tabrail [--version|--help]   (no argument: the sidebar of the tmux pane it runs in, started by tabrail-tmux)\n\
-    other modes: --agents | --ci | --conn | --git | --backup | --settings | --keys FILE | --corner | --hub SESSION SOCKET";
+    other modes: --agents | --ci | --conn | --git | --backup | --settings | --keys FILE | --corner | --theme | --hub SESSION SOCKET";
 
 use std::io::{self, Write};
 
@@ -20,6 +20,7 @@ pub enum Mode {
     Settings,
     Keys,
     Corner,
+    Theme,
     Version,
     Help,
     Unknown,
@@ -39,6 +40,7 @@ pub fn classify(args: &[String]) -> Mode {
         Some("--settings") => Mode::Settings,
         Some("--keys") => Mode::Keys,
         Some("--corner") => Mode::Corner,
+        Some("--theme") => Mode::Theme,
         Some("--version") => Mode::Version,
         Some("--help") => Mode::Help,
         Some(_) => Mode::Unknown,

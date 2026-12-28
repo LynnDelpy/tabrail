@@ -47,14 +47,34 @@ context:
 - `src/draw.rs` (`fg`, `parse`, `SET`), `palette/`, `src/corner.rs`, the panels' draw code, `README.md` (the palette section), story 1's settings.
 - Tests: `src/draw/tests`, `test/tabrail-theme-test`, `test/tabrail-colour-test`.
 
+## Design Notes (rulings of the spec chat, 2026-12-28; the frozen block above is untouched)
+
+- The folder is `themes/`, not `palette/` (`palette` is the group tints' file at the repo root, read by `tabrail-colour`). The five files are `include_str!`ed into the binary: one source, no folder looked for at run time, no theme of one's own without a rebuild (single colours are `theme.KEY HEX` lines); the scripts read the same files.
+- Format: `KEY VALUE` a line, `#` a comment, a value six hex digits or `ansi:N` (N 0 to 15, the `terminal` theme: `rgb()` writes `38;5;N`). Keys (`theme::KEYS`): text current tab busy pin wait done dim dark failed; `fail` is `wait`, anything else `dim`, as before. Every theme names all ten (`theme/tests/files.rs` pins each value).
+- Order: default theme, chosen theme, the settings file's `theme.KEY HEX` lines, `TABRAIL_PALETTE` (its first pair of a key wins, as it did). A bad hex or an unknown name is ignored with one line on stderr and the rest of the file still applies; `theme::resolve` returns the warnings, `init` prints them before anything draws.
+- Rows: `Theme` (key `theme`), `Light theme` (`light-theme`, latte first), `Dark theme` (`dark-theme`), `Auto switch` (`auto-theme`, `Kind::Choice(off, on)`: a Feature would be on by default). The page says `after a restart` (`when Auto is on` on the two). The popup is `-h 30` (11 rows: 27 lines in the worst case); a shorter client loses the keys line first, then the `To fix:` lines. The page never restarts the sidebars.
+- `draw.rs` loses `hex`, `pick`, `parse`, `fg`, `rgb` and `DIM` to `draw/colour.rs` as a pure move (the first commit, every test unedited), re-exported; `hex()`/`fg()` stay one lookup: a table set once by `init()`, and where `init` never ran (`cargo test`) the same function resolves from `TABRAIL_PALETTE` and the default theme at its first call.
+- Auto: only at process start with Auto on: tmux's `#{client_theme}` (one `display -p`), else `COLORFGBG`'s last field, else dark. Untested: the tmux branch against a real terminal (a throwaway server has none that reports: `#{client_theme}` is empty there, and `set -g theme` does not drive it); it is unit-tested as a parser, the `COLORFGBG` branch end to end.
+- `terminal` and `head::lit`: `lit` splits a row on `\x1b[38;` (hex `38;2;R;G;B` and `38;5;N` alike) and turns each colour into `dark`; under `terminal` `dark` is `ansi:0`, black, as the band is lit to a brightest channel of 200 (`tree::colour`), so black reads on it (white would not). A group's tint is no key and stays hex (known gap under latte).
+- The picker: `tabrail --theme` prints `key value` lines (classified in `args.rs`: `usage` and the refusal of an unknown argument hold), `tabrail-pick` reads them once and falls back to `themes/catppuccin-mocha` where the call fails; with the default theme fzf gets today's two `--color` strings byte for byte (pinned in `tabrail-theme-test-more`). `tabrail-colour`'s swatches write `#cdd6f4` themselves: named in README, not themed.
+- Tests: the lib unsets `TABRAIL_PALETTE` and `COLORFGBG` (her terminal reaches a throwaway server); the default is Mocha, so no forcing switch is needed.
+
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] The theme files and loader, the settings rows, the overrides, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet.
+- [x] The theme files and loader, the settings rows, the overrides, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet.
 
 **Acceptance Criteria:**
 - Given each row, then the escape codes drawn.
 - Given every file, then none is over 100 lines.
+
+## Implementation Notes
+
+- Deviation from the spec chat's suggestion (ruling C): under `terminal` the lit header's text is `ansi:0`, not 15: the band behind it is bright (a tint scaled to a brightest channel of 200), so the dark colour is the readable one.
+- The picker's fallback is `themes/catppuccin-mocha` read by the script, not a second hard-coded copy of Mocha's hexes in bash: one source. With neither file nor binary, fzf gets `-1`, the terminal's own.
+- The Light and Dark rows' note reads `when Auto is on`: the settings shell test finds a row by its label, and a note that names `Auto switch` made the Light theme row match for it.
+- `head::lit` is split into `lit` and `lit_in(line, tint, text, dark)` so the `terminal` case is a unit test (the colour table is a process-wide table).
+- `main.rs` stays at 100 lines: the four one-line panel arms became one line, which made room for `theme::init` and the `--theme` arm.
 
 ## Verification
 

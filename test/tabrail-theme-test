@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Tests for the themes (src/theme.rs, themes/, the settings file's `theme`, `theme.KEY`, `light-theme`, `dark-theme` and `auto-theme` lines, TABRAIL_PALETTE) on throwaway tmux servers
+# (tabrail-test-lib; its settings file is the test's own and TABRAIL_PALETTE and COLORFGBG are unset in it): the sidebar's colour escapes with no line (only the old Mocha ones), under
+# tokyo-night, with one colour overridden (and a bad hex ignored with its line), under TABRAIL_PALETTE (which wins), under `terminal` (palette entries, no hex), a name with no theme, and
+# Auto switch by COLORFGBG (the tmux branch is a unit test: no terminal here reports a background); `tabrail --theme`. The panel, the corner and the picker: tabrail-theme-test-more.
+# The colours are read when a sidebar starts, so each case changes the file and runs `tabrail-tmux restart`. One line per check, exits 1 if one failed.
+L=theme
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"; echo "set -as terminal-features ',tmux*:RGB'" >> "$T/conf"   # no reader bar: not what this tests
+F=$TABRAIL_SETTINGS; tb=$R/target/release/tabrail; mkdir -p "${F%/*}"
+rgb() { printf '38;2;%d;%d;%dm' $((16#${1:0:2})) $((16#${1:2:2})) $((16#${1:4:2})); }   # HEX as the sidebar writes a foreground
+lines() { printf '%s\n' "$@" > "$F"; }
+apply() { TMUX=$(sock),0,0 "$R/tabrail-tmux" restart; settle 3; e=$(t capture-pane -ep -t "$(side main:1)"); }   # a restart: colours are read once
+has() { local h; for h; do [[ $e == *"$(rgb "$h")"* ]] || return 1; done; }
+none() { local h; for h; do [[ $e != *"$(rgb "$h")"* ]] || return 1; done; }
+theme() { env -u TMUX -u TMUX_PANE "$tb" --theme "$@"; }   # outside tmux, on the test's settings file: what this process resolves
+mocha="cdd6f4 b4befe a6adc8 f9e2af 94e2d5 f38ba8 a6e3a1 6c7086 1e1e2e fab387"   # the old table, a copy on purpose
+old() { local c; for c in $used; do [[ " $mocha " == *" $c "* ]] || return 1; done; [[ -n $used ]]; }   # every colour the sidebar wrote is of it
+serve; apply
+colours() { grep -o '38;2;[0-9;]*m' <<< "$e" | sort -u | while IFS=';' read -r _ _ r g b; do printf '%02x%02x%02x ' "$r" "$g" "${b%m}"; done; }   # the hex colours of $e
+used=$(colours)
+checkp "no line: the sidebar draws today's Mocha, and only colours of its table ($used)" "text, current, tab, dim" 'has cdd6f4 b4befe a6adc8 6c7086' \
+  "only the old table" 'old'
+lines "theme tokyo-night"; apply
+checkp "theme tokyo-night: its text, current tab, tab and dim, none of Mocha's" "tokyo's" 'has c0caf5 7aa2f7 a9b1d6 565f89' "not Mocha's" 'none cdd6f4 b4befe a6adc8 6c7086'
+lines "theme tokyo-night" "theme.current ff0000" "theme.tab #ABCDEF"; apply
+checkp "theme.current ff0000 and theme.tab #ABCDEF over tokyo-night: those two, the rest tokyo's" "overrides" 'has ff0000 abcdef' "tokyo's rest" 'has c0caf5 565f89' "not tokyo's own" 'none 7aa2f7 a9b1d6'
+lines "theme tokyo-night" "theme.current nothex" "theme.tab 12345"; apply; w=$(theme 2>&1 > /dev/null)
+checkp "a bad hex is ignored: tokyo's colour stays, one line each on stderr ($w)" "stays" 'has 7aa2f7 a9b1d6' \
+  "the lines" '[[ $w == *"theme.current \"nothex\" is not six hex digits: ignored"*"theme.tab \"12345\" is not six hex digits: ignored" ]]'
+t set-environment -g TABRAIL_PALETTE "current=00ff00,text=#ABCDEF,tab=nope"; lines "theme tokyo-night" "theme.current ff0000"; apply; t set-environment -gu TABRAIL_PALETTE
+checkp "TABRAIL_PALETTE wins over the override and the theme: its current and text, a bad pair ignored (tokyo's tab)" "its pairs" 'has 00ff00 abcdef' "tab" 'has a9b1d6' "not the override" 'none ff0000'
+lines "theme terminal"; apply
+checkp "theme terminal: the terminal's own palette entries (38;5;N), no hex of Mocha's" "entries" '[[ $e == *"38;5;12m"* && $e == *"38;5;7m"* && $e == *"38;5;8m"* ]]' "no hex" 'none cdd6f4 b4befe a6adc8 6c7086'
+lines "theme nowhere"; apply; w=$(theme 2>&1 > /dev/null)
+checkp "a name with no theme: Mocha's bytes and one line on stderr ($w)" "mocha" 'has cdd6f4 b4befe' "line" '[[ $w == "tabrail: no theme \"nowhere\" (theme): catppuccin-mocha is used" ]]'
+auto() { t set-environment -g COLORFGBG "$1"; apply; t set-environment -gu COLORFGBG; }
+lines "theme terminal" "auto-theme on" "light-theme gruvbox" "dark-theme tokyo-night"
+auto "0;15"; checkp "Auto on, a light terminal (COLORFGBG 0;15): the Light theme row, gruvbox" "gruvbox" 'has ebdbb2 83a598' "not the Theme row" '[[ $e != *"38;5;12m"* ]]'
+auto "15;0"; checkp "a dark terminal (15;0): the Dark theme row, tokyo-night" "tokyo" 'has c0caf5 7aa2f7'
+apply; checkp "no COLORFGBG and no answer from tmux: the dark one" "tokyo" 'has c0caf5 7aa2f7'
+lines "theme terminal" "auto-theme off" "light-theme gruvbox"; auto "0;15"; checkp "Auto off: the Theme row whatever the background" "terminal" '[[ $e == *"38;5;12m"* ]]' "no gruvbox" 'none ebdbb2'
+lines "theme gruvbox" "auto-theme on"; auto "0;15"; checkp "Auto on with no Light theme row: latte" "latte" 'has 4c4f69 7287fd'
+lines "theme gruvbox"; apply; checkp "and back to gruvbox with Auto off, after the restart" "gruvbox" 'has ebdbb2 83a598'
+rm -f "$F"; apply; l=$(theme 2>&1)
+check "tabrail --theme with no file: the default theme's ten lines, a key and its value each ($(wc -l <<< "$l") lines)" '[[ $l == "$(grep -v "^#" "$R/themes/catppuccin-mocha")" ]] && has cdd6f4'
+source "$D/tabrail-theme-test-more"
+exit $((fails > 0))

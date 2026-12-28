@@ -14,6 +14,19 @@ fn a_value_the_row_does_not_know_reads_as_its_default_and_a_key_cycles() {
 }
 
 #[test]
+fn status_marks_is_a_choice_of_its_own_list_and_the_look_reads_what_the_page_does() {
+    let marks = ROWS.iter().find(|r| r.key == "marks").unwrap();
+    assert_eq!(crate::look::KEY, marks.key, "the page writes the key the look reads");
+    for (text, shown, shapes) in [("", "dots", false), ("marks shapes\n", "shapes", true), ("marks dots\n", "dots", false), ("marks SHAPES\n", "dots", false),
+                                  ("marks shapes x\n", "dots", false), ("marks\n", "dots", false), ("marks shapes\r\nmarks dots\n", "dots", false), ("marks dots\n marks\tshapes \n", "shapes", true)] {
+        let (f, _) = file_with(text, "marks");
+        assert_eq!((value(&f, marks), crate::look::shapes(&f)), (shown, shapes), "{text:?}");
+    }
+    assert_eq!((next(marks, "dots"), next(marks, "shapes"), next(marks, "junk")), ("shapes", "dots", "shapes"));
+    assert!(missing(marks, &env(false, false, false)).is_empty(), "a look lacks nothing on the machine");
+}
+
+#[test]
 fn a_row_needs_what_the_machine_lacks_and_says_so() {
     let reasons = |e: &Env, i: usize| missing(&ROWS[i], e).into_iter().map(|m| m.0).collect::<Vec<_>>();
     assert_eq!(reasons(&env(false, true, true), 0), ["needs jq"]);

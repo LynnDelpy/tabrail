@@ -43,4 +43,12 @@ fn a_palette_setting_is_read_pair_by_pair_and_a_bad_colour_dropped() {
 #[test]
 fn without_a_palette_setting_the_colours_are_mocha() {
     assert_eq!((super::hex("current"), super::hex("fail"), super::hex("anything")), ("b4befe".into(), "f38ba8".into(), super::DIM.to_string()));
+    assert_eq!((super::hex("failed"), super::hex("wait")), ("fab387".into(), "f38ba8".into()), "the failed mark has a colour of its own, `fail` is still `wait`'s");
+}
+
+#[test]
+fn the_failed_mark_takes_a_palette_pair_of_its_own_and_fail_is_wait() {
+    let set = super::parse("failed=112233, wait=445566");
+    let got = |k| super::pick(&set, k);
+    assert_eq!((got("failed"), got("wait"), got("fail"), got("busy")), ("112233".into(), "445566".into(), "445566".into(), "f9e2af".into()));
 }

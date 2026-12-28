@@ -1,5 +1,6 @@
 //! The agents panel's rows (agents.rs): the session's Claude tabs in Alt+0's order, and what a row says.
 use crate::draw::{fg, fit};
+use crate::look::class::{self, Class};
 use crate::model::{Tab, Wait};
 use crate::status;
 
@@ -8,6 +9,7 @@ const WAITS: usize = 25; // @claude_waits, in model::FIELDS (@dash follows it)
 pub struct Entry {
     pub window: String, // @4
     pub pane: String,   // %9: the Claude pane Enter gives the keyboard (`Tab::jump_pane`), empty for a tab of one pane
+    pub(super) class: Class,       // what the chat is, its mark in front of the row (look/class.rs): a tab that runs claude has one
     pub(super) state: String,      // what the sidebar's row says right of the name
     pub(super) kind: &'static str, // and its colour
     pub(super) group: String,
@@ -25,7 +27,7 @@ pub fn list(tabs: &[Tab], now: i64) -> Vec<Entry> {
         let (state, kind) = status::status(t, now);
         let tier = match kind { "wait" => 0, "done" | "fail" => 1, "busy" => 2, _ => 3 };
         let waits = t.field(WAITS).parse().unwrap_or(u64::MAX);
-        ((tier, waits), Entry { window: t.id.clone(), pane: t.jump_pane().to_string(), state: clean(&state), kind, group: clean(&t.group), topic: clean(&t.name),
+        ((tier, waits), Entry { window: t.id.clone(), pane: t.jump_pane().to_string(), class: class::of(t, now).unwrap_or(Class::Idle), state: clean(&state), kind, group: clean(&t.group), topic: clean(&t.name),
                                   note: t.wait.as_ref().map(Wait::note).unwrap_or_default(),
                                   review: t.wait.as_ref().and(t.chat()).map(|s| s.pane.clone()).unwrap_or_default() })
     }).collect();
@@ -55,20 +57,21 @@ fn topic_note(e: &Entry, room: usize) -> (String, String) {
     (topic, if note.is_empty() { note } else { format!("  {}{note}", fg("wait")) })
 }
 
-/// A row cut to `width`: `❯` if it is the selected one while the panel holds the keyboard, the state in the
-/// sidebar's colour, the group dimmed, the topic, then the note in the needs-you colour.
-fn line(e: &Entry, mark: bool, (s, g): (usize, usize), width: usize) -> String {
-    let (topic, note) = topic_note(e, width.saturating_sub(s + g + 6));
-    format!("{}{}{}{}  {}{}  {}{topic}{note}\x1b[0m", fg("current"), if mark { "❯ " } else { "  " }, fg(e.kind),
+/// A row cut to `width`: `❯` if it is the selected one while the panel holds the keyboard, the chat's mark (`shapes`: a glyph of its own per class, else a dot,
+/// look/class.rs), the state in the sidebar's colour, the group dimmed, the topic, then the note in the needs-you colour.
+fn line(e: &Entry, mark: bool, (s, g): (usize, usize), width: usize, shapes: bool) -> String {
+    let (topic, note) = topic_note(e, width.saturating_sub(s + g + 8));
+    let (glyph, key) = class::mark(e.class, shapes);
+    format!("{}{}{}{glyph} {}{}  {}{}  {}{topic}{note}\x1b[0m", fg("current"), if mark { "❯ " } else { "  " }, fg(key), fg(e.kind),
             fit(&e.state, s), fg("dim"), fit(&e.group, g), fg("tab"))
 }
 
 /// The panel's `height` lines, from row `top`: the one line of a session where no claude runs, else the rows,
-/// the selected one (`at`) marked if `has` the keyboard.
-pub fn screen(rows: &[Entry], (at, top, has): (usize, usize, bool), (width, height): (usize, usize)) -> Vec<String> {
+/// the selected one (`at`) marked if `has` the keyboard, their marks in `shapes` if asked.
+pub fn screen(rows: &[Entry], (at, top, has): (usize, usize, bool), (width, height): (usize, usize), shapes: bool) -> Vec<String> {
     let widths = widths(rows, width);
     let mut lines: Vec<String> = rows.iter().enumerate().skip(top).take(height)
-        .map(|(i, e)| line(e, has && i == at, widths, width.saturating_sub(1))).collect();
+        .map(|(i, e)| line(e, has && i == at, widths, width.saturating_sub(1), shapes)).collect();
     if rows.is_empty() {
         lines.push(none());
     }

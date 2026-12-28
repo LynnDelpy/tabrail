@@ -63,16 +63,16 @@ fn a_row_is_marked_cut_and_coloured_by_its_state() {
     };
     let w = widths(&rows, 40);
     assert_eq!(w, (7, 4));
-    assert_eq!(plain(line(&rows[0], true, w, 39)), "❯ ● waits  proj  a topic that is long");
-    assert_eq!(plain(line(&rows[0], false, w, 39)), "  ● waits  proj  a topic that is long");
-    assert_eq!(plain(line(&rows[0], true, w, 24)), "❯ ● waits  proj  a topic");
-    assert!(line(&rows[0], false, w, 39).contains("\x1b[38;2;243;139;168m"), "waiting reads red, as in the sidebar");
+    assert_eq!(plain(line(&rows[0], true, w, 39, false)), "❯ ● ● waits  proj  a topic that is long");
+    assert_eq!(plain(line(&rows[0], false, w, 39, false)), "  ● ● waits  proj  a topic that is long");
+    assert_eq!(plain(line(&rows[0], true, w, 26, false)), "❯ ● ● waits  proj  a topic");
+    assert!(line(&rows[0], false, w, 39, false).contains("\x1b[38;2;243;139;168m"), "waiting reads red, as in the sidebar");
     assert_eq!(widths(&rows, 12), (4, 3), "a narrow panel: the state a third, the group a quarter");
     assert!(plain(none()).contains("no claude"));
-    let at = |has| screen(&rows, (0, 0, has), (40, 3)).into_iter().map(plain).collect::<Vec<_>>();
-    assert_eq!((at(true), at(false)), (["❯ ● waits  proj  a topic that is long", "", ""].map(String::from).to_vec(),
-                                       ["  ● waits  proj  a topic that is long", "", ""].map(String::from).to_vec()));
-    assert_eq!(screen(&[], (0, 0, true), (40, 2)).len(), 2);
+    let at = |has| screen(&rows, (0, 0, has), (40, 3), false).into_iter().map(plain).collect::<Vec<_>>();
+    assert_eq!((at(true), at(false)), (["❯ ● ● waits  proj  a topic that is long", "", ""].map(String::from).to_vec(),
+                                       ["  ● ● waits  proj  a topic that is long", "", ""].map(String::from).to_vec()));
+    assert_eq!(screen(&[], (0, 0, true), (40, 2), false).len(), 2);
 }
 
 #[test]
@@ -86,15 +86,15 @@ fn control_characters_never_reach_the_screen() {
     t.group = "g\x1b[2Jh".into();
     let rows = list(&[t], 1000);
     assert_eq!((rows[0].topic.as_str(), rows[0].group.as_str()), ("x]52;c;AAAAyz", "g[2Jh"));
-    assert!(!screen(&rows, (0, 0, true), (60, 2)).concat().replace("\x1b[", "").contains('\x07'));
+    assert!(!screen(&rows, (0, 0, true), (60, 2), false).concat().replace("\x1b[", "").contains('\x07'));
 }
 
 #[test]
 fn a_sliver_of_a_pane_draws_without_panicking_and_keeps_its_height() {
     let rows = list(&[tab(1, "topic", "claude", "waiting", "1"), tab(2, "other", "claude", "done", "2")], 1000);
     for (w, h) in [(0, 0), (1, 0), (0, 1), (1, 1), (1, 2), (2, 33), (3, 1), (9, 2)] {
-        assert_eq!(screen(&rows, (1, 0, true), (w, h)).len(), h, "{w}x{h}");
-        assert_eq!(screen(&[], (0, 0, false), (w, h)).len(), h, "{w}x{h}");
+        assert_eq!(screen(&rows, (1, 0, true), (w, h), false).len(), h, "{w}x{h}");
+        assert_eq!(screen(&[], (0, 0, false), (w, h), false).len(), h, "{w}x{h}");
     }
 }
-mod review; mod split; mod wait;
+mod marks; mod review; mod split; mod wait;

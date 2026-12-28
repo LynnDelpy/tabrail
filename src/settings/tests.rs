@@ -58,7 +58,7 @@ fn a_missing_file_is_every_default_and_no_file_is_made_by_reading() {
     assert_eq!(f.get("gate"), None);
     assert!(!p.exists() && !p.parent().unwrap().exists());
     for row in &ROWS {
-        assert!(["on", "blocked"].contains(&value(&f, row)), "{}", row.key);
+        assert!(["on", "blocked", "dots"].contains(&value(&f, row)), "{}", row.key);
     }
 }
 

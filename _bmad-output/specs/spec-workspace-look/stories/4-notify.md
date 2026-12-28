@@ -2,7 +2,7 @@
 title: 'Notifications'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '67edfa7'
 route: ''
 review_loop_iteration: 0
@@ -47,15 +47,35 @@ context:
 
 - `src/hub.rs`, `src/hub/watch.rs`, `src/hub/state.rs`, `src/status.rs` (what counts as waiting and done), story 1 and 4 of spec-chat-gate, `tabrail-corner` (a fake tool in a test's own folder).
 - Tests: `src/hub/watch/tests.rs`, `test/tabrail-notify-test`.
+- Built: `src/hub/chats.rs` (the subscription's format, `change`), `notify.rs` (`plan`), `desktop.rs`; `out.rs` (`Up::Chat`), `side.rs`, `hub.rs`; `settings/rows.rs`, `env.rs`, `page.rs`; `test/tabrail-notify-test`, `-more`, `tabrail-perf-test-cpu`.
+
+## Design Notes (rulings of the spec chat, 2026-12-28; the frozen block above is untouched)
+
+- Detection: one tmux subscription, `refresh-client -B 'tabrail-chat:@*:FORMAT'`, sent by the hub at its start (`State::own`). The hub reads nothing of a chat otherwise (only `%output`, and its own commands' replies go to nobody), so what it learns arrives in the value: `WINDOW|VIEW|CLAUDE|WAIT|QUIET|FINISHED|NAME`, the name last (`splitn`). Hook state only: the session record's corrections are invisible (README Not seen). `out.rs` takes the lines as `Up::Chat` like `%pause`, never as a sidebar's notification.
+- Classes: needs you is `@claude` waiting or `@gate_wait` set (as `model/wait.rs` parses it, a regex in the format), a note when it goes false to true; done is `@claude` done from another state with nothing that needs you and no pane with `@notify_done off`. `failed` is not notified. None for the window in view, for a first sighting, or with `Notify` off.
+- In view: `window_active` and a client that is no control client attached to the window's session (`session_attached` counts the hub's own client). Message and bell go to every non-control client of the server (the bell is a BEL into the chat window's pane: tmux's own bell settings decide, and `alert-bell` reaches that session's clients only), the desktop needs no client.
+- `@notify_done`: read only (any pane of the window with the value `off`); `Tell me when it is done` was never built in the chat menu: look story 5 adds entry 4 to both menus. `@finished`: written by the hub for a window with a chat (`@claude` not empty) where done is new and the window is not in view, whatever `Notify` says, and cleared for such a window in view; a tab with no chat keeps the shell hook's. Two hubs (rebuild with old sidebars, grouped sessions) notify twice: accepted, README.
+- The row `Notify`: `Kind::Choice` off, message, bell, desktop, last in the page (no row reordered), `needs notify-send` for the value `desktop` only (the row stays switchable, the hub runs nothing and falls back to nothing), read by the hub at each change. The popup stays `-h 30`: 28 lines and a border of 2, no slack (the page test).
+- `notify-send`: one process by argv, no shell and no wrapper, a thread kills it at 8 s (`TABRAIL_NOTIFY_WAIT`, 1 to 8). Text `tabrail` and `NAME: needs you` / `NAME: done`, NAME the window's name cut at 30, control characters taken out, `<>&` blanked for the desktop; for the message the name is expanded by tmux (`#{l:#{=30:window_name}}`) and is never part of a command's text.
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] The detection of a change, the delivery, the settings row, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet.
+- [x] The detection of a change, the delivery, the settings row, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet.
 
 **Acceptance Criteria:**
 - Given each row, then the fake tool's log and the tmux message.
 - Given every file, then none is over 100 lines.
+
+## Implementation Notes
+
+- **`session_id` in a `#{L:}` loop is the window's** (tmux hands the loop the outer session): my first "in view" compared it with the hub's own id and was true for any client of any session; found by the second-session test. The format compares `client_session` with `session_name` and needs no session id, so `subscribe()` and `plan()` take none.
+- **`next-window` and `last-window` run `after-select-window`** in tmux 3.8 (probed: there is no `after-next-window`), so the hub's clear of `@finished` is not what clears it there; it covers what runs no such hook (`new-window` is the test's case). README and AGENTS.md say so; the readings had it the other way round.
+- **`idle=` of the perf line is already the tmux server's CPU** (`cpu()` reads the server's `/proc` stat), so `srv=` would repeat it: the sibling `tabrail-perf-test-cpu` adds `hub=` only.
+- The delivery for `desktop` is chosen in `notify::plan` and started in `side.rs`; `desktop::start(program, body)` is split from `send` so a machine without the tool is a unit test. The message and the bell are tmux commands of `State::own` (one `if` answered twice: the marker handles it).
+- `rows::lacks` (new) says `needs notify-send` for a Choice row's value, `rows::missing` stays the Features' (a key on a Feature that lacks something does nothing, on `Notify` it still cycles).
+- What a done chat with `@finished` set draws (the existing Done path), now that the hub writes it: the sidebar's row text is the status's `✓ took` in the done colour with or without it (`status.rs` reads `@finished` only for a window with no Claude state and for an idle Claude in a split tab: `own()`), the agents panel and the block read it through `look/class.rs` `unseen` and give the chat the Done mark and its place (after working, before idle). No pin moves: cargo is 741 + 7 as it was plus this story's tests, and the shell tests that put a chat in `done` (agents-block 22, dash-agents 37, jump 17, split 15, jump-pane 20) pass unchanged.
+- Cleaned a leftover of story 3: `src/settings/tests.rs` imported `rows::{value, ROWS}` it no longer uses (a test-build warning).
 
 ## Verification
 

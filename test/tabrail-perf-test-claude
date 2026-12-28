@@ -4,6 +4,7 @@
 # GATEWAIT=1 gives each of those panes a mark as well (`@gate_wait` 2;REPO: what a refused push leaves, README "Chat gate"), so the Review entry (the menu's ninth, which needs lazygit on PATH:
 # nothing starts it, the entry only names it) and the row's `⇡2` are on that path too.
 claudes() {   # after the tabs exist, before the test waits for them
+  (( ${CLAUDES:-0} > 0 )) && echo "CLAUDES: the agents block is $([[ ${TABRAIL_AGENTS-} == off ]] && echo off || echo on) in these sidebars (the lib sets TABRAIL_AGENTS=off; \`TABRAIL_AGENTS= CLAUDES=10 ...\` measures it on)" >&2
   [[ -z ${GATEWAIT:-} ]] || command -v lazygit > /dev/null || echo "GATEWAIT: no lazygit on PATH, so no Review entry is on the measured path" >&2
   local k p; local -x GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null   # no git config of hers in the scratch repos
   for ((k = 2; k <= ${CLAUDES:-0} + 1 && k <= N; k++)); do

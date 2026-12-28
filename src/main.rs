@@ -29,6 +29,7 @@ mod progress;
 mod row;
 mod record;
 mod route;
+mod settings;
 mod status;
 mod shown;
 mod ssh;
@@ -36,10 +37,8 @@ mod timer;
 mod turn;
 mod width;
 
-use args::Mode;
-use control::Tmux;
-use std::os::unix::process::CommandExt;
-use std::{env, io::Write, path::Path, process::{Command, Stdio}, thread};
+use {args::Mode, control::Tmux};
+use std::{env, io::Write, os::unix::process::CommandExt, path::Path, process::{Command, Stdio}, thread};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -52,6 +51,7 @@ fn main() {
         Mode::Conn => return conn::run(),
         Mode::Git => return git::run(),
         Mode::Backup => return backup::run(),
+        Mode::Settings => return settings::run(), // a popup's page (settings.rs), no tmux pane of its own
         _ => {}
     }
     let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.to_path_buf()))
@@ -68,7 +68,7 @@ fn main() {
         std::process::exit(args::refuse(other)); // this tab has a sidebar in another pane: a work pane is never turned into one
     }
     let ids: Vec<&str> = ids.split(' ').chain(["0", ""]).collect();
-    let (session, menus, view) = (ids[0], menu::Files::new(ids[1], &pane), shown::Shown::new(ids[0], ids[2]));
+    let (session, view) = (ids[0], shown::Shown::new(ids[0], ids[2]));
     let _ = Command::new("stty").args(["-icanon", "-echo"]).stdin(Stdio::inherit()).status();
     // first of all the cursor home, where draw.rs keeps it: a pane that loses rows takes the ones
     // below the cursor away instead of moving them into the history this pane holds none of. Then
@@ -91,7 +91,7 @@ fn main() {
     t.ask(&format!("set -p -t {pane} scroll-on-clear off"));
     t.ask(&format!("clear-history -t {pane}"));
     let place = menu::Place { pane: &pane, helper, mover, nester, namer, timer, colourer, grouper };
-    let source = frame::Source { pane: &pane, list: model::list(session), conf: dir.join("groups.conf"), place, menus, keep: Default::default(), follow: true };
+    let source = frame::Source { pane: &pane, list: model::list(session), conf: dir.join("groups.conf"), place, menus: menu::Files::new(ids[1], &pane, t.tx.clone()), keep: Default::default(), follow: true };
     let mut sidebar = turn::Loop { source, view, drag: None, frame: None, shown: Vec::new(), drawn: (0, 0), menu_open: None,
                                    ghost: false };
     loop {

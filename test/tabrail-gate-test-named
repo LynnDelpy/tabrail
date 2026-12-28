@@ -1,0 +1,19 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test-forms (sourced by it): a merge that names its repo (-R, --repo, a PR URL, repos/O/R, GH_REPO=) is judged by the project line whose
+# URL ends in /OWNER/REPO (either URL spelling, any case, the last line with a valid value), by the global value where there is none, and by the global value where
+# no name can be read. File only, no pane: the values are the file's.
+printf '%s\n' 'project https://example.org/org-a/repo-a.git allowed allowed' 'project git@example.org:org-b/repo-b allowed allowed' \
+  'project https://example.org/xorg-c/repo-c allowed allowed' 'project https://example.org/org-d/repo-d2 allowed allowed' 'project https://example.org/org-a/repo-a.git allowed maybe' > "$F"
+yes=('gh pr merge 5 -R org-a/repo-a' 'gh pr merge 5 --repo org-a/repo-a' 'gh pr merge 5 --repo=org-a/repo-a' 'gh pr merge 5 -Rorg-a/repo-a' 'gh pr merge 5 -R ORG-A/Repo-A'
+  'gh pr merge 5 -R example.org/org-a/repo-a' 'gh pr merge 5 --repo https://example.org/org-a/repo-a.git' 'gh pr -R org-a/repo-a merge 5'
+  'gh pr merge https://example.org/org-a/repo-a/pull/5' 'gh api -X PUT repos/org-a/repo-a/pulls/5/merge' 'gh api -X PUT /repos/ORG-A/repo-a/pulls/5/merge'
+  'GH_REPO=org-a/repo-a gh pr merge 5' 'GITLAB_REPO=org-a/repo-a glab mr merge 5' 'glab mr merge 5 -R org-b/repo-b' 'gh pr merge 5 -R org-b/repo-b'
+  'glab mr merge https://example.org/org-b/repo-b/-/merge_requests/5')
+no=('gh pr merge 5 -R org-c/repo-c' 'gh pr merge 5 -R org-d/repo-d' 'gh pr merge 5 -R org-e/repo-e' 'gh pr merge 5 -R org-a/repo-a2' 'gh pr merge 5 --hostname example.org'
+  'GH_HOST=example.org gh pr merge 5' 'gh pr merge 5' 'gh pr merge 5 -R repo-a')
+sweep 0 "${yes[@]}"; y=$bad; sweep 2 "${no[@]}"; n=$bad; hook 'gh pr merge 5 -R org-a/repo-a' "$GR/repo-b"; c=$?
+checkp "A merge that names its repo is judged by the project line whose URL ends in /OWNER/REPO: https and scp spellings, any case, a host in front, a PR or MR URL, repos/O/R, GH_REPO= (${#yes[@]} forms through); xO/R, O/R2, no line, a name that cannot be read (--hostname, GH_HOST) and a bare name get the global value, blocked (${#no[@]}); whatever the directory is" \
+  "named" '[[ -z $y ]]' "others" '[[ -z $n ]]' "directory" '[[ $c == 0 ]]'
+printf 'merge allowed\nproject https://example.org/org-a/repo-a blocked blocked\n' > "$F"
+hook 'gh pr merge 5 -R org-e/repo-e'; g1=$?; hook 'gh pr merge 5 -R org-a/repo-a'; g2=$?; hook 'gh pr merge 5 --hostname h'; g3=$?
+check "Where no line names the repo the global value is the answer (allowed here), a line beats it (blocked), and with no name to read it is the global value too" '[[ $g1 == 0 && $g2 == 2 && $g3 == 0 ]]'

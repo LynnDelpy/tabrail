@@ -1,0 +1,54 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test-review (sourced by it): a partial push, a merge's mark, a repo that is gone, a path with a space and a `#`, no lazygit on PATH, the row off, a chat with no mark,
+# calls that are bad or have no client, and the dashboard's `r` on the agents panel (a real Alt+v through the outer server).
+rev() { t run-shell -b "'$G' review '$1' '$2'${3:+ '$3'}"; }   # PANE CLIENT [WINDOW]: as the menu's entry and the dashboard's key run it (through tmux, the server's own environment)
+msg() { sleep 0.3; o capture-pane -p -t o | tail -1; }          # the message on the client's last line, which stays for 750 ms
+gate() { TMUX="$(sock),0,0" "$G" "$@"; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+newc repo-a four; as "$A" hook 'git push'; arm one; rev "$A" "$CL"; settle 2; go; h1=$(git -C "$GR/repo-a" rev-parse HEAD~1)
+checkp "She pushes one of the two commits: the recount is 1 (1;REPO), the mark stays with the new count, the remote has the older commit" "count" '[[ $(wt "$A") == "1;$TOP" ]]' "row" '[[ $(scr | grep -c "⇡1") == 1 ]]' "remote" '[[ $(refs) == "refs/heads/main $h1" ]]'
+t set -p -t "$A" @gate_wait "1;$TOP"; arm other; rev "$A" "$CL"; settle 2; go; o1=$(wt "$A")
+check "A refusal in another repo while lazygit is open (the chat has one slot) is not overwritten by the recount of this one when it closes: $o1" '[[ $o1 == "5;$T/elsewhere" ]]'
+git init -q -b main "$GR/vanish"; git -C "$GR/vanish" commit -q --allow-empty -m x; t set -p -t "$A" @gate_wait "1;$GR/vanish"; arm gone; rev "$A" "$CL"; settle 2; go
+check "The repo removed while lazygit is open (a worktree removed in it): the mark goes with it" '[[ -z $(wt "$A") && ! -d $GR/vanish ]]'
+bad=; for v in '2;/srv/repo-a' '12;/srv/repo-a' 'merge;/srv/repo-a' '2;/srv/a;b'; do t set -p -t "$A" @gate_wait "$v"; [[ -n $(gate review --label "$A") ]] || bad+=" [valid $v]"; done
+for v in '' x 2 merge ';/r' '2\;' 'merge\;' '0;/r' '00;/r' '07;/r' '-1;/r' '+1;/r' '1.5;/r' ' 2;/r' '2 ;/r' 'two;/r' 'Merge;/r' 'merges;/r' '99999999999999999999999;/r' $'2;/r\e[2J' $'merge;\a' $'2;\t'; do t set -p -t "$A" @gate_wait "$v"; [[ -z $(gate review --label "$A") ]] || bad+=" [junk ${v@Q}]"; done
+check "The review reads the mark as the sidebar does (src/model/wait/tests.rs has the same values, but \`2;/r\\n\`: \$(…) drops a trailing newline, so bash reads a mark there): the same ones are marks, the same junk, control characters in the path too, is none${bad:+ (not:$bad)}" '[[ -z $bad ]]'
+git -C "$GR/repo-a" push -q origin main; as "$A" hook 'gh pr merge 5'; lbl=$(gate review --label "$A"); r=$(rownum chat); rc "$r"; s=$(screen); o send-keys -t o Escape; settle 0.5
+checkp "A merge's mark (merge;REPO): the entry is Review with no count, in the menu file and as the chooser's label" "mark" '[[ $(wt "$A") == "merge;$TOP" ]]' "label" '[[ $lbl == Review ]]' "screen" '[[ $s == *"Review"* && $s != *"Review ("* ]]' "file" 'grep -qF "'"'"'Review'"'"' 9 {" "$(mf "$r")"'
+arm none; rev "$A" "$CL"; settle 2; p=$(< "$T/lg-args"); go
+checkp "Review opens lazygit in REPO for a merge's mark too; the recount is of commits only: nothing waits, so the option is unset" "args" '[[ $p == "-p $TOP" ]]' "unset" '[[ -z $(wt "$A") ]]'
+newc repo-a five; as "$A" hook 'gh pr merge 5'; arm none; rev "$A" "$CL"; settle 2; go
+check "A merge's mark with a commit that no remote has becomes the count: 1;REPO" '[[ $(wt "$A") == "1;$TOP" ]]'
+git init -q -b main "$GR/doomed"; git -C "$GR/doomed" commit -q --allow-empty -m x; t set -p -t "$A" @gate_wait "3;$GR/doomed"; rm -rf "$GR/doomed"; n0=$(fakes); t run-shell "'$G' review '$A' '$CL'"; m=$(msg)
+checkp "A repo that is gone: the option is unset, a message on the client says so, lazygit is not started" "unset" '[[ -z $(wt "$A") ]]' "message" '[[ $m == *"is gone"* ]]' "none" '[[ $(fakes) == "$n0" ]]'
+sp="$GR/sp #S #{pane_id}"; git init -q -b main "$sp"; git -C "$sp" commit -q --allow-empty -m x; t set -p -t "$A" @gate_wait "1;$sp"; arm none; rev "$A" "$CL"; settle 2; a=$(< "$T/lg-args"); pw=$(< "$T/lg-pwd"); go
+checkp "A repo with a space, a #S and a #{pane_id} in its path (formats tmux would expand if it read the words as formats): lazygit gets -p and the whole path as words of their own, in that directory; one commit, no remote: the mark stays" "args" '[[ $a == "-p $sp" ]]' "pwd" '[[ $pw == "$(cd "$sp" && pwd -P)" ]]' "stays" '[[ $(wt "$A") == "1;$sp" ]]'
+inj="$GR/#(touch $T/pwned)"; t set -p -t "$A" @gate_wait "3;$inj"; t run-shell "'$G' review '$A' '$CL'"; m=$(msg)
+checkp "A repo that is gone whose path holds #(…): the message shows it as it is and tmux runs nothing of it (the text of a message is a format, so # and % are doubled)" "literal" '[[ $m == *"#(touch "*") is gone"* ]]' "ran" '[[ ! -e $T/pwned ]]' "unset" '[[ -z $(wt "$A") ]]'
+mkdir "$GR/semi;"; git init -q -b main "$GR/semi;"; git -C "$GR/semi;" commit -q --allow-empty -m x; t set -p -t "$A" @gate_wait "2;$GR/semi\\;"; w=$(wt "$A"); n0=$(fakes); t run-shell "'$G' review '$A' '$CL'"; m=$(msg)
+checkp "A mark whose path ends in ; (set by hand: gate_wait never writes one) is none: tmux would end the popup's command at it and start a shell instead of lazygit; nothing opens" "set" '[[ $w == "2;$GR/semi;" ]]' "none" '[[ $(fakes) == "$n0" && $m == *"nothing waits"* ]]'
+t set -p -t "$A" @gate_wait "2;$TOP"; n0=$(fakes); NL="env PATH=$T/nolg TMUX=$(sock),0,0 $BASH $G"; $NL review "$A" "$CL"; s=$?; m=$(msg); l=$($NL review --label "$A"); ls=$?
+checkp "No lazygit on PATH: no popup, a message says so, status 0; no label for the chooser (status 1)" "message" '[[ $s == 0 && $m == *"lazygit is not on PATH"* && $(fakes) == "$n0" ]]' "label" '[[ -z $l && $ls == 1 ]]'
+printf 'review off\n' > "$F"; t set-buffer -b sidebar-refresh x; settle 1; r=$(rownum chat); rc "$r"; s=$(screen); o send-keys -t o Escape; settle 0.5; gate review "$A" "$CL"; m=$(msg); l=$(gate review --label "$A")
+t select-window -t main:=chat; settle 1; o send-keys -t o M-r; settle 1.5; c=$(screen); o send-keys -t o Escape; settle 0.5; rm -f "$F"
+checkp "The review row off in the settings file: no entry in the menu (its file either), none in the chooser, no label, and the script says it is off and starts nothing" \
+  "menu" '[[ $s == *"Merge default"* && $s != *Review* ]] && ! grep -q Review "$(mf "$r")"' "chooser" '[[ $c == *"8. "* && $c != *"9. "* ]]' "label" '[[ -z $l ]]' "message" '[[ $m == *"Review is off"* && $(fakes) == "$n0" ]]'
+t select-window -t main:=calm; settle 1; o send-keys -t o M-r; settle 1.5; c=$(screen); o send-keys -t o Escape; settle 0.5; t select-window -t main:=chat; settle 1
+bad=; gate review '%1;x' "$CL" 2> "$T/err"; [[ $? == 1 && $(wc -l < "$T/err") == 1 ]] || bad+=" [bad pane]"
+gate review "$A" '' 2> "$T/err"; [[ $? == 0 && ! -s $T/err ]] || bad+=" [no client]"; gate review '%999' "$CL"; m1=$(msg); gate review "$B" "$CL"; m2=$(msg)
+t select-window -t main:=chat; settle 1; n1=$(fakes); gate review "$A" '' "$(win calm)"; m3=$(msg); gate review "$A" ''; m4=$(msg)
+checkp "No client (the dashboard's call, no terminal shows that window; or no window either): a message on the last active terminal and nothing opens (status 0)" "window" '[[ $m3 == *"no terminal shows"* ]]' "none" '[[ $m4 == *"no terminal shows"* ]]' "closed" '[[ $(fakes) == "$n1" ]]'
+checkp "A chat with no mark: no ninth choice in the chooser, 'nothing waits' from the script; a pane that is gone says so; a bad pane id is a usage error (one line, status 1); no client and no window: nothing opens, status 0 (the script never fails for what is only not so)${bad:+ (not:$bad)}" \
+  "chooser" '[[ $c == *"8. "* && $c != *"9. "* ]]' "nothing" '[[ $m2 == *"nothing waits"* ]]' "gone" '[[ $m1 == *"gone"* ]]' "calls" '[[ -z $bad && $(fakes) == "$n0" ]]'
+newc repo-a six; as "$A" hook 'git push'; settle 1; t select-window -t main:=chat; KS=2.5 key M-v
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+panel() { t capture-pane -p -t "$(t list-panes -t "$(dw)" -f '#{==:#{@dash_panel},agents}' -F '#{pane_id}')"; }
+sel() { panel | grep '❯' | head -1; }
+for i in 1 2 3; do [[ $(sel) == *chat* ]] && break; key j; done; n0=$(fakes); b0=$(refs); arm push; key r; settle 1.5; s=$(screen); a=$(< "$T/lg-args"); k=$(panel | grep -c "push blocked")
+checkp "In the dashboard's agents panel, r on the selected row of the marked chat opens the review on the client that shows the dashboard: the popup, lazygit in REPO" "popup" '[[ $s == *"FAKE LAZYGIT"* && $(fakes) == $((n0 + 1)) ]]' "args" '[[ $a == "-p $TOP" ]]'
+go; h=$(git -C "$GR/repo-a" rev-parse HEAD)
+checkp "and when it closes the recount is done: her push went through, the option is unset and the row's note is gone" "remote" '[[ $(refs) == "refs/heads/main $h" ]]' "unset" '[[ -z $(wt "$A") ]]' "note" '[[ $(panel | grep -c "push blocked") == 0 ]]'
+newc repo-a seven; as "$A" hook 'git push'; settle 1.5; for i in 1 2 3; do [[ $(sel) == *calm* ]] && break; key j; done; n0=$(fakes); key r; settle 1; s=$(screen)
+checkp "r on a row whose chat has no mark (calm is selected, the other chat is marked: $(wt "$A")) does nothing: no popup, no run" "selected" '[[ $(sel) == *calm* && -n $(wt "$A") ]]' "none" '[[ $s != *"FAKE LAZYGIT"* && $(fakes) == "$n0" ]]'
+check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'

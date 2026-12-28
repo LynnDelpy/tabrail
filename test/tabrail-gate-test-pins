@@ -1,0 +1,24 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test-forms (sourced by it): pins on the hook's own rules that a mutant of the code can change unseen. Each carries a word the text prefilter passes, or the
+# mutant never reaches the code it changes.
+printf 'push allowed\n' > "$F"; TMUX_PANE=%1 hook 'git push'; p1=$?; c1=$(calls); printf 'push blocked\n' > "$F"; TMUX_PANE=%1 hook 'git push'; p2=$?; c2=$(calls)
+checkp "\$TMUX_PANE with no \$TMUX is no pane (the default server's pane of that number): no tmux call, the file decides (allowed lets through, blocked refuses)" \
+  "allowed" '[[ $p1 == 0 && $c1 == 0 ]]' "blocked" '[[ $p2 == 2 && $c2 == 0 ]]'
+sweep 0 'tmux set -g status off; echo @gate_push' 'echo @gate_x; tmux show -p @gate_push; tmux set -g status off' 'tmux set -g @other x; cat tabrail/settings'
+checkp "A tmux set needs an @gate_ word of its own segment to be refused: a set of another option next to text that names one is free, with no tmux call" "status" '[[ -z $bad ]]' "calls" '(( made == 0 ))'
+printf '%s\n' 'project HTTPS://Example.ORG/Org-A/Repo-A.git allowed allowed' 'project git@EXAMPLE.org:ORG-a/repo-A blocked blocked' > "$F"
+hook 'gh pr merge 5 -R org-a/repo-a'; k1=$?; hook 'gh pr merge 5 -R ORG-A/REPO-A'; k2=$?
+printf '%s\n' 'project git@EXAMPLE.org:ORG-a/repo-A blocked blocked' 'project HTTPS://Example.ORG/Org-A/Repo-A.git allowed allowed' > "$F"
+hook 'gh pr merge 5 -R org-a/repo-a'; k3=$?
+checkp "A project line whose URL has capitals matches a name in any case, and of two lines for one name the last wins (blocked last: refused in both cases, allowed last: through)" "blocked last" '[[ $k1 == 2 && $k2 == 2 ]]' "allowed last" '[[ $k3 == 0 ]]'
+"$G" nonsense 2> "$T/err"; u1=$?; l1=$(wc -l < "$T/err"); "$G" 2> "$T/err"; u2=$?; l2=$(wc -l < "$T/err")
+checkp "The usage error of tabrail-gate (an unknown first word, or none) exits 1 with one line, never 2 (to a hook that would be a refusal)" "word" '[[ $u1 == 1 && $l1 == 1 ]]' "none" '[[ $u2 == 1 && $l2 == 1 ]]'
+printf 'project %s allowed allowed\n' "$ORIGIN_A" > "$F"; hook 'gh pr merge 5 --repo tabrail'; o1=$?; hook 'gh pr merge 5'; o2=$?
+checkp "A merge that names a repo with no owner (--repo tabrail) is judged by the global value (blocked) in a directory whose project line says allowed; the same merge with no name is let through" "named" '[[ $o1 == 2 ]]' "unnamed" '[[ $o2 == 0 ]]'
+n4="git push"; for i in 1 2 3 4; do n4="bash -c '${n4//\'/\'\\\'\'}'"; done; n5="bash -c '${n4//\'/\'\\\'\'}'"
+printf 'push blocked\n' > "$F"; hook "$n4"; z4=$?; hook "$n5"; z5=$?
+check "A push in bash -c nested four deep is found, nested five deep it counts as a push (the parse stops at four)" '[[ $z4 == 2 && $z5 == 2 ]]'
+e3="echo merge"; for i in 1 2 3; do e3="bash -c '${e3//\'/\'\\\'\'}'"; done; e4="bash -c '${e3//\'/\'\\\'\'}'"; e5="bash -c '${e4//\'/\'\\\'\'}'"
+printf 'push blocked\n' > "$F"; hook "$e3"; d3=$?; hook "$e4"; d4=$?; hook "$e5"; d5=$?
+checkp "The depth cap itself (the file blocks a push): a text that only names merge, in bash -c nested three deep is read and passes, nested four and five deep it counts as a push" "three" '[[ $d3 == 0 ]]' "four" '[[ $d4 == 2 ]]' "five" '[[ $d5 == 2 ]]'
+

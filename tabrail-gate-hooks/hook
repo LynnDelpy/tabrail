@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# One entry of the gate's hooks folder; every hook name git runs is a symlink to this file. git runs it where Claude's `settings.json` `env` sets
+# core.hooksPath to this folder (tabrail-gate setup prints the pairs). core.hooksPath replaces every hook of a repo, so this finds the repo's own (its
+# core.hooksPath if it sets one, else .git/hooks: asked with the override unset), runs it with the same arguments, stdin and exit status (an executable
+# file only, as git does), and for pre-push then the gate (tabrail-gate-prepush). The repo's own hook comes first and its refusal stands; the gate does
+# nothing without CLAUDECODE=1, with nothing to send (an up-to-date push runs the hook with an empty stdin) or with the gate off in the settings file.
+# A library that is missing or does not load fails open with one line on stderr. No link for push-to-checkout, proc-receive and fsmonitor-watchman: a hook that is
+# absent differs from one that succeeds for them.  `git push --no-verify` skips pre-push, which is no boundary.
+name=${0##*/}; folder=${0%/*}
+own=$(unset GIT_CONFIG_COUNT; exec git rev-parse --git-path hooks 2> /dev/null)   # with the override unset: one fork, no env
+hook=$own/$name
+[[ -z $own || $own -ef $folder ]] && hook=   # no repo's own folder, or it is this one: nothing of its own to run, and no loop
+[[ -f $hook && -x $hook ]] || hook=
+if [[ $name != pre-push ]]; then [[ -z $hook ]] || exec "$hook" "$@"; exit 0; fi
+IFS= read -r -d '' refs   # the ref lines, read once: the repo's hook gets them again
+if [[ -n $hook ]]; then printf '%s' "$refs" | "$hook" "$@"; rc=$?; (( rc == 0 )) || exit "$rc"; fi
+[[ ${CLAUDECODE:-} == 1 && $refs == *[![:space:]]* ]] || exit 0
+for lib in tabrail-settings-read tabrail-gate-resolve tabrail-gate-prepush; do
+  [[ -r $folder/../$lib ]] || { echo "tabrail-gate: $lib is missing, this push is not gated" >&2; exit 0; }
+  source "$folder/../$lib"
+done
+declare -F gate_prepush > /dev/null || { echo "tabrail-gate: the gate did not load, this push is not gated" >&2; exit 0; }
+gate_prepush

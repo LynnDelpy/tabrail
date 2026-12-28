@@ -1,0 +1,67 @@
+# shellcheck shell=bash
+# What a chat may push or merge (push-gate.md, "Resolution"), sourced by tabrail-gate and by the git side's hook, after tabrail-settings-read: one
+# function, read at every call. The chat's pane option `@gate_push` or `@gate_merge` if it holds blocked, once or allowed (any other text reads as
+# not set), else the project's line in the settings file by the repo's `origin` URL (every clone and worktree of it is one project), else the file's
+# global value, else blocked. A restarted tmux server, a restored pane and a new one have no option. The file's side needs no tmux and no fork but git.
+# The refusal's own two functions are here too, as both the PreToolUse hook and the git side's hook end in one: gate_refuse says it, gate_wait marks the chat's pane.
+
+gate_pane() {   # GATE_PANE: the chat's pane, `$TMUX_PANE` of a process that runs under tmux (without `$TMUX` the number names the default server's pane)
+  GATE_PANE=; [[ -n ${TMUX:-} && ${TMUX_PANE:-} =~ ^%[0-9]+$ ]] && GATE_PANE=$TMUX_PANE; return 0
+}
+
+gate_origin() {   # DIR: ORIGIN, the URL of its repo's `origin` as git prints it (so value, project and the hook all name a project alike); empty for none
+  ORIGIN=$(git -C "$1" remote get-url origin 2> /dev/null); return 0
+}
+
+gate_file() {   # KIND DIR: REPLY, the file's value of KIND (push or merge) for the repo in DIR: its project line, else the global value, else blocked. DIR `@O/R`: a repo
+  if [[ $2 == @* ]]; then   # that is only named (a merge's --repo): the project line whose URL ends in /O/R
+    settings_project_named "${2#@}" "$1" && return 0
+  else
+    gate_origin "$2"
+    if [[ -n $ORIGIN ]] && settings_project "$ORIGIN" "$1"; then return 0; fi
+  fi
+  settings_get "$1" blocked blocked once allowed
+}
+
+# gate_value KIND DIR PANE [consume]: REPLY is blocked, once or allowed. PANE empty: no chat, the file's side alone. With `consume`, a value of once is
+# spent in the same single tmux call that reads the pane (`display` and then `if`, never a second client): the pane's option is set to blocked, never
+# unset, as unset would fall back to a project line that may say allowed. A once that cannot be spent (no pane) reads blocked, and so does a pane tmux
+# could not be asked about (it is the chat's own value that is missing, and the file's side must not stand in for it).
+gate_value() {
+  local kind=$1 pane=$3 own c rc=0; local -a more=()
+  gate_file "$kind" "$2"
+  if [[ -z $pane ]]; then [[ $REPLY == once && -n ${4:-} ]] && REPLY=blocked; return 0; fi
+  if [[ -n ${4:-} ]]; then
+    c="#{==:#{@gate_$kind},once}"
+    [[ $REPLY == once ]] && c="#{||:$c,#{&&:#{!=:#{@gate_$kind},blocked},#{!=:#{@gate_$kind},allowed}}}"   # a file's once is spent on the pane as well
+    more=(';' if -F -t "$pane" "$c" "set -p -t '$pane' @gate_$kind blocked")
+  fi
+  own=$(tmux display -p -t "$pane" "#{pane_id}|#{@gate_$kind}" "${more[@]}" 2> /dev/null) || rc=$?   # (display of a pane that is gone is no error: its id is empty)
+  if [[ $rc != 0 || ${own%%|*} != "$pane" ]]; then REPLY=blocked; return 0; fi   # the chat's own value could not be read (no pane, no server): blocked
+  case ${own#*|} in blocked | once | allowed) REPLY=${own#*|} ;; esac
+  return 0
+}
+
+gate_refuse() {   # WHAT: the refusal Claude reads: commit, leave it to the user, nothing about the setting
+  echo "tabrail-gate: $1 is blocked for this chat. Commit your work and leave the $2 to the user, who reviews and does it themself." >&2
+}
+
+# gate_wait KIND DIR PANE [CWD]: at a refusal (push-gate.md, "What waits") the chat's pane gets @gate_wait and the sidebars redraw, in one tmux call. A push: `COUNT;REPO`, the
+# commits no remote ref has (`git rev-list --count HEAD --not --remotes`) in the repo of DIR, REPO its top, and the option unset at 0; a merge: `merge;REPO`, no count. Best effort and
+# silent (Claude reads stderr), never the refusal's status: with no pane, no repo (a merge that only names one, `@O/R`, takes CWD's; so does a command with no directory), a count git
+# cannot make in 2 seconds each (`timeout`: a refusal is never held up by a repo that is slow to count, a count of all of a long history), or a REPO that ends in `;` (tmux would read the end of a command) or holds a control character (the sidebar would read none) nothing is written and what was there stays.
+gate_wait() {
+  local kind=$1 dir=$2 pane=$3 top n=0 v; local -a cmd
+  [[ -n $pane ]] || return 0
+  [[ -z $dir || $kind == merge && ( $dir == @* || ! -d $dir ) ]] && dir=${4:-}
+  [[ -n $dir ]] || return 0
+  top=$(timeout 2 git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || return 0
+  [[ -n $top && $top != *';' && $top != *[[:cntrl:]]* ]] || return 0
+  v="merge;$top"
+  if [[ $kind == push ]]; then
+    n=$(timeout 2 git -C "$top" rev-list --count HEAD --not --remotes 2> /dev/null) && [[ $n =~ ^[0-9]+$ ]] || return 0
+    v="$n;$top"
+  fi
+  cmd=(set -p -t "$pane" @gate_wait "$v"); [[ $kind == push && $n == 0 ]] && cmd=(set -pu -t "$pane" @gate_wait)
+  tmux "${cmd[@]}" ';' set-buffer -b sidebar-refresh x > /dev/null 2>&1; return 0
+}

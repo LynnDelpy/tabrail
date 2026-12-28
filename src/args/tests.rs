@@ -9,7 +9,7 @@ fn args(a: &[&str]) -> Vec<String> {
 #[test]
 fn no_argument_is_the_sidebar_and_each_mode_is_its_own() {
     assert_eq!(classify(&args(&["tabrail"])), Mode::Sidebar);
-    for (flag, mode) in [("--agents", Mode::Agents), ("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--backup", Mode::Backup), ("--corner", Mode::Corner)] {
+    for (flag, mode) in [("--agents", Mode::Agents), ("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--backup", Mode::Backup), ("--settings", Mode::Settings), ("--corner", Mode::Corner)] {
         assert_eq!(classify(&args(&["tabrail", flag])), mode, "{flag}");
     }
     assert_eq!(classify(&args(&["tabrail", "--hub", "$0", "/run/x.sock"])), Mode::Hub);
@@ -18,7 +18,7 @@ fn no_argument_is_the_sidebar_and_each_mode_is_its_own() {
 #[test]
 fn a_mode_with_an_extra_argument_is_unchanged_but_the_hub_takes_exactly_its_two() {
     assert_eq!(classify(&args(&["tabrail", "--agents", "x", "y"])), Mode::Agents);
-    for (flag, mode) in [("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--backup", Mode::Backup), ("--corner", Mode::Corner)] {
+    for (flag, mode) in [("--ci", Mode::Ci), ("--conn", Mode::Conn), ("--git", Mode::Git), ("--backup", Mode::Backup), ("--settings", Mode::Settings), ("--corner", Mode::Corner)] {
         assert_eq!(classify(&args(&["tabrail", flag, "x"])), mode, "{flag}");
     }
     assert_eq!((classify(&args(&["tabrail", "--version", "x"])), classify(&args(&["tabrail", "--help", "x"]))), (Mode::Version, Mode::Help));
@@ -39,7 +39,7 @@ fn the_two_flags_are_known_and_anything_else_is_not() {
 #[test]
 fn the_flags_answer_with_0_0_and_2_and_a_mode_that_runs_answers_nothing() {
     assert_eq!((answer(&Mode::Version), answer(&Mode::Help), answer(&Mode::Unknown)), (Some(0), Some(0), Some(2)));
-    for mode in [Mode::Sidebar, Mode::Hub, Mode::Agents, Mode::Ci, Mode::Conn, Mode::Git, Mode::Corner] {
+    for mode in [Mode::Sidebar, Mode::Hub, Mode::Agents, Mode::Ci, Mode::Conn, Mode::Git, Mode::Settings, Mode::Corner] {
         assert_eq!(answer(&mode), None, "{mode:?}");
     }
 }

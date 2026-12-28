@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The current tab's chat gate in a chooser (Alt+r, tabrail-keys.tmux; src/menu/chat.rs has the same eight entries in the tab's right-click menu, and the ninth): Push and Merge,
+# each blocked, once, allowed and default (the chat has no value of its own: the project's line, else the file's value), the chat's current one ticked, in
+# tabrail-pick's numbered list in a popup (what default is comes from two `tabrail-gate value` in processes of their own, let go after 0.4 s: git that is slower leaves `default` with
+# no parenthesis, and the chooser is never held up); the pick runs `tabrail-gate set KIND VALUE PANE`. A chat with a mark (`@gate_wait`) has a ninth choice, `Review (N)` (key 9, where
+# `tabrail-gate review --label` offers one): it cannot open lazygit from inside this popup (tmux refuses a second one, with status 0), so the pick leaves a word in a file and the
+# call that opened this popup, which `display-popup -E` returns to when it closes, starts the review. Called as  tabrail-gate-pick WINDOW CLIENT;  the popup runs
+# tabrail-gate-pick --pick PANE FILE LABEL. The chat is the window's one Claude pane, else the pane @claude_multi names, else the first (Tab::chat, tabrail-jump). No Claude
+# in the tab, or `Chat menu` off in the settings file: a message on the client and nothing set.
+D=$(dirname "$(readlink -f "$0")")
+if [[ $1 == --pick ]]; then
+  pane=$2 choice=$3 label=${4:-}; path=$(tmux display -p -t "$pane" '#{pane_current_path}')
+  dflt() {   # KIND: what the hook resolves with no value of its own for the chat's directory (no pane: the file's side alone), in a process of its own that is let go after 0.4 s
+    ( cd "$path" 2> /dev/null || cd /; exec timeout 0.4 env -u TMUX -u TMUX_PANE "$D/tabrail-gate" value "$1" 2> /dev/null )
+  }
+  exec 3< <(dflt push) 4< <(dflt merge)   # both at once: the chooser never waits on a git that is slow (the sidebar's menu does not either, src/menu/chat/origins.rs)
+  read -r -u 3 dpush; read -r -u 4 dmerge   # an answer there is none of these three, or none in time, leaves `default` with no parenthesis: never a guess
+  list=$(for kind in push merge; do
+    own=$(tmux display -p -t "$pane" "#{@gate_$kind}"); [[ $own == blocked || $own == once || $own == allowed ]] || own=
+    ref=dpush; [[ $kind == merge ]] && ref=dmerge; res=${!ref}; [[ $res == blocked || $res == once || $res == allowed ]] || res=
+    for v in blocked once allowed unset; do
+      name=$v; [[ $v == unset ]] && name="default${res:+ ($res)}"
+      tick='  '; [[ $v == "${own:-unset}" ]] && tick='✓ '
+      printf '%s %s\t%s%s %s\n' "$kind" "$v" "$tick" "${kind^}" "$name"
+    done
+  done)
+  [[ -n $label ]] && list+=$'\n'"review"$'\t'"  $label"
+  read -r kind value < <("$D/tabrail-pick" -n "Chat gate" <<< "$list") || exit 0
+  [[ $kind == review ]] && { echo review > "$choice"; exit 0; }
+  [[ -n $value ]] && "$D/tabrail-gate" set "$kind" "$value" "$pane"
+  exit 0
+fi
+window=$1 client=$2
+[[ -n $client ]] || exit 0
+source "$D/tabrail-settings-read"; settings_get menu on on off
+[[ $REPLY == off ]] && { tmux display-message -c "$client" "tabrail: the chat menu is off (Alt+i)"; exit 0; }
+pane=$(tmux list-panes -t "$window" -F '#{pane_id}	#{@sidebar}#{@reader}#{@reader_slot}#{@corner}	#{pane_current_command}	#{@claude_multi}' 2> /dev/null | awk -F '\t' '
+  $2 == "" && $3 == "claude" { if (first == "") first = $1; if ($1 == $4) flag = $1 }   # a content pane that runs claude; the one the hook names
+  END { print flag != "" ? flag : first }')
+[[ -n $pane ]] || { tmux display-message -c "$client" "tabrail: no Claude in this tab"; exit 0; }
+choice=$(mktemp /tmp/tabrail-gate-pick.XXXXXX) || choice=; trap '[[ -z $choice ]] || rm -f "$choice"' EXIT
+label=$("$D/tabrail-gate" review --label "$pane"); [[ -n $choice ]] || label=   # a ninth row more for a chat with a mark, where there is a file to leave a word in
+tmux display-popup -c "$client" -B -E -w 48 -h $(( ${label:+1} + 12 )) "$D/tabrail-gate-pick" --pick "$pane" "$choice" "$label"
+[[ -s $choice ]] && "$D/tabrail-gate" review "$pane" "$client"
+exit 0

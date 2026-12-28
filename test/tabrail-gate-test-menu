@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Tests for the chat gate's menu and key (src/menu/chat.rs, tabrail-gate-pick, `tabrail-gate set KIND unset`) on a throwaway tmux server with the real sidebars, a
+# stand-in Claude in the panes (exec -a claude sleep 1d) and scratch repos: a real right click through the outer server on a Claude tab (the eight entries on screen,
+# the menu file, default ticked and what it resolves to, the same as `tabrail-gate value` on a file with duplicates, junk and a CR), a choice that sets that pane's
+# option, a shell tab's menu as it was, two Claudes in a tab (the winner is the chat), `Chat menu` off, the key (Alt+r) and its chooser, and a scrolled list.
+# One line per check, exits 1 if one failed.
+L=gatemenu; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+source "$D/tabrail-test-lib-settings"
+source "$D/tabrail-test-lib-gate"
+printf '%s\n' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "set -g @tabrail_groups $T/groups.conf" >> "$T/conf"; : > "$T/groups.conf"
+sed -i '/@tabrail_reader/d' "$T/conf"; mkdir -p "$XDG_CONFIG_HOME/tabrail"
+printf '#!/bin/sh\necho "$*" >> %s/gitcalls\nexec %s "$@"\n' "$T" "$(command -v git)" > "$T/stub/git"; chmod +x "$T/stub/git"; : > "$T/gitcalls"   # counts the sidebars' lookups of a repo's origin
+serve; for n in 1:solo 2:chat 3:duo; do t rename-window -t "main:${n%:*}" "${n#*:}"; done
+cl() { t split-window -d -t "main:=$1" -c "$GR/repo-a" "exec -a claude sleep 1d"; }
+cpanes() { t list-panes -t "main:=$1" -F '#{pane_id} #{pane_current_command}' | awk '$2 == "claude" { print $1 }'; }
+scr() { t capture-pane -p -t "$(side main:)"; }
+rownum() { scr | grep -n -- " $1" | head -1 | cut -d: -f1; }
+rc() { o send-keys -t o:0 -l $'\e[<2;5;'"$1M"; sleep 0.1; o send-keys -t o:0 -l $'\e[<2;5;'"$1m"; settle 1; }   # a right click on sidebar row $1
+mf() { echo "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-$(($1 - 1)).conf"; }                        # the menu file of row $1
+screen() { o capture-pane -p -t o; }
+opt() { t show -pqv -t "$1" "@gate_$2"; }
+gate() { TMUX="$(sock),0,0" "$G" "$@"; }
+refresh() { t set-buffer -b sidebar-refresh x; settle 1; }
+cl chat; cl duo; cl duo; settle 2; A=$(cpanes chat); B1=$(cpanes duo | head -1); B2=$(cpanes duo | tail -1); t set -w -t main:=duo @claude_multi "$B2"
+gitn() { grep -c 'remote get-url origin' "$T/gitcalls" || true; }; g0=$(gitn); for _ in 1 2 3 4; do refresh; done; g1=$(gitn)
+check "The origin of a Claude's repo is looked up by git once, not per frame (kept a minute): $g0 lookups, four more frames, $g1" '(( g0 > 0 && g1 == g0 ))'
+r=$(rownum chat); rc "$r"; s=$(screen)
+checkp "A right click on a Claude tab: its own entries, then the eight (keys 1 to 8) with default ticked and what it resolves to (no file: blocked)" \
+  "own" '[[ $s == *Duplicate* && $s == *Close* ]]' "push" '[[ $s == *"Push blocked"* && $s == *"Push once"* && $s == *"Push allowed"* && $s == *"✓ Push default (blocked)"* ]]' \
+  "merge" '[[ $s == *"Merge blocked"* && $s == *"Merge once"* && $s == *"Merge allowed"* && $s == *"✓ Merge default (blocked)"* ]]' "file" 'grep -q "tabrail-gate set merge unset $A" "$(mf "$r")"'
+o send-keys -t o 3; settle 1.5
+checkp "Push allowed (key 3): the pane's @gate_push is allowed, the menu file ticks it and the hook's next call reads it, the other chat's value and merge untouched" \
+  "option" '[[ $(opt "$A" push) == allowed && -z $(opt "$A" merge) && -z $(opt "$B2" push) ]]' "file" 'grep -q "✓ Push allowed. 3" "$(mf "$r")" && ! grep -q "✓ Push default" "$(mf "$r")"' \
+  "hook" '[[ $(cd "$GR/repo-a" && TMUX="$(sock),0,0" TMUX_PANE=$A "$G" value push) == allowed ]] && ( TMUX="$(sock),0,0" TMUX_PANE=$A hook "git push" )'
+rs=$(rownum solo); rc "$rs"; s=$(screen); o send-keys -t o Escape; settle 0.5
+check "A shell tab's menu is as before: no gate entry on screen, none in its file" '[[ $s == *Duplicate* && $s != *Push* && $s != *Merge* ]] && ! grep -q tabrail-gate "$(mf "$rs")"'
+rd=$(rownum duo); rc "$rd"; o send-keys -t o 6; settle 1.5
+check "Two Claudes in a tab: Merge once (key 6) is set on the pane @claude_multi names, the other Claude is untouched" '[[ $(opt "$B2" merge) == once && -z $(opt "$B1" merge) && -z $(opt "$B1" push) && -z $(opt "$B2" push) ]]'
+t set -w -t main:=duo -u @claude_multi; refresh; rc "$rd"; o send-keys -t o 2; settle 1.5
+check "With no flag the first Claude pane is the chat (Push once on it, the second untouched)" '[[ $(opt "$B1" push) == once && -z $(opt "$B2" push) ]]'
+source "$D/tabrail-gate-test-menu-more"
+check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'
+exit $((fails > 0))

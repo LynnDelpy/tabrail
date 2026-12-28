@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The settings page (tabrail --settings, src/settings.rs) in a popup over CLIENT: tabrail-settings CLIENT. Alt+i
+# (tabrail-keys.tmux) and the empty-space menu's Settings… run it. No client: nothing; tabrail not built: a message on the client.
+D=$(dirname "$(readlink -f "$0")")
+[[ -n $1 ]] || exit 0
+[[ -x $D/target/release/tabrail ]] || { tmux display-message -c "$1" "tabrail-settings: tabrail is not built (cargo build --release --offline)"; exit 0; }
+tmux display-popup -c "$1" -T ' tabrail settings ' -E -w 80 -h 24 "$D/target/release/tabrail --settings"

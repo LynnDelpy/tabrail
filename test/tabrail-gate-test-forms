@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Tests for the command forms of the PreToolUse hook (tabrail-gate check, tabrail-gate-forms): each form of push-gate.md refused while the file's global
+# value is blocked, each non-form let through with no tmux call, the refusal's text, the gate off, no jq and input that is not JSON. No tmux server: the
+# hook runs outside tmux with no pane, so the file decides (tabrail-gate-test has the values per chat). Scratch repos with a local bare remote.
+# One line per check, exits 1 if one failed.
+L=gateforms
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+source "$D/tabrail-test-lib-settings"
+source "$D/tabrail-test-lib-gate"
+sweep() {   # EXPECTED_STATUS COMMAND...: the commands whose status is not it, with the tmux calls of each in $T/calls summed in `made`
+  local want=$1 c; shift; bad=; made=0
+  for c in "$@"; do hook "$c"; [[ $? == "$want" ]] || bad+=" [$c]"; made=$((made + $(calls))); done
+}
+refused=(
+  'git push' 'git push origin main' 'git push origin :feature' 'git push --delete origin feature' 'git push --force origin main' 'git push -f' 'git push --tags'
+  'git push --mirror' 'git push --dry-run origin main' 'git -C d push' 'git -c k=v push' 'git --no-pager push' 'git --git-dir=x/.git push' 'git "push"' "git 'push'"
+  'cd d && git push' 'cd d; git push' 'echo ok; git push' 'true && git push' 'false || git push' 'git status | git push' 'git status & git push' '(git push)'
+  'echo $(git push)' 'echo "$(git push)"' 'echo `git push`' 'if git push; then echo ok; fi' $'git add -A\ngit commit -m x\ngit push origin main' $'git \\\npush'
+  "bash -c 'git push'" 'sh -c "git push origin main"' "bash -lc 'cd d && git push'" "eval 'git push'" "bash -c \"bash -c 'git push'\""
+  'FOO=1 git push' 'env FOO=1 git push' '/usr/bin/git push' '\git push' 'command git push' 'sudo git push' 'timeout 20 git push' 'echo origin | xargs git push'
+  'gh pr merge 5' 'gh pr merge --auto 5' 'gh pr merge 5 --squash --delete-branch' 'gh api -X PUT repos/o/r/pulls/5/merge' 'gh api --method PUT repos/o/r/pulls/5/merge'
+  'gh api -XPUT repos/o/r/pulls/5/merge' 'gh api --method=PUT repos/o/r/pulls/5/merge -f merge_method=squash' 'gh api repos/o/r/pulls/5/merge -X PUT'
+  'glab mr merge 5' 'cd d && gh pr merge 5' "bash -c 'gh pr merge 5'" 'git status && gh pr merge 5'
+  'GIT_SSH_COMMAND="ssh -i /k" git push' 'GH_REPO=o/r gh pr merge 5' 'sudo -u root git push' 'env -u CLAUDECODE git push' 'nice -n 10 git push' 'timeout -k 5 20 git push'
+  'time git push' 'xargs -I {} git push' 'gh pr -R o/r merge 5' 'gh pr merge 5 -R o/r' 'gh pr merge https://github.com/o/r/pull/5' 'glab mr merge 5 -R g/r'
+  'git push>log' '2>/dev/null git push' '>log git push' 'git push 2>&1' "git pu''sh" 'git pu\sh' 'git p"ush"' "git \$'push'" 'gh pr mer\ge 5' '(cd d; git push); git push'
+  $'git pu\\\nsh' 'gh api /repos/o/r/pulls/5/merge -X PUT' 'for i in 1 2; do gh pr merge $i; done'
+)
+free=(
+  'git status' 'git pull' 'git fetch origin' 'git merge x' 'git remote -v' 'git log --oneline' 'git diff' 'git stash push' 'git stash push -m push' 'git commit -m "push the button"'
+  'git log --grep="git push"' 'gh pr create --title x' 'gh pr view 5' 'gh pr list' 'gh pr checks 5' 'gh api repos/o/r/pulls/5/merge' 'gh api -X GET repos/o/r/pulls/5/merge'
+  'gh api -X PUT repos/o/r/pulls/5/labels' 'glab mr view 5' 'glab mr list' 'echo "git push"' 'echo git push' "echo 'gh pr merge 5'" 'printf "%s\n" "git push"'
+  "grep 'git push' README.md" 'grep -rn "gh pr merge" docs' 'cat merge-notes.txt' 'ls push' 'make push' 'ls' 'echo hi && echo "git push" | cat' "bash -c 'echo git push'" 'echo hi >out; echo git push' $'cat <<EOF\n- git push later\nEOF' 'gh pr merge-notes' 'gh pr merged 5'
+)
+sweep 2 "${refused[@]}"; r=$bad
+check "Each of ${#refused[@]} forms of the table is refused (exit 2) while the value is blocked${r:+, not:$r}" '[[ -z $r ]]'
+sweep 0 "${free[@]}"; f=$bad
+checkp "Each of ${#free[@]} commands that are no push or merge is let through, and none made a tmux call${f:+ (not:$f)}" "status" '[[ -z $f ]]' "calls" '(( made == 0 ))'
+hook 'git push'; e=$(<"$T/err")
+checkp "The refusal says to commit and leave it to the user, in one line, and nothing of how to change the setting" \
+  "push" '[[ $e == *"git push is blocked for this chat"*"Commit your work and leave the push to the user"* ]]' "one" '[[ $(wc -l < "$T/err") == 1 ]]' \
+  "setting" '[[ ${e,,} != *setting* && ${e,,} != *allowed* && $e != *@gate* && $e != *"tabrail --"* && $e != *"--"* ]]'
+hook 'gh pr merge 5'; e=$(<"$T/err")
+check "and for a merge: merging is blocked, leave the merge to the user" '[[ $e == *"merging is blocked for this chat"*"leave the merge to the user"* ]]'
+hook 'git push && gh pr merge 5'; r=$?
+check "A command with both says both, one line each" '[[ $r == 2 && $(wc -l < "$T/err") == 2 ]]'
+hook $'cat <<EOF\ngit push\nEOF'; r=$?; hook $'echo "unterminated\ngit push'; u=$?
+checkp "Text the parse cannot tell from a command: a heredoc that names git push is refused (a false refusal is allowed, a missed push is not), a quote that never closes hides nothing after it" \
+  "heredoc" '[[ $r == 2 ]]' "quote" '[[ $u == 2 ]]'
+mkdir -p "$(dirname "$F")"; printf 'push once\n' > "$F"
+hook 'git push'; r=$?
+check "A global value of once lets a push through here (the pre-push hook spends it) and nothing is written" '[[ $r == 0 && $(cat "$F") == "push once" ]]'
+printf 'gate off\n' > "$F"
+hook 'git push'; r1=$?; hook 'gh pr merge 5'; r2=$?
+checkp "The gate off in the file lets a push and a merge through with no tmux call" "push" '[[ $r1 == 0 ]]' "merge" '[[ $r2 == 0 ]]' "calls" '[[ $(calls) == 0 ]]'
+mkdir "$T/nojq"; for c in bash dirname readlink; do ln -s "$(command -v $c)" "$T/nojq/$c"; done
+nojq() { printf '%s' '{"tool_name":"Bash","tool_input":{"command":"'"$1"'"}}' | env PATH="$T/nojq" "$T/nojq/bash" "$G" check 2> "$T/err"; }
+printf 'gate off\n' > "$F"; nojq 'git push'; a=$?; ea=$(<"$T/err")
+printf 'push blocked\n' > "$F"; nojq 'git push'; b=$?; eb=$(<"$T/err"); nojq 'git status'; c=$?
+checkp "No jq on PATH: exit 1 and one line for a push and for any command, never exit 2; with the gate off, exit 0 and nothing said" \
+  "push" '[[ $b == 1 && $(wc -l <<<"$eb") == 1 && $eb == *jq* ]]' "any" '[[ $c == 1 ]]' "off" '[[ $a == 0 && -z $ea ]]'
+printf 'push blocked\n' > "$F"; s=
+for j in 'not json git push' '{"tool_name":"Bash","tool_input":{"command":"git push"' ''; do printf '%s' "$j" | PATH=$T/count:$PATH "$G" check 2> "$T/err"; s+=" $?:$(wc -l < "$T/err")"; done
+check "Input that is not JSON (one with push in it, one cut short, none): exit 1 and one line, nothing at all for none (it holds no push):$s" '[[ $s == " 1:1 1:1 0:0" ]]'
+printf '%s' '{"tool_name":"Read","cwd":"/","tool_input":{"file_path":"push.txt"}}' | "$G" check 2> /dev/null; r1=$?
+printf '%s' '{"tool_name":"Write","tool_input":{"command":"git push"}}' | "$G" check 2> /dev/null; r2=$?
+printf '%s' '{"tool_name":"Bash","tool_input":{"description":"merge"}}' | "$G" check 2> /dev/null; r3=$?
+check "A tool that is not Bash, a Bash call with no command (the word in its description only): exit 0" '[[ $r1 == 0 && $r2 == 0 && $r3 == 0 ]]'
+deep="git push"; for i in 1 2 3 4 5 6; do deep="bash -c '${deep//\'/\'\\\'\'}'"; done; shallow="git push"; for i in 1 2 3; do shallow="bash -c '${shallow//\'/\'\\\'\'}'"; done
+hook "$shallow"; r1=$?; hook "$deep"; r2=$?
+checkp "Nested three levels of bash -c a push is found, nested six it is counted as a push all the same (the parse stops at four and is not fooled by depth)" "three" '[[ $r1 == 2 ]]' "six" '[[ $r2 == 2 ]]'
+printf 'push blocked\n' > "$F"; ln -s "$G" "$T/count/gate-link"
+r1=$(PATH=$T/count:$PATH gate-link value push < /dev/null 2> "$T/err"; echo "$?"); r2=$(cd "$R" && ./tabrail-gate setup < /dev/null 2> /dev/null | jq -r '.hooks.PreToolUse[0].hooks[0].command')
+r3=$(env PATH="$T/nojq" "$T/nojq/bash" "$G" setup < /dev/null 2>&1 >/dev/null; echo "$?")
+checkp "Through a symlink the sources are found; setup run as ./tabrail-gate puts the absolute path in the command; setup with no jq says so on one line and exits 1" \
+  "link" '[[ $r1 == $'"'"'blocked\n0'"'"' ]]' "relative" '[[ $r2 == "$R/tabrail-gate check" ]]' "nojq" '[[ $(wc -l <<<"$r3") == 2 && $r3 == *jq*1 ]]'
+selfs=('tabrail-gate set push allowed' '/x/y/tabrail-gate project allowed allowed' '~/Dev/tabrail/tabrail-gate set merge once %3' 'tabrail-gate "set" push allowed' 'sudo tabrail-gate set push allowed'
+  'env X=1 tabrail-gate set push allowed' 'cd d && tabrail-gate set push allowed' "bash -c 'tabrail-gate set push allowed'" 'tabrail-gate -x set push allowed'
+  'tmux set -p @gate_push allowed' 'tmux set-option -p -t %3 @gate_merge once' 'tmux setw @gate_push allowed' 'tmux set-window-option -t x @gate_push allowed'
+  'tmux -L other set -p -t %1 @gate_push allowed' 'echo hi > ~/.config/tabrail/settings' 'echo x >> $XDG_CONFIG_HOME/tabrail/settings' 'printf x 2>/dev/null >tabrail/settings')
+selffree=('tabrail-gate value push' 'tabrail-gate setup' 'tabrail-gate check' 'cat ~/.config/tabrail/settings' "grep '@gate_' README.md" 'tmux show -p @gate_push'
+  'tmux show-options -pqv @gate_merge' 'sed -n 1p ~/.config/tabrail/settings' 'echo "tabrail-gate set"' 'echo tabrail-gate set push allowed' 'tmux set -p @other x'
+  'tmux set -g status off' 'git log --grep=tabrail-gate' 'ls tabrail-gate' 'cat < tabrail/settings')
+printf 'push allowed\nmerge allowed\n' > "$F"; sweep 2 "${selfs[@]}"; s1=$bad; hook 'tabrail-gate set push allowed'; e=$(<"$T/err"); sweep 0 "${selffree[@]}"; s2=$bad
+checkp "The speed bump: a command word tabrail-gate with set or project, tmux set (set-option, setw, set-window-option) on an @gate_ option, a redirection to tabrail/settings is refused with one line that says the gate is left to the user, while the gate is allowed (${#selfs[@]} forms); reads and text are free (${#selffree[@]})" \
+  "refused" '[[ -z $s1 ]]' "line" '[[ $e == "tabrail-gate: changing the gate is left to the user." ]]' "free" '[[ -z $s2 ]]' "calls" '(( made == 0 ))'
+printf 'gate off\n' > "$F"; hook 'tabrail-gate set push allowed'; r=$?
+check "and not where the gate is off" '[[ $r == 0 ]]'
+source "$D/tabrail-gate-test-named"
+source "$D/tabrail-gate-test-pins"
+check "Her own settings file is as it was (its state only is looked at)" '[[ $(herstate) == "$her" ]]'
+exit $((fails > 0))

@@ -13,14 +13,25 @@ gate_origin() {   # DIR: ORIGIN, the URL of its repo's `origin` as git prints it
   ORIGIN=$(git -C "$1" remote get-url origin 2> /dev/null); return 0
 }
 
-gate_file() {   # KIND DIR: REPLY, the file's value of KIND (push or merge) for the repo in DIR: its project line, else the global value, else blocked. DIR `@O/R`: a repo
+gate_by() {   # KIND ORIGIN: the project line of the repo whose origin URL is ORIGIN: REPLY, and GATE_FROM project; status 1 where there is none (or no ORIGIN): REPLY is then not an answer, the caller goes on to the global value
+  GATE_FROM=project; [[ -n $2 ]] && settings_project "$2" "$1"
+}
+
+gate_file() {   # KIND DIR: REPLY, the file's value of KIND (push or merge) for the repo in DIR: its project line, else the global value, else blocked; GATE_FROM says which (project, global). DIR `@O/R`: a repo
   if [[ $2 == @* ]]; then   # that is only named (a merge's --repo): the project line whose URL ends in /O/R
-    settings_project_named "${2#@}" "$1" && return 0
+    GATE_FROM=project; settings_project_named "${2#@}" "$1" && return 0
   else
-    gate_origin "$2"
-    if [[ -n $ORIGIN ]] && settings_project "$ORIGIN" "$1"; then return 0; fi
+    gate_origin "$2"; gate_by "$1" "$ORIGIN" && return 0
   fi
-  settings_get "$1" blocked blocked once allowed
+  GATE_FROM=global; settings_get "$1" blocked blocked once allowed
+}
+
+# GATE_FROM is for the menu: gate_value reads the pane's own value itself and leaves GATE_FROM at what gate_file said (project or global) even where the pane's value won. gate_from KIND ORIGIN OWN: what a chat whose own pane value, as read, is OWN gets, for the menu that has read the pane and the origin itself (no tmux, no git): REPLY, and GATE_FROM pane
+# (OWN is blocked, once or allowed: any other text reads as not set, as gate_value reads it), project or global. The same two steps as gate_value and gate_file.
+gate_from() {
+  if [[ $3 == blocked || $3 == once || $3 == allowed ]]; then REPLY=$3 GATE_FROM=pane; return 0; fi
+  gate_by "$1" "$2" && return 0
+  GATE_FROM=global; settings_get "$1" blocked blocked once allowed
 }
 
 # gate_value KIND DIR PANE [consume]: REPLY is blocked, once or allowed. PANE empty: no chat, the file's side alone. With `consume`, a value of once is

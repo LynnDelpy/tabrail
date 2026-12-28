@@ -51,6 +51,9 @@ menu	Ctrl+Space menu	c	c	a new tab
 menu	Ctrl+Space menu	m	m	move this tab to a group
 menu	Ctrl+Space menu	x	x	close this tab, asks first
 menu	Ctrl+Space menu	s	s	the tab walk (table sidenav)
+menu	Ctrl+Space menu	1	1	the chat's Push: cycles blocked, once, allowed, default (greyed with no Claude)
+menu	Ctrl+Space menu	2	2	the chat's Merge, the same
+menu	Ctrl+Space menu	3	3	the chat's Review (N): lazygit on what waits (greyed where nothing does)
 menu	Ctrl+Space menu	v	v	split beside
 menu	Ctrl+Space menu	b	b	split below
 menu	Ctrl+Space menu	k	k	close this pane, asks first

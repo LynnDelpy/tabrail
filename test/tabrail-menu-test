@@ -7,14 +7,7 @@
 L=menu; export LC_ALL=C.UTF-8
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 source "$D/tabrail-test-lib-settings"
-mkdir "$T/ms" "$T/home"; export MS_LOG=$T/ms.log MS_TEXT=$T/ms.text MS_N=$T/ms.n
-printf '%s\n' '#!/bin/bash' 'echo "$*" >> "$MS_LOG"' 'case $1 in' '  display) [[ -n $MS_DFAIL ]] && exit 1; printf "%s\n" "$MS_REPLY" ;;' \
-  '  source-file) n=$(< "$MS_N"); echo $((n + 1)) > "$MS_N"; cat > "$MS_TEXT"; (( n < ${MS_FAIL:-0} )) && { echo "$MS_ERR" >&2; exit 1; }; exit 0 ;;' 'esac' > "$T/ms/tmux"; chmod +x "$T/ms/tmux"
-gen() { : > "$MS_LOG"; echo 0 > "$MS_N"; rm -f "$MS_TEXT"; HOME=$T/home MS_REPLY="${3-46|$X}" PATH=$T/ms:$PATH "$R/tabrail-menu" "$1" "$2" 2> "$T/gen.err"; }   # CLIENT PANE [REPLY]: its status
-items() { sed -n 's/^ *"\([^"-][^"]*\)" \+\([^ ]\+\) \+{ \(.*\) } \\$/\2|\1|\3/p; s/^ *"\([^"-][^"]*\)" \+\([^ ]\+\) \+{ \(.*\) }$/\2|\1|\3/p' "$MS_TEXT"; }   # KEY|NAME|COMMAND per entry
-heads() { sed -n 's/^ *"-\([^"]*\)" "" "" \\$/\1/p' "$MS_TEXT" | xargs; }
-dups() { cut -d'|' -f1 | sort | uniq -d | xargs; }
-rows() { grep -v -c -E '^display-(message|menu)' "$MS_TEXT"; }   # the menu's rows: the lines that are no command
+source "$D/tabrail-test-lib-menu"
 OLD=$(cat << 'EOF'
 w|Claude waiting longest|run-shell "#{@tabrail_dir}/tabrail-jump '#{session_id}' '#{window_id}'"
 Tab|tab tree|choose-tree -Zw -O name -F "##{E:@tree_format}"
@@ -37,24 +30,23 @@ EOF
 printf '%s\n' '# tools of the test: none of them is hers' '"tool one"   g  { set -g @tool-ran g } \' '' '   "tool two"   o  { set -g @tool-ran o }   ' '""' '  "tool three" f  { display-message three } \' '"tool four"  t  { display-message four }' '"tool five"  e  { display-message five }' > "$T/tools"
 printf '%s\n' '"tool one" g { display-message one }' '"tool two" o { display-message two }' > "$T/tools2"; : > "$T/empty"; printf '# only a comment\n\n   \n' > "$T/comments"
 X=; gen /dev/pts/9 %7; s=$?; h0=$(heads); n0=$(items | wc -l); d0=$(items | dups); first=$(head -1 "$MS_TEXT"); want1="display-menu -c '/dev/pts/9' -t '%7' -T '#[align=centre] tmux ' -x R -y P -- \\"
-checkp "Open (no @tabrail_menu_extra): the headings Tabs Panes Dashboard tabrail in that order and no Tools, the menu for that client and pane over the pane (-t, -x R -y P), the items after --, status $s" \
-  "status" '[[ $s == 0 ]]' "headings" '[[ $h0 == "Tabs Panes Dashboard tabrail" ]]' "command" '[[ $first == "$want1" ]]' "last" '[[ $(tail -1 "$MS_TEXT") == *"send Ctrl+Space"*C-Space* ]]'
+checkp "Open (no @tabrail_menu_extra): the headings Tabs Chat Panes Dashboard tabrail in that order and no Tools, the menu for that client and pane over the pane (-t, -x R -y P), the items after --, status $s" \
+  "status" '[[ $s == 0 ]]' "headings" '[[ $h0 == "Tabs Chat Panes Dashboard tabrail" ]]' "command" '[[ $first == "$want1" ]]' "last" '[[ $(tail -1 "$MS_TEXT") == *"send Ctrl+Space"*C-Space* ]]'
 sect() { awk '/^ *"-[^"]*" "" "" \\$/ { gsub(/^ *"-|" "" "" \\$/, ""); cur = $0; next } /^ *"" \\$/ { cur = ""; next } cur != "" && /^ *"[^"]+" +[^ ]+ +\{/ { k = $0; sub(/^ *"[^"]+" +/, "", k); sub(/ .*/, "", k); sec[cur] = sec[cur] " " k; if (!(cur in seen)) { seen[cur] = 1; ord[++n] = cur } } END { for (i = 1; i <= n; i++) printf "%s:%s;", ord[i], sec[ord[i]] }' "$MS_TEXT"; }
 X=; gen c1 %1; sc=$(sect); lastk=$(items | tail -1 | cut -d'|' -f1)
-check "Each entry is under the heading the README names: Tabs w Tab c m x s, Panes v b k p y, Dashboard d n z, tabrail i ? u r (the tab walk, the pane keys and the dashboard each in their own), send Ctrl+Space after them all ($lastk)" '[[ $sc == "Tabs: w Tab c m x s;Panes: v b k p y;Dashboard: d n z;tabrail: i ? u r;" && $lastk == C-Space ]]'
+check "Each entry is under the heading the README names: Tabs w Tab c m x s, Chat 1 2 3, Panes v b k p y, Dashboard d n z, tabrail i ? u r (the tab walk, the pane keys and the dashboard each in their own), send Ctrl+Space after them all ($lastk)" '[[ $sc == "Tabs: w Tab c m x s;Chat: 1 2 3;Panes: v b k p y;Dashboard: d n z;tabrail: i ? u r;" && $lastk == C-Space ]]'
 wk="?|keys page|run-shell -b \"#{@tabrail_dir}/tabrail-keys-page '#{client_name}'\""; wi="i|settings page|run-shell -b \"#{@tabrail_dir}/tabrail-settings '#{client_name}'\""; wu="u|restart the sidebars|run-shell -b \"#{@tabrail_dir}/tabrail-tmux restart\""
 missing=$(comm -23 <(sort <<< "$OLD") <(items | sort) | cut -c1-70 | xargs -d '\n')
-checkp "Letters: each of today's entries (w Tab d n z s c m x v b k p y r C-Space) is there with its name and the command it has in the menu it replaces, byte for byte; the new i (settings page, Alt+i's command), ? (the keys page) and u" \
-  "old" '[[ -z $missing ]]' "count" '[[ $n0 == $(( $(grep -c . <<< "$OLD") + 3 )) ]]' "settings" 'items | grep -qxF "$wi"' "keys" 'items | grep -qxF "$wk"' "restart" 'items | grep -qxF "$wu"'
+checkp "Letters: each of today's entries (w Tab d n z s c m x v b k p y r C-Space) is there with its name and the command it has in the menu it replaces, byte for byte; the new i (settings page, Alt+i's command), ? (the keys page), u and the three of the Chat section (1 2 3, tabrail-menu-test-chat)" \
+  "old" '[[ -z $missing ]]' "count" '[[ $n0 == $(( $(grep -c . <<< "$OLD") + 6 )) ]]' "settings" 'items | grep -qxF "$wi"' "keys" 'items | grep -qxF "$wk"' "restart" 'items | grep -qxF "$wu"'
 checkp "Duplicate: no letter is used twice ($d0); and the check sees one (a Tools entry with the letter w makes it say w)" "none" '[[ -z $d0 ]]' "sees" '[[ $(printf "%s\n" "$(items)" "w|dup|x" | dups) == w ]]'
-unsafe() { sed -E 's/#\{(@tabrail_dir|session_id|window_id|pane_id|client_name)\}//g; s/##//g' | grep -c '#'; }   # per line: a format that is not an id, the install dir or deferred with ##
 bad7=$(printf '%s\n' 'new-window -c "#{pane_current_path}"' 'confirm-before -p "kill-window #W? (y/n)"' 'run-shell "x #{window_name}"' 'x #T' 'x #S' 'x #{pane_title}' 'x #(touch f)' | unsafe); ok3=$(printf '%s\n' 'new-window -c "##{pane_current_path}"' "run-shell \"#{@tabrail_dir}/x '#{window_id}' '#{pane_id}' '#{client_name}'\"" 'x ##W #{session_id}' | unsafe)
 X=; gen c1 %1; us=$(items | cut -d'|' -f3- | unsafe)
 checkp "No generated command holds a format that a user controls and tmux would put into the command's text when the menu opens (a folder, a window name, a title): only ids, the install dir and what ## defers; the check sees each of seven ($bad7 of 7) and passes the safe ($ok3)" "none" '[[ $us == 0 ]]' "sees" '[[ $bad7 == 7 ]]' "safe" '[[ $ok3 == 0 ]]'
 X=$T/tools; gen c1 %1; h1=$(heads); t1=$(items | sed -n '/^g|/,$p' | grep -v '^C-Space' | cut -d'|' -f1,2 | xargs); d1=$(items | dups); ts=$(sed -n '/"-Tools"/,/"send Ctrl/p' "$MS_TEXT" | sed '$d')
 exp=$(printf '%s\n' '  "-Tools" "" "" \' '  "tool one"   g  { set -g @tool-ran g } \' '  "tool two"   o  { set -g @tool-ran o } \' '  "" \' '  "tool three" f  { display-message three } \' '  "tool four"  t  { display-message four } \' '  "tool five"  e  { display-message five } \' '  "" \')
 checkp "Tools: a file of her entries opens a Tools section after tabrail, her lines as she wrote them (comments and blanks gone, the trailing backslash and spaces trimmed, a separator kept), then the separator and send Ctrl+Space; no letter twice with hers ($d1)" \
-  "heading" '[[ $h1 == "Tabs Panes Dashboard tabrail Tools" ]]' "entries" '[[ $t1 == "g|tool one o|tool two f|tool three t|tool four e|tool five" ]]' "lines" '[[ $ts == "$exp" ]]' "nodups" '[[ -z $d1 ]]'
+  "heading" '[[ $h1 == "Tabs Chat Panes Dashboard tabrail Tools" ]]' "entries" '[[ $t1 == "g|tool one o|tool two f|tool three t|tool four e|tool five" ]]' "lines" '[[ $ts == "$exp" ]]' "nodups" '[[ -z $d1 ]]'
 X=$T/tools2; gen c1 %1; h2=$(heads); n2=$(items | grep -c '^[go]|tool')
 check "Tools, a file of 2 entries: a Tools section with those two ($n2 entries)" '[[ $h2 == *Tools && $n2 == 2 ]]'
 printf '%s\r\n%s' '"tool crlf" g { display-message a }' '   "tool last" o { display-message b }' > "$T/tools3"; X=$T/tools3; gen c1 %1; t3=$(sed -n '/"-Tools"/,/^  "" /p' "$MS_TEXT" | sed 1d | sed '$d')
@@ -65,15 +57,18 @@ check "A Tools line that ends in a backslash and a CR (a CRLF file): the CR goes
 X=; gen "" %4 "10|"; qs=$?; qn=$(grep -c '^display-message' "$MS_TEXT")
 check "No client and a client too short for the menu (a note is due): the text holds no display-message line (a note has nowhere to show), status 0" '[[ $qs == 0 && $qn == 0 ]]'
 mkdir "$T/noitems"; cp "$R/tabrail-menu" "$T/noitems/tabrail-menu"; : > "$MS_LOG"; X=; MS_REPLY="46|" PATH=$T/ms:$PATH "$T/noitems/tabrail-menu" c1 %1; ni=$?; nm=$(grep -c "^display-message -c c1 tabrail-menu: tabrail-menu-items is not readable" "$MS_LOG"); ns=$(grep -c '^source-file' "$MS_LOG")
+mkdir "$T/nochat" "$T/nogate"; cp "$R/tabrail-menu" "$R/tabrail-menu-items" "$T/nochat/"; cp "$R/tabrail-menu" "$R/tabrail-menu-items" "$R/tabrail-menu-chat" "$R/tabrail-settings-read" "$R/tabrail-gate-resolve" "$T/nogate/"
+bm=; for d in nochat nogate; do : > "$MS_LOG"; MS_REPLY="46|" PATH=$T/ms:$PATH "$T/$d/tabrail-menu" c1 %1; [[ $? == 0 && $(grep -c "^display-message -c c1 tabrail-menu: tabrail-menu-chat is not readable" "$MS_LOG") == 1 && $(grep -c '^source-file' "$MS_LOG") == 0 ]] || bm+=" [$d]"; done
+check "A broken install with the items but not the Chat file, or the Chat file without a gate file it sources: one message, exit 0, no menu${bm:+ (not:$bm)}" '[[ -z $bm ]]'
 MS_DFAIL=1 gen c1 %1; df=$?; dn=$(grep -c . "$MS_LOG")
 checkp "A broken install (no tabrail-menu-items beside the script) says so in one message and exits 0, opening nothing; tmux with no answer for the client (it is gone): nothing opens, nothing is said, exit 0, one call" "items" '[[ $ni == 0 && $nm == 1 && $ns == 0 ]]' "noanswer" '[[ $df == 0 && $dn == 1 && ! -e $MS_TEXT ]]'
-bad=; for x in "" "$T/nofile" "$T/empty" "$T/comments" "$T"; do X=$x; gen c1 %1; [[ $(heads) == "Tabs Panes Dashboard tabrail" ]] && ! grep -q display-message "$MS_LOG" || bad+=" [${x##*/}]"; done
+bad=; for x in "" "$T/nofile" "$T/empty" "$T/comments" "$T"; do X=$x; gen c1 %1; [[ $(heads) == "Tabs Chat Panes Dashboard tabrail" ]] && ! grep -q display-message "$MS_LOG" || bad+=" [${x##*/}]"; done
 chmod 000 "$T/tools"; X=$T/tools; gen c1 %1; hu=$(heads); eu=$(wc -c < "$T/gen.err"); chmod 644 "$T/tools"; X=$T/tools; gen c1 %1; hr=$(heads)
-checkp "No option, a missing file, an empty one, one of comments only, a folder, an unreadable file: no Tools heading, no message and nothing on stderr (a file that is read again is a section again)${bad:+ (not:$bad)}" "cases" '[[ -z $bad ]]' "unreadable" '(( EUID == 0 )) || [[ $hu == "Tabs Panes Dashboard tabrail" && $eu == 0 ]]' "reread" '[[ $hr == *Tools ]]'
+checkp "No option, a missing file, an empty one, one of comments only, a folder, an unreadable file: no Tools heading, no message and nothing on stderr (a file that is read again is a section again)${bad:+ (not:$bad)}" "cases" '[[ -z $bad ]]' "unreadable" '(( EUID == 0 )) || [[ $hu == "Tabs Chat Panes Dashboard tabrail" && $eu == 0 ]]' "reread" '[[ $hr == *Tools ]]'
 mkdir "$T/home/d"; cp "$T/tools2" "$T/home/d/m"; X='~/d/m'; gen c1 %1; ht=$(heads); X=$T/tools
 checkp "A tilde in the option ('~/d/m' as a single-quoted tmux.conf leaves it) is the home folder" "tilde" '[[ $ht == *Tools ]]'
 gen c1 %1; calls=$(grep -c . "$MS_LOG"); c1=$(sed -n 1p "$MS_LOG"); c2=$(sed -n 2p "$MS_LOG")
-checkp "The calls: two, one display -p of the file and the client's rows (for that client and pane), one source-file - with the text on stdin" "count" '[[ $calls == 2 ]]' "first" '[[ $c1 == "display -p -c c1 -t %1 #{client_height}|#{@tabrail_menu_extra}" ]]' "second" '[[ $c2 == "source-file -" ]]'
+checkp "The calls: two, one tmux process with a display -p of the file and the window's rows (for that client and pane) and a list-panes of the pane's window (the chat), one source-file - with the text on stdin" "count" '[[ $calls == 2 ]]' "first" '[[ $c1 == "display -p -c c1 -t %1 #{window_height}|#{@tabrail_menu_extra} ; list-panes -t %1 -F #{pane_id}"* ]]' "second" '[[ $c2 == "source-file -" ]]'
 X=$T/tools; gen "" %4; nc=$(head -1 "$MS_TEXT"); c1=$(sed -n 1p "$MS_LOG")
 bad=; for a in "c1" "c1 4" "c1 %x" "c1 %1;" "c'x %1" $'c\n1 %1'; do ( set -- $a; PATH=$T/ms:$PATH "$R/tabrail-menu" "$@" 2> "$T/err" ); [[ $? == 1 && $(wc -l < "$T/err") == 1 ]] || bad+=" [${a//$'\n'/ }]"; done
 gen 'c;+,1' %1; sp=$?; wq=$(head -1 "$MS_TEXT")

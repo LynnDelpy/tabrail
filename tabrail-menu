@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ctrl+Space's menu (README, the menu's bullet): tabrail-menu CLIENT PANE, made when it opens (a root binding runs it with run-shell -b and '#{client_name}' '#{pane_id}'; vmConfig's PR,
-# never tabrail.tmux). tabrail-menu-items has the sections Tabs, Panes, Dashboard and tabrail, each under a greyed heading (a name that starts with `-`; the items come after `--`,
-# or a first heading would be read as the option -T), then the entries of the file @tabrail_menu_extra names under Tools (hers, as she writes them: a `display-menu` item per
+# never tabrail.tmux). tabrail-menu-items has the sections Tabs, Panes, Dashboard and tabrail, tabrail-menu-chat the Chat section after Tabs (this tab's Claude chat), each under a greyed heading (a name that
+# starts with `-`; the items come after `--`, or a first heading would be read as the option -T), then the entries of the file @tabrail_menu_extra names under Tools (hers, as she writes them: a `display-menu` item per
 # line, blank and # lines left out), then a separator and `send Ctrl+Space`. The whole menu goes to tmux as config text on stdin of `source-file -` (3.8 reads it; one that does
-# not parse runs nothing and exits 1): two tmux calls, one `display -p` (the file, the client's rows), one `source-file`; no bash reads her syntax. If tmux rejects it the menu is made
+# not parse runs nothing and exits 1): two tmux calls, one tmux process with a `display -p` (the file, the client's rows) and a `list-panes` (the chat, tabrail-menu-chat), one `source-file`; no bash reads her syntax. If tmux rejects it the menu is made
 # again without Tools, three calls, and the message that says why is a line of that same text (`display-message` before the menu: no call of its own); on a client with fewer rows than the
-# menu with its headings needs, plus the two borders (tmux shows nothing then), the headings are left out. Only a text of tabrail's own that tmux rejects costs a fourth call, its message.
+# menu with its headings needs, plus the two borders (tmux cuts the menu then: its last rows go unseen; the rows are the window's, the client's less its status line: #{window_height}), the headings are left out, then the separator in front of `send Ctrl+Space`. Only a text of tabrail's own that tmux rejects costs a fourth call, its message.
 # The menu sits where tmux puts -x R -y P of PANE, as the menu it replaces. Status 0 for all that can happen in use (run-shell would show an error in a pane); a call with no pane id or a client with a quote in it exits 1.
 D=$(dirname "$(readlink -f "$0")")
 client=${1:-} pane=${2:-}
@@ -14,6 +14,7 @@ client=${1:-} pane=${2:-}
 fmt() { REPLY=${1//\'/}; REPLY=${REPLY//#/##}; REPLY=${REPLY//%/%%}; }   # a message is a format (# and % doubled) and goes in single quotes (none inside)
 msg() { fmt "$1"; tmux display-message ${client:+-c "$client"} "tabrail-menu: $REPLY" > /dev/null 2>&1; return 0; }
 source "$D/tabrail-menu-items" 2> /dev/null || { msg "tabrail-menu-items is not readable"; exit 0; }
+source "$D/tabrail-menu-chat" 2> /dev/null || { msg "tabrail-menu-chat is not readable"; exit 0; }
 
 tools() {   # TOOLS: the lines of the file named in $extra, each trimmed and ending in ` \`, none of the blank and # lines (nothing where it is missing or unreadable)
   local l; TOOLS=()
@@ -30,27 +31,29 @@ part() {   # NAME TEXT: the heading (where headings are on) and the lines of TEX
   while IFS= read -r l; do [[ -z $l ]] || TEXT+=("$l"); done <<< "$2"
 }
 
-build() {   # HEADS (1, 0) and TOOLS: TEXT, the config text, one line each
+build() {   # HEADS and SEP (1, 0), S_CHAT and TOOLS: TEXT, the config text, one line each
   heads=$1; TEXT=("display-menu ${client:+-c '$client' }-t '$pane' -T '#[align=centre] tmux ' -x R -y P -- \\")
-  part Tabs "$S_TABS"; part Panes "$S_PANES"; part Dashboard "$S_DASH"; part tabrail "$S_TABRAIL"
+  part Tabs "$S_TABS"; part Chat "$S_CHAT"; part Panes "$S_PANES"; part Dashboard "$S_DASH"; part tabrail "$S_TABRAIL"
   (( ${#TOOLS[@]} )) && { part Tools ''; TEXT+=("${TOOLS[@]}"); }
-  TEXT+=('  "" \' "$S_END")
+  (( $2 )) && TEXT+=('  "" \'); TEXT+=("$S_END")
 }
 
 open() {   # the menu, and NOTE on the client before it (a line of the same text); tmux's own complaint, status 1, where it could not read it
   { [[ -z $NOTE || -z $client ]] || { fmt "$NOTE"; echo "display-message -c '$client' 'tabrail-menu: $REPLY'"; }; printf '%s\n' "${TEXT[@]}"; } | tmux source-file - 2>&1
 }
 
-fit() {   # TEXT and NOTE for the client's rows: with headings, without where those are what does not fit, a note where not even that fits (the first line is the command, not a row: rows + 2 borders)
-  NOTE=; build 1
+fit() {   # TEXT and NOTE for the client's rows: with headings, without where those are what does not fit, then without the separator, a note where not even that fits (the first line is the command, not a row: rows + 2 borders)
+  NOTE=; build 1 1
   [[ $height =~ ^[0-9]+$ ]] && (( ${#TEXT[@]} + 1 > height )) || return 0
-  build 0; (( ${#TEXT[@]} + 1 > height )) && NOTE="the client has $height rows, the menu needs $((${#TEXT[@]} + 1))"
+  build 0 1; (( ${#TEXT[@]} + 1 > height )) || return 0
+  build 0 0; (( ${#TEXT[@]} + 1 > height )) && NOTE="the client has $height rows, the menu needs $((${#TEXT[@]} + 1))"
   return 0
 }
 
-got=$(tmux display -p ${client:+-c "$client"} -t "$pane" '#{client_height}|#{@tabrail_menu_extra}' 2> /dev/null) || exit 0
-height=${got%%|*} extra=${got#*|}
-tools; fit
+got=$(tmux display -p ${client:+-c "$client"} -t "$pane" '#{window_height}|#{@tabrail_menu_extra}' \; list-panes -t "$pane" -F "$CHAT_FMT" 2> /dev/null) || exit 0
+first=${got%%$'\n'*} panes=${got:${#first}}; panes=${panes#$'\n'}   # (the first line is the display: rows|file; the rest are the window's panes)
+height=${first%%|*} extra=${first#*|}
+tools; chat_section "$panes"; fit
 err=$(open) && exit 0
 if (( ${#TOOLS[@]} )) && [[ $err == -:[0-9]* ]]; then   # (a text tmux could not parse: any other complaint is not the file's)
   TOOLS=(); fit; NOTE="the Tools file is not menu text, so it is left out: ${err%%$'\n'*}${NOTE:+; $NOTE}"; err=$(open) && exit 0

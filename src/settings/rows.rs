@@ -22,18 +22,24 @@ pub struct Row {
     pub label: &'static str,
     pub kind: Kind,
     pub needs: &'static [Need], // a value row has none that count
+    pub note: &'static str, // said beside the value (`after a restart`): a row read once at a sidebar's start
 }
 
 pub const VALUES: [&str; 3] = ["blocked", "once", "allowed"];
 
-pub const ROWS: [Row; 7] = [
-    Row { key: "gate", label: "Push gate", kind: Kind::Feature, needs: &[Need::Jq, Need::Hook] },
-    Row { key: "push", label: "  push default", kind: Kind::Value, needs: &[] },
-    Row { key: "merge", label: "  merge default", kind: Kind::Value, needs: &[] },
-    Row { key: "menu", label: "Chat menu", kind: Kind::Feature, needs: &[] },
-    Row { key: "review", label: "Review", kind: Kind::Feature, needs: &[Need::Lazygit] },
-    Row { key: "marks", label: "Status marks", kind: Kind::Choice(&["dots", "shapes"]), needs: &[] },
-    Row { key: "agents", label: "Agents list", kind: Kind::Feature, needs: &[] },
+pub const ROWS: [Row; 11] = [
+    Row { key: "gate", label: "Push gate", kind: Kind::Feature, needs: &[Need::Jq, Need::Hook], note: "" },
+    Row { key: "push", label: "  push default", kind: Kind::Value, needs: &[], note: "" },
+    Row { key: "merge", label: "  merge default", kind: Kind::Value, needs: &[], note: "" },
+    Row { key: "menu", label: "Chat menu", kind: Kind::Feature, needs: &[], note: "" },
+    Row { key: "review", label: "Review", kind: Kind::Feature, needs: &[Need::Lazygit], note: "" },
+    Row { key: "marks", label: "Status marks", kind: Kind::Choice(&["dots", "shapes"]), needs: &[], note: "" },
+    Row { key: "agents", label: "Agents list", kind: Kind::Feature, needs: &[], note: "" },
+    // the theme rows (theme.rs): the names are its NAMES, each row's first its default; read once, when a sidebar, panel or corner starts
+    Row { key: "theme", label: "Theme", kind: Kind::Choice(&["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "after a restart" },
+    Row { key: "light-theme", label: "Light theme", kind: Kind::Choice(&["catppuccin-latte", "catppuccin-mocha", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },
+    Row { key: "dark-theme", label: "Dark theme", kind: Kind::Choice(&["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },
+    Row { key: "auto-theme", label: "Auto switch", kind: Kind::Choice(&["off", "on"]), needs: &[], note: "after a restart" },
 ];
 
 /// What the file says for a row, the default where it says nothing the row knows.

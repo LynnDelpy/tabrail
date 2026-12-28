@@ -17,14 +17,14 @@ fn text(p: &Page) -> String {
 }
 
 #[test]
-fn the_selection_walks_the_seven_rows_and_stops_at_both_ends() {
+fn the_selection_walks_the_eleven_rows_and_stops_at_both_ends() {
     let (mut p, _) = page("", "walk", env(true, true, true));
     keys(&mut p, &[Key::Up, Key::Down]); // j and k come in as these (input/keys.rs)
     assert_eq!(p.at, 1);
-    keys(&mut p, &[Key::Down; 9]);
-    assert_eq!(p.at, 6);
+    keys(&mut p, &[Key::Down; 13]);
+    assert_eq!(p.at, 10);
     keys(&mut p, &[Key::ArrowUp, Key::Up, Key::Char('x'), Key::Left]);
-    assert_eq!(p.at, 4);
+    assert_eq!(p.at, 8);
 }
 
 #[test]
@@ -94,8 +94,7 @@ fn the_page_fits_the_popup_in_its_worst_case_and_shows_the_last_rows() {
     // The worst case is the gate row selected with jq and the hook both missing (two `To fix:` lines): one more row and settings.rs's truncate cuts the line of keys.
     // The popup's height is read from tabrail-settings itself (`-h N`, two of them its border): raise it there before adding a row.
     let full = crate::settings::env::Env { options: crate::settings::env::OPTIONS.map(|n| (n, None)).to_vec(), ..env(false, true, false) }; // every option the page lists
-    let (p, _) = page("marks shapes\n", "fits", full);
-    let (lines, h) = (lines(&p, 79), include_str!("../../../tabrail-settings").split("-h ").nth(1).and_then(|s| s.split_whitespace().next()?.parse::<usize>().ok()).unwrap());
+    let (lines, h) = (lines(&page("marks shapes\n", "fits", full).0, 79), include_str!("../../../tabrail-settings").split("-h ").nth(1).and_then(|s| s.split_whitespace().next()?.parse::<usize>().ok()).unwrap());
     assert!(lines.len() + 2 <= h, "{} lines in a popup of {h}: {lines:?}", lines.len());
     assert!(lines.iter().any(|l| l.starts_with("  Status marks") && l.trim_end().ends_with("shapes")) && lines.iter().any(|l| l.starts_with("  Agents list") && l.trim_end().ends_with("on")), "{lines:?}");
 }

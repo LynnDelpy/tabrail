@@ -4,3 +4,6 @@
 # cannot turn it on by accident, which a default written into the file could not promise. The block's own test (tabrail-agents-block-test) unsets it before it starts its servers, and a perf run
 # measures the block with `TABRAIL_AGENTS= CLAUDES=10 GATEWAIT=1 test/tabrail-perf-test 5 75` (set, but not `off`).
 export TABRAIL_AGENTS=${TABRAIL_AGENTS-off}
+# Nor does a test see the user's colours: TABRAIL_PALETTE and COLORFGBG (the terminal's background, which Auto switch falls back on) reach a throwaway server through the shell that runs the test, so both are unset
+# here (src/theme.rs); a test of the theme or of Auto sets the one it wants after sourcing the lib, and the sidebars read the settings file the lib's TABRAIL_SETTINGS names, never the user's.
+unset TABRAIL_PALETTE COLORFGBG

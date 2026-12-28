@@ -78,3 +78,11 @@ fn the_hook_is_the_entry_that_runs_the_gates_check_and_settings_json_is_claudes_
     assert_eq!(claude_settings(None, Some("/h")), Some("/h/.claude/settings.json".into()));
     assert_eq!((claude_settings(Some(""), None), claude_settings(None, Some(""))), (None, None));
 }
+
+#[test]
+fn every_row_reads_its_own_default_with_no_file_and_the_page_has_no_row_this_does_not_list() {
+    let (f, _) = file_with("", "defaults");
+    let defaults = [("gate", "on"), ("push", "blocked"), ("merge", "blocked"), ("menu", "on"), ("review", "on"), ("marks", "dots"), ("agents", "on"),
+                    ("theme", "catppuccin-mocha"), ("light-theme", "catppuccin-latte"), ("dark-theme", "catppuccin-mocha"), ("auto-theme", "off")];
+    assert_eq!(ROWS.iter().map(|r| (r.key, value(&f, r))).collect::<Vec<_>>(), defaults);
+}

@@ -1,0 +1,11 @@
+# The host terminal's own ANSI colours (ansi:N, N 0 to 15: the terminal's palette entry, no hex); dark is black, the text on a lit group header's band
+text ansi:15
+current ansi:12
+tab ansi:7
+busy ansi:3
+pin ansi:6
+wait ansi:1
+done ansi:2
+dim ansi:8
+dark ansi:0
+failed ansi:9

@@ -9,7 +9,7 @@ pub fn lines(p: &Page, width: usize) -> Vec<String> {
         let need = rows::missing(row, &p.env);
         let (state, mut note) = match row.kind {
             Kind::Feature if !need.is_empty() => ("off", need.iter().map(|n| n.0.as_str()).collect::<Vec<_>>().join(", ")),
-            _ => (rows::value(&p.file, row), String::new()),
+            _ => (rows::value(&p.file, row), row.note.to_string()),
         };
         if let (Some(why), true) = (&p.failed, i == p.at) {
             note = format!("write failed: {why}");

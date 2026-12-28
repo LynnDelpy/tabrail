@@ -68,3 +68,16 @@ fn the_background_is_asked_only_with_auto_switch_on() {
         assert_eq!(asked.get(), n, "{text:?}");
     }
 }
+
+#[test]
+fn every_key_of_the_palette_can_be_overridden_by_its_own_line_and_by_that_line_only() {
+    let (base, _) = run("theme tokyo-night\n", "", Dark);
+    for (i, key) in KEYS.iter().enumerate() {
+        let hex = format!("{:02x}{:02x}{:02x}", i + 1, 2 * i + 1, 3 * i + 1); // one that no theme has, a different one for each key
+        let (set, warnings) = run(&format!("theme tokyo-night\ntheme.{key} {hex}\n"), "", Dark);
+        assert!(warnings.is_empty(), "{key}");
+        for other in KEYS {
+            assert_eq!(of(&set, other), if other == *key { hex.as_str() } else { of(&base, other) }, "theme.{key} and {other}");
+        }
+    }
+}

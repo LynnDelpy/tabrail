@@ -27,6 +27,7 @@ fn a_theme_is_hex_except_the_terminals_which_is_the_terminals_own_sixteen() {
     for (name, values) in TABLES {
         assert!(values.iter().all(|v| v.starts_with("ansi:") == (name == "terminal")), "{name}");
     }
+    assert!(table("#text 123456\n# dark 000000\n  # tab 123456").is_empty(), "a line that starts with # is a comment, even with a value that would read");
     assert_eq!(table("text 123456\ntab #ABCDEF\nbusy ansi:16\ndim ansi:x\n# dark 000000\ndone 12345\nfailed ff\npin  ansi:5 \nwait"),
                [("text", "123456"), ("tab", "abcdef"), ("pin", "ansi:5")].map(|(k, v)| (k.to_string(), v.to_string())), "a line with no valid value is dropped");
 }

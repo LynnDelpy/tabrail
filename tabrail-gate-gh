@@ -39,7 +39,7 @@ gate_gh() {
       -[!-]*) gate_gh_opt "$c" "$w"; rc=$?   # (rc 0: the value is the next word; 1: it is stuck to the letter, which may be empty, `-R=`)
         case $OPT_L in X) v=$OPT_V; (( rc )) || { v=${seg[j + 1]:-}; (( ${#w} > 2 )) || j=$((j + 1)); }; [[ ${v^^} == PUT ]] && put=1 ;; R) (( rc || ${#w} > 2 )) || j=$((j + 1)) ;; esac ;;   # (a group keeps the word after it: it may be the subcommand)
     esac
-    [[ $w == -* ]] || nf+=("$w")
+    [[ $w == -* || $w == "$GATE_EMPTY" ]] || nf+=("$w")
     [[ ${w%%\?*} == */merge ]] && path=1
   done
   [[ $c == gh && ${nf[0]:-} == pr && ${nf[1]:-} == merge || $c == glab && ${nf[0]:-} == mr && ${nf[1]:-} == merge ||

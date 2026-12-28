@@ -9,7 +9,9 @@ GATE_WORD='^(([^][:space:];&|()<>`'"'"'"\\$]|'"'"'[^'"'"']*'"'"'|"([^"\\]|\\.)*"
 GATE_LOOK='push|popd|merge|cd|for|while|until|done|xargs|function|[(){}]|tabrail-gate|@gate_|tabrail/settings'   # a line is read where it names one of these: a push, a merge, a directory, a loop, a function or a group or subshell (their state runs on to the next line), the gate itself
 GATE_NODIR=/dev/null/none   # a repo that is not the directory's: git finds no origin there, so no project line is looked for (the global value decides)
 
-gate_unread() { [[ $1 == *'$'* || $1 == *'`'* || $1 == '~'[!/]* ]]; }   # WORD: a directory the parse cannot work out (a variable, a substitution, `~user`): the command runs in GATE_NODIR
+GATE_EMPTY=$'\002'   # (not \001 or \177: bash drops those from some expansions) what an empty quoted word (`""`) is in a command's words: it is a word (`--body ""` takes it for its value), not nothing
+
+gate_unread() { [[ $1 == *'$'* || $1 == *'`'* || $1 == '~'[!/]* || $1 == "$GATE_EMPTY" ]]; }   # WORD: a directory the parse cannot work out (a variable, a substitution, `~user`, an empty word): the command runs in GATE_NODIR
 
 gate_join() { if [[ $2 == /* || -z $1 ]]; then REPLY=$2; elif [[ $2 == '~'* ]]; then REPLY=$HOME${2#\~}; else REPLY=$1/$2; fi; }   # DIR REL
 
@@ -28,7 +30,7 @@ gate_unq() {   # WORD: REPLY, its text with one level of quotes and backslashes 
 
 gate_note() {   # PUSH|MERGE DIR: one more form that runs in DIR, and in each directory a function body may have left (GATE_ALT: it is not known whether it was called); every directory is judged, not the last one's alone
   local -n d=GATE_$1_DIRS; local x
-  for x in "$2" "${GATE_ALT[@]}"; do
+  for x in "$2" "${GATE_ALT[@]}" "${GATE_UNK[@]}"; do
     (( ${#d[@]} )) && [[ ${d[${#d[@]} - 1]} == "$x" ]] || d+=("$x")
     if [[ $1 == PUSH ]]; then GATE_PUSHES=$((GATE_PUSHES + 1)); else GATE_MERGES=$((GATE_MERGES + 1)); fi
   done
@@ -48,3 +50,14 @@ gate_grp() {   # { or } (gate_forms' fnstk, fndir, fnn, fnnext and dir): a group
   if [[ $1 == '{' ]]; then fnstk+=("$fnnext"); fndir+=("$dir"); (( fnnext )) && fnn=$((fnn + 1)); fnnext=0   # open, one never closed stays open) and a `cd` in it is made where it is called, not where it is defined: the directory it ends in is kept (GATE_ALT) and every later push or merge is judged there as well as where the function was defined
   elif (( ${#fnstk[@]} )); then (( fnstk[-1] )) && { fnn=$((fnn - 1)); [[ $dir == "${fndir[-1]}" ]] || { GATE_ALT+=("$dir"); dir=${fndir[-1]}; }; }; unset 'fnstk[-1]' 'fndir[-1]'; fi
 }
+
+gate_trim() { [[ -z $1 ]] || GATE_ALT=("${GATE_ALT[@]:0:$1}"); GATE_UNK=("${GATE_UNK[@]:0:$2}"); }   # A U: what a subshell that ends (both) or a popd that gives the directory back (the unreadable cd's, never a function body's) no longer doubts
+
+gate_cd() {   # cd|pushd WORD (gate_seg's dir, pstk and pstn): a directory the parse cannot read (a variable, `$(…)`, `-`, `~user`, an empty word, `pushd` with none or +N) is GATE_NODIR, judged by the global value, and the one the
+  local w=$2   # command was in is judged as well (GATE_UNK; a `cd` after it moves the tracked directory only): where the parse cannot tell it refuses more
+  [[ $1 == pushd ]] && { pstk+=("$dir"); pstn+=("${#GATE_UNK[@]}"); }
+  if gate_unread "$w" || [[ $w == - || $1 == pushd && ( -z $w || $w == +[0-9]* ) ]]; then [[ $dir == "$GATE_NODIR"* ]] || GATE_UNK+=("$dir"); dir=$GATE_NODIR
+  else gate_join "$dir" "${w:-~}"; dir=$REPLY; fi
+}
+
+gate_popd() { (( ${#pstk[@]} )) && { dir=${pstk[-1]}; (( fnn > 0 || ${#stk[@]} )) || gate_trim "" "${pstn[-1]}"; unset 'pstk[-1]' 'pstn[-1]'; }; }   # (in a subshell or a function body the doubt stays: what is given back there is not the caller's)

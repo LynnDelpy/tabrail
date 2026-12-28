@@ -5,7 +5,7 @@
 # fresh rows, q and Esc, a switch and a cycle written to the file, the file still there after the server restarted, the options read only.
 # The rest is tabrail-settings-test-more.
 # One line per check, exits 1 if one failed.
-L=settings
+L=settings TT_FILE=own
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 source "$D/tabrail-test-lib-settings"   # XDG_CONFIG_HOME, F: the test's own settings file
 mkdir -p "$T/cc" "$T/cc2" "$T/bare"

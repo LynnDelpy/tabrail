@@ -14,7 +14,7 @@ use crate::{groups, head, menu::clean};
 /// out), `d.spot` set from the pointer's row and column in it.
 pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let (Row::Group(src, ..), Some(at)) = (&d.what, d.at) else { return None };
-    let at = at.max(pin::below(&f.tabs)); // never above the pinned row
+    let at = at.max(f.screen.below); // never above the pinned row
     // Default never moves, and a name tmux's command strings cannot carry has no drop to promise
     let i = groups::find(&f.groups, src).filter(|_| src != "Default" && clean(src) == *src && !src.contains('`'))?;
     let end = f.screen.lines.len().checked_sub(1)?; // the clock's line
@@ -43,7 +43,7 @@ pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
 pub fn screen(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     let (mut lines, mut rows) = place(f, d)?;
     let (Row::Group(src, ..), Some(at)) = (&d.what, d.at) else { return None };
-    let at = at.max(pin::below(&f.tabs));
+    let at = at.max(f.screen.below);
     let Some(spot @ Spot::Tree(parent, _)) = &d.spot else { return None };
     // at the pointer's row while that row offers a level, else where the spot kept from before stands
     let row = if level::levels(f, &rows, at).is_some() { at } else { level::row_of(f, &rows, spot)? };
@@ -94,6 +94,6 @@ pub fn within(f: &Frame, names: &[String], r: &Row) -> bool {
     match r {
         Row::Group(n, ..) => names.contains(n),
         Row::Tab(id) => f.tabs.iter().any(|t| &t.id == id && names.contains(&t.group)),
-        Row::Nothing => false,
+        Row::Nothing | Row::Agent(_) => false,
     }
 }

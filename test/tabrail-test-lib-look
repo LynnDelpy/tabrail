@@ -1,0 +1,6 @@
+# shellcheck shell=bash
+# Sourced by tabrail-test-lib after it exports TABRAIL_SETTINGS: every test's own settings file starts as `agents off`. The agents block (src/draw/block.rs) is on by default, and with it
+# a Claude tab in a sidebar of 20 rows or more would be drawn twice, which every test that reads the sidebar's rows would trip on; the block's own test (tabrail-agents-block-test) writes the file
+# itself. A test about the settings file (no file before a change, whole-file checks) sets TT_FILE=own before it sources the lib and gets none: it has no Claude tab for a block to list.
+# A test that rewrites the file keeps the line, or the block is on for the sidebars it starts.
+[[ -n ${TT_FILE:-} ]] || { mkdir -p "${TABRAIL_SETTINGS%/*}" && echo 'agents off' > "$TABRAIL_SETTINGS"; }

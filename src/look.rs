@@ -1,6 +1,7 @@
 //! How a Claude chat looks: its class and the mark that says it (class.rs), and the settings key that picks the mark's form. The sidebar's own
 //! lines and the status text of a row (status.rs) are not touched; the agents panel draws the mark in front of its row.
 pub(crate) mod class;
+pub(crate) mod text;
 
 use crate::settings::file::File;
 

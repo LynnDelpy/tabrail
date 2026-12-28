@@ -1,0 +1,44 @@
+# shellcheck shell=bash
+# Sourced last by tabrail-agents-block-test, on its servers with its helpers: real SGR clicks and drags through the outer server. A left click on a chat's line: its tab shown and its Claude pane
+# the active one (a split tab's too, and a tab whose sidebar was left active), a right click: that tab's menu with the gate entries (the file of the screen row, and on the screen), on a heading
+# the empty space's; a press on a line let go on a group row, a tab let go on a line and a group let go on one move nothing (and the same drags land elsewhere: the mouse path works); the list scrolled
+# by 10 leaves the block where it is and a click on a line still goes to its tab.
+sgr() { o send-keys -t o:0 -l $'\e[<'"$1;$2;$3$4"; sleep 0.05; }                 # BUTTON COL ROW M|m
+click() { sgr 0 5 "$1" M; sgr 0 5 "$1" m; settle 1.5; }
+drag() { sgr 0 5 "$1" M; sgr 32 5 "$2" M; sgr 32 5 "$3" M; sgr 0 5 "$3" m; settle 1.5; }   # press on ROW, move over ROW and ROW, let go on the last
+active() { t display -p -t "$(pane_of "$1")" '#{pane_active}'; }
+row() { scr | awk -v n="$1" -v from="${2:-1}" 'NR >= from && $0 ~ n { print NR; exit }'; }   # the first row from FROM that holds NAME
+snap() { t list-windows -t main -F '#{window_index}:#{window_name}:#{@group}' | xargs; echo "$(cur) $(cat "$T/groups.conf")"; }
+t select-pane -t "$(side main:=c02)"   # c02's window remembers its sidebar as the active pane
+click 4
+checkp "A left click on c02's line: its tab is shown and its Claude pane active (the window had remembered the sidebar)" \
+  "tab" '[[ $(cur) == c02 ]]' "claude" '[[ $(active c02) == 1 ]]'
+click 5
+checkp "A left click on c03's line (a split tab, a shell active): its tab and its Claude pane, not the shell" \
+  "tab" '[[ $(cur) == c03 ]]' "claude" '[[ $(active c03) == 1 ]]' "shell" '[[ $(t list-panes -t main:=c03 -F "#{pane_active}#{pane_current_command}" | grep -c "1sleep") == 0 ]]'
+click 3; check "c01's line, a click on the first: c01 is shown" '[[ $(cur) == c01 ]]'
+t select-window -t main:=home; settle 1.2; t set -g @sidebar_scroll 0; refresh; before=$(snap)   # home is at the list's end: the switch scrolled to it
+sgr 2 5 4 M; sgr 2 5 4 m; settle 1
+checkp "A right click on c02's line: the tab's menu on screen with the gate entries, the file of that row naming its window" \
+  "menu" '[[ $(o capture-pane -p -t o) == *Rename* && $(o capture-pane -p -t o) == *Push* ]]' \
+  "file" 'grep -q "tabrail-tmux close $(win main:=c02)" "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-3.conf"' "gate" 'grep -q "tabrail-gate set push" "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-3.conf"'
+o send-keys -t o Escape; settle 0.5
+sgr 2 5 2 M; sgr 2 5 2 m; settle 1
+checkp "A right click on the AGENTS heading: the empty space's menu (Settings…), none of a tab's" \
+  "file" 'grep -q "Settings" "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-1.conf"' "none" '! grep -q "Rename" "${XDG_RUNTIME_DIR:-/tmp}/tabrail/$spid-$(side main:)-1.conf"'
+o send-keys -t o Escape; settle 0.5
+drag 6 9 12
+check "A press on c04's line let go on g1's header moves nothing: no window, no group, no tab shown" '[[ $(snap) == "$before" ]]'
+a=$(row c05 13); drag "$a" 9 3
+check "c05's tab dragged and let go on a chat's line stays where it was" '[[ $(snap) == "$before" ]]'
+g=$(row g6 13); drag "$g" 9 4
+check "A group dragged and let go on a chat's line moves nothing: the groups file is as it was" '[[ $(snap) == "$before" ]]'
+a=$(row c05 13); drag "$a" 9 13; sleep 1
+check "the same tab dragged under g1's header does move (the mouse path works): c05 is in g1 now" '[[ $(t show -wv -t main:=c05 @group) == g1 ]]'
+t set -w -t main:=c05 @group g3; refresh
+t set -g @sidebar_scroll 10; refresh 1.6
+checkp "The list scrolled by 10: the block's 11 lines stay, ▲ stands on the first line under PROJECTS" \
+  "block" '[[ $(ln 2) == *AGENTS* && $(ln 3) == *c01* && $(ln 11) == *PROJECTS* ]]' "marker" '[[ $(ln 12) == *▲* ]]' "offset" '[[ $(t show -gv @sidebar_scroll) == 10 ]]'
+t select-window -t main:=home; settle 1; click 4
+checkp "and a click on c02's line goes there with the list scrolled (the view follows the tab as any switch does), the block as it was" \
+  "tab" '[[ $(cur) == c02 ]]' "block" '[[ $(ln 2) == *AGENTS* && $(ln 11) == *PROJECTS* ]]'

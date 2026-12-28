@@ -24,7 +24,7 @@ pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     match d.what {
         Row::Tab(_) => tab::place(f, d),
         Row::Group(..) => group::place(f, d),
-        Row::Nothing => None,
+        Row::Nothing | Row::Agent(_) => None, // an entry of the agents block is no drag
     }
 }
 
@@ -33,7 +33,7 @@ pub fn screen(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
     match d.what {
         Row::Tab(_) => tab::screen(f, d),
         Row::Group(..) => group::screen(f, d),
-        Row::Nothing => None,
+        Row::Nothing | Row::Agent(_) => None,
     }
 }
 
@@ -44,6 +44,7 @@ pub fn gone(f: &Frame, d: &Drag) -> bool {
     let own = |r: &Row| match (&d.what, r) {
         (Row::Tab(src), Row::Tab(id)) => id == src,
         (Row::Group(src, ..), Row::Group(n, ..)) => n == src,
+        (Row::Agent(src), Row::Agent(id)) => id == src, // its press: the drag lives while its line is drawn
         _ => false,
     };
     !matches!(d.what, Row::Nothing) && !drawn(f).iter().any(own)
@@ -59,7 +60,7 @@ fn drawn(f: &Frame) -> &[Row] {
 /// The rows for a dragged group (group.rs, level.rs): `drawn`, with the row of each scroll marker (a `Row::Nothing` whose line is not
 /// blank, draw/view.rs) a tab of no id, beside which no group shows: rows lie hidden there, and a blank row would offer the top level.
 fn bare(f: &Frame) -> Vec<Row> {
-    let blank = |i: usize| f.screen.lines.get(i.wrapping_sub(1)).is_none_or(String::is_empty);
+    let blank = |i: usize| i <= f.screen.top || f.screen.lines.get(i.wrapping_sub(1)).is_none_or(String::is_empty); // the pinned lines: headings, none a marker
     drawn(f).iter().enumerate().map(|(i, r)| if matches!(r, Row::Nothing) && !blank(i) { Row::Tab(String::new()) } else { r.clone() }).collect()
 }
 

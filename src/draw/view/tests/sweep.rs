@@ -54,6 +54,7 @@ fn every_row_is_the_line_drawn_beside_it_at_every_offset() {
                 Row::Tab(id) => assert!(line.contains(&all.iter().find(|t| &t.id == id).unwrap().name), "{at}: {i} {line}"),
                 Row::Group(g, ..) => assert!(line.contains(g.as_str()), "{at}: {i} {line}"),
                 Row::Nothing => assert!(line.is_empty() || line.contains("more"), "{at}: {i} {line}"),
+                Row::Agent(_) => panic!("{at}: {i} {line}: no agents block in this world (screen draws none)"),
             }
         }
     }

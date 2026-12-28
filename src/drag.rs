@@ -48,7 +48,7 @@ pub fn left(click: &Click, row: Option<&Row>, tabs: &[Tab], groups: &[Group], fo
     }
     if !click.release {
         *drag = match row {
-            Some(r @ (Row::Tab(_) | Row::Group(..))) =>
+            Some(r @ (Row::Tab(_) | Row::Group(..) | Row::Agent(_))) =>
                 Some(Drag { row: click.row, col: click.col, what: r.clone(), at: None, x: click.col, spot: None }),
             _ => None,
         };
@@ -58,7 +58,12 @@ pub fn left(click: &Click, row: Option<&Row>, tabs: &[Tab], groups: &[Group], fo
     let same = |name: &str| matches!(row, Some(Row::Group(g, ..)) if g == name); // the pressed group's row
     // every field named, so that one added later is not swallowed here: x is the ghost's, not a click's
     let Some(Drag { row: from, col, what, at, x: _, spot }) = drag.take() else { return vec![] };
+    if matches!(row, Some(Row::Agent(_))) && !matches!(what, Row::Agent(_)) {
+        return vec![]; // let go over the agents block: no drop target
+    }
     match what {
+        Row::Agent(src) if at.is_none() => agent::go(&src, tabs), // a click on its line
+        Row::Agent(_) => vec![], // moved off it: an entry is no drag
         Row::Tab(src) if at.is_some() => tab::drop(&src, spot.as_ref(), tabs),
         Row::Tab(src) => vec![format!("select-window -t {src}")],
         // moved off its row: where the ghost stood, its own place and Default sending nothing
@@ -85,6 +90,7 @@ fn fold(name: &str, folded: &HashSet<String>) -> Vec<String> {
     vec![format!("set -g @sidebar_fold '{}'", f.join("|")), REFRESH.into()]
 }
 
+pub mod agent;
 pub mod group;
 pub mod tab;
 #[cfg(test)]

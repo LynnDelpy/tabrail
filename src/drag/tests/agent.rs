@@ -1,0 +1,51 @@
+//! drag.rs: a click on a line of the agents block (draw/block.rs, drag/agent.rs) shows its tab and gives the keyboard to its Claude; an entry is no drag and no drop target.
+use super::{left, Drag, P};
+use crate::draw::Row;
+use crate::{input::Click, model::{tabs, Tab, FIELDS}};
+use std::collections::HashSet;
+
+/// Window @1 of one pane (%1) and window @2 of two: %7 runs claude, %8 a shell and is active.
+fn world() -> Vec<Tab> {
+    let line = |win: &str, pane: &str, command: &str, active: &str| {
+        let mut f = vec![String::new(); FIELDS.len()];
+        for (i, v) in [(0, win), (1, &win[1..]), (2, "w"), (6, active), (15, pane), (17, command), (19, "0")] {
+            f[i] = v.to_string();
+        }
+        f.join("\t")
+    };
+    tabs(&[line("@1", "%1", "claude", "1"), line("@2", "%7", "claude", "0"), line("@2", "%8", "zsh", "1")])
+}
+
+/// A press on `down` and a release on `up` of row 4 (the pointer on row 9 between them if `moved`), what the press sent and what the release did.
+fn click(down: &Row, up: &Row, moved: bool) -> (Vec<String>, Vec<String>) {
+    let (mut drag, ts) = (None, world());
+    let c = |release, row| Click { right: false, release, motion: false, col: 5, row, with_in: false };
+    let pressed = left(&c(false, 4), Some(down), &ts, &[], &HashSet::new(), &P, &mut drag);
+    assert!(matches!(&drag, Some(Drag { what, .. }) if std::mem::discriminant(what) == std::mem::discriminant(down)), "the press holds its row");
+    if moved {
+        drag.as_mut().unwrap().to(9, 5);
+    }
+    let sent = left(&c(true, if moved { 9 } else { 4 }), Some(up), &ts, &[], &HashSet::new(), &P, &mut drag);
+    assert!(drag.is_none(), "the release ends it");
+    (pressed, sent)
+}
+
+fn agent(id: &str) -> Row {
+    Row::Agent(id.into())
+}
+
+#[test]
+fn a_press_and_release_on_a_line_shows_the_tab_and_gives_the_keyboard_to_its_claude() {
+    assert_eq!(click(&agent("@2"), &agent("@2"), false), (vec![], vec!["select-window -t @2".to_string(), "select-pane -Z -t %7".into()]), "the Claude pane of a split tab, not the active one");
+    assert_eq!(click(&agent("@1"), &agent("@1"), false).1, ["select-window -t @1", "select-pane -Z -t %1"], "a tab of one pane too: its window may remember the sidebar as active");
+    assert!(click(&agent("@9"), &agent("@9"), false).1.is_empty(), "no such tab");
+}
+
+#[test]
+fn a_press_that_left_its_line_is_no_click_and_a_line_is_no_drop_target() {
+    for (down, up) in [(agent("@2"), agent("@2")), (agent("@2"), Row::Tab("@1".into())), (agent("@2"), Row::Nothing), (Row::Tab("@1".into()), agent("@2")),
+                       (Row::Group("Default".into(), None, None), agent("@2")), (Row::Tab("@1".into()), agent("@1"))] {
+        assert!(click(&down, &up, true).1.is_empty(), "{:?}", std::mem::discriminant(&down));
+    }
+    assert!(click(&Row::Tab("@2".into()), &agent("@2"), false).1.is_empty(), "let go on an entry without moving off the row: nothing");
+}

@@ -23,6 +23,7 @@ pub fn top(tabs: &[Tab], width: usize) -> (Vec<String>, Vec<Row>) {
 }
 
 /// How many lines `top` makes: the header and a row for each dashboard.
+#[cfg(test)]
 pub fn lines(tabs: &[Tab]) -> usize {
     1 + tabs.iter().filter(|t| t.dash).count()
 }
@@ -51,11 +52,12 @@ pub fn below(tabs: &[Tab]) -> usize {
     }
 }
 
-/// `rows` with the dashboard's row blank, for the drag code (ghost/tab.rs, ghost/group.rs): it is no tab to pick up, none to
-/// drop after, and a group dragged past it finds the top as it was.
+/// `rows` with the dashboard's row and the agents block's lines blank, for the drag code (ghost/tab.rs, ghost/group.rs): they are no tab to pick up, none to
+/// drop after, and a group dragged past them finds the top as it was.
 pub fn unpin(tabs: &[Tab], rows: &[Row]) -> Vec<Row> {
     rows.iter().map(|r| match r {
         Row::Tab(id) if is(tabs, id) => Row::Nothing,
+        Row::Agent(_) => Row::Nothing, // the agents block (block.rs) is no drop target either
         r => r.clone(),
     }).collect()
 }

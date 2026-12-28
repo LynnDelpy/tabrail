@@ -16,13 +16,16 @@ gate_unread() { [[ $1 == *'$'* || $1 == *'`'* || $1 == '~'[!/]* || $1 == "$GATE_
 gate_join() { if [[ $2 == /* || -z $1 ]]; then REPLY=$2; elif [[ $2 == '~'* ]]; then REPLY=$HOME${2#\~}; else REPLY=$1/$2; fi; }   # DIR REL
 
 gate_unq() {   # WORD: REPLY, its text with one level of quotes and backslashes taken off (`bash -c "bash -c 'x'"` keeps the inner pair; `$'x'` is x)
-  local t=$1; REPLY=
+  local t=$1 pdq='' o c b p; REPLY=
   while [[ -n $t ]]; do
     if [[ $t =~ ^\$[\'\"] ]]; then t=${t:1}; continue
-    elif [[ $t =~ ^\'([^\']*)\' ]]; then REPLY+=${BASH_REMATCH[1]}
-    elif [[ $t =~ ^\"(([^\"\\]|\\.)*)\" ]]; then REPLY+=${BASH_REMATCH[1]//\\\"/\"}
-    elif [[ $t =~ ^\\(.) ]]; then [[ ${BASH_REMATCH[1]} == $'\n' ]] || REPLY+=${BASH_REMATCH[1]}
-    elif [[ $t =~ ^[^\'\"\\]+ ]]; then REPLY+=${BASH_REMATCH[0]}
+    elif [[ $t =~ ^\'([^\']*)\' ]]; then REPLY+=${BASH_REMATCH[1]}; pdq=
+    elif [[ $t =~ ^\"(([^\"\\]|\\.)*)\" ]]; then
+      p=${BASH_REMATCH[1]}; o=${REPLY//\$\(/}; c=${REPLY//)/}; b=${REPLY//[^\`]/}   # two double quotes in a row inside an open `$(` or backtick that stand alone as a word of the command in it (`"$(gh pr merge --body "" -R x)"`):
+      [[ -n $pdq && $REPLY == *[[:blank:]\(\;\|\&\`] && ( -z $p || $p == [[:blank:]\)\;\|\&\<\>]* ) ]] && (( (${#REPLY} - ${#o}) / 2 > ${#REPLY} - ${#c} || ${#b} % 2 )) && REPLY+=$GATE_EMPTY   # the word's own quotes cut it there
+      REPLY+=${p//\\\"/\"}; pdq=1
+    elif [[ $t =~ ^\\(.) ]]; then [[ ${BASH_REMATCH[1]} == $'\n' ]] || REPLY+=${BASH_REMATCH[1]}; pdq=
+    elif [[ $t =~ ^[^\'\"\\]+ ]]; then REPLY+=${BASH_REMATCH[0]}; pdq=
     else REPLY+=${t:0:1}; t=${t:1}; continue; fi   # a quote that never closes: itself
     t=${t:${#BASH_REMATCH[0]}}
   done

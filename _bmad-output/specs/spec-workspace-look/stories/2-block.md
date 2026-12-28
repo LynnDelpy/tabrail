@@ -2,7 +2,7 @@
 title: 'The agents block at the top of the sidebar'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '67edfa7'
 route: ''
 review_loop_iteration: 0
@@ -65,11 +65,45 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] The block, `Row::Agent`, pin and view, click and menu, the settings row, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet.
+- [x] The block, `Row::Agent`, pin and view, click and menu, the settings row, tests, README, AGENTS.md, CHANGELOG with the `Check:` bullet.
 
 **Acceptance Criteria:**
 - Given each row, then the lines, the rows and the effect of a click.
 - Given every file, then none is over 100 lines.
+
+## Implementation Notes
+
+- Where each pin lives: order, budget, headings, rows, cells `src/draw/block/tests.rs` and `tests/{cells,rows,screen}.rs`; the text of every state `src/look/text/tests.rs`; the click `src/drag/tests/agent.rs`; the ghost, the drop and the floor `src/ghost/tests/block.rs`; the menu `src/menu/chat/tests/agent.rs` and `block/tests/rows.rs`; the settings row `src/settings/tests/{rows,page}.rs`; real mouse `test/tabrail-agents-block-test` (+ `-more`, `-note`).
+- Deviations from the spec chat's plan, each for a reason found while building, told to her in the PR: (1) tests turn the block off with `TABRAIL_AGENTS=off` (`look::FORCE`, `test/tabrail-test-lib-look`), not with an `agents off` line in the settings file: three reviewers showed that a test rewriting the file drops the line, the block comes on mid-test and negative checks pass for nothing; (2) a click gives the keyboard to `Tab::chat`'s pane (a tab of one pane too), not `Tab::jump_pane`'s (empty for one pane): the window may remember the sidebar as its active pane and the matrix says "its Claude has the keyboard"; (3) `Screen.below`, the first row a dragged group's ghost may take, is the row under `PROJECTS` (`top + 1`); (4) no ghost shows over an entry's line and a drop there is a no-op for a tab and a group alike (a heading keeps the rule of any blank row: the last spot).
+- The tree is as the spec chat's rulings left it: `PROJECTS` pinned and counted in the budget, taking the blank's place only with a block; `draw::screen` keeps its eight parameters (a shim for the unedited tests, `view::cut` and `pin::lines` too), `changes()` moved to `draw/diff.rs` with `draw::changes` as before; `draw.rs` 122 to 119 lines.
+- Idle cost: the settings file is read once a frame and only where a Claude tab exists, shared with the menus' read (`Files::write` takes it); the block returns before it reads a tab where it is off or the pane is under 20 rows. Perf is the spec chat's.
+
+## Review Triage Log
+
+Three reviewers (blind 16 findings, edge-case 7, verification-gap 3 gaps and 4 others) and the advisor's pass on the readings. Duplicates across layers are one row ("as X").
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| Advisor: PROJECTS pinned or in the list: one answer | high | patch | pinned, in `top`, in the budget; `Screen.top`; asked and accepted in the readings |
+| Advisor: the panel's tiers and the block's classes differ; time source | medium | patch | README says so; the time is `@claude_at` (the spec chat's correction), pinned with a long turn |
+| Advisor: one pinned count on `Screen`; `bare()` must skip the pinned lines | high | patch | `Screen.top`, `Screen.below`; `bare` takes `i <= top`; pinned by the ghost tests |
+| Blind: README, AGENTS.md, CHANGELOG untouched; stale module comments | high | patch | written; `look.rs`, `draw.rs`, `view.rs`, `Row::Agent` comments corrected |
+| Blind and edge: tests that rewrite the settings file turn the block on; `-marks` `nofile` check | high | patch | `TABRAIL_AGENTS=off` from the lib, the file untouched by the lib; a test cannot turn it on by accident |
+| Blind: perf with the block never measured | medium | patch | `TABRAIL_AGENTS= CLAUDES=10 GATEWAIT=1 test/tabrail-perf-test 5 75` in README and AGENTS.md |
+| Blind: guards after per-frame work; text computed before its early return | medium | patch | cheap guards first, `text` returns before `status`; the double `status` call per chat stays (cheap, as story 1 noted) |
+| Blind and edge: file sizes | low | patch | `page.rs` 101 to 100; `draw.rs` 119 (was 122); `menu.rs` unchanged at 100; the lib's 110 is the one `source` line the spec chat allowed |
+| Blind and edge: click gives the keyboard by `Tab::chat`, not `jump_pane` | medium | noted | deliberate (Implementation Notes 2); told to the spec chat |
+| Blind and gap: two Claudes (winner), a pane id that is no `%N`, a release on the entry's note line | medium | patch | `drag/tests/agent.rs`; the release on an entry's own other line is the click |
+| Blind: block-on sweep of rows against lines at every offset | medium | patch | `with_the_block_on_every_row_is_the_line_drawn_beside_it_at_every_offset` |
+| Blind and edge: a client of under 26 rows clips the settings page; popup height tied by hand | low | patch | README names it; `page.rs` reads `-h` from `tabrail-settings` and asserts the worst case fits |
+| Blind: clicks on a note line and the `+N more` line unpinned in the shell | medium | patch | `tabrail-agents-block-test-note` |
+| Blind: `+N more` does not say what is hidden | low | rejected | the order puts the least urgent last, so what is hidden is the idle end; the spec fixes the text |
+| Blind: wait text decided by comparing `waits`; `waits 0s` | low | patch | decided by the kind `wait`; `0s` is true and stays |
+| Blind: name measured in characters, not columns | low | noted | `chars().count()` as everywhere in the sidebar (README, Not seen) |
+| Gap: the block ignores `Status marks` and no test notices | medium | patch | `Show::of` unit test, a shell check with `marks shapes` |
+| Gap: the "byte for byte" case that compares the off draw with itself | low | noted | the other cases compare `screen_with` with `screen`; the proof is the unedited tests that call `screen` |
+| Edge: a ghost over an entry previews a drop that the release cancels | medium | patch | no ghost over an entry's line (`ghost.rs over_entry`), a tab and a group let go there send nothing |
+| Edge: the state text of a line can carry a control character (`@claude_took`) | medium | patch | `look/text.rs` filters it, pinned |
 
 ## Verification
 

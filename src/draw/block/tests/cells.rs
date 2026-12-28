@@ -30,6 +30,7 @@ fn a_line_is_the_mark_the_name_and_the_state_at_the_right_and_the_state_gives_wa
     assert_eq!(plain(&at(&one, 24, false)), " ● averyveryver waits 1m", "the name is cut to leave the state its 8 columns");
     assert_eq!(plain(&at(&one, 16, true)), " ◆ averyver wait", "narrower: the state is cut, the name keeps 8");
     assert!(at(&one, 24, false).starts_with("\x1b[38;2;243;139;168m ") || at(&one, 24, false).contains("\x1b[38;2;243;139;168m●"), "the mark has its class's colour");
+    assert!(at(&one, 24, false).contains("\x1b[38;2;243;139;168mwaits 1m"), "the state has its kind's colour (wait), not the dim of the heading");
     assert!(!at(&one, 24, false).contains("\x1b[1m"), "a tab that is not shown is no bolder than its row");
     one.current = true;
     assert!(at(&one, 24, false).contains("\x1b[1m"), "the shown tab's name is bold");

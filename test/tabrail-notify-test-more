@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by tabrail-notify-test (its helpers, its fake notify-send and its servers): a hostile window name through the three deliveries, a tool that never ends, `@finished` of a tab that has no chat,
+# Sourced by tabrail-notify-test (its helpers, its fake notify-send and its servers): a mark and the done switch on a pane that is not the window's active one, a hostile window name through the three deliveries, a tool that never ends, `@finished` of a tab that has no chat,
 # a hub that restarts over states that are already there, a second session (a hub of its own), and no client at all.
 flip() { t set -w -t "$1" @claude thinking; settle 1.5; t set -w -t "$1" @claude "$2"; }   # WINDOW STATE: a change the hub sees (the value in between is one it has)
 mode desktop; got=
@@ -7,7 +7,14 @@ for v in '0;/r/x' '2' 'merge;' '007;/r' $'merge;/r\tx' 'merge;/r/x'; do   # what
   n=$(ns); t set -p -t "$p2" @gate_wait "$v"; settle 2.5; if [[ $(ns) == "$n" ]]; then got+="none "; else got+="call "; fi; t set -p -t "$p2" @gate_wait ''; settle 1.5
 done
 check "@gate_wait as the sidebar reads it: 0;/r/x, 2, merge;, 007;/r and a TAB in the repo are no mark (model/wait.rs), merge;/r/x is one (a refused merge): $got" '[[ $got == "none none none none none call " ]]'
-t set -pu -t "$p3" @notify_done; n0=$(ns); b0=$(bells); mode message
+t set -pu -t "$p3" @notify_done; t set -w -t "$w3" @claude thinking; settle 1.5; pq=$(t split-window -d -P -F '#{pane_id}' -c "$T/work" -t "$w3"); n5=$(ns)   # pq: a pane that is not the window's active one, whose options only the format's #{P:} loops read
+t set -p -t "$pq" @gate_wait '2;/r/x'; waitfor "[[ \$(ns) == $((n5 + 1)) ]]"; settle 1.5
+checkp "a refusal's mark on a pane that is not the window's active one needs you as well: one call" "inactive" '[[ $(t display -p -t "$pq" "#{pane_active}") == 0 ]]' "one call" "[[ \$(ns) == $((n5 + 1)) ]]"
+t set -p -t "$pq" @gate_wait ''; settle 1.5; t set -wu -t "$w3" @finished; t set -p -t "$pq" @notify_done off; n6=$(ns); t set -w -t "$w3" @claude done; settle 3
+checkp "@notify_done off on such a pane silences the window's done note, and the mark is written all the same" "no call" '[[ $(ns) == $n6 ]]' "mark" '[[ $(fin "$w3") == 1 ]]'
+t set -pu -t "$pq" @notify_done; flip "$w3" done; waitfor "[[ \$(ns) == $((n6 + 1)) ]]"
+check "and the same done with the switch gone is one call (the silence was the switch's)" '[[ $(ns) == $((n6 + 1)) ]]'
+t kill-pane -t "$pq"; t set -wu -t "$w3" @finished; settle 1.5; n0=$(ns); b0=$(bells); mode message
 t rename-window -t "$w3" "$(printf '%s' '<b>&"'"'"'\%Y;##(touch '"$T"'/p)##{x}')"; bad=$(t display -p -t "$w3" '#{window_name}'); settle 1.5
 flip "$w3" waiting
 checkp "a name with markup, quotes, a ;, #(…), #{…} and a %, by message: shown as it is, cut at 30, nothing ran" "shown" 'waitfor "[[ \$(msg) == *\"\${bad:0:30}: needs you\"* ]]"' "no run" '[[ ! -e $T/p ]]'

@@ -107,6 +107,7 @@ Three reviewers (blind 13 findings, edge-case 8 and 2 claims, verification-gap 4
 | Advisor: the `run -C` loop's replies might come after the `tabrail-sync` marker and shift every later reply | high | probed, pinned | with two real clients and with none every generated block comes before the marker; `tabrail-notify-test` renames a tab after the messages and reads the sidebar; AGENTS.md says the `run -C` never takes `-b` |
 | Advisor: `desktop::send` leaks the child if its watcher cannot start; `leave()` orphans a slow `notify-send` | low | patch, documented | reaped in that branch (the failure cannot be made, so untested); README Not seen |
 | Advisor: the message to a client of another session is untested | medium | patch | the second-session step switches to `message` and reads the other session's window name on the outer client |
+| Spec chat's mutants: removing the `#{P:}` loop around `@notify_done` or `@gate_wait` survives, as every test set both on the chat's active pane, where the window's own option reads them too | high | patch (pins) | `chats/tests/parse.rs` pins both loops in the format; `tabrail-notify-test-more` splits an inactive pane into a hidden tab: a mark there is one call, the done switch there silences the done note and the mark is written, the same done without the switch is one call |
 
 ## Verification
 

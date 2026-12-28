@@ -37,6 +37,7 @@ fn the_subscription_is_one_balanced_format_in_the_order_parse_reads() {
     assert!(cmd.contains("#{!:#{client_control_mode}},#{==:#{client_session},#{session_name}}") && !cmd.contains("VIEW") && !cmd.contains("session_id"), "{cmd}");
     assert_eq!(cmd.matches('{').count(), cmd.matches('}').count(), "{cmd}");
     assert!(cmd.contains("#{m/r:^[a-z]*$,#{@claude}}") && cmd.contains("#{?#{==:#{@finished},1},1,}"), "a value is let through only as a word or a 1: {cmd}");
+    assert!(cmd.contains("#{P:#{?#{m/r:") && cmd.contains(",#{@gate_wait}},w,}}") && cmd.contains("#{P:#{?#{==:#{@notify_done},off},q,}}"), "the two pane options are read by a loop over the window's panes, never at the window, which reads its active pane's alone: {cmd}");
     let at = |needle: &str| cmd.find(needle).unwrap_or_else(|| panic!("{needle} in {cmd}"));
     assert!(at("#{window_id}") < at("#{window_active}") && at("#{window_active}") < at("#{@claude}") && at("#{@claude}") < at("@gate_wait") && at("@gate_wait") < at("@notify_done") && at("@notify_done") < at("#{@finished}") && at("#{@finished}") < at("#{window_name}"));
 }

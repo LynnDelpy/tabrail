@@ -1,7 +1,7 @@
 //! draw.rs: what `changes` writes, the part no tmux is needed for. The cursor ends at home after
 //! every write: a pane that loses rows then takes the ones below the cursor away instead of moving
 //! them into the history the sidebar's pane keeps empty (spec-memory CAP-1, src/main.rs).
-use super::changes;
+use super::{changes, rgb};
 
 #[test]
 fn nothing_changed_writes_nothing() {
@@ -51,4 +51,10 @@ fn the_failed_mark_takes_a_palette_pair_of_its_own_and_fail_is_wait() {
     let set = super::parse("failed=112233, wait=445566");
     let got = |k| super::pick(&set, k);
     assert_eq!((got("failed"), got("wait"), got("fail"), got("busy")), ("112233".into(), "445566".into(), "445566".into(), "f9e2af".into()));
+}
+
+#[test]
+fn an_ansi_value_is_the_terminals_own_palette_entry_and_a_hex_one_is_as_it_was() {
+    assert_eq!([rgb(38, "ansi:7"), rgb(48, "ansi:0"), rgb(38, "ansi:15"), rgb(38, "cdd6f4"), rgb(48, "1e1e2e")],
+               ["\x1b[38;5;7m", "\x1b[48;5;0m", "\x1b[38;5;15m", "\x1b[38;2;205;214;244m", "\x1b[48;2;30;30;46m"]);
 }

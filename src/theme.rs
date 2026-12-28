@@ -39,7 +39,7 @@ fn value(v: &str) -> Option<String> {
 pub fn table(text: &str) -> Vec<(String, String)> {
     text.lines().filter(|l| !l.trim_start().starts_with('#')).filter_map(|l| {
         let (k, v) = l.trim().split_once(char::is_whitespace)?;
-        Some((k.to_string(), value(v)?))
+        Some((k.to_string(), value(v.trim())?))
     }).collect()
 }
 

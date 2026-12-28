@@ -26,3 +26,18 @@ fn every_theme_row_is_a_choice_that_cycles_and_needs_nothing() {
         assert!(matches!(r.kind, Kind::Choice(all) if all.len() >= 2) && r.needs.is_empty() && !r.note.is_empty(), "{key}");
     }
 }
+
+#[test]
+fn the_rows_lists_are_the_themes_there_are_and_each_first_is_what_the_loader_uses_with_no_line() {
+    use crate::theme::{resolve, table, Bg, THEMES};
+    let mut names: Vec<&str> = THEMES.iter().map(|t| t.0).collect();
+    names.sort();
+    for (key, first) in [("theme", "catppuccin-mocha"), ("light-theme", "catppuccin-latte"), ("dark-theme", "catppuccin-mocha")] {
+        let Kind::Choice(all) = ROWS.iter().find(|r| r.key == key).unwrap().kind else { panic!("{key}") };
+        let mut got = all.to_vec();
+        got.sort();
+        assert_eq!((got, all[0]), (names.clone(), first), "{key}");
+    }
+    let on = |bg| resolve(&|k| (k == "auto-theme").then(|| "on".to_string()), "", &|| bg).0;
+    assert_eq!((on(Bg::Light), on(Bg::Dark), resolve(&|_| None, "", &|| Bg::Light).0), (table(THEMES[1].1), table(THEMES[0].1), table(THEMES[0].1)), "no line: latte, mocha, and with Auto off mocha");
+}

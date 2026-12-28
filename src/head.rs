@@ -55,12 +55,16 @@ pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, 
 /// Its band in its guides' colour (tree.rs), brighter than the tint, dim for a group without one; all
 /// on it in dark #1e1e2e: the name, the time, the count, the ▷ and the +.
 pub fn lit(line: &str, tint: &str) -> String {
-    let (fore, dark) = ("\x1b[38;", rgb(38, &crate::draw::hex("dark"))); // each colour of the row, hex (`38;2;R;G;B`) or the terminal theme's (`38;5;N`)
-    let start = format!("{}{}\x1b[1m", band(tint), fg("text")); // at the fold arrow, after the guides
+    lit_in(line, tint, &fg("text"), &rgb(38, &crate::draw::hex("dark")))
+}
+
+/// `lit` with the escapes of the row's text colour and of `dark`: each further colour of the row, hex (`38;2;R;G;B`) or the terminal theme's (`38;5;N`), becomes `dark`.
+fn lit_in(line: &str, tint: &str, text: &str, dark: &str) -> String {
+    let start = format!("{}{text}\x1b[1m", band(tint)); // at the fold arrow, after the guides
     let Some(at) = line.find(&start) else { return line.into() };
-    let mut parts = line[at + start.len()..].split(fore); // each further colour, up to its m
+    let mut parts = line[at + start.len()..].split("\x1b[38;"); // each further colour, up to its m
     let rest = parts.next().unwrap_or_default().to_string();
-    let rest = parts.fold(rest, |r, p| r + &dark + p.split_once('m').map_or("", |(_, after)| after));
+    let rest = parts.fold(rest, |r, p| r + dark + p.split_once('m').map_or("", |(_, after)| after));
     format!("{}{}{dark}\x1b[1m{rest}", &line[..at], colour(tint, 48))
 }
 

@@ -48,7 +48,7 @@ On f4l002 the sidebar's top shows which chats need her, a click goes there, the 
 ## Assumptions
 
 - All chats are listed, idle last, cut by the third-of-the-pane rule; one entry per tab.
-- `done` means the state is done and the tab has not been shown since (the finished mark `@finished` is that today).
+- `done` means the state is done and the tab has not been shown since (the finished mark `@finished`: the shell hook sets it today, the Claude Stop hook gets the same line in a vmConfig change of release 2026-12-28).
 - The default theme is today's palette, so nothing changes until she picks one.
 
 ## Open Questions

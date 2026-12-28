@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# What a Claude chat may push or merge (README, "Chat gate"; _bmad-output/specs/spec-chat-gate/push-gate.md):
+#   check                       the PreToolUse hook of Claude Code's settings.json: its JSON on stdin; exit 2 and the reason on stderr to refuse
+#   value push|merge [PANE]     the value in force, blocked, once or allowed (the chat's pane option, the project's line by origin URL, the file's
+#                               global value, blocked): the repo is the current directory's, the pane `$TMUX_PANE` unless one is named
+#   set push|merge VALUE [PANE] the chat's own value, the pane option @gate_push or @gate_merge, read by the next call; `unset` takes the option away: the
+#                               chat has no value of its own then (the project's line or the file's value decides, as after a restart)
+#   setup                       prints the hook's entry for settings.json (nothing edits it: wiring it is yours)
+#   review PANE CLIENT [WINDOW] lazygit in a popup on CLIENT in the repo the chat's mark names, and a recount of what waits when it closes (tabrail-gate-review; `--label PANE`: the entry's text)
+#   project PUSH MERGE          appends `project ORIGIN PUSH MERGE` to the settings file for this repo's origin, which every clone and worktree shares
+# The settings file is tabrail's own (tabrail-settings-read, the page `tabrail --settings`). A bad call says so on one line of stderr and exits 1 (never 2: to a PreToolUse hook that is a refusal).
+if [[ -L $0 ]]; then D=$(dirname "$(readlink -f "$0")"); else D=${0%/*}; [[ $0 == */* ]] || D=.; fi   # no fork for the hook, which runs before every Bash call
+source "$D/tabrail-settings-read"; source "$D/tabrail-gate-resolve"
+die() { echo "tabrail-gate: $*" >&2; exit 1; }
+kind() { [[ $1 == push || $1 == merge ]] || die "'$1' is neither push nor merge"; }
+val() { [[ $1 == blocked || $1 == once || $1 == allowed ]] || die "'$1' is none of blocked, once and allowed${2:+ and unset}"; }   # $2: set also takes unset
+pane() { if [[ -n ${1:-} ]]; then [[ $1 =~ ^%[0-9]+$ ]] || die "'$1' is no pane id (%N)"; GATE_PANE=$1; else gate_pane; fi; }   # PANE or $TMUX_PANE
+case ${1:-} in
+  check) source "$D/tabrail-gate-words"; source "$D/tabrail-gate-self"; source "$D/tabrail-gate-gh"; source "$D/tabrail-gate-forms"; source "$D/tabrail-gate-check"; gate_check; exit ;;
+  review) source "$D/tabrail-gate-review"; gate_review "${@:2}"; exit ;;
+  value) kind "${2:-}"; pane "${3:-}"; gate_value "$2" "$PWD" "$GATE_PANE"; echo "$REPLY" ;;
+  set)
+    kind "${2:-}"; [[ ${3:-} == unset ]] || val "${3:-}" set; pane "${4:-}"; [[ -n $GATE_PANE ]] || die "no pane: run it in a tmux pane or name one (%N)"
+    { if [[ $3 == unset ]]; then tmux set -pu -t "$GATE_PANE" "@gate_$2"; else tmux set -p -t "$GATE_PANE" "@gate_$2" "$3"; fi; } 2> /dev/null ||
+      die "tmux did not take it (no such pane or no server)"
+    tmux set-buffer -b sidebar-refresh x 2> /dev/null; true ;;   # the sidebars draw at once, as tabrail-act does
+  setup)
+    command -v jq > /dev/null || die "setup needs jq, as the hook does"
+    case $D in /*) ;; .) D=$PWD ;; *) D=$PWD/$D ;; esac   # the command goes into a file read from another directory
+    [[ -x $D/tabrail-gate-hooks/hook ]] || die "$D/tabrail-gate-hooks/hook is not an executable file: git would run no hook at all"
+    echo "tabrail-gate: merge this into your Claude settings.json; if its env sets GIT_CONFIG_COUNT already, number these pairs after yours and raise the count (nothing edits it):" >&2
+    jq -n --arg c "$(printf '%q' "$D/tabrail-gate") check" --arg h "$D/tabrail-gate-hooks" \
+      '{env: {GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: $h}, hooks: {PreToolUse: [{matcher: "Bash", hooks: [{type: "command", command: $c}]}]}}' ;;
+  project)
+    val "${2:-}"; val "${3:-}"; gate_origin "$PWD"; [[ -n $ORIGIN ]] || die "this directory's repo has no origin"
+    [[ $ORIGIN != *[$' \t\r\n']* ]] || die "the origin URL holds a blank, a project line cannot name it"
+    settings_file; [[ -n $SETTINGS_FILE ]] || die "none of TABRAIL_SETTINGS, XDG_CONFIG_HOME and HOME is set"
+    [[ $ORIGIN != *://*:*@* && ! $ORIGIN =~ ^https?://[^/]*@ ]] || die "the origin URL holds a password or a token, a project line would keep it in the file"
+    if [[ -e $SETTINGS_FILE ]]; then
+      [[ -f $SETTINGS_FILE && -r $SETTINGS_FILE ]] || die "$SETTINGS_FILE is not a readable file"
+      command -v iconv > /dev/null || die "iconv is missing, $SETTINGS_FILE cannot be checked for UTF-8"
+      iconv -f UTF-8 -t UTF-8 "$SETTINGS_FILE" > /dev/null 2>&1 || die "$SETTINGS_FILE is not UTF-8 (the page would not write it either)"
+    fi
+    nl=; [[ -s $SETTINGS_FILE && -n $(tail -c1 "$SETTINGS_FILE") ]] && nl=$'\n'   # a last line without its newline
+    { mkdir -p "${SETTINGS_FILE%/*}" && printf '%sproject %s %s %s\n' "$nl" "$ORIGIN" "$2" "$3" >> "$SETTINGS_FILE"; } 2> /dev/null || die "could not write $SETTINGS_FILE"
+    echo "project $ORIGIN $2 $3" ;;
+  *) echo "usage: tabrail-gate check | value push|merge [PANE] | set push|merge blocked|once|allowed|unset [PANE] | setup | project PUSH MERGE | review PANE CLIENT" >&2; exit 1 ;;   # never 2: to a hook that is a refusal
+esac

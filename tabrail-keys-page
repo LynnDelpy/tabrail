@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# The keys page (`tabrail --keys FILE`, src/keypage.rs) in a popup over CLIENT: tabrail-keys-page CLIENT. The menu's `?` (tabrail-menu-items) and `?` in the key
+# tables sidenav and panes (tabrail-keys.tmux, tabrail-panes.tmux) run it, with run-shell -b: a popup that run-shell waits for would hold tmux's queue. No client: nothing; tabrail
+# not built: a message on the client. The page reads tabrail-keys.list, the one list of tabrail's keys.
+#   tabrail-keys-page --md      README's table of the same list, one row per line of the list that is no comment (`|` escaped, a group named on its first row only); the README holds it between two marker lines and the test compares
+#   tabrail-keys-page --readme [FILE]   puts that table between the marker lines of FILE (README.md): what a changed list asks for
+D=$(dirname "$(readlink -f "$0")")
+L=$D/tabrail-keys.list
+if [[ ${1:-} == --md ]]; then
+  printf '%s\n' '| Group | Key | What |' '|---|---|---|'
+  awk -F'\t' '/^#/ || NF != 5 { next } { g = $2; if (g == last) g = ""; last = $2; for (i = 2; i <= 5; i++) gsub(/\|/, "\\|", $i); if (g != "") gsub(/\|/, "\\|", g); printf "| %s | %s | %s |\n", g, $3, $5 }' "$L"
+  exit 0
+fi
+if [[ ${1:-} == --readme ]]; then
+  f=${2:-$D/README.md}; t=$("$0" --md) awk '/<!-- keys:begin -->/ { print; print ENVIRON["t"]; skip = 1; next } /<!-- keys:end -->/ { skip = 0 } !skip' "$f" > "$f.new" && mv "$f.new" "$f"
+  exit 0
+fi
+[[ -n ${1:-} ]] || exit 0
+bin=$D/target/release/tabrail   # a binary that is not there or is older than the page (pulled, not built: it would close the popup at once, unsaid) is told on the client
+[[ -x $bin ]] && "$bin" --help 2>&1 | grep -q -e '--keys' || { tmux display-message -c "$1" "tabrail-keys-page: build tabrail first (cargo build --release --offline)"; exit 0; }
+tmux display-popup -c "$1" -T ' tabrail keys ' -E -w 90% -h 90% "$bin" --keys "$L"

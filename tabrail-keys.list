@@ -1,0 +1,78 @@
+# The keys of tabrail, one row per line: five fields with a TAB between them (WHERE GROUP KEY REF WHAT: a TAB, not spaces; an editor that turns it into spaces fails test/tabrail-keys-test, which names the line).
+# WHERE tmux: a binding of `tmux list-keys` once tabrail.tmux is sourced; REF is TABLE:KEY as list-keys has it, more than one separated by commas for a row that stands for several.
+# WHERE menu: a letter of Ctrl+Space's menu (tabrail-menu-items); REF is the letter. WHERE pane: a key that a program reads (a dashboard panel, a popup, the corner): REF is -, and the test cannot look it up.
+# A binding with no row and a row with no binding fail the test, as a letter of the menu does; the mouse bindings of the sidebar are plumbing (the test counts them), the rows of pane are kept by hand.
+# The page (tabrail-keys-page, `tabrail --keys`) draws these lines, the group of the first row first; README's table is made from them (tabrail-keys-page --md). A new key gets a row here, and `tabrail-keys-page --readme` rewrites README's table after any change of the list.
+tmux	Tabs	Alt+Up	root:M-Up	the previous tab of this tab's group, in the order the sidebar draws
+tmux	Tabs	Alt+Down	root:M-Down	the next tab of the group
+tmux	Tabs	Alt+Left	root:M-Left	the first tab of the previous group that is drawn and not folded
+tmux	Tabs	Alt+Right	root:M-Right	the first tab of the next group
+tmux	Tabs	Alt+0	root:M-0	the Claude that waits longest: its tab, the keyboard in its pane
+tmux	Tab walk (table sidenav: Ctrl+Space s)	Up or k	sidenav:Up,sidenav:k	the previous tab of the group; the table stays
+tmux	Tab walk (table sidenav: Ctrl+Space s)	Down or j	sidenav:Down,sidenav:j	the next tab of the group
+tmux	Tab walk (table sidenav: Ctrl+Space s)	Left or h	sidenav:Left,sidenav:h	the first tab of the previous group
+tmux	Tab walk (table sidenav: Ctrl+Space s)	Right or l	sidenav:Right,sidenav:l	the first tab of the next group
+tmux	Tab walk (table sidenav: Ctrl+Space s)	Space	sidenav:Space	fold or unfold this tab's group
+tmux	Tab walk (table sidenav: Ctrl+Space s)	Enter, Escape, q	sidenav:Enter,sidenav:Escape,sidenav:q	leave the table (any other key leaves too)
+tmux	Tab walk (table sidenav: Ctrl+Space s)	?	sidenav:?	this page
+tmux	Panes (table panes: Ctrl+Space p)	Left or h	panes:Left,panes:h	the work pane to the left; never the sidebar, the bar, a slot or a corner; the table stays
+tmux	Panes (table panes: Ctrl+Space p)	Right or l	panes:Right,panes:l	the work pane to the right
+tmux	Panes (table panes: Ctrl+Space p)	Up or k	panes:Up,panes:k	the work pane above
+tmux	Panes (table panes: Ctrl+Space p)	Down or j	panes:Down,panes:j	the work pane below
+tmux	Panes (table panes: Ctrl+Space p)	v or |	panes:v,panes:|	split the pane side by side, the new one has the keyboard
+tmux	Panes (table panes: Ctrl+Space p)	-	panes:-	split the pane stacked
+tmux	Panes (table panes: Ctrl+Space p)	x	panes:x	close the pane (never the last one: close the tab)
+tmux	Panes (table panes: Ctrl+Space p)	Enter, Escape, q	panes:Enter,panes:Escape,panes:q	leave the table (any other key leaves too)
+tmux	Panes (table panes: Ctrl+Space p)	?	panes:?	this page
+tmux	Dashboard	Alt+v	root:M-v	open the dashboard; in it, back to the tab left
+tmux	Dashboard	Alt+e	root:M-e	in the dashboard, the keyboard to the next panel (elsewhere the key goes on to the pane)
+tmux	Dashboard	Alt+o	root:M-o	in the dashboard, the panel with the keyboard takes the whole page, or gives it back
+pane	In a dashboard panel	j k, wheel	-	move the selection, never out of the panel
+pane	In a dashboard panel	Up Down	-	move the selection; past the first or last row the keyboard goes to the panel above or below
+pane	In a dashboard panel	Left Right	-	the keyboard goes to the panel to the left or right (in an open CI run or a backup page: back)
+pane	In a dashboard panel	Enter	-	act on the row: show the tab, open the run or the details in place
+pane	In a dashboard panel	Esc	-	give a grown page back, leave an open run
+pane	In a dashboard panel	l c r	-	in the CI panel: the log of an open run, stop and restart the selected or open run
+pane	In a dashboard panel	u d	-	in the connections panel: take a host up or down (d asks)
+tmux	Chat gate	Alt+r	root:M-r	the chooser for this tab's Claude: Push and Merge values, and the review
+pane	Chat gate	1 2 3 4	-	in the chooser: Push blocked, once, allowed, default
+pane	Chat gate	5 6 7 8	-	in the chooser: Merge blocked, once, allowed, default
+pane	Chat gate	9	-	in the chooser: the review in lazygit, for a chat with commits waiting
+pane	Chat gate	r	-	on an agents row whose chat has a mark: the same review
+tmux	Settings	Alt+i	root:M-i	the settings page
+pane	Settings	j k, Enter, Space, q	-	in the page: move (the arrows too), switch a row, close it (Esc too)
+tmux	With a prefix (yours may be None)	prefix M	prefix:M	move this tab to a group
+tmux	With a prefix (yours may be None)	prefix t	prefix:t	show or hide the todo corners
+tmux	With a prefix (yours may be None)	prefix &	prefix:&	close this tab, asks first
+tmux	With a prefix (yours may be None)	prefix Space	prefix:Space	the next layout, the sidebar stays where it is
+menu	Ctrl+Space menu	w	w	the Claude waiting longest
+menu	Ctrl+Space menu	Tab	Tab	the tab tree
+menu	Ctrl+Space menu	c	c	a new tab
+menu	Ctrl+Space menu	m	m	move this tab to a group
+menu	Ctrl+Space menu	x	x	close this tab, asks first
+menu	Ctrl+Space menu	s	s	the tab walk (table sidenav)
+menu	Ctrl+Space menu	1	1	the chat's Push: cycles blocked, once, allowed, default (greyed with no Claude)
+menu	Ctrl+Space menu	2	2	the chat's Merge, the same
+menu	Ctrl+Space menu	3	3	the chat's Review (N): lazygit on what waits (greyed where nothing does)
+menu	Ctrl+Space menu	v	v	split beside
+menu	Ctrl+Space menu	b	b	split below
+menu	Ctrl+Space menu	k	k	close this pane, asks first
+menu	Ctrl+Space menu	p	p	the pane keys (table panes)
+menu	Ctrl+Space menu	y	y	copy mode
+menu	Ctrl+Space menu	d	d	open or leave the dashboard
+menu	Ctrl+Space menu	n	n	the dashboard: next panel
+menu	Ctrl+Space menu	z	z	the dashboard: this panel full
+menu	Ctrl+Space menu	i	i	the settings page
+menu	Ctrl+Space menu	?	?	this page
+menu	Ctrl+Space menu	u	u	restart the sidebars
+menu	Ctrl+Space menu	r	r	reload tmux.conf
+menu	Ctrl+Space menu	C-Space	C-Space	send Ctrl+Space on to the pane
+pane	Sidebar (mouse)	click	-	a tab: go there; a group's name: fold it; the time of a group or tab: its timer
+pane	Sidebar (mouse)	drag	-	a tab or a group, onto another row
+pane	Sidebar (mouse)	right click	-	the menu of a tab, a group or the empty space
+pane	Sidebar (mouse)	wheel	-	scroll a list longer than the pane
+pane	Todo corner (a click grows it)	j k, arrows	-	select an item
+pane	Todo corner (a click grows it)	a e x d	-	add, edit, finish, delete
+pane	Todo corner (a click grows it)	1 2 3	-	the item's level: high, normal, low
+pane	Todo corner (a click grows it)	Enter or i	-	show where the selected item came from, again hides it
+pane	Todo corner (a click grows it)	Esc	-	shrink the corner and give the keyboard back (a click elsewhere or a tab switch does too)

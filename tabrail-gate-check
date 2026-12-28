@@ -1,0 +1,35 @@
+# shellcheck shell=bash
+# The PreToolUse hook (`tabrail-gate check`), sourced by tabrail-gate after tabrail-settings-read, tabrail-gate-resolve and tabrail-gate-forms (and its gh part, tabrail-gate-gh): Claude
+# Code's JSON on stdin (tool_name, cwd, tool_input.command), exit 2 and the reason on stderr to refuse, 0 to let the call through. In order, each
+# before the next costs more: the gate switched off in the settings file lets everything through (no jq, no tmux); no jq is exit 1 and one line (a
+# non-blocking error Claude Code shows: nothing is refused) for any command; JSON with neither `push` nor `merge` in it, a tool that is not Bash and
+# a command that holds no push or merge form are exit 0 with no tmux call; a push or a merge is one tmux call at most (gate_value), a merge's once
+# spent in the same call, and only where nothing else in the command is refused. A push's once is passed here and spent by the git side's pre-push hook.
+# A refusal costs one more, the mark of what waits (gate_wait: the commits no remote has, on the chat's pane); a command that is let through costs none.
+# A command with two merges and a once is blocked and spends nothing; a once with no pane is blocked (nothing to spend it on). Each directory a push or a
+# merge runs in is judged, one tmux call each, and the strictest decides.
+
+gate_check() {
+  local input f=() d no=0 spend=
+  IFS= read -r -d '' input
+  settings_get gate on on off; [[ $REPLY == off ]] && return 0
+  command -v jq > /dev/null || { echo "tabrail-gate: jq is not installed, the gate cannot read the hook's input and refuses nothing" >&2; return 1; }
+  d=${input//\\n/}; d=${d//[\'\"\\$]/}; [[ $d == *push* || $d == *merge* || $d == *tabrail-gate* || $d == *@gate_* || $d == *tabrail/settings* ]] || return 0   # (the quotes of a split word, `pu''sh`, are no help to a push)
+  mapfile -d '' -t f < <(jq -j '(.tool_name // ""), "\u0000", (.cwd // ""), "\u0000", (.tool_input.command // ""), "\u0000"' <<< "$input" 2> /dev/null)
+  (( ${#f[@]} == 3 )) || { echo "tabrail-gate: the hook's input is not JSON, nothing is refused" >&2; return 1; }
+  [[ ${f[0]} == Bash ]] || return 0
+  gate_forms "${f[2]}" "${f[1]}"
+  (( GATE_SELF )) && { echo "tabrail-gate: changing the gate is left to the user." >&2; return 2; }   # whatever this chat's value is
+  (( GATE_PUSHES + GATE_MERGES )) || return 0
+  gate_pane
+  for d in "${GATE_PUSH_DIRS[@]}"; do   # every directory a push runs in, the strictest decides
+    gate_value push "$d" "$GATE_PANE"; [[ $REPLY == blocked ]] && { no=2; break; }
+  done
+  (( no )) && { gate_refuse "git push" push; gate_wait push "$d" "$GATE_PANE" "${f[1]}"; }   # the mark of what waits (tabrail-gate-resolve)
+  (( GATE_MERGES == 1 && no == 0 )) && spend=1   # a once is spent by the one merge nothing else refuses, never by two
+  for d in "${GATE_MERGE_DIRS[@]}"; do
+    gate_value merge "$d" "$GATE_PANE" $spend
+    [[ $REPLY == blocked || $REPLY == once && -z $spend && $no == 0 ]] && { gate_refuse merging merge; (( no )) || gate_wait merge "$d" "$GATE_PANE" "${f[1]}"; no=2; break; }   # (not twice for a command already refused)
+  done
+  return $no
+}

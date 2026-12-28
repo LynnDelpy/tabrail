@@ -1,0 +1,69 @@
+# shellcheck shell=bash
+# The settings file's reader (tabrail's own file, $TABRAIL_SETTINGS if set, else $XDG_CONFIG_HOME/tabrail/settings, else ~/.config/tabrail/settings), sourced by the gate's
+# scripts. It reads as src/settings/file.rs does, and the two must agree: one `key value` per line, a blank is a space, a tab or a CR (the IFS
+# of the loops below, whatever the caller's), the first word is the key and the rest the value, the last line of a key wins, and
+# `project URL PUSH MERGE` lines are the project defaults. No fork (the hook runs before every Bash call of every Claude): the functions
+# answer in REPLY, from a `read` loop over the file. The page writes the file (tabrail --settings), and `tabrail-gate project` appends a project line (bash, tabrail-gate).
+
+settings_file() {   # SETTINGS_FILE: the path (TABRAIL_SETTINGS if set: a test's own), empty where neither XDG_CONFIG_HOME nor HOME is set
+  SETTINGS_FILE=${TABRAIL_SETTINGS:-}; [[ -z $SETTINGS_FILE ]] || return 0
+  SETTINGS_FILE=${XDG_CONFIG_HOME:-${HOME:+$HOME/.config}}
+  [[ -z $SETTINGS_FILE ]] || SETTINGS_FILE+=/tabrail/settings
+}
+
+# settings_get KEY DEFAULT [VALUE...]: the value of KEY's last line. DEFAULT where there is no file or line or, with VALUEs given, where the value is
+# none of them (junk reads as the default, as in the page).
+settings_get() {
+  local IFS=$' \t\r\n' key=$1 def=$2 k v ok got='' found=''; shift 2
+  REPLY=$def; settings_file
+  [[ -f $SETTINGS_FILE && -r $SETTINGS_FILE ]] || return 0
+  while read -r k v || [[ -n $k ]]; do
+    [[ $k == "$key" ]] && { got=$v; found=1; }
+  done < "$SETTINGS_FILE"
+  [[ -n $found ]] || return 0
+  (( $# )) || { REPLY=$got; return 0; }
+  for ok; do [[ $got == "$ok" ]] && REPLY=$got; done
+  return 0
+}
+
+# settings_project URL KIND (push or merge): the project's value of KIND in REPLY, from the last `project URL PUSH MERGE` line of URL (the URL as written:
+# no case, `.git` or `https`/`ssh` is made alike). Returns 1, REPLY empty, where there is none or its value is none of blocked, once and allowed:
+# the resolution then goes on to the global value. Any other KIND is 1.
+settings_project() {
+  local IFS=$' \t\r\n' url=$1 kind=$2 k u p m rest got=''
+  REPLY=; settings_file
+  [[ $kind == push || $kind == merge ]] && [[ -f $SETTINGS_FILE && -r $SETTINGS_FILE ]] || return 1
+  while read -r k u p m rest || [[ -n $k ]]; do
+    [[ $k == project && $u == "$url" ]] || continue
+    if [[ $kind == push ]]; then got=$p; else got=$m; fi
+  done < "$SETTINGS_FILE"
+  case $got in blocked|once|allowed) REPLY=$got ;; *) return 1 ;; esac
+}
+
+# settings_project_named OWNER/REPO KIND (push or merge): the project of a repo that is only named, as in `gh pr merge 5 --repo O/R`: REPLY is KIND's value in the
+# last `project URL PUSH MERGE` line with a valid value whose URL (lower-case, without a trailing `/` and `.git`) ends in `/O/R` or `:O/R`, so `https://h/O/R.git` and
+# `git@h:O/R` both match, `xO/R` and `O/R2` do not. Returns 1, REPLY empty, where there is none (the global value is then the answer). Not the page's reading: it
+# has no use for a name.
+settings_project_named() {
+  local IFS=$' \t\r\n' name=${1,,} kind=$2 k u p m rest v got=''
+  REPLY=; settings_file
+  [[ $kind == push || $kind == merge ]] && [[ -n $name && -f $SETTINGS_FILE && -r $SETTINGS_FILE ]] || return 1
+  while read -r k u p m rest || [[ -n $k ]]; do
+    [[ $k == project ]] || continue
+    u=${u,,}; u=${u%/}; u=${u%.git}; u=${u%/}
+    [[ $u == */"$name" || $u == *:"$name" ]] || continue
+    if [[ $kind == push ]]; then v=$p; else v=$m; fi
+    case $v in blocked | once | allowed) got=$v ;; esac
+  done < "$SETTINGS_FILE"
+  [[ -n $got ]] && REPLY=$got
+}
+
+# settings_any_project: status 0 where the file has a line whose key is `project` (whatever it says after it), 1 where it has none or there is no readable file: a caller that only needs a project
+# line to look up a repo's origin skips the lookup where there is nothing to find. Bash only, as settings_project_named.
+settings_any_project() {
+  local IFS=$' \t\r\n' k
+  settings_file
+  [[ -f $SETTINGS_FILE && -r $SETTINGS_FILE ]] || return 1
+  while read -r k _ || [[ -n $k ]]; do [[ $k == project ]] && return 0; done < "$SETTINGS_FILE"
+  return 1
+}

@@ -1,0 +1,18 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test (sourced by it, after its server is up again): the parse's depth bound and the review as a command a chat does not run.
+# A push or a merge nested over four `bash -c` levels is not followed but noted: the push as a push, the merge as two (a once is never spent on two, so it stays, blocked refuses,
+# allowed passes: with the push allowed, so it is the merge that decides), and `tabrail-gate review` (lazygit without CLAUDECODE on her terminal: tabrail starts it, never a chat) is
+# refused as the commands that change the gate are.
+rm -f "$F"; nest() { local c=$1 i; for ((i = 0; i < ${2:-5}; i++)); do c="bash -c '${c//\'/\'\\\'\'}'"; done; printf '%s' "$c"; }
+dm=$(nest 'gh pr merge 5'); as "$A" "$G" set push allowed
+for v in blocked once allowed; do as "$A" "$G" set merge "$v"; as "$A" hook "$dm" > /dev/null; eval "d_$v=\$?; o_$v=\$(opt \$A merge)"; done
+checkp "A merge nested five bash -c levels deep (the push allowed, so the merge decides): blocked refuses it, once refuses it and stays once (two merges are never spent as a once), allowed passes" \
+  "blocked" '[[ $d_blocked == 2 ]]' "once" '[[ $d_once == 2 && $o_once == once ]]' "allowed" '[[ $d_allowed == 0 ]]'
+as "$A" "$G" set merge allowed; as "$A" hook "$(nest 'git push')"; s5=$?; as "$A" "$G" set push blocked; as "$A" hook "$(nest 'git push')"; s6=$?
+checkp "A push that deep is judged by the push's value as before: allowed passes, blocked refuses" "allowed" '[[ $s5 == 0 ]]' "blocked" '[[ $s6 == 2 ]]'
+as "$A" "$G" set push allowed; as "$A" "$G" set merge allowed
+selfs=('tabrail-gate review %3 /dev/pts/1' '/x/y/tabrail-gate review %3' "bash -c 'tabrail-gate review %3 c'" 'tabrail-gate review --label %3' 'cd d && tabrail-gate review %3 c' 'tabrail-gate -x review %3')
+selffree=('echo "tabrail-gate review"' 'tabrail-gate value push' 'ls tabrail-gate-review' 'grep review README.md' 'git log --grep=review')
+bad=; for c in "${selfs[@]}"; do as "$A" hook "$c" 2> "$T/err"; [[ $? == 2 && $(< "$T/err") == "tabrail-gate: changing the gate is left to the user." ]] || bad+=" [$c]"; done
+bad2=; for c in "${selffree[@]}"; do as "$A" hook "$c" > /dev/null 2>&1 || bad2+=" [$c]"; done
+checkp "A chat's tabrail-gate review (any path, option, wrapper or shell) is refused with the one line that says the gate is left to the user, never run by a chat; the words that only name it are free${bad:+ (not refused:$bad)}${bad2:+ (not free:$bad2)}" "refused" '[[ -z $bad ]]' "free" '[[ -z $bad2 ]]'

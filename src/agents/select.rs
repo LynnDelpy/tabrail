@@ -2,7 +2,8 @@
 //! kept on its tab while the rows reorder, and the rows in view.
 use super::rows::Entry;
 use crate::control::Tmux;
-use crate::input::{go::{self, Dir}, keys::Key};
+use crate::input::go::Dir;
+use std::time::Instant;
 
 pub struct Select {
     sel: String,      // the selected tab's window
@@ -10,40 +11,29 @@ pub struct Select {
     pub top: usize,   // the first row on screen
     pub has: bool,    // the panel holds the keyboard
     pub toward: Option<Dir>, // the panel the keyboard is asked to move to, until the loop has asked
+    reviewed: Option<Instant>, // when `r` last asked for a review: a held key asks once a second at most
 }
 
 impl Select {
     pub fn new(has: bool) -> Select {
-        Select { sel: String::new(), at: 0, top: 0, has, toward: None }
+        Select { sel: String::new(), at: 0, top: 0, has, toward: None, reviewed: None }
     }
 
     /// The keys and clicks that came in, on the rows as last drawn, `bar` rows (grown.rs) under the panel's top. Enter
     /// or a left press shows a tab, and gives the keyboard to its Claude when the tab is split; one gone since is no error
-    /// here, tmux tells the hub.
-    pub fn input(&mut self, t: &mut Tmux, rows: &[Entry], bar: usize) {
+    /// here, tmux tells the hub. `r` on a row whose chat has a mark reviews it (keys.rs, review.rs); no other letter is ours.
+    pub fn input(&mut self, t: &mut Tmux, rows: &[Entry], bar: usize, pane: &str) {
         for key in std::mem::take(&mut t.keys) {
-            let key = match go::route(key, self.at, rows.len()) {
-                Ok(Key::Up | Key::Down | Key::Enter) if self.toward.is_some() => continue, // typed behind a move: not for this panel
-                Ok(key) => key,
-                Err(dir) => {
-                    self.toward.get_or_insert(dir); // the first one stands; the panel's loop asks tmux (go.rs)
-                    continue;
-                }
-            };
-            match key {
-                Key::In => self.has = true,
-                Key::Out => self.has = false,
-                Key::Esc => {} // the panel's own (grown.rs)
-                Key::Up => self.pick(rows, self.at.saturating_sub(1)),
-                Key::Down => self.pick(rows, self.at + 1),
-                Key::Enter => self.go(t, rows, self.at),
-                Key::Left | Key::Right | Key::ArrowUp | Key::ArrowDown | Key::Char(_) => {} // routed above, and no letter is ours
+            for cmd in self.key(key, rows, pane, Instant::now()) {
+                t.ask(&cmd);
             }
         }
         for click in std::mem::take(&mut t.clicks).iter().filter(|c| !c.right && !c.release && !c.motion) {
             if let Some(row) = self.row_at(click.row.saturating_sub(bar), rows.len()) {
                 self.pick(rows, row);
-                self.go(t, rows, row);
+                for cmd in self.go(rows, row) {
+                    t.ask(&cmd);
+                }
             }
         }
     }
@@ -58,13 +48,14 @@ impl Select {
         self.sel = rows.get(self.at).map(|r| r.window.clone()).unwrap_or_default();
     }
 
-    fn go(&self, t: &mut Tmux, rows: &[Entry], row: usize) {
-        if let Some(r) = rows.get(row).filter(|r| is_id(&r.window)) {
-            t.ask(&format!("select-window -t {}", r.window));
-            if is_pane(&r.pane) {   // one command a reply (control mode), the window first
-                t.ask(&format!("select-pane -Z -t {}", r.pane));
-            }
+    /// The commands that show row `row`'s tab: its window, then its Claude pane behind it (one command a reply, control mode).
+    fn go(&self, rows: &[Entry], row: usize) -> Vec<String> {
+        let Some(r) = rows.get(row).filter(|r| is_id(&r.window)) else { return Vec::new() };
+        let mut cmds = vec![format!("select-window -t {}", r.window)];
+        if is_pane(&r.pane) {
+            cmds.push(format!("select-pane -Z -t {}", r.pane));
         }
+        cmds
     }
 
     /// New rows: the selection stays on its tab (else on its row), and `height` rows are in view.
@@ -86,5 +77,7 @@ fn is_pane(p: &str) -> bool {
     p.strip_prefix('%').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
+mod keys;
+mod review;
 #[cfg(test)]
 mod tests;

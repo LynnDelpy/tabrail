@@ -1,6 +1,6 @@
 //! Right-click menus: one per sidebar row (a tab: new tab, rename, duplicate, move to group, new
 //! group, close; a group, menu/group.rs: new tab, new group, new subgroup, rename, move into group,
-//! colour, fold, start or stop and reset its timer; empty space: new tab, new group), as tmux
+//! colour, fold, start or stop and reset its timer; empty space: new tab, new group, settings), as tmux
 //! display-menu commands at the mouse. A menu only takes clicks when tmux opens it from a mouse key
 //! binding, so the sidebar keeps them as files ($XDG_RUNTIME_DIR/tabrail/SERVERPID-PANE-ROW.conf) and
 //! tmux.conf's right-button binding runs the one under the mouse. Item commands are tmux { } blocks;
@@ -23,21 +23,24 @@ pub struct Place<'a> {
 pub struct Files {
     prefix: PathBuf, // the tmux server's pid in the name, as pane ids repeat across servers
     written: Vec<String>,
+    origins: chat::Origins, // where each Claude's repo is, looked up on a thread that wakes the sidebar's loop (menu/chat/origins.rs)
+    lazygit: chat::Lazygit, // whether lazygit is on PATH, asked once a minute while a tab has a mark (menu/chat/lazygit.rs)
 }
 
 impl Files {
-    pub fn new(server: &str, pane: &str) -> Files {
+    pub fn new(server: &str, pane: &str, wake: std::sync::mpsc::Sender<crate::control::Event>) -> Files {
         let dir = PathBuf::from(env::var("XDG_RUNTIME_DIR").unwrap_or("/tmp".into())).join("tabrail");
         let _ = fs::create_dir_all(&dir);
-        Files { prefix: dir.join(format!("{server}-{pane}")), written: Vec::new() }
+        Files { prefix: dir.join(format!("{server}-{pane}")), written: Vec::new(), origins: chat::Origins::new(wake), lazygit: chat::Lazygit::new() }
     }
 
     /// Write the files whose menu changed, one per terminal row (`mouse_y`; `rows` counts from 1).
     pub fn write(&mut self, height: usize, rows: &[Row], tabs: &[Tab], folded: &HashSet<String>, timers: &Timers,
                  p: &Place) {
         self.written.resize(height, String::new());
+        let chats = chat::read(tabs, &mut self.origins, &mut self.lazygit); // once a write: the chat gate's entries of the Claude tabs
         for (y, file) in self.written.iter_mut().enumerate() {
-            let text = for_row(rows.get(y + 1), tabs, folded, timers, p);
+            let text = chat::extend(for_row(rows.get(y + 1), tabs, folded, timers, p), rows.get(y + 1), &chats, height);
             if *file != text && fs::write(format!("{}-{y}.conf", self.prefix.display()), &text).is_ok() {
                 *file = text;
             }
@@ -87,9 +90,11 @@ pub fn for_row(row: Option<&Row>, tabs: &[Tab], folded: &HashSet<String>, timers
             let items = group::items(raw, vec![new_tab(&name), new_group(p.pane)], &namer, folded, timers, p);
             (name, items)
         }
-        _ => ("Tabs".into(), vec![new_tab("Default"), new_group(p.pane)]),
+        _ => ("Tabs".into(), vec![new_tab("Default"), new_group(p.pane), "''".into(), // Settings…: tabrail --settings in a popup (tabrail-settings)
+                                  "Settings… s { run-shell -b \"#{@tabrail_dir}/tabrail-settings '#{client_name}'\" }".into()]),
     };
     format!("display-menu -x M -y M -T '#[align=centre] {title} ' {}\n", items.join(" "))
 }
 
+mod chat;
 mod group;

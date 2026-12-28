@@ -58,7 +58,7 @@ impl Panel {
             Wake::Shown => {}
         }
         grown::leave(t, &self.pane, self.bar > 0);
-        self.select.input(t, &self.rows, self.bar);
+        self.select.input(t, &self.rows, self.bar, &self.pane);
         go::ask(t, &self.pane, self.select.toward.take());
         let size = grown::ask(t, &self.pane);
         let lines = t.ask(&self.list);

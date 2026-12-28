@@ -1,0 +1,14 @@
+# shellcheck shell=bash
+# The gate of the git side (tabrail-gate-hooks/hook), sourced after tabrail-settings-read and tabrail-gate-resolve once the repo's own pre-push hook has
+# passed, for a push made by Claude (CLAUDECODE=1) that has a ref line to send. Returns 1 with the reason on stderr where this chat's value of a push is
+# blocked: git then refuses the push, the commit stays. A once is spent here (a dry run cannot be told from a push and spends it, a push the remote then
+# rejects has spent it too); allowed lets it through. The value is the PreToolUse hook's (tabrail-gate-resolve): the pane's option, the project's line by the origin of the directory the hook runs
+# in (the repo's top), the global one, blocked; no pane (no TMUX_PANE) skips the first, and a once with no pane to spend it on is blocked. A refusal marks the
+# chat's pane with what waits (gate_wait, tabrail-gate-resolve).
+
+gate_prepush() {
+  settings_get gate on on off; [[ $REPLY == off ]] && return 0
+  gate_pane; gate_value push "$PWD" "$GATE_PANE" consume
+  [[ $REPLY == blocked ]] || return 0
+  gate_refuse "git push" push; gate_wait push "$PWD" "$GATE_PANE"; return 1
+}

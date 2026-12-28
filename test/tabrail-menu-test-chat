@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Tests for the Chat section of Ctrl+Space's menu (tabrail-menu-chat; gate_from, review_parse and review_label in the gate's sourced files). First the text, read through the menu test's stand-in tmux (tabrail-test-lib-menu: the lines
+# `list-panes` gives are made by `pl`) in scratch repos with a local bare remote: Push and Merge with what the pane, the project's line and the global value say, the cycle each key walks (blocked, once, allowed, default, blocked), Review for a
+# mark of 2 and of a merge, every greyed case and its reason, a hostile path or option that must not make a pane, the calls of `git` (none unless a chat has no value of its own and the file has a project line, one for both, bounded to 0.4 s),
+# commands with ids only. tabrail-menu-test-chat-more has the real server: Ctrl+Space and the keys, the chat the pick finds, the gate's own value and label. Never her repos, never her files, never the real lazygit. One line per check.
+L=menuchat; export LC_ALL=C.UTF-8
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+source "$D/tabrail-test-lib-settings"
+source "$D/tabrail-test-lib-gate"
+source "$D/tabrail-test-lib-menu"
+mkdir -p "$XDG_CONFIG_HOME/tabrail" "$T/nolg"; GITLOG=$T/gitcalls; : > "$GITLOG"; RG=$(command -v git); X=
+printf '#!/bin/bash\necho "$*" >> %s\n[[ -e %s/slow ]] && exec sleep 1.5\n[[ -e %s/gitrc ]] && exit $(< %s/gitrc)\nexec %s "$@"\n' "$GITLOG" "$T" "$T" "$T" "$RG" > "$T/ms/git"; printf '#!/bin/bash\nexit 0\n' > "$T/ms/lazygit"; chmod +x "$T/ms/git" "$T/ms/lazygit"
+for c in bash env dirname readlink timeout cat; do ln -s "$(command -v $c)" "$T/nolg/$c"; done; ln -s "$T/ms/tmux" "$T/nolg/tmux"; ln -s "$T/ms/git" "$T/nolg/git"   # a PATH with no lazygit (a distribution's may be in /usr/bin)
+nm() { items | awk -F'|' -v k="$1" '$1 == k { print $2; exit }'; }
+cmd() { items | awk -F'|' -v k="$1" '$1 == k { sub(/^[^|]*\|[^|]*\|/, ""); print; exit }'; }
+three() { printf '%s / %s / %s' "$(nm 1)" "$(nm 2)" "$(nm 3)"; }
+chat() { gen c1 %1 "46|" "$(pl %1 "${2-claude}" "${3-}" "${4-}" "${5-}" "" "$GR/${1:-repo-n}")"; }   # [REPO CMD PUSH MERGE WAIT]: the menu for a chat in that repo
+rm -f "$F"; chat; w0=$(three)
+checkp "A Claude tab with no pane option and no file: Push and Merge are blocked from the global value, Review is greyed because nothing waits, keys 1 2 3, the menu's heading Chat after Tabs ($w0)" \
+  "names" '[[ $w0 == "Push: blocked (global) / Merge: blocked (global) / -Review: nothing waits" ]]' "heads" '[[ $(heads) == "Tabs Chat Panes Dashboard tabrail" ]]'
+printf 'push once\nproject %s allowed blocked\n' "$ORIGIN_A" > "$F"; chat repo-a; wa=$(three); chat wt-a; ww=$(nm 1); chat repo-b; wb=$(three); chat repo-n; wn=$(three); chat repo-a claude allowed; wo=$(three)
+checkp "Where the value comes from: the project's line for the repo's origin (a worktree too: Push allowed (project)), the global value for another project or one with no origin, the pane's own first" \
+  "project" '[[ $wa == "Push: allowed (project) / Merge: blocked (project) / -Review: nothing waits" ]]' "worktree" '[[ $ww == "Push: allowed (project)" ]]' "other" '[[ $wb == "Push: once (global) / Merge: blocked (global) / -Review: nothing waits" && $wn == "$wb" ]]' "own" '[[ ${wo%% /*} == "Push: allowed (pane)" ]]'
+rm -f "$F"; bad=; for row in "blocked|Push: blocked (pane)|once" "once|Push: once (pane)|allowed" "allowed|Push: allowed (pane)|unset" "|Push: blocked (global)|blocked" "junk|Push: blocked (global)|blocked"; do
+  IFS='|' read -r own name next <<< "$row"; chat repo-n claude "$own"; [[ $(nm 1) == "$name" && $(cmd 1) == "run-shell -b \"#{@tabrail_dir}/tabrail-gate set push $next '%1'\"" ]] || bad+=" [$own: $(nm 1) / $(cmd 1)]"
+done
+sq=; own=; for _ in 1 2 3 4 5; do chat repo-n claude "$own"; sq+="$(nm 1 | sed 's/Push: //'); "; own=$(cmd 1 | sed -E "s/.* set push ([a-z]+) '.*/\1/"); [[ $own == unset ]] && own=; done; chat repo-n claude "" once; wm=$(cmd 2)
+checkp "The cycle: blocked, once, allowed, default and blocked again on the pane's own value, the command sets the next (unset for default; a value that is none of the three reads as default); from default the first press gives blocked (pane), not once; Merge cycles its own kind ($sq)" \
+  "table" '[[ -z $bad ]]' "walk" '[[ $sq == "blocked (global); blocked (pane); once (pane); allowed (pane); blocked (global); " ]]' "merge" '[[ $wm == *"tabrail-gate set merge allowed '"'%1'"'"* ]]'
+mk() { chat repo-n claude "" "" "$1"; three; }; TOP=$GR/repo-a; CC=$'\001'
+checkp "Review: a mark of 2 is Review (2) and runs tabrail-gate review for that pane with the menu's client, a merge's mark is Review with no count, no mark or a mark that is none (a repo ending in ; a count of 0, junk) is greyed saying nothing waits" \
+  "two" '[[ $(mk "2;$TOP") == *" / Review (2)" && $(cmd 3) == "run-shell -b \"#{@tabrail_dir}/tabrail-gate review '"'%1'"' '"'#{client_name}'"'\"" ]]' "merge" '[[ $(mk "merge;$TOP") == *" / Review" ]]' \
+  "none" '[[ $(mk "") == *"-Review: nothing waits" && $(mk "2;/x;") == *"-Review: nothing waits" && $(mk "0;/x") == *"-Review: nothing waits" && $(mk junk) == *"-Review: nothing waits" && $(mk "2;/x${CC}y") == *"-Review: nothing waits" ]]'
+printf 'review off\n' > "$F"; mk "2;$TOP" > /dev/null; ro=$(nm 3); rm -f "$F"; MS_PATH=$T/nolg mk "2;$TOP" > /dev/null; nl=$(nm 3)
+checkp "Review off in the settings file, or no lazygit on PATH, greys it with the reason even where a mark waits: the others stay live ($ro, $nl)" "off" '[[ $ro == "-Review: off in settings" ]]' "nolg" '[[ $nl == "-Review: no lazygit" ]]'
+g1=$(chat repo-n bash; three); printf 'gate off\n' > "$F"; chat; g2=$(three); printf 'menu off\n' > "$F"; chat; g3=$(three); printf 'gate off\nmenu off\n' > "$F"; chat repo-n bash; g4=$(three); chat; g5=$(three); rm -f "$F"
+checkp "The three greyed (a name that starts with -, keys 1 2 3 kept: tmux hides and ignores them), the last saying why: no Claude in the tab, the gate off, the chat menu off (the first that holds is named, also with a Claude)" \
+  "none" '[[ $g1 == "-Push / -Merge / -Review: no Claude in this tab" ]]' "gate" '[[ $g2 == "-Push / -Merge / -Review: gate off" ]]' "menu" '[[ $g3 == "-Push / -Merge / -Review: chat menu off (Alt+i)" ]]' "first" '[[ $g4 == "$g1" && $g5 == "$g2" ]]'
+chat repo-n claude "" "" "2;$TOP"; us=$(items | cut -d'|' -f3- | unsafe); r1=$(rows); chat repo-n bash; r2=$(rows); printf 'gate off\n' > "$F"; chat; r3=$(rows); rm -f "$F"; chat repo-n claude "" "" "2;$TOP"
+checkp "No command of the section holds a folder, a name or anything but ids, the install dir and the client (the unsafe-format check sees none: $us); the section is its heading and three rows on every tab ($r1, $r2 and $r3 rows)" "unsafe" '[[ $us == 0 ]]' "rows" '[[ $r1 == "$r2" && $r1 == "$r3" ]]'
+bad=; for fk in "$(pl %1 claude "" "" "" "" "$GR/x"$'\n'"$(pl %9 claude)")" "$(pl %1 claude "x"$'\n'"$(pl %9 claude "" "" "" "" /tmp)")" "$(pl %1 claude; pl %2 claude)" "$(pl %1 claude "" "" "" "" /tmp 2)" "$(pl %1 claude "x"$'\t'":allowed")"; do
+  gen c1 %1 "46|" "$fk"; [[ $(three) == "-Push / -Merge / -Review: no Claude in this tab" ]] && ! grep -q "%9" "$MS_TEXT" || bad+=" [$(three)]"
+done
+checkp "A newline in a path or an option does not make a pane, a tab in an option does not shift the fields, and a window whose lines are not its panes (two lines, one pane; one line, two panes) has no chat: the three greyed, the forged pane %9 in no command${bad:+ (not:$bad)}" "forged" '[[ -z $bad ]]'
+bad=; for fk in "$(pl %1 claude "" "" "" "" /tmp 1 1)" "$(pl %1 claudex)" "$(pl %1 claude; pl %2 claude "" "" "" "" /tmp 2)"; do gen c1 %1 "46|" "$fk"; [[ $(three) == "-Push / -Merge / -Review: no Claude in this tab" ]] || bad+=" [$(three)]"; done
+checkp "A pane that runs claude but carries the sidebar's, reader's, slot's or corner's mark, a program called claudex and lines that do not agree on the window's panes are no chat, as the pick reads them${bad:+ (not:$bad)}" "none" '[[ -z $bad ]]'
+source "$D/tabrail-menu-test-chat-git"
+source "$D/tabrail-menu-test-chat-more"
+check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'
+exit $((fails > 0))

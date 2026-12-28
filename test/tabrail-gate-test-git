@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Tests for the git side of the gate (tabrail-gate-hooks/, tabrail-gate-prepush): git run with Claude's environment (CLAUDECODE=1 and the three GIT_CONFIG_* pairs
+# that `tabrail-gate setup` prints) in scratch repos with a local bare remote, on a plain throwaway tmux server for the chats' panes (tabrail-gate-test has the
+# values). Refused, hers, allowed and once, the forms, the repo's own hooks first, in its own folder and for the other hooks, up to date, no pane, a broken
+# setup, a dry run. One line per check, exits 1 if one failed.
+L=gategit
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+source "$D/tabrail-test-lib-settings"
+source "$D/tabrail-test-lib-gate"
+mkdir -p "$XDG_CONFIG_HOME/tabrail"; t -f /dev/null new -d -s main -x 100 -y 30 -c "$T/work"; [[ -S $(sock) ]] || exit 1
+A=$(t display -p '#{pane_id}'); H=$R/tabrail-gate-hooks
+gitenv() { env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="${GH:-$H}" "$@"; }   # a process of Claude's, or of hers (no CLAUDECODE)
+claude() { gitenv CLAUDECODE=1 TMUX="$(sock),0,0" TMUX_PANE="$A" "$@"; }                                   # CMD...: CLAUDECODE=1, the chat of pane A
+hers() { gitenv env -u CLAUDECODE TMUX="$(sock),0,0" TMUX_PANE="$A" "$@"; }
+mk() { git init -q --bare "$GR/$1.git"; git init -q -b main "$GR/$1"; git -C "$GR/$1" remote add origin "$GR/$1.git"; git -C "$GR/$1" commit -q --allow-empty -m first; }
+refs() { git -C "$GR/$1.git" for-each-ref --format='%(refname)' | tr '\n' ' '; }   # the remote's refs
+newc() { git -C "$GR/$1" commit -q --allow-empty -m "${2:-more}"; }
+opt() { t show -pqv -t "$A" "@gate_$1"; }
+hookfile() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod +x "$1"; }   # PATH BODY
+for n in applypatch-msg pre-applypatch post-applypatch pre-commit pre-merge-commit prepare-commit-msg commit-msg post-commit pre-rebase post-checkout post-merge pre-push pre-receive update \
+  post-receive post-update reference-transaction pre-auto-gc post-rewrite sendemail-validate p4-changelist p4-prepare-changelist p4-post-changelist p4-pre-submit post-index-change; do
+  [[ -L $H/$n && $(readlink "$H/$n") == hook && -x $H/hook ]] || miss+=" $n"; done
+for n in push-to-checkout proc-receive fsmonitor-watchman; do [[ ! -e $H/$n ]] || miss+=" +$n"; done
+check "The folder has an entry for each of the 25 hooks git runs that an absent hook and a succeeding one treat alike, each a link to the one dispatcher, and none for the three that differ${miss:+ (not:$miss)}" '[[ -z $miss ]]'
+mk r1; newc r1; claude git -C "$GR/r1" push origin main 2> "$T/err"; s1=$?
+checkp "Claude, blocked (no option, no line, no file): the push is refused with the reason, the remote has no ref, the commit stays" \
+  "status" '(( s1 != 0 ))' "reason" 'grep -q "git push is blocked for this chat" "$T/err"' "remote" '[[ -z $(refs r1) ]]' "commit" '[[ $(git -C "$GR/r1" rev-list --count HEAD) == 2 ]]'
+mk r2; hers git -C "$GR/r2" push origin main 2> /dev/null; s2=$?; mk r2b; env -u CLAUDECODE git -C "$GR/r2b" push origin main 2> /dev/null; s2b=$?
+checkp "Hers (the same env without CLAUDECODE, and no env at all): both pushed" "env" '[[ $s2 == 0 && $(refs r2) == "refs/heads/main " ]]' "bare" '[[ $s2b == 0 && $(refs r2b) == "refs/heads/main " ]]'
+mk r3; as() { local p=$1; shift; TMUX="$(sock),0,0" TMUX_PANE=$p "$@"; }; as "$A" "$G" set push allowed; t set -p -t "$A" @gate_wait 9\;/keep; claude git -C "$GR/r3" push origin main 2> /dev/null; s3=$?
+as "$A" "$G" set push once; newc r3; claude git -C "$GR/r3" push origin main 2> /dev/null; s4=$?; o4=$(opt push); w4=$(opt wait); newc r3; claude git -C "$GR/r3" push origin main 2> /dev/null; s5=$?
+checkp "Allowed: pushed. Once: pushed one (the option is blocked after), the next refused, the remote holds the first only; a push that goes through leaves the mark of what waits as it was" "allowed" '[[ $s3 == 0 ]]' "once" '[[ $s4 == 0 && $o4 == blocked ]]' "mark" '[[ $w4 == "9;/keep" ]]' \
+  "then" '(( s5 != 0 ))' "remote" '[[ $(git -C "$GR/r3.git" rev-list --count main) == 2 ]]'
+as "$A" "$G" set push blocked; mk r4; newc r4; (cd "$T" && claude git -C "$GR/r4" push origin main 2> /dev/null); f1=$?
+printf '#!/bin/sh\ncd "%s" && git push origin main\n' "$GR/r4" > "$T/push.sh"; chmod +x "$T/push.sh"; claude "$T/push.sh" 2> /dev/null; f2=$?
+checkp "The forms the PreToolUse hook might miss: git -C DIR push from another directory and a script that pushes are refused (nothing on the remote)" "dir" '(( f1 != 0 ))' "script" '(( f2 != 0 ))' "remote" '[[ -z $(refs r4) ]]'
+mk r5; newc r5; hookfile "$GR/r5/.git/hooks/pre-push" "echo ran >> $T/marker5; exit 1"; as "$A" "$G" set push once; claude git -C "$GR/r5" push origin main 2> /dev/null; r5=$?
+checkp "The repo's own pre-push refuses (the value is once): refused, it ran, the remote is empty, the once was not spent" "status" '(( r5 != 0 ))' "ran" '[[ -s $T/marker5 ]]' "remote" '[[ -z $(refs r5) ]]' "once" '[[ $(opt push) == once ]]'
+mk r5b; newc r5b; hookfile "$GR/r5b/.git/hooks/pre-push" "echo ran >> $T/marker5b; exit 1"; as "$A" "$G" set push allowed; claude git -C "$GR/r5b" push origin main 2> /dev/null; r5b=$?
+checkp "The same with the value allowed (the row's own): the repo's pre-push still refuses, the remote is empty" "status" '(( r5b != 0 ))' "ran" '[[ -s $T/marker5b ]]' "remote" '[[ -z $(refs r5b) ]]'
+mk r6; newc r6; hookfile "$GR/r6/.git/hooks/pre-push" "echo \"\$1 \$(cat | wc -l)\" >> $T/marker6"; as "$A" "$G" set push blocked; claude git -C "$GR/r6" push origin main 2> /dev/null; r6=$?
+as "$A" "$G" set push allowed; claude git -C "$GR/r6" push origin main 2> /dev/null; r7=$?
+checkp "The repo's own pre-push passes (it gets the arguments and the ref lines), then the gate decides: refused while blocked, pushed when allowed" "blocked" '(( r6 != 0 ))' "allowed" '[[ $r7 == 0 && $(refs r6) == "refs/heads/main " ]]' "args" '[[ $(head -1 "$T/marker6") == "origin 1" ]]'
+mk r8; hookfile "$GR/r8/.git/hooks/pre-commit" "echo pc >> $T/marker8"; hookfile "$GR/r8/.git/hooks/commit-msg" "echo \"cm \${1##*/} \$CLAUDECODE\" >> $T/marker8"; printf '#!/bin/sh\necho no >> %s/marker8\n' "$T" > "$GR/r8/.git/hooks/post-commit"
+claude git -C "$GR/r8" commit -q --allow-empty -m x 2> /dev/null; c8=$?
+mk r8b; hookfile "$GR/r8b/.git/hooks/pre-commit" "exit 1"; claude git -C "$GR/r8b" commit -q --allow-empty -m x 2> /dev/null; c8b=$?
+checkp "Other hooks run under Claude's env with their arguments (pre-commit, commit-msg gets the message file), one that is not executable is left alone, a pre-commit that exits 1 stops the commit" \
+  "commit" '[[ $c8 == 0 ]]' "ran" '[[ $(cat "$T/marker8") == $'"'"'pc\ncm COMMIT_EDITMSG 1'"'"' ]]' "stopped" '(( c8b != 0 )) && [[ $(git -C "$GR/r8b" rev-list --count HEAD) == 1 ]]'
+mk r9; mkdir "$GR/own9"; git -C "$GR/r9" config core.hooksPath "$GR/own9"; hookfile "$GR/own9/pre-push" "echo own >> $T/marker9"; hookfile "$GR/r9/.git/hooks/pre-push" "echo default >> $T/marker9"
+as "$A" "$G" set push allowed; claude git -C "$GR/r9" push origin main 2> /dev/null; p9=$?
+git -C "$GR/r9" config core.hooksPath "$H"; newc r9; claude git -C "$GR/r9" push origin main 2> /dev/null; p9b=$?
+checkp "A repo that sets its own core.hooksPath: that folder's hooks run (not .git/hooks); a repo that sets ours does not loop (and its push goes through)" "own" '[[ $p9 == 0 && $(cat "$T/marker9") == own ]]' "loop" '[[ $p9b == 0 ]]'
+source "$D/tabrail-gate-test-git-more"
+source "$D/tabrail-gate-test-git-pins"
+check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'
+exit $((fails > 0))

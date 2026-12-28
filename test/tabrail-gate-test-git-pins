@@ -1,0 +1,13 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test-git (sourced by it): pins that a mutant of the dispatcher could change unseen. CLAUDECODE is exactly 1 (0 and true are not Claude),
+# a repo hook that is not an executable file is ignored as git ignores it, and `tabrail-gate setup` refuses where hooks/hook is not executable.
+as "$A" "$G" set push blocked; for v in 0 true empty; do mk "p$v"; newc "p$v"; val=$v; [[ $v == empty ]] && val=; gitenv CLAUDECODE=$val TMUX="$(sock),0,0" TMUX_PANE="$A" git -C "$GR/p$v" push origin main 2> /dev/null; eval "c$v=\$?"; done
+checkp "CLAUDECODE=0, CLAUDECODE=true and an empty CLAUDECODE are not gated (only exactly 1 is): the push of a blocked chat goes through" \
+  "zero" '[[ $c0 == 0 && $(refs p0) == "refs/heads/main " ]]' "true" '[[ $ctrue == 0 && $(refs ptrue) == "refs/heads/main " ]]' "empty" '[[ $cempty == 0 && $(refs pempty) == "refs/heads/main " ]]'
+mk p3; printf '#!/bin/sh\nexit 1\n' > "$GR/p3/.git/hooks/pre-commit"; claude git -C "$GR/p3" commit -q --allow-empty -m x 2> "$T/err"; n1=$?
+checkp "A repo hook that is not an executable file (a pre-commit that would stop the commit) is ignored as git ignores it: the commit passes, no exec error from the dispatcher" \
+  "commit" '[[ $n1 == 0 && $(git -C "$GR/p3" rev-list --count HEAD) == 2 ]]' "quiet" '[[ ! -s $T/err ]]'
+mkdir -p "$T/su/tabrail-gate-hooks"; cp "$R/tabrail-gate" "$R/tabrail-gate-resolve" "$R/tabrail-settings-read" "$T/su/"; cp "$H/hook" "$T/su/tabrail-gate-hooks/hook"; chmod 644 "$T/su/tabrail-gate-hooks/hook"
+"$T/su/tabrail-gate" setup > "$T/out" 2> "$T/err"; s1=$?; chmod 755 "$T/su/tabrail-gate-hooks/hook"; "$T/su/tabrail-gate" setup > /dev/null 2>&1; s2=$?
+checkp "tabrail-gate setup refuses where tabrail-gate-hooks/hook is not executable (one stderr line, nothing printed): git would run no hook at all; with it executable it prints" \
+  "refused" '[[ $s1 == 1 && $(wc -l < "$T/err") == 1 && ! -s $T/out ]]' "line" 'grep -q "is not an executable file" "$T/err"' "printed" '[[ $s2 == 0 ]]'

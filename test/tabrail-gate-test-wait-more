@@ -1,0 +1,24 @@
+# shellcheck shell=bash
+# The rest of tabrail-gate-test-wait (sourced by it): two Claudes in a tab (the row follows the winner, the other chat's mark is its own), a merge refused in a subdirectory, and the dashboard's agents panel (a real Alt+v
+# through the outer server): the note after the topic for a refused push (2, then 3 commits), a refused merge, and none once nothing waits; the rows of chats with no mark as they were.
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }
+dw() { t list-windows -t main -f '#{@dash}' -F '#{window_id}'; }
+panel() { t capture-pane -p -t "$(t list-panes -t "$(dw)" -f '#{==:#{@dash_panel},agents}' -F '#{pane_id}')"; }   # the agents panel's screen
+note() { panel | grep -- " $1" | head -1; }                                                                       # a tab's row there
+t new-window -d -t main: -n calm -c "$GR/repo-a"; cl calm; settle 2   # a third chat, never refused
+t set -pu -t "$A" @gate_wait; t select-window -t main:=duo; settle 1; newc repo-a more
+as "$B1" hook 'git push'; settle 1; d1=$(row duo); w1=$(wt "$B1")
+as "$B2" hook 'git push'; settle 1; d2=$(row duo)
+checkp "Two Claudes in a tab, the flag names the second: the first chat is refused and its row has no mark (its mark is its own: $w1), the second's refusal shows ⇡3" \
+  "option" '[[ $w1 == "3;$(top repo-a)" ]]' "other" '[[ $d1 != *⇡* ]]' "winner" '[[ $d2 == *"⇡3"* ]]'
+t select-window -t main:=chat; settle 1; KS=2.5 key M-v; as "$A" hook 'git push'; settle 1.5; p1=$(note chat); q1=$(note duo); q0=$(note calm)
+checkp "The agents panel: the refused chat's row has the note push blocked, 3 commits after its topic, the winner of the two Claudes has its own, a chat with no mark has none" \
+  "chat" '[[ $p1 == *"push blocked, 3 commits"* && $p1 == *chat*"push blocked"* ]]' "duo" '[[ $q1 == *"push blocked, 3 commits"* ]]' "none" '[[ -n $q0 && $q0 != *blocked* ]]'
+newc repo-a again3; as "$A" hook 'git push'; settle 1.5; p2=$(note chat)
+as "$A" hook 'gh pr merge 5'; settle 1.5; p3=$(note chat)
+git -C "$GR/repo-a" push -q origin main; as "$A" hook 'git push'; settle 1.5; p4=$(note chat); q4=$(note duo)
+checkp "A second refusal with one commit more says 4 commits, a refused merge says merge blocked, and with nothing waiting the note is gone (the other chat's stays)" \
+  "overwrite" '[[ $p2 == *"push blocked, 4 commits"* ]]' "merge" '[[ $p3 == *"merge blocked"* && $p3 != *commits* ]]' "gone" '[[ $p4 != *blocked* ]]' "other" '[[ $q4 == *"push blocked"* ]]'
+mkdir -p "$GR/repo-a/sub"; t set -pu -t "$A" @gate_wait; as "$A" hook 'cd sub && gh pr merge 5' "$GR/repo-a"; u1=$(wt "$A"); t set -pu -t "$A" @gate_wait; as "$A" hook 'gh pr merge 5' "$GR/repo-a/sub"; u2=$(wt "$A")
+checkp "A refused merge run from a subdirectory of the repo (cd sub, or the JSON's cwd there) writes merge;TOP, the repo's top, not the subdirectory" "cd" '[[ $u1 == "merge;$(top repo-a)" ]]' "cwd" '[[ $u2 == "merge;$(top repo-a)" ]]' "subdir" '[[ $u1 != */sub && $u2 != */sub ]]'
+check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'

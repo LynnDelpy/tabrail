@@ -1,0 +1,49 @@
+# shellcheck shell=bash
+# The real server of tabrail-menu-test-chat (sourced by it, with its chat, nm, three, ORIGIN_A, $GR and $F): fake Claude panes (exec -a claude sleep 1d) in tabs of their own, a FAKE lazygit first on the server's PATH (the test stops if the server finds
+# another), the binding of vmConfig's PR for Ctrl+Space. The chat the menu picks is the one tabrail-gate-pick picks, on the five tabs of the rule and a flag that names a shell (a proxy for tmux keeps the text of source-file, another the
+# popup's arguments: nothing opens); the value and the label are the gate's own (`tabrail-gate value` and `review --label` as the hook reads them); Ctrl+Space and 1 walk the cycle on screen and the next hook call sees each; 3 runs the review;
+# a greyed key does nothing. The calls of tabrail-gate here run with TMUX set to the throwaway server: never bare.
+mkdir -p "$T/fake" "$T/px" "$T/pk"; RT=$(command -v tmux); printf '#!/bin/bash\necho "$*" > %s/lg-args\n' "$T" > "$T/fake/lazygit"; chmod +x "$T/fake/lazygit"; export PATH=$T/fake:$PATH
+printf '#!/bin/bash\n[[ $1 == source-file ]] && { cat > %s/px.text; exit 0; }\nexec %s "$@"\n' "$T" "$RT" > "$T/px/tmux"; printf '#!/bin/bash\n[[ $1 == display-popup ]] && { echo "$*" >> %s/pk.log; exit 0; }\nexec %s "$@"\n' "$T" "$RT" > "$T/pk/tmux"; chmod +x "$T/px/tmux" "$T/pk/tmux"
+printf '%s\n' 'set -g prefix None' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "set -g @tabrail_groups $T/groups.conf" \
+  "bind -n C-Space run-shell -b \"#{@tabrail_dir}/tabrail-menu '#{client_name}' '#{pane_id}'\"" >> "$T/conf"; : > "$T/groups.conf"; sed -i '/@tabrail_reader/d' "$T/conf"
+serve; t run-shell "command -v lazygit > $T/which"; [[ $(< "$T/which") == "$T/fake/lazygit" ]] || { echo "FAIL the server finds a lazygit that is not the fake ($(< "$T/which")): stopped"; exit 1; }
+as() { local p=$1; shift; TMUX="$(sock),0,0" TMUX_PANE=$p "$@"; }; gate() { TMUX="$(sock),0,0" "$G" "$@"; }
+key() { o send-keys -t o "$@"; settle "${KS:-0.8}"; }; scr() { o capture-pane -p -t o; }; opt() { t show -pqv -t "$1" "@gate_$2"; }; CLI=$(t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_name}' | head -1)
+tab() { t new-window -d -n "$1" -c "$GR/repo-a"; }; cl() { t split-window -d -t "main:=$1" -c "$GR/repo-a" "exec -a claude sleep 1d"; }; cps() { t list-panes -t "main:=$1" -F '#{pane_id} #{pane_current_command}' | awk '$2 == "claude" { print $1 }'; }
+sh1() { t list-panes -t "main:=$1" -f '#{&&:#{!=:#{pane_current_command},claude},#{!:#{@sidebar}}}' -F '#{pane_id}' | head -1; }   # a work pane that is no Claude: where Ctrl+Space is pressed
+menu() { rm -f "$T/px.text"; TMUX="$(sock),0,0" PATH=$T/px:$PATH "$R/tabrail-menu" "$CLI" "$1"; }; mid() { sed -n "s/.*tabrail-gate set push [a-z]* '\(%[0-9]*\)'.*/\1/p" "$T/px.text" | head -1; }
+pick() { : > "$T/pk.log"; TMUX="$(sock),0,0" PATH=$T/pk:$PATH "$R/tabrail-gate-pick" "$(t display -p -t "main:=$1" '#{window_id}')" "$CLI" 2> /dev/null; sed -n 's/.*--pick \(%[0-9]*\).*/\1/p' "$T/pk.log" | head -1; }
+for n in shell one two flag0 flag1 flagsh corner; do tab $n; done; cl one; cl two; cl two; cl flag0; cl flag0; cl flag1; cl flag1; cl flagsh; cl flagsh; cl corner; PCO=$(t new-pane -d -B none -A -s bg=default -t main:=corner -P -F '#{pane_id}' "sleep 1d"); t set -p -t "$PCO" @corner 1; settle 2
+P1=$(cps one); P2=($(cps two)); P3=($(cps flag0)); P4=($(cps flag1)); P5=($(cps flagsh)); SH=$(sh1 flagsh); P6=$(cps corner)
+t set -w -t main:=two @claude_multi "${P2[1]}"; t set -w -t main:=flag0 @claude_multi %9999; t set -w -t main:=flagsh @claude_multi "$SH"
+bad=; for row in "shell|" "one|$P1" "two|${P2[1]}" "flag0|${P3[0]}" "flag1|${P4[0]}" "flagsh|${P5[0]}" "corner|$P6"; do
+  w=${row%%|*} want=${row#*|}; menu "$(sh1 $w)"; m=$(mid); p=$(pick "$w"); [[ $m == "$want" && $p == "$want" ]] || bad+=" [$w: menu ${m:-none}, pick ${p:-none}, want ${want:-none}]"
+done
+checkp "The chat is the one tabrail-gate-pick finds on the same tabs: a shell tab (none), one Claude, two with @claude_multi naming the second, a flag that names no pane (the first), two with no flag (the first), a flag that names a shell (the first Claude), a tab with a todo corner (a floating pane tmux lists and counts as the others)${bad:+ (not:$bad)}" "same" '[[ -z $bad ]]'
+A=$P1; WA=$(sh1 one); TOP=$(git -C "$GR/repo-a" rev-parse --show-toplevel); gv() { ( cd "$GR/repo-a" && as "$A" "$G" value "$1" ); }
+vals() { sed -n 's/^  "\(Push\|Merge\): \([a-z]*\) (.*/\2/p' "$T/px.text" | xargs; }; from() { sed -n 's/^  "Push: [a-z]* (\([a-z]*\))".*/\1/p' "$T/px.text"; }
+bad=; for own in "" blocked once allowed junk; do for fl in "" $'push once\nmerge allowed\n' "project $ORIGIN_A allowed once"$'\n' "project $ORIGIN_A junk blocked"$'\n'; do
+  if [[ -n $fl ]]; then printf '%s' "$fl" > "$F"; else rm -f "$F"; fi
+  if [[ -n $own ]]; then t set -p -t "$A" @gate_push "$own"; t set -p -t "$A" @gate_merge "$own"; else t set -pu -t "$A" @gate_push; t set -pu -t "$A" @gate_merge; fi
+  menu "$WA"; src=global; [[ $own == blocked || $own == once || $own == allowed ]] && src=pane; [[ $src == global && $fl == project*" allowed once"* ]] && src=project
+  [[ $(vals) == "$(gv push) $(gv merge)" && $(from) == "$src" ]] || bad+=" [$own/${fl:0:12}: $(vals) ($(from)) want $(gv push) $(gv merge) ($src)]"
+done; done; t set -pu -t "$A" @gate_push; t set -pu -t "$A" @gate_merge; rm -f "$F"
+checkp "The value the menu shows is what tabrail-gate value gives the hook (the chat's own, the project's line, the global value, junk reading as not set) for both kinds on every combination, and where it comes from for Push${bad:+ (not:$bad)}" "same" '[[ -z $bad ]]'
+newc() { git -C "$GR/repo-a" commit -q --allow-empty -m "${1:-more}"; }; git -C "$GR/repo-a" push -q origin main; newc one; newc two
+bad=; for m in "2;$TOP" "merge;$TOP" "2;/x;" "0;/x" "2;/x"$'\001'"y" junk ""; do
+  if [[ -n $m ]]; then t set -p -t "$A" @gate_wait "$m"; else t set -pu -t "$A" @gate_wait; fi
+  menu "$WA"; lab=$(gate review --label "$A"); nmn=$(sed -n 's/^  "\(-\?Review[^"]*\)" 3 .*/\1/p' "$T/px.text")
+  [[ $lab == "$nmn" || -z $lab && $nmn == -Review:\ nothing\ waits ]] || bad+=" [$m: label '$lab' menu '$nmn']"
+done; t set -pu -t "$A" @gate_wait
+checkp "The Review entry is the gate's own label (tabrail-gate review --label: Review (2), Review for a merge's mark, none for a repo ending in ; a count of 0 or junk, which the menu greys)${bad:+ (not:$bad)}" "same" '[[ -z $bad ]]'
+t select-window -t main:=one; settle 1; rm -f "$F"; hk() { ( TMUX="$(sock),0,0" TMUX_PANE=$A hook "git push" ); echo $?; }
+sc=; sq=; hr=; for i in 1 2 3 4; do key C-Space; sc+=$(scr | grep -o 'Push: [a-z]* ([a-z]*)' | head -1)";"; key 1; sq+="$(opt "$A" push)/$(gv push) "; [[ $i == 2 ]] || hr+=$(hk); done
+key C-Space; key 2; mo=$(opt "$A" merge); mp=$(opt "$A" push)
+checkp "Ctrl+Space and 1 on a Claude tab, four times: the menu says $sc and the pane's @gate_push and the gate's value are $sq; the hook refuses a push at blocked and let it through at allowed ($hr); 2 sets Merge blocked and leaves Push alone" \
+  "screens" '[[ $sc == "Push: blocked (global);Push: blocked (pane);Push: once (pane);Push: allowed (pane);" ]]' "values" '[[ $sq == "blocked/blocked once/once allowed/allowed /blocked " ]]' "hook" '[[ $hr == 202 ]]' "merge" '[[ $mo == blocked && -z $mp ]]'
+git -C "$GR/repo-a" push -q origin main; newc one; newc two; as "$A" hook "git push"; wm=$(t show -pqv -t "$A" @gate_wait); rm -f "$T/lg-args"; key C-Space; s=$(scr); key 3; sleep 0.5; la=$(cat "$T/lg-args" 2> /dev/null)
+checkp "A chat with two commits waiting (@gate_wait $wm): Ctrl+Space shows Review (2), key 3 runs the review (lazygit, a fake, got: $la)" "entry" '[[ $s == *"Review (2)"* ]]' "ran" '[[ $la == "-p $TOP" ]]'
+t set -pu -t "$A" @gate_merge; t set -pu -t "$A" @gate_push; t select-window -t main:=shell; settle 1; rm -f "$T/lg-args"; key C-Space; s=$(scr); key 1; key 2; key 3; sleep 0.3; any=$(t list-panes -a -F '#{@gate_push}#{@gate_merge}' | tr -d '\n'); mm=$(scr)
+checkp "A tab with no Claude: Ctrl+Space shows the three greyed with the reason, the keys 1 2 3 do nothing (no pane has an option, no review ran, the menu is still open)" "text" '[[ $s == *"Push"* && $s == *"Review: no Claude in this tab"* ]]' "none" '[[ -z $any && ! -e $T/lg-args ]]' "open" '[[ $mm == *"Review: no Claude in this tab"* ]]'
+key Escape

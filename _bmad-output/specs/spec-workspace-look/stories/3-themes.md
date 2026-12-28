@@ -76,6 +76,37 @@ context:
 - `head::lit` is split into `lit` and `lit_in(line, tint, text, dark)` so the `terminal` case is a unit test (the colour table is a process-wide table).
 - `main.rs` stays at 100 lines: the four one-line panel arms became one line, which made room for `theme::init` and the `--theme` arm.
 
+## Review Triage Log
+
+Three reviewers (blind 14 findings, edge-case 5 and 2 claims, verification-gap 1 gap and 1 other); duplicates across layers are one row ("as X").
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| Blind: latte's tinted headers are dark text on a dark tint; the docs understate it | medium | patch (docs) | the known gap of ruling C (a tint is no key); README's Not seen now says it plainly; whether the tint should follow the theme is the question recorded for Lynn |
+| Blind: `terminal` has fixed indices, no terminal-default value | medium | patch (docs) | README names the ten entries and says to use another theme where the palette puts its background on one; a `default` value is another format and `lit` would need a second split |
+| Blind: Auto's tmux ask is unbounded, once per process | low | patch | `timeout -k 1 1`, and none outside tmux (the default server is never asked); the argv is a unit test and a stand-in tmux in `tabrail-theme-test` sees it; once per process is the ruling (one `init`), only with Auto on |
+| Blind: which client tmux answers for (the hub's control client is one) | low | rejected | `display -p -t PANE` takes tmux's best client of the session, one with a terminal; unverified against a reporting terminal, which README and CHANGELOG's `Check` say and give the command to see it |
+| Blind: it runs before the rival-sidebar check | low | rejected | only with Auto on, one bounded call; the check itself calls tmux the same way |
+| Blind: COLORFGBG is the server's environment; `--theme` in a shell is the shell's | low | patch (docs) | README says whose environment it is |
+| Blind: a bad `light-theme` falls to Mocha, not Latte (as Edge 3, Gap other) | medium | patch | the row's own default, which the page shows for it; `resolve` and its tests changed, the warning names it |
+| Blind: a mistyped `theme.KEY`, `theme.fail` or palette key is silent (as Edge 2) | low | rejected | the spec names only a bad hex; listing stray lines needs a new `File` method and branches; README says such a line is ignored without a word; a sidebar's stderr is overwritten by its first frame anyway |
+| Blind: override syntax is narrower than the files; three validators; `rgb` falls back to 7 | low | rejected | the spec says HEX; the fallback is unreachable (the resolver emits only valid values) |
+| Blind: the page does not show which theme row is in force | low | rejected | not in the frozen intent; each note says when its row applies |
+| Blind: the five names are copied in `rows.rs` | low | rejected | pinned by `the_rows_lists_are_the_themes_there_are_and_each_first_is_what_the_loader_uses_with_no_line` |
+| Blind: `{:<8}` leaves the notes unaligned for 16-character names | low | patch | `{:<16}` |
+| Blind: `a_missing_file_is_every_default...` was weakened to a union | medium | patch | removed; `every_row_reads_its_own_default_with_no_file...` pins each row's exact default |
+| Blind: the keys test covers literals only; `pick` turns an unknown key into `dim` silently | low | rejected | unknown to `dim` is the old behaviour and pinned (`draw/tests.rs`), so `pick` cannot assert; the dynamic kinds are a hand list and every mark's key, a new kind needs a line there |
+| Blind: `tabrail-colour`'s swatches hard-code `#cdd6f4` | low | rejected | ruled: named in README's Not seen |
+| Blind: `head.rs:56` says dark #1e1e2e | low | patch | says `dark` (#1e1e2e in Mocha) |
+| Blind: docs contradict (memlog 29, CHANGELOG 26, "same files") | low | patch | the memlog is the spec chat's (the page needs 29 rows in a popup of 30); CHANGELOG line 12 says 30; AGENTS.md says what `tabrail-pick` reads |
+| Blind: the two readers disagree on `text cdd6f4 # note` | low | patch (docs) | README and AGENTS.md: a comment is a line that starts with `#` |
+| Blind: `main.rs` and `settings/tests.rs` sit at exactly 100 lines | low | rejected | not over 100; main at exactly 100 is the spec chat's ruling |
+| Edge 1: `lit` under `terminal` for a group with no tint is black on dark grey | low | rejected (docs) | only a drag over an untinted header under `terminal`; a fix needs a per-theme band; README's Not seen says it |
+| Edge 6 (claim): the folder is `palette/` | low | rejected | ruling A: `palette` is a file, the folder is `themes/`; Design Notes |
+| Edge 7 (claim): every file under 100 lines | low | patch | `settings/tests/page.rs` was 101 at the base, now 100 |
+| Gap: no test sees a non-empty `#{client_theme}` answer or the ask's argv | medium | patch | `argv` unit test, and a stand-in tmux in `tabrail-theme-test`: its answer (light) beats `COLORFGBG` saying dark, and none is asked outside tmux |
+| Gap other: the page shows `light-theme nowhere` as Latte, the loader drew Mocha (as Blind 7) | medium | patch | as above |
+
 ## Verification
 
 **Commands:**

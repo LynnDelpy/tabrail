@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Speed test (spec-performance): per tab count N (default 5 50) a fresh throwaway tabrail server
 # (tabrail-test-lib), N tabs tab1…tabN, the reader bar on and a todo corner in each (one item in a temp
-# list), shown in an outer server tall enough for every row. After SETTLE s (60 + 2 per tab) one line per
+# list), shown in an outer server tall enough for every row (the agents block's too: tabrail-perf-test-claude `rows`). After SETTLE s (60 + 2 per tab) one line per
 # N: switch median and max (select-window until ❯ on the tab's row, renamed just before so no old frame
 # matches), the same under hook calls (one per 100 ms unless 4 run) and their rate, reader median, the
 # server's CPU over IDLE (60) s in % of a core, ms per HOOK call (~/Dev/vmConfig/tmux-claude-state;
@@ -27,7 +27,7 @@ ready() {   # every tab a sidebar, the reader or a slot and a corner; the outer 
 setup() {   # fresh servers with N tabs; 1 if not ready within 60 s + 2 s per tab
   local k end=$((EPOCHSECONDS + 60 + 2 * N))
   inner; t rename-window -t :1 tab1
-  o -f /dev/null new -d -s o -x 160 -y $((N + 10 > 46 ? N + 10 : 46)) \
+  o -f /dev/null new -d -s o -x 160 -y "$(rows)" \
     "TMUX= tmux -L tabrail-$L attach -t main; sleep 60"; o set -g status off
   for ((k = 2; k <= N; k++)); do t new-window -d -t ":$k" -c "$T/work"; t rename-window -t ":$k" "tab$k"; done; claudes
   until ready; do (( EPOCHSECONDS < end )) || return 1; sleep 0.5; done; [[ -z $DASH ]] || { TMUX=$(sock),0,0 "$R/tabrail-dash" toggle "$(t display -p -t main '#{session_id}')"; sleep 3; t select-window -t :1; }

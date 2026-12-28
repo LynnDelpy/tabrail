@@ -3,6 +3,12 @@
 # own with an origin, so the chat gate's menu (src/menu/chat.rs, one lookup of the origin per Claude tab for a sidebar shown after a minute) is on the path the speed test measures.
 # GATEWAIT=1 gives each of those panes a mark as well (`@gate_wait` 2;REPO: what a refused push leaves, README "Chat gate"), so the Review entry (the menu's ninth, which needs lazygit on PATH:
 # nothing starts it, the entry only names it) and the row's `⇡2` are on that path too.
+rows() {   # the outer's height: the list's N+10 rows and, where the agents block is on (the lib sets TABRAIL_AGENTS=off; set empty it measures the block), its lines: AGENTS,
+  # PROJECTS, a line per Claude and, with GATEWAIT, a note line each. A list taller than the outer scrolls and ready() never sees tabN on its screen ("setup timed out" at 75 tabs).
+  local c=${CLAUDES:-0} r=$((N + 10)) per=1; (( c < N )) || c=$((N - 1)); [[ -z ${GATEWAIT:-} ]] || per=2
+  [[ ${TABRAIL_AGENTS-} == off ]] || (( c < 1 )) || r=$((r + 2 + c * per))
+  echo $((r > 46 ? r : 46))
+}
 claudes() {   # after the tabs exist, before the test waits for them
   (( ${CLAUDES:-0} > 0 )) && echo "CLAUDES: the agents block is $([[ ${TABRAIL_AGENTS-} == off ]] && echo off || echo on) in these sidebars (the lib sets TABRAIL_AGENTS=off; \`TABRAIL_AGENTS= CLAUDES=10 ...\` measures it on)" >&2
   [[ -z ${GATEWAIT:-} ]] || command -v lazygit > /dev/null || echo "GATEWAIT: no lazygit on PATH, so no Review entry is on the measured path" >&2

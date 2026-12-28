@@ -70,7 +70,8 @@ fn a_control_character_of_the_took_text_is_dropped() {
 fn only_a_lone_glyph_is_cut_and_the_status_text_of_the_rows_is_as_it_was() {
     use super::bare;
     for (full, want) in [("● waits", "waits"), ("✓ 2m", "2m"), ("✗ ", ""), ("◇", ""), ("… 3m", "3m"), ("⚙ shell 1m", "shell 1m"), ("⧉ agents 4m", "agents 4m"),
-                         ("waits", "waits"), ("2m", "2m"), ("", ""), ("ab 2m", "ab 2m"), ("✓✓ 2m", "✓✓ 2m")] {
+                         ("waits", "waits"), ("2m", "2m"), ("", ""), ("ab 2m", "ab 2m"), ("✓✓ 2m", "✓✓ 2m"),
+                         ("x 2m", "x 2m"), ("7 2m", "7 2m"), ("x", "x"), ("7", "7")] { // one letter or digit is text, no glyph
         assert_eq!(bare(full), want, "{full:?}");
     }
     let t = tab("claude", "waiting", "200", "940");

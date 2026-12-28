@@ -29,7 +29,7 @@ fn chats_remember_each_window_and_tell_the_change_once() {
 fn the_subscription_is_one_balanced_format_in_the_order_parse_reads() {
     let cmd = subscribe();
     assert!(cmd.starts_with("refresh-client -B 'tabrail-chat:@*:#{window_id}|") && cmd.ends_with("|#{window_name}'"), "{cmd}");
-    assert!(cmd.contains("#{==:#{client_session},#{session_name}}") && !cmd.contains("VIEW") && !cmd.contains("session_id"), "{cmd}");
+    assert!(cmd.contains("#{!:#{client_control_mode}},#{==:#{client_session},#{session_name}}") && !cmd.contains("VIEW") && !cmd.contains("session_id"), "{cmd}");
     assert_eq!(cmd.matches('{').count(), cmd.matches('}').count(), "{cmd}");
     assert!(cmd.contains("#{m/r:^[a-z]*$,#{@claude}}") && cmd.contains("#{?#{==:#{@finished},1},1,}"), "a value is let through only as a word or a 1: {cmd}");
     let at = |needle: &str| cmd.find(needle).unwrap_or_else(|| panic!("{needle} in {cmd}"));

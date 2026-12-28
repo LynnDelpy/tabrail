@@ -38,6 +38,9 @@ fn done_is_told_once_and_marked_unless_the_done_switch_is_off_or_something_needs
     }
     let quiet = change(Some(&s("thinking")), &with(s("done"), |v| v.quiet = true));
     assert_eq!((quiet.note, quiet.mark), (None, true), "the switch silences the note, the Done mark stays");
+    let stale = |claude: &str| with(s(claude), |v| v.wait = true);
+    let held = change(Some(&stale("thinking")), &stale("done"));
+    assert_eq!((held.note, held.mark), (None, true), "a refusal's mark that was there already: done says nothing, the Done mark is written");
     let blocked = change(Some(&s("thinking")), &with(s("done"), |v| v.wait = true));
     assert_eq!((blocked.note, blocked.mark), (Some(Kind::Needs), true), "a refusal's mark needs you more than done");
     assert_eq!(change(Some(&s("thinking")), &with(s("done"), |v| v.finished = true)).mark, false, "nothing to write where it is set");

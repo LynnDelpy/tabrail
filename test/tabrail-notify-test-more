@@ -1,0 +1,24 @@
+# shellcheck shell=bash
+# Sourced by tabrail-notify-test (its helpers, its fake notify-send and its servers): a hostile window name through the three deliveries, a tool that never ends, `@finished` of a tab that has no chat,
+# a hub that restarts over states that are already there, a second session (a hub of its own), and no client at all.
+flip() { t set -w -t "$1" @claude thinking; settle 1.5; t set -w -t "$1" @claude "$2"; }   # WINDOW STATE: a change the hub sees (the value in between is one it has)
+t set -pu -t "$p3" @notify_done; n0=$(ns); b0=$(bells); mode message
+t rename-window -t "$w3" "$(printf '%s' '<b>&"'"'"'\%Y;##(touch '"$T"'/p)##{x}')"; bad=$(t display -p -t "$w3" '#{window_name}'); settle 1.5
+flip "$w3" waiting
+checkp "a name with markup, quotes, a ;, #(…), #{…} and a %, by message: shown as it is, cut at 30, nothing ran" "shown" 'waitfor "[[ \$(msg) == *\"\${bad:0:30}: needs you\"* ]]"' "no run" '[[ ! -e $T/p ]]'
+mode desktop; flip "$w3" done; waitfor "[[ \$(ns) == $((n0 + 1)) ]]"; l=$(tail -1 "$NSLOG")
+checkp "the same name by desktop: one call, no < > &, markup spaced ($l)" "one call" "[[ \$(ns) == $((n0 + 1)) ]]" "no markup" '[[ $l != *"<"* && $l != *">"* && $l != *"&"* ]]' "no run" '[[ ! -e $T/p ]]'
+mode bell; flip "$w3" waiting; waitfor "[[ \$(bells) == $((b0 + 1)) ]]"; settle 2
+check "and by bell: one, which carries no name at all" '[[ $(bells) == $((b0 + 1)) && ! -e $T/p ]]'
+t rename-window -t "$w3" chat3; mode desktop; : > "$NSSLEEP"; n1=$(ns); flip "$w3" done; waitfor "[[ \$(ns) == $((n1 + 1)) ]]"; pid=$(tail -1 "$NSLOG.pid"); rm -f "$NSSLEEP"
+check "a notify-send that never ends is killed at the limit (TABRAIL_NOTIFY_WAIT=1): process $pid gone" 'waitfor "[[ ! -d /proc/$pid ]]"'
+t new-window -c "$T/work"; w4=$(t display -p '#{window_id}'); t set -w -t "$w4" @finished 1; settle 3
+check "a tab with no chat in view keeps the shell hook's @finished" '[[ $(fin "$w4") == 1 ]]'
+n2=$(ns); flip "$w2" waiting; waitfor "[[ \$(ns) == $((n2 + 1)) ]]"; hp=$(pgrep -f -- "--hub .*/$spid-hub-"); kill "$hp"; settle 6
+checkp "a hub that restarts over a chat that is waiting already tells nothing, and the new hub is one" "none at start" "[[ \$(ns) == $((n2 + 1)) ]]" "one hub, a new one" '[[ $(hub) == 1 && $(pgrep -f -- "--hub .*/$spid-hub-") != "$hp" ]]'
+flip "$w3" waiting; waitfor "[[ \$(ns) == $((n2 + 2)) ]]"; settle 2
+check "and it tells the next change, once" '[[ $(ns) == $((n2 + 2)) ]]'
+t new-session -d -s other -c "$T/work"; wo=$(t display -p -t other: '#{window_id}'); settle 7; n3=$(ns); flip "$wo" waiting; waitfor "[[ \$(ns) == $((n3 + 1)) ]]"; settle 2
+checkp "a second session has a hub of its own: its change is one call (nobody looks at it), the first session's hub did not repeat it ($(ns) of $((n3 + 1)), $wo, hubs $(hub))" "one call" "[[ \$(ns) == $((n3 + 1)) ]]" "two hubs" '[[ $(hub) == 2 ]]'
+o kill-server; settle 1; n4=$(ns); mode message; flip "$w1" done; mode desktop; flip "$w1" waiting; waitfor "[[ \$(ns) == $((n4 + 1)) ]]"; settle 2
+checkp "no client at all: a message goes nowhere and breaks nothing, and nothing is in view, so the desktop call goes even for the first tab" "one call" "[[ \$(ns) == $((n4 + 1)) ]]" "hubs alive" '[[ $(hub) == 2 ]]'

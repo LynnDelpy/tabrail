@@ -11,6 +11,7 @@ use std::thread;
 pub enum Up {
     Tmux(Event),
     Cmd(String), // one command of the hub's own, whose reply is for nobody
+    Chat(String), // a window's new value of the chat subscription (chats.rs): for the hub alone, no sidebar draws anything for it
 }
 
 /// Replies to our commands are %begin … %end blocks flagged 1 (the attach itself is flagged 0);
@@ -45,6 +46,8 @@ pub fn read(out: impl Read, up: Sender<Up>, watch: Arc<Mutex<Watch>>) {
             (ours, theirs) = if line.ends_with(" 1") { (Some(vec![]), false) } else { (None, true) };
         } else if line.starts_with("%pause ") || line.starts_with("%continue ") {
             // the flood guard's own (watch.rs): no sidebar has anything to draw for them
+        } else if line.starts_with("%subscription-changed tabrail-chat ") {
+            let _ = up.send(Up::Chat(line)); // the hub's own too: a sidebar would redraw for each change of a chat's state
         } else if line.starts_with("%exit") {
             break;
         } else if line.starts_with('%') && up.send(Up::Tmux(Event::Note(line))).is_err() {

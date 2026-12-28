@@ -35,3 +35,15 @@ fn the_hubs_own_command_and_its_marker_are_written_together() {
     let lines: Vec<String> = BufReader::new(stdout).lines().take(2).map_while(Result::ok).collect();
     assert_eq!(lines, ["set -pu -t '%3' @progress", "display-message -p tabrail-sync"]);
 }
+
+#[test]
+fn a_refused_subscription_is_dropped_with_the_rest_and_the_hub_runs_on_without_one() {
+    let (mut st, (a, a_end)) = (state(), sidebar());
+    let ia = st.join(a);
+    st.own(&crate::hub::chats::subscribe()); // tmux before 3.2 answers `unknown flag -B` as an %error
+    st.command(ia, "y");
+    st.reply(&["command refresh-client: unknown flag -B".to_string()]);
+    st.reply(&["tabrail-sync".to_string()]);
+    st.reply(&["y".to_string()]);
+    assert_eq!(got(&a_end, 2), ["r y", "e"]);
+}

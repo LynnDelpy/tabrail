@@ -5,7 +5,10 @@
 //! with `r LINE` lines and `e`, passes notifications on as `n LINE` and says `x` when tmux is gone. It
 //! ends three seconds after its last sidebar left; a second hub of the same socket ends at once (a lock
 //! on a file beside it, which the kernel lets go of with its holder).
+pub(crate) mod chats;
+mod desktop;
 mod flood;
+pub(crate) mod notify;
 mod osc;
 mod out;
 mod pane;
@@ -44,6 +47,7 @@ pub fn run(session: &str, sock: &Path) {
     let Ok((stdin, stdout)) = child.map(|mut c| (c.stdin.take(), c.stdout.take())) else { return };
     let (Some(stdin), Some(stdout)) = (stdin, stdout) else { return };
     let state: Shared = Arc::new(Mutex::new(State::new(stdin)));
+    lock(&state).own(&chats::subscribe()); // a tmux that refuses it (before 3.2) leaves a hub that never notifies
     let (tx, rx) = mpsc::channel();
     let watch = Arc::new(Mutex::new(Watch::from_env(std::env::var("TABRAIL_FLOOD_WAIT").ok().as_deref())));
     thread::spawn(move || out::read(stdout, tx, watch));

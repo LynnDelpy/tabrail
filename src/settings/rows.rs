@@ -26,13 +26,14 @@ pub struct Row {
 
 pub const VALUES: [&str; 3] = ["blocked", "once", "allowed"];
 
-pub const ROWS: [Row; 6] = [
+pub const ROWS: [Row; 7] = [
     Row { key: "gate", label: "Push gate", kind: Kind::Feature, needs: &[Need::Jq, Need::Hook] },
     Row { key: "push", label: "  push default", kind: Kind::Value, needs: &[] },
     Row { key: "merge", label: "  merge default", kind: Kind::Value, needs: &[] },
     Row { key: "menu", label: "Chat menu", kind: Kind::Feature, needs: &[] },
     Row { key: "review", label: "Review", kind: Kind::Feature, needs: &[Need::Lazygit] },
     Row { key: "marks", label: "Status marks", kind: Kind::Choice(&["dots", "shapes"]), needs: &[] },
+    Row { key: "agents", label: "Agents list", kind: Kind::Feature, needs: &[] },
 ];
 
 /// What the file says for a row, the default where it says nothing the row knows.

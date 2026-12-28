@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
 # Picker in the style of Claude Code's option lists, for tmux popups (display-popup -B): rounded box
 # with the question as its title, ❯ on the selected row, key hints underneath. Reads "value<TAB>label"
-# lines (labels may carry ANSI colours), prints the chosen value. Colours: Catppuccin Mocha.
+# lines (labels may carry ANSI colours), prints the chosen value. Colours: the theme's (tabrail --theme), Catppuccin Mocha's where that gives none.
 #   -n       numbered list without a search line, 1-9 pick a row directly (for short lists)
 #   -q TEXT  a name field holding TEXT instead of a list: prints the field on Enter, nothing on Esc
 # Without either: a search line; a label in parts ("value<TAB>swatch<TAB>name") shows them side by
 # side, and the search looks at its last part only.
 # Example: printf 'a\tFirst\nb\tSecond\n' | tabrail-pick -n "Which one?"
+D=$(dirname "$(readlink -f "$0")")
+# Mocha's colours from themes/ (the default, all there is where the binary is not built), then what `tabrail --theme` resolves (the settings file, TABRAIL_PALETTE): `key value` lines, a value six hex digits or ansi:N
+declare -A c
+while read -r k v; do [[ -z $k || $k == \#* ]] || c[$k]=$v; done 2>/dev/null < "$D/themes/catppuccin-mocha"
+while read -r k v; do [[ -z $k ]] || c[$k]=$v; done < <("$D/target/release/tabrail" --theme 2>/dev/null)
+col() { case ${c[$1]-} in ansi:*) echo "${c[$1]#ansi:}" ;; ?*) echo "#${c[$1]}" ;; *) echo -1 ;; esac; }   # fzf: #hex, a palette entry's number, -1 the terminal's own
 numbered=0 field=0
 [[ $1 == -n ]] && { numbered=1; shift; }
 [[ $1 == -q ]] && { field=1 text=$2; shift 2; }
 opts=(--ansi --layout=reverse --border=rounded --border-label=" $1 " --border-label-pos=3
   --pointer='❯' --marker=' ' --gutter=' ' --info=hidden --no-scrollbar --no-separator
   --delimiter=$'\t' --with-nth=2.. --accept-nth=1
-  --color='bg:-1,bg+:-1,fg:#cdd6f4,fg+:#b4befe:bold,hl:#f9e2af,hl+:#f9e2af:bold,pointer:#b4befe'
-  --color='border:#6c7086,label:#cdd6f4:bold,footer:#6c7086,prompt:#b4befe,query:#cdd6f4,gutter:-1')
+  --color="bg:-1,bg+:-1,fg:$(col text),fg+:$(col current):bold,hl:$(col busy),hl+:$(col busy):bold,pointer:$(col current)"
+  --color="border:$(col dim),label:$(col text):bold,footer:$(col dim),prompt:$(col current),query:$(col text),gutter:-1")
 
 if (( field )); then
   fzf "${opts[@]}" --disabled --query="$text" --prompt='❯ ' --bind enter:print-query \

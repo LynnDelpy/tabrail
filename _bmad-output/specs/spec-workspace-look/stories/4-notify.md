@@ -2,7 +2,7 @@
 title: 'Notifications'
 type: 'feature'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '67edfa7'
 route: ''
 review_loop_iteration: 0

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The PreToolUse hook (`tabrail-gate check`), sourced by tabrail-gate after tabrail-settings-read, tabrail-gate-resolve and tabrail-gate-forms: Claude
+# The PreToolUse hook (`tabrail-gate check`), sourced by tabrail-gate after tabrail-settings-read, tabrail-gate-resolve and tabrail-gate-forms (and its gh part, tabrail-gate-gh): Claude
 # Code's JSON on stdin (tool_name, cwd, tool_input.command), exit 2 and the reason on stderr to refuse, 0 to let the call through. In order, each
 # before the next costs more: the gate switched off in the settings file lets everything through (no jq, no tmux); no jq is exit 1 and one line (a
 # non-blocking error Claude Code shows: nothing is refused) for any command; JSON with neither `push` nor `merge` in it, a tool that is not Bash and

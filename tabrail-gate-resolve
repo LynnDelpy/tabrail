@@ -59,12 +59,12 @@ gate_refuse() {   # WHAT: the refusal Claude reads: commit, leave it to the user
 
 # gate_wait KIND DIR PANE [CWD]: at a refusal (push-gate.md, "What waits") the chat's pane gets @gate_wait and the sidebars redraw, in one tmux call. A push: `COUNT;REPO`, the
 # commits no remote ref has (`git rev-list --count HEAD --not --remotes`) in the repo of DIR, REPO its top, and the option unset at 0; a merge: `merge;REPO`, no count. Best effort and
-# silent (Claude reads stderr), never the refusal's status: with no pane, no repo (a merge that only names one, `@O/R`, takes CWD's; so does a command with no directory), a count git
+# silent (Claude reads stderr), never the refusal's status: with no pane, no repo (a merge that only names one, `@O/R`, takes CWD's; so does a command with no directory and one that runs in a directory the parse could not read, GATE_NODIR, a push or a merge), a count git
 # cannot make in 2 seconds each (`timeout`: a refusal is never held up by a repo that is slow to count, a count of all of a long history), or a REPO that ends in `;` (tmux would read the end of a command) or holds a control character (the sidebar would read none) nothing is written and what was there stays.
 gate_wait() {
   local kind=$1 dir=$2 pane=$3 top n=0 v; local -a cmd
   [[ -n $pane ]] || return 0
-  [[ -z $dir || $kind == merge && ( $dir == @* || ! -d $dir ) ]] && dir=${4:-}
+  [[ -z $dir || -n ${GATE_NODIR:-} && $dir == "$GATE_NODIR"* || $kind == merge && ( $dir == @* || ! -d $dir ) ]] && dir=${4:-}
   [[ -n $dir ]] || return 0
   top=$(timeout 2 git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || return 0
   [[ -n $top && $top != *';' && $top != *[[:cntrl:]]* ]] || return 0

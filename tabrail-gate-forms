@@ -5,21 +5,24 @@
 # and into segments at the operators of tabrail-gate-words and a newline; the first word of a segment that is no wrapper (`env`, `sudo`, `time`, `VAR=x` ...)
 # decides, and what follows a wrapper (its options and their values) is passed over until a command we know: only `git`, `gh`, `glab`, `bash -c`, `sh -c`,
 # `eval` and `cd` do anything, so `echo "git push"` is text and a heredoc that mentions one is counted (a false refusal is allowed, a missed push is not).
-# A merge that names its repo (`-R`, a URL, `gh api repos/O/R/...`, GH_REPO=) runs in `@owner/repo`, which tabrail-gate-resolve finds a project line for (GATE_NODIR where
-# the name cannot be read); one in a `for`, `while` or `until` (a depth, so loops nest) or behind `xargs` counts twice (a once is not spent on it). Not followed either: `popd -n`, a
+# A merge that names its repo runs in `@owner/repo` (tabrail-gate-gh reads the gh and glab words); a directory the parse cannot read (`cd` or `git -C` with a variable, `$(…)`, `-`, `~user`, `pushd` with none) is GATE_NODIR, judged by
+# the global value; a merge in a `for`, `while` or `until` (a depth), behind `xargs` or in a function body (fnn: `name () {`, `function name`, `( … )`) counts twice (a once is not spent on it). Not followed either: `popd -n`, a
 # pushd inside a subshell, a `$(…)` in a `while` condition (parsed before the loop word is known). A word of a double quote that holds `$(` or a backtick is parsed
 # again, nested deeper than four levels counts as a push and as two merges. Not followed: `--git-dir`, `GIT_DIR`, aliases, a script that pushes inside, `find -exec`, a shell
 # that reads its commands from a pipe, a quote that runs over a newline: the pre-push hook catches the push.
 
 gate_seg() {   # the words of `seg`, one command: counts a push or a merge, follows `cd`. `dir` and `seg` are the caller's (gate_forms)
   local i=0 n=${#seg[@]} j w v c g=$dir wrapped='' rep='' far='' named='' again
+  (( n && fnnext )) && [[ ${seg[0]} != function ]] && { fnn=$((fnn + 1)); fnnext=0; }   # a function whose body is no group (`f() if …; fi`): it may run any number of times, to the end of the command
   while (( i < n )); do   # on to the command word
     w=${seg[i]}; c=${w##*/}
     if [[ $w == GH_REPO=* || $w == GITLAB_REPO=* || $w == GH_HOST=* ]]; then far=1; gate_named "${w#*=}"; [[ $w == GH_HOST=* ]] || named=$REPLY   # a repo named by the environment
     elif [[ $w != [A-Za-z_]*=* ]]; then case $c in
       for | while | until) loop=$((loop + 1)) ;;   # what is in it may run any number of times, up to its `done`
       done) (( loop > 0 )) && loop=$((loop - 1)) ;;
-      if | then | elif | else | do | '!' | '{') ;;
+      if | then | elif | else | do | '!') ;;
+      '{' | '}') gate_grp "$c" ;;
+      function) [[ -n $wrapped ]] || { if [[ -z ${seg[i + 2]:-} || ${seg[i + 2]} == '{' ]]; then fnnext=1; else fnn=$((fnn + 1)); fi; i=$((i + 1)); } ;;   # `function NAME`: the name is no command, what follows it is a group or a compound command that may repeat
       xargs) wrapped=1 rep=1 ;;
       env | command | exec | time | nohup | sudo | builtin | setsid | nice | stdbuf | timeout) wrapped=1 ;;
       git | gh | glab | bash | sh | zsh | dash | ksh | eval | cd | pushd | popd | tabrail-gate | tmux) break ;;
@@ -28,44 +31,26 @@ gate_seg() {   # the words of `seg`, one command: counts a push or a merge, foll
     i=$((i + 1))
   done
   (( i < n )) || return 0
-  again=$(( ${rep:-0} || inh || loop > 0 ))   # 1 where this command may run more than once
+  again=$(( ${rep:-0} || inh || loop > 0 || fnn > 0 ))   # 1 where this command may run more than once
   case ${seg[i]##*/} in
     tabrail-gate | tmux) gate_self "$i" ;;
     popd) (( ${#pstk[@]} )) && { dir=${pstk[-1]}; unset 'pstk[-1]'; } ;;
     cd | pushd)
       [[ ${seg[i]} == pushd ]] && pstk+=("$dir")
       for ((j = i + 1; j < n; j++)); do [[ ${seg[j]} == -* && ${seg[j]} != - ]] || break; done
-      w=${seg[j]:-'~'}   # where it goes is unknown (a variable, `cd -`, `~user`): the command stays where it was
-      [[ $w == *'$'* || $w == *'`'* || $w == - || $w == '~'[!/]* ]] || { gate_join "$dir" "$w"; dir=$REPLY; } ;;
+      w=${seg[j]-}   # where it goes is unknown (a variable, `cd -`, `~user`, `pushd` with none or +N): it runs in GATE_NODIR, judged by the global value
+      if gate_unread "$w" || [[ $w == - || ${seg[i]} == pushd && ( -z $w || $w == +[0-9]* ) ]]; then dir=$GATE_NODIR; else gate_join "$dir" "${w:-~}"; dir=$REPLY; fi ;;
     git)
       for ((j = i + 1; j < n; j++)); do
         case ${seg[j]} in
-          -C) gate_join "$g" "${seg[++j]:-}"; g=$REPLY ;;
+          -C) w=${seg[++j]:-}; if gate_unread "$w"; then g=$GATE_NODIR; else gate_join "$g" "$w"; g=$REPLY; fi ;;
           -c | --git-dir | --work-tree | --namespace | --super-prefix | --config-env) j=$((j + 1)) ;;
           -*) ;;
           *) break ;;
         esac
       done
       [[ ${seg[j]:-} == push ]] && gate_note PUSH "$g" ;;
-    gh | glab)
-      local -a nf=(); local put='' path=''; c=${seg[i]##*/}
-      for ((j = i + 1; j < n; j++)); do
-        w=${seg[j]}
-        case $w in   # gh api's method in any form; the repo a flag names (its value is no word of the command)
-          -X | --method) [[ ${seg[j + 1]^^} == PUT ]] && put=1; j=$((j + 1)) ;;
-          -X?*) v=${w#-X}; [[ ${v^^} == PUT ]] && put=1 ;;
-          --method=*) v=${w#--method=}; [[ ${v^^} == PUT ]] && put=1 ;;
-          -R | --repo) far=1; gate_named "${seg[j + 1]:-}"; named=$REPLY; j=$((j + 1)) ;;
-          --hostname) far=1; j=$((j + 1)) ;;
-          -R?*) far=1; gate_named "${w#-R}"; named=$REPLY ;;
-          --repo=*) far=1; gate_named "${w#--repo=}"; named=$REPLY ;;
-        esac
-        [[ $w == -* ]] || nf+=("$w")
-        v=${w#/}; if [[ $w == *://* || $v == repos/* && $v != *'{'* ]]; then far=1; gate_named "$w"; named=$REPLY; fi
-        [[ ${w%%\?*} == */merge ]] && path=1
-      done
-      [[ $c == gh && ${nf[0]:-} == pr && ${nf[1]:-} == merge || $c == glab && ${nf[0]:-} == mr && ${nf[1]:-} == merge ||
-         $c == gh && ${nf[0]:-} == api && -n $put && -n $path ]] && { v=$dir; [[ -z $far ]] || v=$GATE_NODIR; [[ -z $named ]] || v=@$named; gate_note MERGE "$v"; (( again )) && gate_note MERGE "$v"; } ;;   # in a loop or behind xargs: twice
+    gh | glab) gate_gh "$i" ;;
     bash | sh | zsh | dash | ksh)
       for ((j = i + 1; j < n; j++)); do [[ ${seg[j]} =~ ^-[a-zA-Z]*c ]] && { gate_forms "${seg[j + 1]:-}" "$dir" $((GATE_DEPTH + 1)) "$again"; break; }; done ;;
     eval) gate_forms "${seg[*]:i + 1}" "$dir" $((GATE_DEPTH + 1)) "$again" ;;
@@ -73,23 +58,33 @@ gate_seg() {   # the words of `seg`, one command: counts a push or a merge, foll
 }
 
 gate_forms() {   # COMMAND DIR [DEPTH [REPEATS]]: a line at a time (a newline ends a command, and a long text costs the square of its length), those that name something of GATE_LOOK
-  local all=${1//\\$'\n'/} dir=$2 line s p tok len skip='' loop=0 inh=${4:-0} stk=() pstk=() seg=() GATE_DEPTH=${3:-0}   # a backslash at the end of a line joins it to the next
-  (( GATE_DEPTH )) || { GATE_PUSHES=0 GATE_MERGES=0 GATE_SELF=0 GATE_PUSH_DIRS=() GATE_MERGE_DIRS=(); }
+  local all=${1//\\$'\n'/} dir=$2 line s p tok len skip='' loop=0 inh=${4:-0} stk=() stkf=() pstk=() fnstk=() fndir=() fnn=0 fnnext=0 rp seg=() GATE_DEPTH=${3:-0}   # a backslash at the end of a line joins it to the next
+  (( GATE_DEPTH )) || { GATE_PUSHES=0 GATE_MERGES=0 GATE_SELF=0 GATE_PUSH_DIRS=() GATE_MERGE_DIRS=() GATE_ALT=(); }
   (( GATE_DEPTH < 4 )) || { gate_note PUSH "$2"; gate_note MERGE "$2"; gate_note MERGE "$2"; return 0; }   # too deep to follow: a push, and a merge counted twice, so a once is never spent on it
   while IFS= read -r line || [[ -n $line ]]; do
     p=${line//[\'\"\\$]/}; [[ $p =~ $GATE_LOOK ]] || continue   # `git pu''sh` is read as `git push`
     s=$line; seg=(); skip=
     while s=${s#"${s%%[![:blank:]]*}"}; [[ -n $s ]]; do
       if [[ $s =~ $GATE_OP ]]; then
-        tok=${BASH_REMATCH[0]}; len=${#tok}; gate_seg; seg=(); skip=
-        case $tok in '(' | '$(') stk+=("$dir") ;; ')') (( ${#stk[@]} )) && { dir=${stk[-1]}; unset 'stk[-1]'; } ;; esac
+        tok=${BASH_REMATCH[0]}; len=${#tok}
+        if [[ $tok == '(' && ( ${#seg[@]} == 1 && ${seg[0]} != *[=\$]* || ${seg[0]:-} == function && ${#seg[@]} == 2 ) && $s =~ ^\([[:blank:]]*\) ]]; then len=${#BASH_REMATCH[0]}; fnnext=1; seg=(); skip=   # `name ()`: a function's header
+        else
+          [[ $tok == '$(' || $tok == '`' ]] && seg+=('$(')   # what a substitution ends is the word before it: a directory or a repo that cannot be read
+          gate_seg; seg=(); skip=
+          case $tok in
+            '(' | '$(') stk+=("$dir"); stkf+=("$fnnext"); (( fnnext )) && fnn=$((fnn + 1)); fnnext=0 ;;
+            ')') (( ${#stk[@]} )) && { dir=${stk[-1]}; (( stkf[-1] )) && fnn=$((fnn - 1)); unset 'stk[-1]' 'stkf[-1]'; } ;;
+          esac
+        fi
       elif [[ $s =~ $GATE_RD ]]; then len=${#BASH_REMATCH[0]}; [[ ${BASH_REMATCH[0]} == *'>'* ]] && skip=out || skip=in
       elif [[ $s =~ $GATE_WORD ]]; then
         tok=${BASH_REMATCH[0]}; len=${#tok}
+        if [[ $tok == '{' || $tok == '}' ]] && [[ -z $skip ]] && (( ${#seg[@]} == 0 )); then gate_grp "$tok"; s=${s:len}; continue; fi   # (before the words after it: a `$(…)` among them is in the body)
         if [[ $tok == *[\'\"\\\$]* ]]; then gate_unq "$tok"; tok=$REPLY; fi
         [[ $skip == out && $tok == *tabrail/settings* ]] && GATE_SELF=$((GATE_SELF + 1))
         [[ -n $skip || -z $tok ]] || seg+=("$tok")
-        skip=; [[ $tok == *'$('* || $tok == *'`'* ]] && gate_forms "$tok" "$dir" $((GATE_DEPTH + 1)) "$(( inh || loop > 0 ))"
+        skip=
+        if [[ $tok == *'$('* || $tok == *'`'* ]]; then rp=$(( inh || loop > 0 || fnn > 0 || fnnext )); [[ ${seg[0]:-} == function ]] && rp=1; gate_forms "$tok" "$dir" $((GATE_DEPTH + 1)) "$rp"; fi   # (a header or `function` before the body's { is read: it repeats)
       else len=1; fi   # a quote that never closes: one character gone, the rest is read on
       s=${s:len}
     done

@@ -19,3 +19,10 @@ fn colorfgbgs_last_field_is_the_background_by_the_terminals_numbering() {
 fn tmux_is_asked_first_then_colorfgbg_then_dark() {
     assert_eq!([pick("light", "0;0"), pick("dark", "0;15"), pick("", "0;15"), pick("junk", "0;7"), pick("", "0;0"), pick("", ""), pick("", "default;default")], [Light, Dark, Light, Light, Dark, Dark, Dark]);
 }
+
+#[test]
+fn tmux_is_asked_for_the_panes_session_in_a_second_and_by_the_one_format() {
+    use crate::theme::start::argv;
+    assert_eq!(argv(Some("%7")), ["-k", "1", "1", "tmux", "display", "-p", "-t", "%7", "#{client_theme}"]);
+    assert_eq!(argv(None), ["-k", "1", "1", "tmux", "display", "-p", "#{client_theme}"], "no pane: the server tmux finds");
+}

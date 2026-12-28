@@ -56,7 +56,7 @@ fn put(set: &mut Vec<(String, String)>, key: &str, value: String) {
 }
 
 /// The colours and the warnings for what the settings file says (`get`: a key's value), `TABRAIL_PALETTE`'s text and, only with Auto switch on, `detect`'s background. Order: the
-/// default theme, the chosen one over it, the settings file's `theme.KEY` lines, `TABRAIL_PALETTE`; a name that is no theme or a hex that is none is ignored with a warning, the rest applies.
+/// default theme, the chosen one over it, the settings file's `theme.KEY` lines, `TABRAIL_PALETTE`; a name that is no theme (the row's default is used) or a hex that is none is ignored with a warning, the rest applies.
 pub fn resolve(get: &dyn Fn(&str) -> Option<String>, palette: &str, detect: &dyn Fn() -> Bg) -> (Vec<(String, String)>, Vec<String>) {
     let mut warnings = Vec::new();
     let (row, fallback) = if get("auto-theme").as_deref() == Some("on") {
@@ -66,8 +66,8 @@ pub fn resolve(get: &dyn Fn(&str) -> Option<String>, palette: &str, detect: &dyn
     };
     let name = get(row).filter(|n| !n.is_empty()).unwrap_or_else(|| fallback.to_string());
     let chosen = text(&name).unwrap_or_else(|| {
-        warnings.push(format!("tabrail: no theme {name:?} ({row}): {DEFAULT} is used"));
-        ""
+        warnings.push(format!("tabrail: no theme {name:?} ({row}): {fallback} is used")); // the row's own default, which the page shows for it
+        text(fallback).unwrap_or_default()
     });
     let mut set = table(text(DEFAULT).unwrap_or_default());
     table(chosen).into_iter().for_each(|(k, v)| put(&mut set, &k, v));

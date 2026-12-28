@@ -44,5 +44,11 @@ lines "theme gruvbox" "auto-theme on"; auto "0;15"; checkp "Auto on with no Ligh
 lines "theme gruvbox"; apply; checkp "and back to gruvbox with Auto off, after the restart" "gruvbox" 'has ebdbb2 83a598'
 rm -f "$F"; apply; l=$(theme 2>&1)
 check "tabrail --theme with no file: the default theme's ten lines, a key and its value each ($(wc -l <<< "$l") lines)" '[[ $l == "$(grep -v "^#" "$R/themes/catppuccin-mocha")" ]] && has cdd6f4'
+mkdir "$T/fake"; printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >> "$FAKELOG"; echo light' > "$T/fake/tmux"; chmod +x "$T/fake/tmux"   # a tmux that answers light, logging its arguments
+lines "theme terminal" "auto-theme on" "light-theme gruvbox" "dark-theme tokyo-night"; : > "$T/fake.log"
+l=$(env TMUX=x,1,0 TMUX_PANE=%7 FAKELOG="$T/fake.log" COLORFGBG='15;0' PATH="$T/fake:$PATH" "$tb" --theme); a=$(< "$T/fake.log")
+checkp "Auto asks tmux once, for the pane's session (a stand-in answering light), and its answer beats COLORFGBG 15;0 saying dark ($a)" "light row" '[[ $l == *"text ebdbb2"* ]]' "one question" '[[ $a == "display -p -t %7 #{client_theme}" ]]'
+: > "$T/fake.log"; l=$(env -u TMUX -u TMUX_PANE FAKELOG="$T/fake.log" COLORFGBG='15;0' PATH="$T/fake:$PATH" "$tb" --theme)
+check "outside tmux (no TMUX) the default server is never asked: COLORFGBG's dark row, no call" '[[ $l == *"text c0caf5"* && ! -s $T/fake.log ]]'
 source "$D/tabrail-theme-test-more"
 exit $((fails > 0))

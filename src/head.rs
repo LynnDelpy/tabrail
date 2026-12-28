@@ -53,7 +53,7 @@ pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, 
 
 /// A header `row` drew for a group of `tint`, lit: a dragged tab would land in that group (ghost.rs).
 /// Its band in its guides' colour (tree.rs), brighter than the tint, dim for a group without one; all
-/// on it in dark #1e1e2e: the name, the time, the count, the ▷ and the +.
+/// on it in `dark` (#1e1e2e in Mocha): the name, the time, the count, the ▷ and the +.
 pub fn lit(line: &str, tint: &str) -> String {
     lit_in(line, tint, &fg("text"), &rgb(38, &crate::draw::hex("dark")))
 }

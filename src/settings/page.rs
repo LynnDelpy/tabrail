@@ -14,7 +14,7 @@ pub fn lines(p: &Page, width: usize) -> Vec<String> {
         if let (Some(why), true) = (&p.failed, i == p.at) {
             note = format!("write failed: {why}");
         }
-        let text = fit(format!("{} {:<17} {:<8} {note}", if i == p.at { '>' } else { ' ' }, row.label, state));
+        let text = fit(format!("{} {:<17} {:<16} {note}", if i == p.at { '>' } else { ' ' }, row.label, state));
         out.push(if i == p.at { format!("\x1b[7m{text:<width$}\x1b[0m") } else { text.trim_end().to_string() });
     }
     out.extend([String::new(), fit(" Commands of tmux.conf (read only):".into())]);

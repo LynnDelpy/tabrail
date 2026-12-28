@@ -55,7 +55,8 @@ fn auto_switch_picks_the_light_or_the_dark_row_by_the_background_and_only_when_i
     let bare = "auto-theme on\n";
     assert_eq!((of(&run(bare, "", Light).0, "wait"), of(&run(bare, "", Dark).0, "wait")), ("d20f39", "f38ba8"), "no light or dark row: latte and mocha");
     let (set, w) = run("auto-theme on\nlight-theme nowhere\n", "", Light);
-    assert_eq!((of(&set, "wait"), w), ("f38ba8", vec!["tabrail: no theme \"nowhere\" (light-theme): catppuccin-mocha is used".to_string()]));
+    assert_eq!((of(&set, "wait"), w), ("d20f39", vec!["tabrail: no theme \"nowhere\" (light-theme): catppuccin-latte is used".to_string()]), "the Light row's own default, which the page shows for it");
+    assert_eq!(of(&run("auto-theme on\ndark-theme nowhere\n", "", Dark).0, "wait"), "f38ba8");
 }
 
 #[test]

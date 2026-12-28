@@ -18,13 +18,19 @@ pub fn init(mode: &Mode) {
 
 /// tmux's `#{client_theme}` for this pane's session: empty where tmux does not answer or the client's terminal reports nothing.
 fn asked() -> String {
-    let mut cmd = Command::new("tmux");
-    cmd.args(["display", "-p"]);
-    if let Ok(pane) = env::var("TMUX_PANE") {
-        cmd.args(["-t", &pane]);
+    if env::var_os("TMUX").is_none() {
+        return String::new(); // outside tmux there is no server to ask, and the default one is never asked
     }
-    cmd.arg("#{client_theme}").stdin(Stdio::null()).stderr(Stdio::null());
-    cmd.output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+    let cmd = Command::new("timeout").args(argv(env::var("TMUX_PANE").ok().as_deref())).stdin(Stdio::null()).stderr(Stdio::null()).output();
+    cmd.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+}
+
+/// The arguments of `timeout` for that question: a second at most (a stuck server must not hold a start), for the pane's session where there is a pane.
+pub(super) fn argv(pane: Option<&str>) -> Vec<String> {
+    let mut a: Vec<String> = ["-k", "1", "1", "tmux", "display", "-p"].map(String::from).into();
+    a.extend(pane.into_iter().flat_map(|p| ["-t".to_string(), p.to_string()]));
+    a.push("#{client_theme}".into());
+    a
 }
 
 /// `tabrail --theme`: the colours this process resolved, one `key value` line each (the value six hex digits or `ansi:N`); tabrail-pick reads them.

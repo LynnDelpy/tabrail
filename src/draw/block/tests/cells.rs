@@ -53,3 +53,14 @@ fn the_setting_file_gives_the_block_its_marks_and_its_switch_and_the_variable_on
         assert_eq!((s.on, s.shapes), want, "{text:?} {force:?}");
     }
 }
+
+#[test]
+fn a_note_too_long_for_the_pane_ends_in_an_ellipsis_and_the_dashboard_is_no_chat() {
+    let one = chat(1, "api", "claude", ("waiting", "", "12;/r", ""));
+    let at = |t: &Tab, w| lines(std::slice::from_ref(t), (w, 30), 1000, ON).0.iter().map(|l| plain(l)).collect::<Vec<_>>();
+    assert_eq!(at(&one, 30)[2], format!("   push blocked, 12 commits{}", " ".repeat(3)));
+    assert_eq!(at(&one, 20)[2], "   push blocked, 12…", "cut to the width, the last column the ellipsis");
+    let mut dash = chat(2, "dashboard", "claude", ("waiting", "", "", ""));
+    dash.dash = true;
+    assert!(lines(&[dash], (30, 30), 1000, ON).0.is_empty(), "the pinned dashboard row is no entry");
+}

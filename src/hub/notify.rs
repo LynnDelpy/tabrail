@@ -5,7 +5,7 @@
 use super::chats::{Change, Kind, Seen, VIEW};
 use crate::settings::file::File;
 
-/// The settings file's key of the `Notify` row (settings/rows.rs, whose list is this one).
+/// The settings file's key of the `Notify` row (settings/rows.rs, whose list a test compares with this one).
 pub const KEY: &str = "notify";
 #[cfg(test)]
 pub const NAMES: [&str; 4] = ["off", "message", "bell", "desktop"];
@@ -35,8 +35,8 @@ pub struct Plan {
 }
 
 const MESSAGE: &str = "run -C '#{L:#{?#{!:#{client_control_mode}},display-message -c \"#{client_name}\" -t WIN -d 5000 \"#{l:#{=30:window_name}}: TEXT\" ;,}}'";
-const BELL: &str = "run -b -t WIN \"printf '\\\\a' > #{pane_tty} 2>/dev/null\"";
-const MARK: &str = "if -F -t WIN '#{&&:#{!:VIEW},#{@claude}}' \"set -w -t WIN @finished 1 ; set-buffer -b sidebar-refresh x\"";
+const BELL: &str = "run -b -t WIN \"printf '\\\\a' 2>/dev/null > #{pane_tty}\""; // stderr first: the shell reports a tty that is gone while it opens the redirect, before a later `2>` applies
+const MARK: &str = "if -F -t WIN '#{&&:#{!:VIEW},#{==:#{@claude},done}}' \"set -w -t WIN @finished 1 ; set-buffer -b sidebar-refresh x\"";
 const CLEAR: &str = "if -F -t WIN '#{&&:VIEW,#{@claude}}' \"set -wu -t WIN @finished ; set-buffer -b sidebar-refresh x\"";
 
 pub fn text(kind: Kind) -> &'static str {

@@ -1,6 +1,6 @@
 //! What the hub learns of the chats (hub.rs): one tmux subscription, `tabrail-chat`, which hands over a window's value whenever it changes (a second at the soonest, and
 //! every window of the session at the first look: that is the starting state, so a hub's start tells nothing). A value is `WINDOW|VIEW|CLAUDE|WAIT|QUIET|FINISHED|NAME`
-//! (`FORMAT`; the name is last, as it may hold a `|`), made of what the hook and the gate wrote on the window and its panes: never of the session record's corrections
+//! (`FORMAT`; the name is last, as it may hold a `|`; tmux writes a value raw, so `@claude` is let through only as lowercase letters and `@finished` as `1`: a newline in an option would end the line and a `%exit` after it the hub's reader), made of what the hook and the gate wrote on the window and its panes: never of the session record's corrections
 //! (status.rs), so a done with agents still running is done here. `Chats::apply` is the one place that compares a window's last value with its new one.
 use std::collections::HashMap;
 
@@ -10,7 +10,7 @@ pub const SUB: &str = "tabrail-chat";
 /// In view: the window is its session's current one and a client that is no control client (the hub is one, and `session_attached` counts it) is attached to that session. In a `#{L:}` loop
 /// `client_session` is the client's and `session_name` still the window's (tmux passes the loop the outer session): a `session_id` there would be the window's on both sides of a comparison.
 pub const VIEW: &str = "#{&&:#{window_active},#{!=:#{L:#{?#{&&:#{!:#{client_control_mode}},#{==:#{client_session},#{session_name}}},c,}},}}";
-const FORMAT: &str = "#{window_id}|VIEW|#{@claude}|#{P:#{?#{m/r:^([1-9][0-9]*|merge);[^[:cntrl:]]+$,#{@gate_wait}},w,}}|#{P:#{?#{==:#{@notify_done},off},q,}}|#{@finished}|#{window_name}";
+const FORMAT: &str = "#{window_id}|VIEW|#{?#{m/r:^[a-z]*$,#{@claude}},#{@claude},?}|#{P:#{?#{m/r:^([1-9][0-9]*|merge);[^[:cntrl:]]+$,#{@gate_wait}},w,}}|#{P:#{?#{==:#{@notify_done},off},q,}}|#{?#{==:#{@finished},1},1,}|#{window_name}";
 
 /// The command that starts the subscription of the hub's own session (a control client's subscription is for the session it is attached to).
 pub fn subscribe() -> String {
@@ -74,6 +74,8 @@ pub fn change(old: Option<&Seen>, new: &Seen) -> Change {
     Change { note, mark: done && !new.finished, clear }
 }
 
+const LIMIT: usize = 4096; // windows kept: tmux says nothing when one closes, so past this the table starts again (the next change of a window is then its first sighting, none)
+
 #[derive(Default)]
 pub struct Chats {
     seen: HashMap<String, Seen>, // by window id, which a server never uses twice
@@ -83,6 +85,9 @@ impl Chats {
     /// A subscription line: the window's new value and what it leads to, none for any other line.
     pub fn apply(&mut self, line: &str) -> Option<(Seen, Change)> {
         let new = parse(line)?;
+        if self.seen.len() >= LIMIT {
+            self.seen.clear();
+        }
         let change = change(self.seen.get(&new.window), &new);
         self.seen.insert(new.window.clone(), new.clone());
         Some((new, change))

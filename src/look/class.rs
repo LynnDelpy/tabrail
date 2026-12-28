@@ -15,9 +15,9 @@ pub enum Class {
     Failed,
 }
 
-/// A chat finished and nobody has looked since: `@finished`, which `after-select-window` clears (tabrail.tmux). Nothing sets it when Claude stops (the hook
-/// is not ours to change), only a shell command of 10 s or more that ended out of sight, in any pane of the window: until a writer exists a finished chat
-/// reads `Idle`, and a done chat in a tab whose shell ran such a command reads `Done`. The one place that decides it.
+/// A chat finished and nobody has looked since: `@finished`, which `after-select-window` clears (tabrail.tmux). The hook (not ours to change) does not set it when
+/// Claude stops: a shell command of 10 s or more that ended out of sight does, in any pane of the window, and the hub (hub/chats.rs, look story 4) where a chat's
+/// `@claude` goes to done on a window not in view. A chat that finished on the tab in view reads `Idle`. The one place that decides it.
 fn unseen(tab: &Tab) -> bool {
     tab.field(FINISHED) == "1"
 }

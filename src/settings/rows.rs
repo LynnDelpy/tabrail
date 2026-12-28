@@ -41,7 +41,7 @@ pub const ROWS: [Row; 12] = [
     Row { key: "light-theme", label: "Light theme", kind: Kind::Choice(&["catppuccin-latte", "catppuccin-mocha", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },
     Row { key: "dark-theme", label: "Dark theme", kind: Kind::Choice(&["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },
     Row { key: "auto-theme", label: "Auto switch", kind: Kind::Choice(&["off", "on"]), needs: &[], note: "after a restart" },
-    // the hub's delivery of a chat's change (hub/notify.rs, whose NAMES these are): read at each change, `desktop` needs notify-send
+    // the hub's delivery of a chat's change (hub/notify.rs: a test compares NAMES with this list): read at each change, `desktop` needs notify-send
     Row { key: "notify", label: "Notify", kind: Kind::Choice(&["off", "message", "bell", "desktop"]), needs: &[Need::NotifySend], note: "" },
 ];
 

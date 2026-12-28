@@ -35,7 +35,7 @@ fn each_delivery_makes_its_own_thing_for_a_note() {
     let done = plan(&s, &note(Kind::Done), || Delivery::Message);
     assert!(done.cmds[0].contains("}}: done\" ;"), "{:?}", done.cmds);
     let bell = plan(&s, &note(Kind::Needs), || Delivery::Bell);
-    assert_eq!((bell.cmds, bell.desktop), (vec!["run -b -t @3 \"printf '\\\\a' > #{pane_tty} 2>/dev/null\"".to_string()], None));
+    assert_eq!((bell.cmds, bell.desktop), (vec!["run -b -t @3 \"printf '\\\\a' 2>/dev/null > #{pane_tty}\"".to_string()], None));
     let desk = plan(&s, &note(Kind::Done), || Delivery::Desktop);
     assert_eq!((desk.cmds.len(), desk.desktop.as_deref()), (0, Some("proj: done")));
     assert_eq!(plan(&s, &note(Kind::Needs), || Delivery::Off), Plan::default());
@@ -50,7 +50,7 @@ fn the_delivery_is_asked_only_for_a_note_and_the_mark_goes_out_whatever_it_says(
     assert_eq!(asked.get(), 0, "no note, no read of the file");
     assert_eq!(p.cmds.len(), 2);
     let (mark, clear) = (&p.cmds[0], &p.cmds[1]);
-    assert!(mark.starts_with("if -F -t @3 '#{&&:#{!:#{&&:#{window_active},") && mark.contains("#{==:#{client_session},#{session_name}}") && mark.ends_with("}},#{@claude}}' \"set -w -t @3 @finished 1 ; set-buffer -b sidebar-refresh x\""), "{mark}");
+    assert!(mark.starts_with("if -F -t @3 '#{&&:#{!:#{&&:#{window_active},") && mark.contains("#{==:#{client_session},#{session_name}}") && mark.ends_with("}},#{==:#{@claude},done}}' \"set -w -t @3 @finished 1 ; set-buffer -b sidebar-refresh x\""), "{mark}");
     assert!(clear.starts_with("if -F -t @3 '#{&&:#{&&:#{window_active},") && clear.ends_with("},#{@claude}}' \"set -wu -t @3 @finished ; set-buffer -b sidebar-refresh x\""), "{clear}");
     plan(&seen("p"), &note(Kind::Needs), || how(Delivery::Off));
     assert_eq!(asked.get(), 1);

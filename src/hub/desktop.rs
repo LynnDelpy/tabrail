@@ -22,7 +22,12 @@ fn watch(mut child: Child, limit: Duration) {
                 let _ = child.wait();
                 return;
             }
-            _ => return,
+            Ok(Some(_)) => return,
+            Err(_) => {
+                let _ = child.kill(); // a child that cannot be asked about is not left to run on
+                let _ = child.wait();
+                return;
+            }
         }
     }
 }

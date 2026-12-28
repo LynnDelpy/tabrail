@@ -33,6 +33,9 @@ fn done_is_told_once_and_marked_unless_the_done_switch_is_off_or_something_needs
     let done = change(Some(&s("thinking")), &s("done"));
     assert_eq!(done, Change { note: Some(Kind::Done), mark: true, clear: false });
     assert_eq!(change(Some(&s("done")), &s("done")), Change::default(), "done again is no change");
+    for (from, to) in [("thinking", "failed"), ("waiting", "failed"), ("thinking", "idle"), ("idle", "thinking"), ("done", "failed")] {
+        assert_eq!(change(Some(&s(from)), &s(to)), Change::default(), "{from} to {to}: failed, idle and working tell nothing");
+    }
     let quiet = change(Some(&s("thinking")), &with(s("done"), |v| v.quiet = true));
     assert_eq!((quiet.note, quiet.mark), (None, true), "the switch silences the note, the Done mark stays");
     let blocked = change(Some(&s("thinking")), &with(s("done"), |v| v.wait = true));
@@ -60,36 +63,4 @@ fn finished_is_cleared_for_a_chat_in_view_and_never_for_a_plain_tab() {
     assert!(!change(Some(&seen("done", true, false)), &seen("done", true, false)).clear, "nothing to clear");
 }
 
-#[test]
-fn a_line_is_a_window_by_its_fields_the_name_last() {
-    let got = parse(&line("@12", "@12|1|waiting|w|q|1|my|odd name")).expect("whole");
-    assert_eq!(got, Seen { window: "@12".into(), view: true, claude: "waiting".into(), wait: true, quiet: true, finished: true, name: "my|odd name".into() });
-    let plain = parse(&line("@3", "@3|0|||||proj")).expect("a plain tab");
-    assert_eq!((plain.view, plain.claude.as_str(), plain.wait, plain.quiet, plain.finished, plain.name.as_str()), (false, "", false, false, false, "proj"));
-    for bad in ["@3|0|a|b|c|d", "x3|0|||||n", "@|0|||||n", "@3x|0|||||n", ""] {
-        assert_eq!(parse(&line("@3", bad)), None, "{bad}");
-    }
-    assert_eq!(parse("%subscription-changed other $0 @3 1 - : @3|0|||||n"), None, "another subscription");
-    assert_eq!(parse("%subscription-changed tabrail-chat $0 @3 1 - @3|0|||||n"), None, "no separator");
-}
-
-#[test]
-fn chats_remember_each_window_and_tell_the_change_once() {
-    let mut c = Chats::default();
-    let (_, first) = c.apply(&line("@1", "@1|0|thinking||||a")).expect("line");
-    assert_eq!(first, Change::default());
-    let (seen, next) = c.apply(&line("@1", "@1|0|waiting||||a")).expect("line");
-    assert_eq!((next.note, seen.name.as_str()), (Some(Kind::Needs), "a"));
-    assert_eq!(c.apply(&line("@2", "@2|0|waiting||||b")).expect("line").1, Change::default(), "another window's first sighting");
-    assert_eq!(c.apply(&line("@1", "@1|0|waiting||||a2")).expect("line").1, Change::default(), "a rename is no change");
-}
-
-#[test]
-fn the_subscription_is_one_balanced_format_in_the_order_parse_reads() {
-    let cmd = subscribe();
-    assert!(cmd.starts_with("refresh-client -B 'tabrail-chat:@*:#{window_id}|") && cmd.ends_with("|#{window_name}'"), "{cmd}");
-    assert!(cmd.contains("#{==:#{client_session},#{session_name}}") && !cmd.contains("VIEW") && !cmd.contains("session_id"), "{cmd}");
-    assert_eq!(cmd.matches('{').count(), cmd.matches('}').count(), "{cmd}");
-    let at = |needle: &str| cmd.find(needle).unwrap_or_else(|| panic!("{needle} in {cmd}"));
-    assert!(at("#{window_id}") < at("#{window_active}") && at("#{window_active}") < at("#{@claude}") && at("#{@claude}") < at("@gate_wait") && at("@gate_wait") < at("@notify_done") && at("@notify_done") < at("#{@finished}") && at("#{@finished}") < at("#{window_name}"));
-}
+mod parse;

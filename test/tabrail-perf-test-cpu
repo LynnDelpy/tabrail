@@ -2,10 +2,11 @@
 # For tabrail-perf-test (sourced by it, which is full): the hub's CPU over the idle window, `hub=` on the line (the notifications' subscription costs the tmux server, which `idle=` is, and the hub
 # that takes it in; look story 4). The hub is found by its argument, `--hub SESSION …/SERVERPID-hub-…sock`: this test's server only.
 hubticks() {   # utime + stime of this server's hubs together, in ticks (/proc stat fields 14, 15)
-  local p s f sum=0
-  for p in $(pgrep -f -- "--hub .*/$spid-hub-"); do s=$(< "/proc/$p/stat") && s=${s##*) } && read -ra f <<< "$s" && sum=$((sum + f[11] + f[12])); done
-  echo "$sum"
+  local p s f sum=0 n=0
+  for p in $(pgrep -f -- "--hub .*/$spid-hub-"); do s=$(< "/proc/$p/stat") && s=${s##*) } && read -ra f <<< "$s" && sum=$((sum + f[11] + f[12])) n=$((n + 1)); done
+  (( n )) && echo "$sum" || echo none   # no hub (or none that /proc could be read for)
 }
-hubpct() {   # TICKS0 TICKS1: % of one core over IDLE s
+hubpct() {   # TICKS0 TICKS1: % of one core over IDLE s, n/a where there was no hub at either end or it was replaced in between (the ticks went down)
+  [[ $1 =~ ^[0-9]+$ && $2 =~ ^[0-9]+$ ]] && (( $2 >= $1 )) || { echo n/a; return; }
   awk -v d=$(($2 - $1)) -v hz="$(getconf CLK_TCK)" -v s="$IDLE" 'BEGIN { printf "%.2f", d * 100 / hz / s }'
 }

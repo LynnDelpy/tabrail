@@ -2,6 +2,11 @@
 # Sourced by tabrail-notify-test (its helpers, its fake notify-send and its servers): a hostile window name through the three deliveries, a tool that never ends, `@finished` of a tab that has no chat,
 # a hub that restarts over states that are already there, a second session (a hub of its own), and no client at all.
 flip() { t set -w -t "$1" @claude thinking; settle 1.5; t set -w -t "$1" @claude "$2"; }   # WINDOW STATE: a change the hub sees (the value in between is one it has)
+mode desktop; got=
+for v in '0;/r/x' '2' 'merge;' '007;/r' 'merge;/r/x'; do   # what the sidebar reads as a refusal's mark (model/wait.rs), and what it does not: the format's regex agrees
+  n=$(ns); t set -p -t "$p2" @gate_wait "$v"; settle 2.5; if [[ $(ns) == "$n" ]]; then got+="none "; else got+="call "; fi; t set -p -t "$p2" @gate_wait ''; settle 1.5
+done
+check "@gate_wait as the sidebar reads it: 0;/r/x, 2, merge; and 007;/r are no mark, merge;/r/x is one (a refused merge): $got" '[[ $got == "none none none none call " ]]'
 t set -pu -t "$p3" @notify_done; n0=$(ns); b0=$(bells); mode message
 t rename-window -t "$w3" "$(printf '%s' '<b>&"'"'"'\%Y;##(touch '"$T"'/p)##{x}')"; bad=$(t display -p -t "$w3" '#{window_name}'); settle 1.5
 flip "$w3" waiting
@@ -10,6 +15,11 @@ mode desktop; flip "$w3" done; waitfor "[[ \$(ns) == $((n0 + 1)) ]]"; l=$(tail -
 checkp "the same name by desktop: one call, no < > &, markup spaced ($l)" "one call" "[[ \$(ns) == $((n0 + 1)) ]]" "no markup" '[[ $l != *"<"* && $l != *">"* && $l != *"&"* ]]' "no run" '[[ ! -e $T/p ]]'
 mode bell; flip "$w3" waiting; waitfor "[[ \$(bells) == $((b0 + 1)) ]]"; settle 2
 check "and by bell: one, which carries no name at all" '[[ $(bells) == $((b0 + 1)) && ! -e $T/p ]]'
+t rename-window -t "$w3" "$(printf '%s' '##(echo>'"$T"'/q)')"; settle 1.5; n1=$(ns); mode message; flip "$w3" done
+waitfor 'msg | grep -qF "#(echo>"'; m=$(msg)
+check "a name that is a whole command, #(echo>…) (29 characters, so it is not cut): by message it is shown as it is ($m)" '[[ $m == *"#(echo>"*": done"* ]]'
+mode desktop; flip "$w3" waiting; waitfor "[[ \$(ns) == $((n1 + 1)) ]]"; mode bell; flip "$w3" done; settle 3
+check "and by desktop and bell: one call, and none of the three ever ran it" '[[ $(ns) == $((n1 + 1)) && ! -e $T/q ]]'
 t rename-window -t "$w3" chat3; mode desktop; : > "$NSSLEEP"; n1=$(ns); flip "$w3" done; waitfor "[[ \$(ns) == $((n1 + 1)) ]]"; pid=$(tail -1 "$NSLOG.pid"); rm -f "$NSSLEEP"
 check "a notify-send that never ends is killed at the limit (TABRAIL_NOTIFY_WAIT=1): process $pid gone" 'waitfor "[[ ! -d /proc/$pid ]]"'
 t new-window -c "$T/work"; w4=$(t display -p '#{window_id}'); t set -w -t "$w4" @finished 1; settle 3

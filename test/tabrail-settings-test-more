@@ -45,6 +45,10 @@ checkp "settings.json without the gate's hook: Push gate says needs hook in sett
 o send-keys -t o -l $'\e[<2;5;30M'; o send-keys -t o -l $'\e[<2;5;30m'; settle 0.8; m=$(scr); key s
 check "A right click on empty space of the sidebar: its menu has Settings…, and s opens the page in a popup" '[[ $m == *"New group"*"Settings…"* ]] && waitfor "tabrail settings"'
 key q; leaves
+printf 'notify desktop\n' > "$F"; n=$(need CLAUDE_CONFIG_DIR="$T/cc")
+printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$T/stub/notify-send"; chmod +x "$T/stub/notify-send"; m=$(need CLAUDE_CONFIG_DIR="$T/cc" PATH="$T/stub:$T/bare"); rm -f "$T/stub/notify-send"
+checkp "Notify desktop with no notify-send on PATH: the row says needs notify-send and the page names the fix (the row is not selected: nothing), and with one on PATH it says neither" \
+  "row" '[[ $(grep -m1 -- "Notify" <<<"$n") =~ desktop\ +needs\ notify-send ]]' "with" '[[ $(grep -m1 -- "Notify" <<<"$m") =~ desktop && $m != *"needs notify-send"* ]]'
 mkdir "$T/none"   # an empty folder, which has no server: a TMUX_TMPDIR that does not exist makes tmux fall back to /tmp, the user's own socket
 n=$(need TMUX= TMUX_TMPDIR="$T/none" CLAUDE_CONFIG_DIR="$T/cc")
 check "Off tmux, with no server to ask, the options read (tmux did not answer) and never not set" '[[ $(grep -m1 -- @tabrail_ci <<<"$n") == *"(tmux did not answer)"* && $n != *"not set"* ]]'

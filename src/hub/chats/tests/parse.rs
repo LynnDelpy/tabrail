@@ -7,6 +7,11 @@ fn a_line_is_a_window_by_its_fields_the_name_last() {
     assert_eq!(got, Seen { window: "@12".into(), view: true, claude: "waiting".into(), wait: true, quiet: true, finished: true, name: "my|odd name".into() });
     let plain = parse(&line("@3", "@3|0|||||proj")).expect("a plain tab");
     assert_eq!((plain.view, plain.claude.as_str(), plain.wait, plain.quiet, plain.finished, plain.name.as_str()), (false, "", false, false, false, "proj"));
+    let flags = |value: &str| parse(&line("@4", value)).map(|s| (s.wait, s.quiet, s.finished)).expect("whole");
+    assert_eq!(flags("@4|0|idle|w|||n"), (true, false, false), "a refusal's mark alone");
+    assert_eq!(flags("@4|0|idle||q||n"), (false, true, false), "the done switch alone");
+    assert_eq!(flags("@4|0|idle|||1|n"), (false, false, true), "the mark alone");
+    assert_eq!(flags("@4|0|idle|ww|qq||n"), (true, true, false), "two panes with a mark or a switch each: the loop says it twice, still set");
     for bad in ["@3|0|a|b|c|d", "x3|0|||||n", "@|0|||||n", "@3x|0|||||n", ""] {
         assert_eq!(parse(&line("@3", bad)), None, "{bad}");
     }

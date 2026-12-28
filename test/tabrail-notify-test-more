@@ -3,10 +3,10 @@
 # a hub that restarts over states that are already there, a second session (a hub of its own), and no client at all.
 flip() { t set -w -t "$1" @claude thinking; settle 1.5; t set -w -t "$1" @claude "$2"; }   # WINDOW STATE: a change the hub sees (the value in between is one it has)
 mode desktop; got=
-for v in '0;/r/x' '2' 'merge;' '007;/r' 'merge;/r/x'; do   # what the sidebar reads as a refusal's mark (model/wait.rs), and what it does not: the format's regex agrees
+for v in '0;/r/x' '2' 'merge;' '007;/r' $'merge;/r\tx' 'merge;/r/x'; do   # what the sidebar reads as a refusal's mark (model/wait.rs), and what it does not: the format's regex agrees
   n=$(ns); t set -p -t "$p2" @gate_wait "$v"; settle 2.5; if [[ $(ns) == "$n" ]]; then got+="none "; else got+="call "; fi; t set -p -t "$p2" @gate_wait ''; settle 1.5
 done
-check "@gate_wait as the sidebar reads it: 0;/r/x, 2, merge; and 007;/r are no mark, merge;/r/x is one (a refused merge): $got" '[[ $got == "none none none none call " ]]'
+check "@gate_wait as the sidebar reads it: 0;/r/x, 2, merge;, 007;/r and a TAB in the repo are no mark (model/wait.rs), merge;/r/x is one (a refused merge): $got" '[[ $got == "none none none none none call " ]]'
 t set -pu -t "$p3" @notify_done; n0=$(ns); b0=$(bells); mode message
 t rename-window -t "$w3" "$(printf '%s' '<b>&"'"'"'\%Y;##(touch '"$T"'/p)##{x}')"; bad=$(t display -p -t "$w3" '#{window_name}'); settle 1.5
 flip "$w3" waiting

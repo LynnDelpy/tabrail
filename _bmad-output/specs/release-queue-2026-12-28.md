@@ -11,6 +11,7 @@ After spec-chat-gate (6 stories) and spec-tabrail-menu (3 stories) are merged, o
 2. Story 2 (the agents block): `/bmad-build _bmad-output/specs/spec-workspace-look 2`. Merged (#144, 097c9e8).
 3. Story 3 (themes): `/bmad-build _bmad-output/specs/spec-workspace-look 3`. Merged (#145, 5ee8956).
 4. Story 4 (notifications): `/bmad-build _bmad-output/specs/spec-workspace-look 4`.
+5. Story 5 (the per-chat done switch in the chat menus): `/bmad-build _bmad-output/specs/spec-workspace-look 5`.
 
 ## Rules
 

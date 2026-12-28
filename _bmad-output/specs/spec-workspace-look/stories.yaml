@@ -39,5 +39,17 @@
     Made where the hub sees the change (src/hub/watch.rs and its state): one
     per session however many sidebars run; test with three sidebars, a fake
     notify-send in a folder of its own on PATH, a change of @claude on a
-    non-shown tab. The per-chat done switch is the gate menu's entry
-    (spec-chat-gate story 4); read it, do not add a second place.
+    non-shown tab. The per-chat done switch is the pane option
+    `@notify_done`: story 4 only reads it (set by hand), story 5 adds the
+    menu entries; do not add a second place.
+- id: "5"
+  title: The per-chat done switch in the chat menus
+  description: >-
+    One entry `Tell me when it is done: on/off` in the sidebar's chat menu and
+    in Ctrl+Space's Chat section, setting the pane option story 4 reads
+    (SPEC.md CAP-5).
+  invoke_dev_with: >-
+    Read src/menu/chat.rs and tabrail-menu-chat first: the entry rides the one
+    list-panes each already makes, and the cut rules (TALL, the Ctrl+Space
+    heights) and their pins must count it. Story 4 owns the option's name and
+    meaning (@notify_done, off silences done only).

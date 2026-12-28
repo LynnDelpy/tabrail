@@ -28,6 +28,9 @@ Lynn works all day in tabrail and wants it to look and behave more like herdr (G
 - **CAP-4**
   - **intent:** A message tells Lynn when a chat needs her or is done, once, never for the tab she is looking at.
   - **success:** With delivery set to the tmux message, the bell or `notify-send` (a fake on PATH), a fake chat's change to waiting or done produces exactly one notification however many sidebars run (three sessions' worth of sidebars in the test), none for the tab shown, none while delivery is off; a chat with `Tell me when it is done` off gets no done notification, needs you notifies regardless.
+- **CAP-5**
+  - **intent:** Lynn switches the done notification off for one chat in the chat menu, as issue #128 lists it.
+  - **success:** The sidebar's chat menu and Ctrl+Space's Chat section each have `Tell me when it is done: on|off` for the tab's chat; a press sets the pane option `@notify_done` to `off` or unsets it, the label shows the current value from the menu's one list-panes, the menus' cut rules and pins hold at every height, and with the option off story 4's done notification stays away while needs you still comes.
 
 ## Constraints
 

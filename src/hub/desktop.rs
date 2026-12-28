@@ -2,6 +2,7 @@
 //! looks every 50 ms whether it has ended and kills it at its limit (8 s; `TABRAIL_NOTIFY_WAIT`, 1 to 8, shortens it for a test). A machine without `notify-send` starts nothing.
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex};
 use std::{env, thread};
 
 const LONGEST: u64 = 8;
@@ -31,11 +32,23 @@ fn start(program: &str, body: &str) -> Option<Child> {
     Command::new(program).args(["-a", "tabrail", "--", "tabrail", body]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()
 }
 
-/// The notification `body`: one `notify-send`, or nothing on a machine without it.
+/// The notification `body`: one `notify-send`, or nothing on a machine without it. A watcher that cannot be started kills and reaps it at once. A hub that ends first leaves a
+/// notify-send that is running to end by itself (README, Not seen).
 pub fn send(body: &str) {
     let Some(child) = start("notify-send", body) else { return };
     let limit = limit(env::var("TABRAIL_NOTIFY_WAIT").ok().as_deref());
-    let _ = thread::Builder::new().stack_size(64 * 1024).spawn(move || watch(child, limit));
+    let slot = Arc::new(Mutex::new(Some(child)));
+    let mine = slot.clone();
+    let started = thread::Builder::new().stack_size(64 * 1024).spawn(move || {
+        let child = mine.lock().ok().and_then(|mut g| g.take());
+        child.into_iter().for_each(|c| watch(c, limit));
+    });
+    if started.is_err() {
+        if let Some(mut c) = slot.lock().ok().and_then(|mut g| g.take()) {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
 }
 
 #[cfg(test)]

@@ -26,6 +26,9 @@ mode message; t set -w -t "$w2" @claude waiting
 check "message: a hidden tab's chat goes to waiting, the outer client's last line says so" 'waitfor "[[ \$(msg) == *\"chat2: needs you\"* ]]"'
 t set -w -t "$w2" @claude done
 checkp "done on a hidden tab: its message, and the Done mark @finished on the window" "message" 'waitfor "[[ \$(msg) == *\"chat2: done\"* ]]"' "mark" 'waitfor "[[ \$(fin $w2) == 1 ]]"'
+t rename-window -t "$w3" chat3z; settle 2.5
+check "after the messages the sidebars still get their own replies (the loop's commands are answered before the hub's marker): the sidebar shows a rename" '[[ $(t capture-pane -p -t "$(side main:1)") == *chat3z* ]]'
+t rename-window -t "$w3" chat3
 mode desktop; t set -w -t "$w3" @claude thinking; settle 1.5; t set -w -t "$w3" @claude waiting; waitfor '[[ $(ns) -ge 1 ]]'; settle 3
 checkp "desktop: one line for the fake notify-send, however many sidebars ($(ns): $(< "$NSLOG"))" "one call" '[[ $(ns) == 1 ]]' "its argv" '[[ $(< "$NSLOG") == "$(note "chat3: needs you")" ]]'
 t set -w -t "$w1" @claude thinking; settle 1.5; t set -w -t "$w1" @claude waiting; settle 2.5; t set -w -t "$w1" @claude done; settle 2.5

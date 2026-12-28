@@ -35,7 +35,7 @@ pub struct Plan {
 }
 
 const MESSAGE: &str = "run -C '#{L:#{?#{!:#{client_control_mode}},display-message -c \"#{client_name}\" -t WIN -d 5000 \"#{l:#{=30:window_name}}: TEXT\" ;,}}'";
-const BELL: &str = "run -b -t WIN \"printf '\\\\a' > #{pane_tty}\"";
+const BELL: &str = "run -b -t WIN \"printf '\\\\a' > #{pane_tty} 2>/dev/null\"";
 const MARK: &str = "if -F -t WIN '#{&&:#{!:VIEW},#{@claude}}' \"set -w -t WIN @finished 1 ; set-buffer -b sidebar-refresh x\"";
 const CLEAR: &str = "if -F -t WIN '#{&&:VIEW,#{@claude}}' \"set -wu -t WIN @finished ; set-buffer -b sidebar-refresh x\"";
 

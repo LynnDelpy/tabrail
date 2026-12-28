@@ -20,5 +20,7 @@ flip "$w3" waiting; waitfor "[[ \$(ns) == $((n2 + 2)) ]]"; settle 2
 check "and it tells the next change, once" '[[ $(ns) == $((n2 + 2)) ]]'
 t new-session -d -s other -c "$T/work"; wo=$(t display -p -t other: '#{window_id}'); settle 7; n3=$(ns); flip "$wo" waiting; waitfor "[[ \$(ns) == $((n3 + 1)) ]]"; settle 2
 checkp "a second session has a hub of its own: its change is one call (nobody looks at it), the first session's hub did not repeat it ($(ns) of $((n3 + 1)), $wo, hubs $(hub))" "one call" "[[ \$(ns) == $((n3 + 1)) ]]" "two hubs" '[[ $(hub) == 2 ]]'
+t rename-window -t "$wo" otherwin; mode message; flip "$wo" done
+check "the message reaches a client of another session: the outer, attached to main, shows the other session's window" 'waitfor "[[ \$(msg) == *\"otherwin: done\"* ]]"'
 o kill-server; settle 1; n4=$(ns); mode message; flip "$w1" done; mode desktop; flip "$w1" waiting; waitfor "[[ \$(ns) == $((n4 + 1)) ]]"; settle 2
 checkp "no client at all: a message goes nowhere and breaks nothing, and nothing is in view, so the desktop call goes even for the first tab" "one call" "[[ \$(ns) == $((n4 + 1)) ]]" "hubs alive" '[[ $(hub) == 2 ]]'

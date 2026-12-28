@@ -35,7 +35,7 @@ fn each_delivery_makes_its_own_thing_for_a_note() {
     let done = plan(&s, &note(Kind::Done), || Delivery::Message);
     assert!(done.cmds[0].contains("}}: done\" ;"), "{:?}", done.cmds);
     let bell = plan(&s, &note(Kind::Needs), || Delivery::Bell);
-    assert_eq!((bell.cmds, bell.desktop), (vec!["run -b -t @3 \"printf '\\\\a' > #{pane_tty}\"".to_string()], None));
+    assert_eq!((bell.cmds, bell.desktop), (vec!["run -b -t @3 \"printf '\\\\a' > #{pane_tty} 2>/dev/null\"".to_string()], None));
     let desk = plan(&s, &note(Kind::Done), || Delivery::Desktop);
     assert_eq!((desk.cmds.len(), desk.desktop.as_deref()), (0, Some("proj: done")));
     assert_eq!(plan(&s, &note(Kind::Needs), || Delivery::Off), Plan::default());

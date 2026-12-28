@@ -1,0 +1,34 @@
+# shellcheck shell=bash disable=SC2034
+# The entries of Ctrl+Space's menu that are tabrail's or tmux's own (sourced by tabrail-menu), one `display-menu` item per line as it stands in a tmux.conf (name, key, command,
+# a space and a backslash at the end): the text tmux reads, never bash. All but `i` (the settings page, Alt+i's command), `?` (the keys page) and `u` (restart the sidebars) are the entries of the menu
+# this one replaces, word for word but two (formats as there: `##` stays one `#` for the command that runs later; `c` and `x` defer theirs: see below). The user's own entries (scripts, plugins) are in the file
+# @tabrail_menu_extra names, never here.
+# tmux puts the formats of an item's command into its text when the menu OPENS and parses that text when the item is chosen: a folder or a window name with a quote and a `;` in it would be
+# commands. So a command holds only ids, the install dir and what `##` defers to the command that runs (the old menu's `new tab` and `close tab` held the folder and the window name: `c`, `x`).
+IFS= read -r -d '' S_TABS << 'EOF'
+  "Claude waiting longest"  w       { run-shell "#{@tabrail_dir}/tabrail-jump '#{session_id}' '#{window_id}'" } \
+  "tab tree"                Tab     { choose-tree -Zw -O name -F "##{E:@tree_format}" } \
+  "new tab"                 c       { new-window -c "##{pane_current_path}" } \
+  "move tab to a group"     m       { run-shell -b "#{@tabrail_dir}/tabrail-move '#{window_id}' '#{client_name}'" } \
+  "close tab"               x       { confirm-before -p "kill-window ##W? (y/n)" { run-shell -b "#{@tabrail_dir}/tabrail-tmux close '#{window_id}'" } } \
+  "sidebar keys"            s       { switch-client -T sidenav ; display-message -d 4000 "sidebar keys: Up Down tabs, Left Right groups, Space fold, Esc leaves" } \
+EOF
+IFS= read -r -d '' S_PANES << 'EOF'
+  "split beside"            v       { run-shell "#{@tabrail_dir}/tabrail-panes split-h '#{window_id}' '#{pane_id}' '#{client_name}'" } \
+  "split below"             b       { run-shell "#{@tabrail_dir}/tabrail-panes split-v '#{window_id}' '#{pane_id}' '#{client_name}'" } \
+  "close pane"              k       { confirm-before -p "close this pane? (y/n)" { run-shell "#{@tabrail_dir}/tabrail-panes close '#{window_id}' '#{pane_id}' '#{client_name}'" } } \
+  "pane keys"               p       { switch-client -T panes ; display-message -d 4000 "pane keys: arrows move, v or | split beside, - split below, x closes, Esc leaves" } \
+  "copy mode"               y       { copy-mode } \
+EOF
+IFS= read -r -d '' S_DASH << 'EOF'
+  "dashboard"               d       { if-shell -F "##{@dash}" { if-shell -F "##{W:##{?##{m:*-*,##{window_flags}},y,}}" { last-window } { previous-window } } { run-shell "#{@tabrail_dir}/tabrail-dash toggle '#{session_id}'" } } \
+  "dashboard: next panel"   n       { if-shell -F "##{@dash}" { run-shell "#{@tabrail_dir}/tabrail-dash focus '#{window_id}'" } } \
+  "dashboard: panel full"   z       { if-shell -F "##{@dash}" { run-shell "#{@tabrail_dir}/tabrail-dash grow '#{pane_id}'" } } \
+EOF
+IFS= read -r -d '' S_TABRAIL << 'EOF'
+  "settings page"           i       { run-shell -b "#{@tabrail_dir}/tabrail-settings '#{client_name}'" } \
+  "keys page"               ?       { run-shell -b "#{@tabrail_dir}/tabrail-keys-page '#{client_name}'" } \
+  "restart the sidebars"    u       { run-shell -b "#{@tabrail_dir}/tabrail-tmux restart" } \
+  "reload config"           r       { source-file ~/.tmux.conf ; run-shell -b "#{@tabrail_dir}/tabrail-tmux restart" ; display "config reloaded" } \
+EOF
+S_END='  "send Ctrl+Space"         C-Space { send-keys C-Space }'   # the last one: no backslash after it, and a separator in front (below the sections' own)

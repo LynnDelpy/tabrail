@@ -1,0 +1,20 @@
+# shellcheck shell=bash
+# The `git` of tabrail-menu-test-chat (sourced by it, with its chat, three, nm and the git stand-in that counts its calls in $GITLOG and sleeps 1.5 s while $T/slow is there): the one look at a repo is `git remote get-url origin` in the chat's
+# folder, for a chat that has no value of its own and only where the file has a project line at all: none for two own values, none with no project line, one for both kinds, and a git that is slow is let go after 0.4 s (the menu is not held up
+# by it: `default` with no parenthesis, never a guess, and the second kind does not try again).
+gl() { grep -c 'remote get-url origin' "$GITLOG"; }
+printf 'project %s allowed blocked\n' "$ORIGIN_A" > "$F"
+: > "$GITLOG"; chat repo-a claude allowed blocked; n1=$(gl); : > "$GITLOG"; chat repo-a; n2=$(gl); n2w=$(three); : > "$GITLOG"; chat repo-a claude allowed; n3=$(gl)
+printf 'push once\nmerge allowed\n' > "$F"; : > "$GITLOG"; chat repo-a; n4=$(gl)
+checkp "The origin is looked up once for both kinds ($n2) where the chat has no value of its own and the file has a project line, once for the one kind left ($n3), never where both are the chat's own ($n1) or the file has no project line at all ($n4)" \
+  "none" '[[ $n1 == 0 && $n4 == 0 ]]' "once" '[[ $n2 == 1 && $n3 == 1 ]]' "text" '[[ $n2w == "Push: allowed (project) / Merge: blocked (project) / -Review: nothing waits" ]]'
+printf 'project %s allowed blocked\n' "$ORIGIN_A" > "$F"; touch "$T/slow"; : > "$GITLOG"; t0=$(date +%s%N); chat repo-a; el=$(( ($(date +%s%N) - t0) / 1000000 )); sw=$(three); ng=$(gl); chat repo-a claude allowed; sp=$(three); rm -f "$T/slow"
+checkp "A git that takes 1.5 s: the menu is made after 0.4 s ($el ms), Push and Merge say default with no parenthesis and git was asked once ($ng); a chat's own value needs no git: ($sp)" \
+  "time" '(( el < 900 ))' "plain" '[[ $sw == "Push: default / Merge: default / -Review: nothing waits" ]]' "once" '[[ $ng == 1 ]]' "own" '[[ $sp == "Push: allowed (pane) / Merge: default / -Review: nothing waits" ]]'
+rm -f "$F"
+echo 127 > "$T/gitrc"; printf 'project %s allowed blocked\n' "$ORIGIN_A" > "$F"; chat repo-a; g127=$(three); echo 128 > "$T/gitrc"; chat repo-a; g128=$(three); rm -f "$T/gitrc" "$F"
+checkp "A git that is not there (status 127, as timeout says it) is no answer: default with no parenthesis; a git that says there is no repo (128) is an answer of none: the global value" "missing" '[[ $g127 == "Push: default / Merge: default / -Review: nothing waits" ]]' "norepo" '[[ $g128 == "Push: blocked (global) / Merge: blocked (global) / -Review: nothing waits" ]]'
+anyp() { ( source "$R/tabrail-settings-read"; settings_any_project ); echo -n $?; }; w=
+printf 'project u a b' > "$F"; w+=$(anyp); printf 'push once\r\nproject u a b\r\n' > "$F"; w+=$(anyp); printf 'project\n' > "$F"; w+=$(anyp)
+printf 'projects x\n# project u\n  push once\n' > "$F"; w+=$(anyp); : > "$F"; w+=$(anyp); rm -f "$F"; w+=$(anyp)
+check "settings_any_project: a project line with no newline at the end, in a CRLF file or with nothing after the key counts ($w: 000 then 111), a comment, another key that starts the same, an empty file and no file do not (111)" '[[ $w == 000111 ]]'

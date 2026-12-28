@@ -1,0 +1,36 @@
+- id: "1"
+  title: tabrail-menu, the sections and Ctrl+Space
+  description: >-
+    A generator that builds the menu in sections with headings, her own
+    entries from the file @tabrail_menu_extra under Tools, the tabrail section,
+    every letter of today's menu kept (SPEC.md CAP-1, CAP-4).
+  invoke_dev_with: >-
+    Today's menu is vmConfig's tmux-menu.conf (read it, never edit it): copy
+    its 20 items into the test as the expected set. display-menu from a root
+    key: run-shell the script, which calls display-menu with -c CLIENT -t
+    PANE; a name starting with - is greyed, an empty name is a separator.
+    Drive Ctrl+Space through the outer server (send-keys -t o). The vmConfig
+    PR is the go-live step, not yours.
+- id: "2"
+  title: The keys page
+  description: >-
+    One file of every tabrail key, a popup page that reads it, the menu's ?
+    entry, and a test that compares the file with list-keys of the sourced
+    tmux files (SPEC.md CAP-3).
+  invoke_dev_with: >-
+    The keys live in tabrail-keys.tmux, tabrail-mouse.tmux, tabrail-panes.tmux,
+    tabrail-dash.tmux, the dashboard's own readers (input/keys.rs) and story
+    1's menu letters. A key read by a pane program (the dashboard's arrows) is
+    in the file but not in list-keys: mark those so the test knows. Popup as
+    tabrail-name and tabrail-move do it.
+- id: "3"
+  title: The chat section of the menu
+  description: >-
+    Push, Merge and Review in the menu for the current tab's Claude chat, with
+    the values as the gate resolves them (SPEC.md CAP-2).
+  invoke_dev_with: >-
+    After chat-gate stories 2, 4, 5 and 6 are merged. Ask tabrail-gate value
+    for the resolved value and where it came from; set through tabrail-gate
+    set and the sidebar-refresh buffer. The chat's pane is the one story 4 of
+    the gate picks (Tab::jump_pane for a split tab). Fake Claude panes as the
+    gate's tests have them.

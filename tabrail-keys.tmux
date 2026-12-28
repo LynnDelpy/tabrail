@@ -6,7 +6,7 @@
 #   Alt+Left, Alt+Right   the first tab of the previous or next group that is drawn and not folded
 # The same moves from the key table sidenav, which needs no Alt key: enter it with `switch-client -T sidenav` (the Ctrl+Space
 # menu's `s`, in vmConfig's tmux-menu.conf). Up or k, Down or j, Left or h, Right or l move and stay in the table, Space folds
-# or unfolds this tab's group, Enter, Escape and q leave, and any other key leaves too (tmux's own rule for a table): one bound in
+# or unfolds this tab's group, `?` opens the keys page (tabrail-keys-page) and leaves, Enter, Escape and q leave, and any other key leaves too (tmux's own rule for a table): one bound in
 # the root table, an Alt+arrow or Alt+0, then does what it does there, one bound nowhere is dropped.
 # run-shell without -b, as Alt+0: each press waits for the one before it, so the window it reads is the one the last move chose
 # (a background job reads a stale one when keys come fast, and loses a move).
@@ -27,6 +27,7 @@ bind -T sidenav Space { run-shell "$NAV fold '#{window_id}' '#{client_name}'" ; 
 bind -T sidenav Enter switch-client -T root
 bind -T sidenav Escape switch-client -T root
 bind -T sidenav q switch-client -T root
+bind -T sidenav ? { run-shell -b "#{@tabrail_dir}/tabrail-keys-page '#{client_name}'" ; switch-client -T root }
 # Alt+i: the settings page (tabrail --settings, src/settings.rs) in a popup over this client (tabrail-settings). Free of zsh's bindings
 # (`bindkey -L`) and of the dashboard's keys (Alt+v, Alt+e, Alt+o); with -b, as a popup that run-shell waits for would hold tmux's queue.
 bind -n M-i run-shell -b "#{@tabrail_dir}/tabrail-settings '#{client_name}'"

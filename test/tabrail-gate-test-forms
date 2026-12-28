@@ -88,5 +88,6 @@ printf 'gate off\n' > "$F"; hook 'tabrail-gate set push allowed'; r=$?
 check "and not where the gate is off" '[[ $r == 0 ]]'
 source "$D/tabrail-gate-test-named"
 source "$D/tabrail-gate-test-pins"
+source "$D/tabrail-gate-test-gaps"
 check "Her own settings file is as it was (its state only is looked at)" '[[ $(herstate) == "$her" ]]'
 exit $((fails > 0))

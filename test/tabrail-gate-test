@@ -58,5 +58,6 @@ bad=; for c in "set push maybe" "set pull allowed" "set push" "set push allowed 
 TMUX= "$G" set push allowed 2> "$T/err"; s=$?
 checkp "A bad call says so on one stderr line and exits 1 (a usage error too: to a hook 2 is a refusal), writes nothing, and set with no pane says so${bad:+ (not:$bad)}" "calls" '[[ -z $bad ]]' "nopane" '[[ $s == 1 && $(wc -l < "$T/err") == 1 ]]' "option" '[[ -z $(opt "$A" push) ]]'
 source "$D/tabrail-gate-test-dirs"; source "$D/tabrail-gate-test-more"; source "$D/tabrail-gate-test-deep"
+source "$D/tabrail-gate-test-gaps-once"
 check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'
 exit $((fails > 0))

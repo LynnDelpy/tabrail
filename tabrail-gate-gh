@@ -1,0 +1,68 @@
+# shellcheck shell=bash
+# The `gh` and `glab` part of tabrail-gate-forms (split by job, sourced where it is): gate_gh I reads the words of `seg` (gate_seg's, with its n, dir, far, named and again) from the command word at I and
+# notes a merge (`gh pr merge`, `glab mr merge`, `gh api -X PUT …/merge`) in the directory it runs in, in the repo it names (`@owner/repo`) or, where the name cannot be read, in GATE_NODIR. Whether it is a merge is
+# read from every word (an option the tables lack changes nothing there: `gh --x pr merge 5` is a merge); WHICH repo it names is read from the words that are not an option's value: `-R`, `--repo` (both
+# spellings), `GH_REPO=`, and the first word with `://` or `repos/O/R` (a PR or MR URL, the endpoint of `gh api`), never the value of `--body`, `-f`, `--subject` or any other option that takes one (the
+# tables are from `gh pr merge --help` and `gh api --help` (gh 2.97.0) and `glab mr merge --help` (glab 1.114.0): a flag added later is one the tables lack, which is the safe side). An option the tables lack takes the next word for its value: a URL or `repos/…` path there names no repo alone, the merge is
+# judged in that repo as well as in the directory (the strictest decides, counted as two merges so no `once` is spent: where the parser cannot tell it refuses more, a missed merge is not allowed).
+
+gate_gh_opt() {   # TOOL WORD: the option WORD of a command: status 0 where it takes the next word for its value, 1 where it is a flag or carries its value (--x=v, -Xv, -ds), 2 where the tables do not know it;
+  local w=$2 l=${2#-} bools=dmrsihy vals=bFtARfHqXp k ch   # OPT_L is the letter of a short option that takes a value (-dX PUT, -sRorg/repo) and OPT_V what is stuck to it
+  OPT_L= OPT_V=
+  case $w in
+    --*=*) return 1 ;;
+    --body | --body-file | --subject | --match-head-commit | --author-email | --repo | --cache | --field | --header | --hostname | --input | --jq | --method | --preview | --raw-field | --template | --message | --sha | --squash-message) return 0 ;;
+    --admin | --auto | --auto-merge | --delete-branch | --disable-auto | --merge | --rebase | --squash | --include | --paginate | --silent | --slurp | --verbose | --allow-escape-sequences | --help | --remove-source-branch | --when-pipeline-succeeds | --yes | --version) return 1 ;;
+    --*) return 2 ;;
+  esac
+  [[ $1 == glab ]] && { bools=drsihy; vals+=m; }   # gh's -m is `merge`, glab's the message
+  for ((k = 0; k < ${#l}; k++)); do   # short letters, one or grouped (-ds): a letter that takes a value ends the word (the value is the next word) or has it stuck to it
+    ch=${l:k:1}
+    if [[ $vals == *"$ch"* ]]; then OPT_L=$ch OPT_V=${l:k+1}; [[ -z $OPT_V ]] && return 0; OPT_V=${OPT_V#=}; return 1   # (pflag takes `-X=PUT` as -X PUT)
+    elif [[ $bools != *"$ch"* ]]; then return 2; fi
+  done
+  return 1
+}
+
+gate_gh_amb() { gate_named "$1"; amb+=("@${REPLY:-/}"); }   # WORD: a repo that something the tables lack may have taken for a value: judged as well as the directory (@/ is a name that cannot be read: the global value)
+gate_gh_nm() { gate_named "$1"; if [[ -z $hit ]]; then far=1; named=$REPLY; hit=1; elif [[ $REPLY != "$named" ]]; then amb+=("@${REPLY:-/}"); fi; }   # WORD: a repo the merge names: the first is the one, a different one after it is judged as well
+
+gate_gh() {
+  local -a nf=() amb=(); local j w v c=${seg[$1]##*/} put='' path='' skip='' hit='' pend='' unk='' rc
+  for ((j = $1 + 1; j < n; j++)); do
+    w=${seg[j]}
+    case $w in   # gh api's method in any form (its value is no word of the command, nor is a repo flag's)
+      --method) [[ ${seg[j + 1]^^} == PUT ]] && put=1; j=$((j + 1)) ;;
+      --method=*) v=${w#--method=}; [[ ${v^^} == PUT ]] && put=1 ;;
+      --repo) j=$((j + 1)) ;;
+      --hostname) far=1; j=$((j + 1)) ;;
+      -[!-]*) gate_gh_opt "$c" "$w"; rc=$?   # (rc 0: the value is the next word; 1: it is stuck to the letter, which may be empty, `-R=`)
+        case $OPT_L in X) v=$OPT_V; (( rc )) || { v=${seg[j + 1]:-}; (( ${#w} > 2 )) || j=$((j + 1)); }; [[ ${v^^} == PUT ]] && put=1 ;; R) (( rc || ${#w} > 2 )) || j=$((j + 1)) ;; esac ;;   # (a group keeps the word after it: it may be the subcommand)
+    esac
+    [[ $w == -* || $w == "$GATE_EMPTY" ]] || nf+=("$w")
+    [[ ${w%%\?*} == */merge ]] && path=1
+  done
+  [[ $c == gh && ${nf[0]:-} == pr && ${nf[1]:-} == merge || $c == glab && ${nf[0]:-} == mr && ${nf[1]:-} == merge ||
+     $c == gh && ${nf[0]:-} == api && -n $put && -n $path ]] || return 0
+  for ((j = $1 + 1; j < n; j++)); do   # which repo: -R, --repo and the first URL or endpoint, from the words that are no option's value
+    w=${seg[j]}; v=${w#/}
+    if [[ -n $pend ]]; then gate_gh_amb "$w"; pend=; continue; fi
+    if [[ -n $skip ]]; then   # the value of the option before it
+      if [[ $skip == u ]]; then   # one the tables lack: it names no repo alone, the merge is judged there as well
+        case $w in --repo) pend=1 ;; --repo=*) gate_gh_amb "${w#--repo=}" ;; -[!-]*) gate_gh_opt "$c" "$w"; rc=$?; if [[ $OPT_L != R ]]; then :; elif (( rc )); then gate_gh_amb "$OPT_V"; else pend=1; fi ;; esac
+        [[ $w == *://* || $v == repos/* && $v != *'{'* ]] && gate_gh_amb "$w"
+      fi
+      skip=; continue
+    fi
+    case $w in --repo) gate_gh_nm "${seg[j + 1]:-}" ;; --repo=*) gate_gh_nm "${w#--repo=}" ;; esac
+    if [[ $w == -?* ]]; then
+      gate_gh_opt "$c" "$w"; rc=$?
+      [[ $OPT_L == R ]] && if (( rc )); then gate_gh_nm "$OPT_V"; else gate_gh_nm "${seg[j + 1]:-}"; fi
+      case $rc in 0) skip=v ;; 2) skip=u; unk=1 ;; esac
+    elif [[ $w == *://* || $v == repos/* && $v != *'{'* ]]; then gate_gh_nm "$w"; fi   # (an option that carries its value, --subject=URL, is no word that names)
+  done
+  v=$dir; [[ -z $far ]] || v=$GATE_NODIR; [[ -z $named ]] || v=@$named
+  gate_note MERGE "$v"; (( again )) && gate_note MERGE "$v"   # in a loop, behind xargs or in a function: twice
+  [[ -z $unk || $v == "$dir" ]] || { gate_note MERGE "$dir"; gate_note MERGE "$dir"; }   # an option the tables lack may have taken the name for a value: the directory is judged as well
+  for w in "${amb[@]}"; do [[ $w == @/ ]] && w=$GATE_NODIR; gate_note MERGE "$w"; gate_note MERGE "$w"; done
+}

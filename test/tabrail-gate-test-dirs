@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The rest of tabrail-gate-test (sourced by it, before -more): which repo a form runs in (the project line of the one a -C or cd names, every directory judged, a
-# subshell's cd, a cd that cannot be followed, a merge that names its repo), a pane option that is no value, a once with another refusal in the command and in a
+# subshell's cd, a cd that cannot be followed (the global value), a merge that names its repo), a pane option that is no value, a once with another refusal in the command and in a
 # race, a pane tmux cannot answer for, and what a command that only names push costs in a pane.
 a=$GR/repo-a; b=$GR/repo-b; B=$(t new-window -d -P -F '#{pane_id}')   # B: the main test restarted the server, its first B is gone
 st() { as "$A" hook "$@"; echo -n "$? "; }   # COMMAND [CWD]: its status, the chat's pane A
@@ -12,8 +12,8 @@ d2=$(st 'git push; git -C ../repo-b push' "$a"; st 'git -C ../repo-b push; git p
      st '(cd ../repo-b; true); git push' "$a"; st '(cd ../repo-b; git push); true' "$a"; st '(cd ../repo-a; true); git push' "$b"; st 'cd $REPO && git push' "$a"; st 'cd $REPO && git push' "$b")
 checkp "Each form is judged in the repo it runs in: the project line of repo-a lets a push in repo-a through and refuses the same push in repo-b, from either side, by -C, cd or bash -c" \
   "move" '[[ $d1 == "0 2 2 2 2 0 0 0 " ]]'
-checkp "Every directory counts (the strictest decides), a subshell's cd ends with it, a cd that cannot be followed (a variable) leaves the command where it was" \
-  "all" '[[ ${d2:0:6} == "2 2 0 " ]]' "subshell" '[[ ${d2:6:6} == "0 2 2 " ]]' "unknown" '[[ ${d2:12:4} == "0 2 " ]]'
+checkp "Every directory counts (the strictest decides), a subshell's cd ends with it, a cd that cannot be followed (a variable) is judged by the global value, blocked, from either directory (tabrail-gate-test-gaps has the rest)" \
+  "all" '[[ ${d2:0:6} == "2 2 0 " ]]' "subshell" '[[ ${d2:6:6} == "0 2 2 " ]]' "unknown" '[[ ${d2:12:4} == "2 2 " ]]'
 m=$(st 'gh pr merge 5' "$a"; st 'gh pr merge 5 -R org-a/other' "$a"; st 'gh pr -R org-a/other merge 5' "$a"; st 'gh pr merge https://example.org/o/r/pull/5' "$a"
     st 'gh api -X PUT repos/o/r/pulls/5/merge' "$a"; st 'gh api -X PUT /repos/o/r/pulls/5/merge' "$a"; st 'GH_REPO=org-a/other gh pr merge 5' "$a"
     st 'gh api -X PUT repos/{owner}/{repo}/pulls/5/merge' "$a"; st 'gh pr merge 6' "$a")

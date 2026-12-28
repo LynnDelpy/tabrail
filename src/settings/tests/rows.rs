@@ -33,10 +33,14 @@ fn agents_list_is_a_feature_on_by_default_and_the_look_reads_what_the_page_does(
     for (text, shown, on) in [("", "on", true), ("agents off\n", "off", false), ("agents on\n", "on", true), ("agents OFF\n", "on", true), ("agents\n", "on", true),
                               ("agents off\nagents on\n", "on", true), ("agents on\r\nagents off\r\n", "off", false), (" agents\toff \n", "off", false)] {
         let (f, _) = file_with(text, "agents");
-        assert_eq!((value(&f, row), crate::look::agents(&f)), (shown, on), "{text:?}");
+        assert_eq!((value(&f, row), crate::look::agents(&f, None)), (shown, on), "{text:?}");
     }
     assert_eq!((next(row, "on"), next(row, "off")), ("off", "on"));
     assert!(missing(row, &env(false, false, false)).is_empty(), "the list lacks nothing on the machine");
+    let (on, off) = (file_with("agents on\n", "force").0, file_with("agents off\n", "force").0);
+    for (force, a, b) in [(Some("off"), false, false), (Some("OFF"), true, false), (Some(""), true, false), (Some("on"), true, false), (None, true, false)] {
+        assert_eq!((crate::look::agents(&on, force), crate::look::agents(&off, force)), (a, b), "{force:?}: only `off` forces it off, and never on");
+    }
 }
 
 #[test]

@@ -62,7 +62,7 @@ pub fn left(click: &Click, row: Option<&Row>, tabs: &[Tab], groups: &[Group], fo
         return vec![]; // let go over the agents block: no drop target
     }
     match what {
-        Row::Agent(src) if at.is_none() => agent::go(&src, tabs), // a click on its line
+        Row::Agent(src) if at.is_none() || matches!(row, Some(Row::Agent(id)) if *id == src) => agent::go(&src, tabs), // a click on its line or its note's
         Row::Agent(_) => vec![], // moved off it: an entry is no drag
         Row::Tab(src) if at.is_some() => tab::drop(&src, spot.as_ref(), tabs),
         Row::Tab(src) => vec![format!("select-window -t {src}")],

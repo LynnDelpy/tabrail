@@ -1,7 +1,7 @@
 //! One screen of the sidebar: the group tree (groups.rs) on the terminal's own background, guides
 //! connecting each subgroup to its parent two columns per level (tree.rs), a faint tint behind each
 //! group's row from its fold arrow and its timer after its name (head.rs), a parent's own tabs
-//! (row.rs) above its subgroups, the clock at the bottom; a long list is a window onto it (view.rs). Colours: Catppuccin Mocha, or TABRAIL_PALETTE's.
+//! (row.rs) above its subgroups, the clock at the bottom; a long list is a window onto it (view.rs); with a Claude chat and the setting on, the agents block (block.rs) is pinned under the header. Colours: Catppuccin Mocha, or TABRAIL_PALETTE's.
 use crate::groups::{self, Group};
 use crate::model::Tab;
 use crate::timer::Timers;
@@ -12,7 +12,7 @@ use std::collections::HashSet;
 pub enum Row {
     Nothing,
     Tab(String),
-    Agent(String), // a line of the agents block (block.rs), a chat's tab by id: its note line too; the drag code reads it as Nothing (pin::unpin)
+    Agent(String), // a line of the agents block (block.rs), a chat's tab by id: its note line too; a click goes to that tab (drag/agent.rs), the ghost and drop code read it as Nothing (pin::unpin)
     // and the time's or ▷'s first and last column, and the +'s (head.rs), if shown
     Group(String, Option<(usize, usize)>, Option<usize>),
 }

@@ -7,6 +7,7 @@ L=ablock
 source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 sed -i '/@tabrail_reader/d' "$T/conf"; printf '%s\n' 'set -g prefix None' 'set -g default-shell /bin/bash' "set -g @tabrail_groups $T/groups.conf" >> "$T/conf"
 for g in g1 g2 g3 g4 g5 g6; do echo "$g #4f4821 ✚"; done > "$T/groups.conf"
+unset TABRAIL_AGENTS   # the lib turns the block off; this test is about it
 inner; t rename-window -t main:1 home
 o -f /dev/null new -d -s o -x 160 -y 30 "TMUX= tmux -L tabrail-$L attach -t main; sleep 600"; o set -g status off
 for _ in {1..100}; do [[ $(t list-panes -a -F '#{@sidebar}' | grep -c 1) == 1 ]] && break; sleep 0.5; done; settle 2
@@ -38,9 +39,14 @@ checkp "12 chats of 6 groups at 30 rows: AGENTS under the header, 7 chats needs 
   "projects" '[[ $(ln 11) == *PROJECTS* && $(ln 12) == *g1* && $(ln 13) == *sh1* ]]' "blank" '[[ -z $(ln 1) ]]'
 checkp "each line: the mark, the name and the state text without its own glyph (waits 2m, 5m, 2m)" \
   "wait" '[[ $(ln 3) == *"● c01"*"waits 2m" ]]' "failed" '[[ $(ln 6) == *"● c04"*"2m" && $(ln 6) != *"✗"* ]]' "work" '[[ $(ln 8) == *"● c06"*"5m" ]]'
+echo 'marks shapes' > "$TABRAIL_SETTINGS"; refresh
+checkp "Status marks shapes: the block's marks are the glyphs of their classes, read from the same file as the agents panel's" \
+  "needs you" '[[ $(ln 3) == *"◆ c01"* ]]' "failed" '[[ $(ln 6) == *"✗ c04"* ]]' "working" '[[ $(ln 8) == *"▶ c06"* ]]'
+: > "$TABRAIL_SETTINGS"; refresh
 t set -p -t "$(pane_of c06)" @gate_wait '2;/r'; refresh
 checkp "A refused push on a working chat: it needs you (after c03, window order), its note line under it, the cut leaves 6 chats and +6 more" \
   "order" '[[ $(ln 6) == *c06* && $(ln 8) == *c04* ]]' "note" '[[ $(ln 7) == *"push blocked, 2 commits"* && $(ln 7) != *c06* ]]' "more" '[[ $(ln 10) == *"+6 more"* ]]'
+source "$D/tabrail-agents-block-test-note"
 t set -pu -t "$(pane_of c06)" @gate_wait; refresh
 agents off
 check "Agents list off: no block, the groups from the header's second line as before" '[[ $(scr) != *AGENTS* && $(scr) != *PROJECTS* && $(ln 2) == *g1* ]]'

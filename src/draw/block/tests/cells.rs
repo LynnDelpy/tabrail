@@ -1,7 +1,8 @@
 //! draw/block.rs: what is left out, a split tab, and the cells of a line: the mark, the name, the state at the right.
 use super::{block, chat, fields, plain, ON};
 use crate::draw::block::{lines, Show};
-use crate::model::{tabs, Tab};
+use crate::{model::{tabs, Tab}, settings::file::File};
+use std::fs;
 
 #[test]
 fn a_shell_a_pane_too_narrow_and_a_pane_of_no_chat_have_no_block() {
@@ -34,4 +35,21 @@ fn a_line_is_the_mark_the_name_and_the_state_at_the_right_and_the_state_gives_wa
     assert!(at(&one, 24, false).contains("\x1b[1m"), "the shown tab's name is bold");
     one.name = "api\x1b[31m".into();
     assert!(!at(&one, 24, false).contains("\x1b[31m"), "a control character of a name is dropped, nothing can steer the terminal");
+}
+
+fn file(text: &str, name: &str) -> File {
+    let p = std::env::temp_dir().join(format!("tabrail-block-{name}-{}", std::process::id()));
+    fs::write(&p, text).unwrap();
+    let f = File::load(Some(p.clone()));
+    let _ = fs::remove_file(p);
+    f
+}
+
+#[test]
+fn the_setting_file_gives_the_block_its_marks_and_its_switch_and_the_variable_only_switches_it_off() {
+    for (text, force, want) in [("", None, (true, false)), ("marks shapes\n", None, (true, true)), ("agents off\nmarks shapes\n", None, (false, true)), ("marks shapes\n", Some("off"), (false, true)),
+                                ("agents on\n", Some("off"), (false, false)), ("agents off\n", Some(""), (false, false))] {
+        let s = Show::of(&file(text, "show"), force);
+        assert_eq!((s.on, s.shapes), want, "{text:?} {force:?}");
+    }
 }

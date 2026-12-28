@@ -10,14 +10,14 @@ const _: () = assert!(matches!(FIELDS[AT].as_bytes(), b"@claude_at"));
 
 /// The text and the colour kind (status.rs's: busy, wait, done, fail, dim) of `tab`'s line at `now`.
 pub fn text(tab: &Tab, now: i64) -> (String, &'static str) {
-    let (full, kind) = status::status(tab, now);
     if tab.field(super::class::CLAUDE).is_empty() {
         return (String::new(), "dim");
     }
+    let (full, kind) = status::status(tab, now);
     let text = bare(&full);
     match tab.field(AT).parse::<i64>().ok().filter(|&at| at > 0 && at <= now) {
-        Some(at) if text == "waits" => (format!("waits {}", ago(now - at)), kind),
-        _ => (text.to_string(), kind),
+        Some(at) if kind == "wait" => (format!("{text} {}", ago(now - at)), kind), // only a chat that waits has the kind: `waits`, and since when
+        _ => (text.chars().filter(|c| !c.is_control()).collect(), kind), // `@claude_took` is text of a tmux option: nothing in it steers the terminal
     }
 }
 

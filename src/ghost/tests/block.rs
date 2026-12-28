@@ -65,7 +65,7 @@ fn a_group_dragged_to_the_top_puts_its_ghost_under_projects_and_let_go_over_an_e
     let f = blocked();
     let (first, last) = (8, f.screen.rows.iter().rposition(|r| matches!(r, Row::Group(g, ..) if g != "Default")).unwrap());
     let Row::Group(first_name, ..) = f.screen.rows[first].clone() else { panic!() };
-    for row in [1, 3, 7, 8] {
+    for row in [1, 2, 7, 8] { // the header, the heading, PROJECTS and the first group: the top of the list
         let mut d = Drag { row: last, col: 5, what: f.screen.rows[last].clone(), at: None, x: 5, spot: None };
         d.to(row, 1);
         let (lines, _) = screen(&f, &mut d).unwrap();
@@ -73,7 +73,12 @@ fn a_group_dragged_to_the_top_puts_its_ghost_under_projects_and_let_go_over_an_e
         assert_eq!((text(&lines[6]).as_str(), lines[7].contains("\x1b[7m")), (" PROJECTS", true), "row {row}: the ghost is the line under PROJECTS");
     }
     for row in 3..7 {
+        let mut d = Drag { row: last, col: 5, what: f.screen.rows[last].clone(), at: None, x: 5, spot: None };
+        d.to(row, 1);
+        assert!(screen(&f, &mut d).is_none(), "no ghost over an entry's line {row}");
         assert!(drag(&f, f.screen.rows[last].clone(), last, &[row]).is_empty(), "let go on an entry's line {row}");
+        let tab = tab_row(&f, "@8");
+        assert!(drag(&f, Row::Tab("@8".into()), tab, &[tab - 2, row]).is_empty(), "a tab that was over a spot and is let go on an entry's line {row}: nothing");
     }
     assert!(!drag(&f, f.screen.rows[last].clone(), last, &[8]).is_empty(), "let go on the first group's row, as before: it goes first");
 }

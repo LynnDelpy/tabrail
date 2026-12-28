@@ -91,11 +91,10 @@ fn a_gate_without_its_hook_says_so_and_the_command_that_fixes_it() {
 
 #[test]
 fn the_page_fits_the_popup_in_its_worst_case_and_shows_the_last_rows() {
-    // tabrail-settings opens a popup of -h 26: 24 rows inside. The worst case is the gate row selected with jq and the hook both missing (two `To fix:` lines):
-    // one more row and settings.rs's truncate cuts the line of keys. Raise -h there before adding a row.
+    // The worst case is the gate row selected with jq and the hook both missing (two `To fix:` lines): one more row and settings.rs's truncate cuts the line of keys.
+    // The popup's height is read from tabrail-settings itself (`-h N`, two of them its border): raise it there before adding a row.
     let (p, _) = page("marks shapes\n", "fits", env(false, true, false));
-    let lines = lines(&p, 79);
-    assert!(lines.len() <= 24, "{} lines: {lines:?}", lines.len());
-    assert!(lines.iter().any(|l| l.starts_with("  Status marks") && l.trim_end().ends_with("shapes")), "{lines:?}");
-    assert!(lines.iter().any(|l| l.starts_with("  Agents list") && l.trim_end().ends_with("on")), "{lines:?}");
+    let (lines, h) = (lines(&p, 79), include_str!("../../../tabrail-settings").split("-h ").nth(1).and_then(|s| s.split_whitespace().next()?.parse::<usize>().ok()).unwrap());
+    assert!(lines.len() + 2 <= h, "{} lines in a popup of {h}: {lines:?}", lines.len());
+    assert!(lines.iter().any(|l| l.starts_with("  Status marks") && l.trim_end().ends_with("shapes")) && lines.iter().any(|l| l.starts_with("  Agents list") && l.trim_end().ends_with("on")), "{lines:?}");
 }

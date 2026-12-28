@@ -22,14 +22,24 @@ pub struct Show {
 /// The settings file, read once a frame and only where a chat runs (the menus share it: menu/chat.rs), and what it says of the block.
 pub fn read(tabs: &[Tab]) -> (Option<File>, Show) {
     let file = tabs.iter().any(|t| t.claude_any && !t.dash).then(File::from_env);
-    let show = file.as_ref().map_or_else(Show::default, |f| Show { on: look::agents(f), shapes: look::shapes(f) });
+    let show = file.as_ref().map_or_else(Show::default, |f| Show::of(f, std::env::var(look::FORCE).ok().as_deref()));
     (file, show)
+}
+
+impl Show {
+    /// What `file` says of the block and the marks, `force` being `look::FORCE`'s value.
+    pub fn of(file: &File, force: Option<&str>) -> Show {
+        Show { on: look::agents(file, force), shapes: look::shapes(file) }
+    }
 }
 
 /// The block's lines and rows, from `AGENTS` to `PROJECTS`; none where it is off, the pane has under 20 rows or no chat runs.
 pub fn lines(tabs: &[Tab], (width, height): (usize, usize), now: i64, show: Show) -> (Vec<String>, Vec<Row>) {
+    if !show.on || height < MIN || width < 4 {
+        return (Vec::new(), Vec::new()); // before any tab is read: a sidebar with the block off or too small pays nothing
+    }
     let mut chats: Vec<(Class, &Tab)> = tabs.iter().filter(|t| !t.dash).filter_map(|t| class::of(t, now).map(|c| (c, t))).collect();
-    if !show.on || height < MIN || chats.is_empty() || width < 4 {
+    if chats.is_empty() {
         return (Vec::new(), Vec::new());
     }
     chats.sort_by_key(|(c, t)| (rank(*c), t.field(WAITS).parse::<u64>().unwrap_or(u64::MAX))); // stable: window order within a tie

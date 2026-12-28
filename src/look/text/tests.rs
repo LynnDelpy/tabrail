@@ -57,6 +57,16 @@ fn a_chat_with_no_state_says_nothing_not_what_the_shell_next_to_it_does() {
 }
 
 #[test]
+fn a_control_character_of_the_took_text_is_dropped() {
+    let mut f = vec![String::new(); FIELDS.len()];
+    for (i, v) in [(0, "@1"), (1, "1"), (2, "w"), (4, "proj"), (6, "1"), (7, "done"), (9, "2\x1b[31mm"), (15, "%1"), (17, "claude"), (19, "0")] {
+        f[i] = v.to_string();
+    }
+    let t = tabs(&[f.join("\t")]).remove(0);
+    assert_eq!(text(&t, 1000).0, "2[31mm", "the escape goes, the rest is text");
+}
+
+#[test]
 fn only_a_lone_glyph_is_cut_and_the_status_text_of_the_rows_is_as_it_was() {
     use super::bare;
     for (full, want) in [("● waits", "waits"), ("✓ 2m", "2m"), ("✗ ", ""), ("◇", ""), ("… 3m", "3m"), ("⚙ shell 1m", "shell 1m"), ("⧉ agents 4m", "agents 4m"),

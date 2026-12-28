@@ -1,4 +1,4 @@
-//! The sidebar as a window onto its list (draw.rs). The header line and the dashboard's row (pin.rs) stay on top, the clock at
+//! The sidebar as a window onto its list (draw.rs). The header line, the dashboard's row (pin.rs) and the agents block (block.rs: `cut_at`'s `top` counts them) stay on top, the clock at
 //! the bottom, and the groups and tabs between them scroll: `@sidebar_scroll`, one tmux option every tab's sidebar reads, is
 //! how many lines of the list lie above the window. A dim `▲ N more` stands on the window's first line and a `▼ N more` on its
 //! last where rows are out of view; N counts the tab and group rows there, the row a marker stands on too and never a blank

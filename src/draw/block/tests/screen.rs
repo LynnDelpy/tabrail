@@ -55,3 +55,25 @@ fn a_scrolled_list_leaves_the_block_where_it_is_and_the_row_under_it_is_the_list
     assert_eq!((moved.top, kinds(&moved)[..moved.top + 1] == kinds(&still)[..still.top + 1]), (6, true));
     assert!(plain(&moved.lines[moved.top]).contains('▲') && moved.view.at == 10 && moved.view.max > 10, "{:?}", moved.lines);
 }
+
+#[test]
+fn with_the_block_on_every_row_is_the_line_drawn_beside_it_at_every_offset() {
+    let mut all = world(30, false);
+    all.push(chat(90, "gate", "claude", ("writing", "", "2;/r", "")));
+    let max = draw(&all, 30, true, 0).view.max;
+    assert!(max > 12, "a list that scrolls: {max}");
+    for at in (0..=max).step_by(3) {
+        let s = draw(&all, 30, true, at);
+        for (i, line) in s.lines.iter().map(|l| plain(l)).enumerate().take(29) {
+            let named = |id: &str| all.iter().find(|t| t.id == id).is_some_and(|t| line.contains(&t.name));
+            let ok = match &s.rows[i + 1] {
+                Row::Tab(id) => named(id),
+                Row::Agent(id) => named(id) || line.contains("blocked"),
+                Row::Group(g, ..) => line.contains(g.as_str()),
+                Row::Nothing => line.trim().is_empty() || ["AGENTS", "PROJECTS", "more"].iter().any(|w| line.contains(w)),
+            };
+            assert!(ok, "offset {at}, row {}: {line:?}", i + 1);
+        }
+        assert!(s.rows[1..=s.top].iter().all(|r| !matches!(r, Row::Tab(_) | Row::Group(..))), "offset {at}: the pinned rows are the block's alone");
+    }
+}

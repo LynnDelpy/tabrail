@@ -21,6 +21,9 @@ pub enum Spot {
 /// The list without the dragged row, `d.spot` set from where the pointer stands; None unless a tab or
 /// a group is dragged off its row.
 pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
+    if over_entry(f, d) {
+        return None; // the pointer is on a line of the agents block: no drop target, no ghost (drag.rs lets go there as a no-op)
+    }
     match d.what {
         Row::Tab(_) => tab::place(f, d),
         Row::Group(..) => group::place(f, d),
@@ -30,11 +33,19 @@ pub fn place(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
 
 /// The frame's lines and rows with the ghost at its spot; `d.spot` follows the pointer.
 pub fn screen(f: &Frame, d: &mut Drag) -> Option<(Vec<String>, Vec<Row>)> {
+    if over_entry(f, d) {
+        return None;
+    }
     match d.what {
         Row::Tab(_) => tab::screen(f, d),
         Row::Group(..) => group::screen(f, d),
         Row::Nothing | Row::Agent(_) => None,
     }
+}
+
+/// Whether the pointer stands on a line of the agents block (draw/block.rs).
+fn over_entry(f: &Frame, d: &Drag) -> bool {
+    d.at.is_some_and(|y| matches!(f.screen.rows.get(y), Some(Row::Agent(_))))
 }
 
 /// Whether the dragged row has no row of its own in `f` at all: its drag ends there, as no ghost can

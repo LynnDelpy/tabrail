@@ -77,6 +77,37 @@ context:
 - What a done chat with `@finished` set draws (the existing Done path), now that the hub writes it: the sidebar's row text is the status's `✓ took` in the done colour with or without it (`status.rs` reads `@finished` only for a window with no Claude state and for an idle Claude in a split tab: `own()`), the agents panel and the block read it through `look/class.rs` `unseen` and give the chat the Done mark and its place (after working, before idle). No pin moves: cargo is 741 + 7 as it was plus this story's tests, and the shell tests that put a chat in `done` (agents-block 22, dash-agents 37, jump 17, split 15, jump-pane 20) pass unchanged.
 - Cleaned a leftover of story 3: `src/settings/tests.rs` imported `rows::{value, ROWS}` it no longer uses (a test-build warning).
 
+## Review Triage Log
+
+Three reviewers (blind 13 findings, edge-case 8 and 2 claims, verification-gap 4 gaps and 5 others) and the advisor's two passes; duplicates across layers are one row ("as X").
+
+| Finding | Verdict | Route | Evidence / what was done |
+|---|---|---|---|
+| Blind, edge-case: a stale `@gate_wait` (a push that later went through leaves it) mutes every later note of that chat | medium | wontfix, documented | the sidebar's class is needs you while the mark is set, so the hub agrees with what is drawn, and "a blocked push while it waits adds none" is the reading the spec chat accepted; README Not seen says that chat gets no note until the mark goes |
+| Blind, edge-case, verification-gap: text that says nothing sets `@finished` (README 340 and 360, CHANGELOG's three `Known` clauses, `look/class.rs` `unseen`) | medium | patch | reworded: the hub writes it for a chat that finished out of view, one that finished on the tab in view reads idle |
+| Blind, edge-case: AGENTS.md says the perf line has `srv=`; README's perf row says nothing of `hub=`; the 1 ms a second at 75 windows is recorded nowhere | medium | patch | AGENTS.md and README say `idle=` is the server's and `hub=` the hub's; the figure is in the Verification record |
+| Blind: the perf harness never flips a chat or turns Notify on, so the plan and spawn path is unmeasured | low | wontfix | the spec chat's ABBA decides (a state flip costs a parse and a compare in the hub's thread); said in the PR |
+| Blind, verification-gap: `tabrail-perf-test-cpu` has no guard (a syntax error shows 12 minutes in), `hubpct` can print a negative or a healthy 0.00 | low | patch | `bash -n` of it in `tabrail-perf-test-mem-test`; `hubticks` says `none` with no hub, `hubpct` says `n/a` for none or a decrease |
+| Blind: no signal where `notify-send` fails or is missing (no fallback to `message`) | low | wontfix | the spec chat's ruling F7 (no fallback, the row says it); README Not seen names the bus and display |
+| Blind: the 30-character cut differs between delivery paths (columns by tmux, characters by `clean`) | low | patch | README says columns for the message and characters for the desktop |
+| Blind, edge-case: only `@gate_wait` is kept free of control characters in the raw subscription value; a newline in `@claude` would put a `%exit` on a line of its own and end the hub's reader | high | patch | probed on 3.8 (tmux writes the value raw, window names cannot hold a newline): the format lets `@claude` through as lowercase letters (else `?`) and `@finished` as `1`; pinned by `subscribe`'s test; shell-only mutants for each |
+| Blind, edge-case, verification-gap: the `@gate_wait` rule exists twice (the format's regex, `model/wait.rs`) with nothing between them | medium | patch | `tabrail-notify-test-more` runs `0;/r/x`, `2`, `merge;`, `007;/r` (none) and `merge;/r/x` (one call) through live tmux; README names the two known differences (a count beyond 64 bits, a mark on a pane that is not the chat's) |
+| Blind, verification-gap: `failed`, `idle`, `thinking` never yield a note is unpinned; a failed turn is arguably needs you | medium | patch (pin), wontfix (class) | five transitions asserted in `chats/tests.rs`; the frozen text lists needs you and done, the spec chat ruled F8: README says so |
+| Blind: `@finished` clear for `switch-client` is unpinned | low | wontfix | not probed: README says the hook is not covered where it was not probed |
+| Blind: `rows::lacks` hardcodes `desktop`, `NAMES` is `#[cfg(test)]` while the docs call it the row's list, the templating order of `replace` | low | patch (wording), wontfix | AGENTS.md and the comments say a test pins the list; the tokens do not overlap and every output has a string pin |
+| Blind: the Notify row has no note on the page (scopes differ) | low | wontfix | the popup is full (28 + 2 = 30, the spec chat's ruling: no raise); README explains |
+| Blind, edge-case: `Chats.seen` never shrinks, renames churn | low | patch (bound), wontfix (churn) | at 4096 windows the table starts again (pinned); a rename is a parse and a compare |
+| Blind: negative shell assertions pass vacuously on a slow machine | low | wontfix | waits are 2.5 to 3 s against a latency of 1 s, and every later count is absolute (`n + 1`), so a late call breaks the next stage |
+| Edge-case: the bell's `2>/dev/null` came after the redirect that fails when the tty is gone | medium | patch | stderr first; string pin |
+| Edge-case: `@finished` written for a chat that left done between the line and the `if` | medium | patch | the `if` asks `@claude` is `done`; string pin |
+| Edge-case: a terminal that is only a control-mode client (`tmux -CC`) is no client for in view | low | wontfix | README Not seen |
+| Edge-case: `desktop::watch` drops a child when `try_wait` fails | low | patch | kill and reap |
+| Verification-gap: the wiring of `notify_send` in `Env::read` is unpinned | medium | patch | `tabrail-settings-test-more`: `desktop` with no tool on PATH says `needs notify-send`, with a stub on PATH it does not |
+| Verification-gap: "nothing ran" of the hostile name cannot fail (the payload is cut before its `)`) | medium | patch | a second name, `#(echo>FILE)` of 29 characters, through all three deliveries, a file that must not exist |
+| Advisor: the `run -C` loop's replies might come after the `tabrail-sync` marker and shift every later reply | high | probed, pinned | with two real clients and with none every generated block comes before the marker; `tabrail-notify-test` renames a tab after the messages and reads the sidebar; AGENTS.md says the `run -C` never takes `-b` |
+| Advisor: `desktop::send` leaks the child if its watcher cannot start; `leave()` orphans a slow `notify-send` | low | patch, documented | reaped in that branch (the failure cannot be made, so untested); README Not seen |
+| Advisor: the message to a client of another session is untested | medium | patch | the second-session step switches to `message` and reads the other session's window name on the outer client |
+
 ## Verification
 
 **Commands:**

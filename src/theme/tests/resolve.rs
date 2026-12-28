@@ -19,9 +19,9 @@ fn a_named_theme_replaces_every_key_and_the_default_needs_no_line() {
 
 #[test]
 fn a_single_colour_line_changes_that_key_over_the_theme_and_a_bad_hex_is_one_warning() {
-    let (set, w) = run("theme tokyo-night\ntheme.current ff0000\ntheme.tab #ABCDEF\ntheme.busy nope\ntheme.pin 12345\ntheme.dim ansi:3\ntheme.nothing 000000\n", "", Dark);
+    let (set, w) = run("theme tokyo-night\ntheme.current ff0000\ntheme.tab #ABCDEF\ntheme.busy nope\ntheme.pin 12345\ntheme.done 1234567\ntheme.dim ansi:3\ntheme.nothing 000000\n", "", Dark);
     assert_eq!((of(&set, "current"), of(&set, "tab"), of(&set, "busy"), of(&set, "pin"), of(&set, "dim"), of(&set, "text")), ("ff0000", "abcdef", "e0af68", "7dcfff", "565f89", "c0caf5"));
-    assert_eq!(w, ["tabrail: theme.busy \"nope\" is not six hex digits: ignored", "tabrail: theme.pin \"12345\" is not six hex digits: ignored", "tabrail: theme.dim \"ansi:3\" is not six hex digits: ignored"]);
+    assert_eq!(w, ["tabrail: theme.busy \"nope\" is not six hex digits: ignored", "tabrail: theme.pin \"12345\" is not six hex digits: ignored", "tabrail: theme.done \"1234567\" is not six hex digits: ignored", "tabrail: theme.dim \"ansi:3\" is not six hex digits: ignored"]);
     assert_eq!(run("theme.text 111111\ntheme.text 222222\n", "", Dark).0.iter().filter(|(k, _)| k == "text").count(), 1, "one entry per key");
 }
 

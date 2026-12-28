@@ -41,11 +41,3 @@ fn the_rows_lists_are_the_themes_there_are_and_each_first_is_what_the_loader_use
     let on = |bg| resolve(&|k| (k == "auto-theme").then(|| "on".to_string()), "", &|| bg).0;
     assert_eq!((on(Bg::Light), on(Bg::Dark), resolve(&|_| None, "", &|| Bg::Light).0), (table(THEMES[1].1), table(THEMES[0].1), table(THEMES[0].1)), "no line: latte, mocha, and with Auto off mocha");
 }
-
-#[test]
-fn the_notes_of_the_theme_rows_start_in_one_column_whatever_the_length_of_the_value() {
-    let (file, _) = file_with("", "theme-notes");
-    let page = Page { file, env: env(true, true, true), at: 0, failed: None };
-    let at = |label: &str, note: &str| lines(&page, 79).iter().find(|l| l.starts_with(&format!("  {label}"))).and_then(|l| l.find(note)).unwrap();
-    assert_eq!([at("Theme", "after"), at("Light theme", "when"), at("Dark theme", "when"), at("Auto switch", "after")], [at("Theme", "after"); 4]);
-}

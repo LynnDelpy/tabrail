@@ -8,7 +8,7 @@ use crate::groups::{self, Group};
 use crate::menu::{self, Place};
 use crate::model::{self, Tab};
 use crate::shown::Wake;
-use crate::{record, timer, width};
+use crate::{look, record, timer, width};
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fs, path::PathBuf};
@@ -88,7 +88,7 @@ impl Source<'_> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
         let scroll = view::Scroll { at: view::read(h.get(SCROLL).unwrap_or(&"")), follow: self.follow };
         self.follow &= tabs.is_empty(); // spent, unless the hub lost the tabs between the two asks
-        let screen = draw::screen(&tabs, &groups, &folded, &timers, h.first().unwrap_or(&""), size, now, scroll);
+        let screen = draw::screen_with(&tabs, &groups, &folded, &timers, h.first().unwrap_or(&""), size, now, scroll, &look::shapes_here);
         if let Some(to) = screen.view.moved { // a switch to a tab out of view (the wheel's write is the other: turn/wheel.rs)
             scroll_to(t, to);
         }

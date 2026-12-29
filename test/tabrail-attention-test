@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# The needs-you mark of look story 7: 12 stand-in Claudes (exec -a claude sleep 1d), ten in g1 and two in g2, in a sidebar of 14 rows. With g1 folded its header ends in the mark, before the ▷ and the +, while a
+# chat in it waits (`@claude waiting`) or a push of it was refused (`@gate_wait`), and not while it works, is done and unseen (`@finished`), failed or idle, nor for the shown tab; `set -wu @claude` takes it away. A tab
+# dragged onto the folded, marked header lands in the group; a click on the mark's column folds as one anywhere on the header; `marks shapes` in the settings file changes the glyph and an emptied file brings the dot
+# back. Unfolded, the list scrolls: the ▼ marker ends in the mark while c12 waits, the ▲ one while c01 does and the end of the list is shown. One line per check, exits 1 if one failed.
+L=attn
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"; printf '%s\n' 'set -g prefix None' 'set -g default-shell /bin/bash' "set -g @tabrail_groups $T/groups.conf" >> "$T/conf"
+for g in g1 g2; do echo "$g #4f4821 ✚"; done > "$T/groups.conf"
+inner; t rename-window -t main:1 home
+o -f /dev/null new -d -s o -x 160 -y 14 "TMUX= tmux -L tabrail-$L attach -t main; sleep 600"; o set -g status off
+for n in {1..12}; do
+  t new-window -d -n "$(printf c%02d "$n")" -c "$T/work" 'exec -a claude sleep 1d'; w="main:=$(printf c%02d "$n")"
+  t set -w -t "$w" @group "g$((n > 10 ? 2 : 1))"; t set -w -t "$w" @claude idle; t set -w -t "$w" @claude_at "$((EPOCHSECONDS - 120))"
+done
+for _ in {1..100}; do [[ $(t list-panes -a -F '#{@sidebar}' | grep -c 1) == 13 ]] && break; sleep 0.5; done
+t select-window -t main:=home; t set -g @sidebar_scroll 0; settle 3
+scr() { t capture-pane -p -t "$(side main:)" | head -n -1; }   # the shown sidebar's screen, no clock: row N is line N
+ln() { scr | sed -n "$1p"; }
+y() { scr | grep -n -m1 -E -- "$1" | cut -d: -f1; }   # the row matching ERE
+hdr() { ln 2; }   # g1's header, the first group's row under the blank line
+more() { scr | grep -m1 -- " $1 [0-9]* more"; }
+refresh() { t set-buffer -b sidebar-refresh x; settle 1.5; }
+mk() { t set -w -t "main:=$1" @claude "$2"; refresh; }   # the chat's state, as the hook writes it
+col=$(($(t display -p -t "$(side main:)" '#{pane_width}') - 5))   # the glyph's column: the ▷ + end is 5 wide
+glyph() { local l; l=$(hdr); [[ ${l:$((col - 1)):1} == "$1" && $l == "▸ g1  1"[01]" tabs"* ]]; }   # the mark's column, on g1's folded header
+sgr() { o send-keys -t o:0 -l $'\e[<'"$1;$2;$3$4"; sleep 0.05; }   # BUTTON COL ROW M|m
+mk c02 waiting
+check "unfolded: a waiting chat marks no header, its row is on screen, and no marker is lit" '[[ $(hdr) == "▾ g1"* && $(hdr) != *[●◆]* && $(scr) == *c02* && $(scr | grep " more" | grep -c "[●◆]") == 0 ]]'
+click 5 2
+check "folded: the header ends in the mark, before the ▷ and the +, as the count and the mark are laid out" 'glyph ●'
+mk c02 idle
+check "idle again: no mark" '[[ $(hdr) == "▸ g1  10 tabs"* && $(hdr) != *[●◆]* ]]'
+for s in writing thinking failed; do mk c02 $s; check "$s: no mark" '[[ $(hdr) != *[●◆]* ]]'; done
+mk c02 done; t set -w -t main:=c02 @finished 1; refresh
+check "done and unseen (@finished): the class Done, no mark" '[[ $(hdr) == "▸ g1"* && $(hdr) != *[●◆]* ]]'
+t set -wu -t main:=c02 @finished
+mk c02 waiting; t set -wu -t main:=c02 @claude; refresh
+check "the Check bullet's undo (unset @claude): the mark is gone" '[[ $(hdr) != *[●◆]* ]]'
+p=$(t display -p -t main:=c03 '#{pane_id}'); t set -p -t "$p" @gate_wait '2;r'; refresh
+check "a refused push (@gate_wait) in the group marks it" 'glyph ●'
+t set -pu -t "$p" @gate_wait; refresh
+check "and the mark goes with it" '[[ $(hdr) != *[●◆]* ]]'
+mk c02 waiting; t select-window -t main:=c02; refresh
+check "the shown tab's own chat marks nothing" '[[ $(hdr) != *[●◆]* ]]'
+t select-window -t main:=home; refresh
+check "another tab shown, the mark is back" 'glyph ●'
+mkdir -p "${TABRAIL_SETTINGS%/*}"; echo "marks shapes" > "$TABRAIL_SETTINGS"; refresh
+check "Status marks shapes: the glyph of the class" 'glyph ◆'
+echo > "$TABRAIL_SETTINGS"; refresh
+check "the file emptied, the dots again" 'glyph ●'
+sgr 0 5 "$(y ' c11( |$)')" M; sgr 32 5 3 M; sgr 0 5 3 m; settle 1.5
+checkp "a tab dragged onto the row under the folded, marked g1 lands in it and the header keeps its mark" \
+  "group" '[[ $(t show -wv -t main:=c11 @group) == g1 ]]' "count" '[[ $(hdr) == "▸ g1  11 tabs"* ]]' "mark" 'glyph ●'
+click "$col" 2
+checkp "a click on the mark's own column folds as one anywhere: the group is open and its chats are back" \
+  "option" '[[ -z $(t show -gqv @sidebar_fold) ]]' "rows" '[[ $(hdr) == "▾ g1"* && $(ln 3) == *c01* ]]'
+check "unfolded and scrolled to the top, c02 waits above the ▼ marker's rows: that marker is plain" '[[ $(more ▼) == " ▼ "* && $(more ▼) != *[●◆]* ]]'
+mk c02 idle; mk c12 waiting
+check "c12 waits below the window: the ▼ marker ends in the mark" '[[ $(more ▼) == " ▼ "*● ]]'
+t set -g @sidebar_scroll 99; refresh
+check "scrolled to the end, c12 is on a row and the ▲ marker is plain" '[[ $(scr) == *c12* && $(more ▲) != *[●◆]* ]]'
+mk c12 idle; mk c01 waiting
+check "c01 waits above: the ▲ marker ends in the mark" '[[ $(more ▲) == *● ]]'
+exit $((fails > 0))

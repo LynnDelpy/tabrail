@@ -2,7 +2,7 @@
 title: 'The needs-you mark on folded groups and scroll markers'
 type: 'feature'
 created: '2026-12-29'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '631925b'
 route: ''
 review_loop_iteration: 0
@@ -43,3 +43,14 @@ context:
 | Shown tab | waiting chat in the shown tab, hidden by a fold | no mark | N/A |
 | Shapes | `Status marks` set to `shapes` | the glyph of the class, same colour | N/A |
 | Narrow | header too narrow | drawn as before | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/draw/attention.rs` (new): `Marks`, the lazy set of hidden tabs that need the user (`!current`, `class::of == NeedsYou`) and the mark; `header(i)` for a folded group, `rows(&[Row])` for a scroll marker's range.
+- `src/head.rs`: `marked(.., mark)` (the mark's two columns after the count, the name giving way, 8 characters kept), `row` is `marked(.., None)`; `src/head/lit.rs`: `lit` and `lit_in` moved out for the line count.
+- `src/draw.rs`: `screen` keeps its signature, `screen_with(.., shapes)` is the new body; `src/draw/view.rs`, `view/marker.rs`: `cut` takes the range-to-mark closure, the marker's line moved to `marker.rs`.
+- `src/look.rs`: `shapes_here()`; `src/frame.rs`: passes it.
+- Tests: `draw/tests/attention.rs`, `attention/{scroll,cost}.rs`, `head/tests/mark.rs`, `ghost/tests/attention.rs`, `test/tabrail-attention-test`.
+- Perf is the spec chat's (plain, 75 tabs, 10 waiting chats and 3 folded groups).

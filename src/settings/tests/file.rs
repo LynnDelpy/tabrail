@@ -1,6 +1,6 @@
 //! settings/file.rs, what a write keeps and what it refuses: a link, a file that is not UTF-8 or cannot be read, a hand edit made since it was read.
 use super::{file_with, scratch};
-use crate::settings::file::File;
+use crate::{input::keys::Key, settings::{file::File, rows::{value, ROWS}}};
 use std::{fs, os::unix::fs::{symlink, PermissionsExt}};
 
 #[test]
@@ -67,3 +67,14 @@ fn project_reads_the_fixture_of_the_shell_test_as_settings_project_does() {
     assert_eq!(file_with("project u allowed\nproject v\n", "short").0.project("u", "merge"), None, "a line with no merge value has none");
 }
 
+#[test]
+fn the_line_of_a_row_that_is_gone_is_kept_as_it_is_by_a_write_and_the_page_reads_as_without_it() {
+    // look story 6 took the `Agents list` row out: a file that still has `agents off` or `agents on` changes nothing and loses neither line
+    let (file, path) = file_with("# kept\nagents off\nmenu on\nagents on\n", "gone-row");
+    let mut p = crate::settings::Page { file, env: super::env(true, true, true), at: 0, failed: None };
+    let (bare, _) = file_with("menu on\n", "gone-row-bare");
+    assert_eq!(ROWS.iter().map(|r| value(&p.file, r)).collect::<Vec<_>>(), ROWS.iter().map(|r| value(&bare, r)).collect::<Vec<_>>());
+    assert!(ROWS.iter().all(|r| r.key != "agents") && crate::settings::page::lines(&p, 79).iter().all(|l| !l.contains("Agents")));
+    [Key::Down, Key::Down, Key::Down, Key::Enter].map(|k| p.key(k)); // Chat menu
+    assert_eq!(fs::read_to_string(&path).unwrap(), "# kept\nagents off\nmenu off\nagents on\n");
+}

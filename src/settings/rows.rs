@@ -28,14 +28,13 @@ pub struct Row {
 
 pub const VALUES: [&str; 3] = ["blocked", "once", "allowed"];
 
-pub const ROWS: [Row; 12] = [
+pub const ROWS: [Row; 11] = [
     Row { key: "gate", label: "Push gate", kind: Kind::Feature, needs: &[Need::Jq, Need::Hook], note: "" },
     Row { key: "push", label: "  push default", kind: Kind::Value, needs: &[], note: "" },
     Row { key: "merge", label: "  merge default", kind: Kind::Value, needs: &[], note: "" },
     Row { key: "menu", label: "Chat menu", kind: Kind::Feature, needs: &[], note: "" },
     Row { key: "review", label: "Review", kind: Kind::Feature, needs: &[Need::Lazygit], note: "" },
     Row { key: "marks", label: "Status marks", kind: Kind::Choice(&["dots", "shapes"]), needs: &[], note: "" },
-    Row { key: "agents", label: "Agents list", kind: Kind::Feature, needs: &[], note: "" },
     // the theme rows (theme.rs): the names are its NAMES, each row's first its default; read once, when a sidebar, panel or corner starts
     Row { key: "theme", label: "Theme", kind: Kind::Choice(&["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "after a restart" },
     Row { key: "light-theme", label: "Light theme", kind: Kind::Choice(&["catppuccin-latte", "catppuccin-mocha", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },

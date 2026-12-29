@@ -58,3 +58,5 @@ fn an_ansi_value_is_the_terminals_own_palette_entry_and_a_hex_one_is_as_it_was()
     assert_eq!([rgb(38, "ansi:7"), rgb(48, "ansi:0"), rgb(38, "ansi:15"), rgb(38, "cdd6f4"), rgb(48, "1e1e2e")],
                ["\x1b[38;5;7m", "\x1b[48;5;0m", "\x1b[38;5;15m", "\x1b[38;2;205;214;244m", "\x1b[48;2;30;30;46m"]);
 }
+
+mod chats;

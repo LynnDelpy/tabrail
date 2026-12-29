@@ -3,7 +3,6 @@ use super::{entries, extend, items, resolve, Chat};
 use crate::{draw::Row, model::{tabs, Tab, FIELDS, GATE, MULTI}, settings::file::File};
 use std::{collections::HashMap, fs};
 
-mod agent;
 mod done;
 mod label;
 mod review;

@@ -1,8 +1,8 @@
 //! What the hub learns of the chats (hub.rs): one tmux subscription, `tabrail-chat`, which hands over a window's value whenever it changes (a second at the soonest, and
 //! every window of the session at the first look: that is the starting state, so a hub's start tells nothing). A chat's value is `WINDOW|VIEW|CLAUDE|WAIT|QUIET|FINISHED|NAME`,
 //! a window with no `@claude` is `WINDOW|0|||||` (`format.rs`: the name is last, as it may hold a `|`; CLAUDE is `waiting`, `done` or `x` for any other state, as no option's text but the name's
-//! is sent), made of what the hook and the gate wrote on the window and its panes: never of the session record's corrections (status.rs), so a done with agents still running is done here. A mark
-//! on a pane of a window with no `@claude` is no chat's: the sidebar draws none either. `Chats::apply` is the one place that compares a window's last value with its new one.
+//! is sent), made of what the hook and the gate wrote on the window and its panes: never of the session record's corrections (status.rs), so a done with agents still running is done here. A window
+//! with no `@claude` is no chat to the hub: a mark on its pane is no note, though the sidebar still draws it (the state hook that sets `@claude` runs on every tool call, so only a Claude without that hook is meant). `Chats::apply` is the one place that compares a window's last value with its new one.
 use std::collections::HashMap;
 
 /// The subscription's name, as tmux sends it back.

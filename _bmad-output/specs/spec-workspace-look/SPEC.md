@@ -8,20 +8,21 @@ sources: []
 
 > **Canonical contract.** This SPEC and the files in `companions:` are the complete contract for what to build, test and validate. Derived from `.memlog.md`.
 
-# Workspace look: marks, an agents block, themes, notifications
+# Workspace look: marks, themes, notifications
 
 ## Why
 
-Lynn works all day in tabrail and wants it to look and behave more like herdr (GitHub issue #128, part 5): the chats that need her at the top, one mark per state that reads without colour, themes by name, and a message when a chat needs her or is done. Today the sidebar is one list of groups; which chat waits shows only on its own row, somewhere in 75 tabs.
+Lynn works all day in tabrail and wants it to look and behave more like herdr (GitHub issue #128, part 5): one mark per state that reads without colour, themes by name, and a message when a chat needs her or is done. Her correction (2026-12-29): the chats stay in the groups and on their tabs, as before; the list of chats is the dashboard's agents panel, and the sidebar draws no second one.
 
 ## Capabilities
 
 - **CAP-1**
   - **intent:** Every Claude chat has one mark for its class: needs you, working, done and not yet looked at, idle, failed; a coloured dot by default, a glyph of its own per class by a setting.
   - **success:** A pure function maps a tab's state (the hook's `@claude`, the record's corrections, the gate's mark `@gate_wait`) to one of the five classes with tests for every state `status.rs` knows; the marks differ in glyph for all five classes under `shapes` and in colour under `dots`; the agents panel draws them.
-- **CAP-2**
-  - **intent:** The chats are at the top of the sidebar, the ones that need Lynn first, and a click takes her there.
-  - **success:** With 12 fake Claude tabs in 6 groups on a throwaway server, the sidebar shows a pinned heading `AGENTS`, one line per chat ordered needs you, failed, working, done, idle (name, mark, state text, note line where one exists), then `PROJECTS` and the groups as today; the block is at most a third of the pane and ends with `+N more`; a left click on a chat's line switches to its tab and gives the keyboard to that Claude (`tabrail-jump`'s rule), a right click opens the tab's menu; with the setting off, or a pane under 20 rows, the sidebar is byte for byte what it draws today (the pinned tests); clicks, menus, drags, the scroll view and `tabrail-nav` agree with the lines drawn.
+- **CAP-2** (retired 2026-12-29, id never reused: the agents block at the top of the sidebar, built in story 2, removed by story 6)
+- **CAP-6**
+  - **intent:** A chat that needs Lynn cannot hide in the groups: in a folded group or out of the scroll window it still shows.
+  - **success:** With a chat that needs her (waiting, or a refused push or merge) in a tab that is not the shown one, a folded group's header and the `▲ N more` or `▼ N more` marker that stands for its row carry the needs-you mark of story 1 (its colour, the glyph of `Status marks`); no other state shows there; with no such chat, or the tab in view, every line is byte for byte what story 6 leaves; the sidebar adds no tmux call, no setting and no row.
 - **CAP-3**
   - **intent:** The colours are a theme chosen by name, light or dark, from one source.
   - **success:** The settings page offers at least `catppuccin-mocha` (the default, today's colours byte for byte), `catppuccin-latte`, `tokyo-night`, `gruvbox` and `terminal` (the host terminal's own colours); a theme names every key of the palette; `TABRAIL_PALETTE` still wins over it; a light and a dark name with auto-switch follows a setting; a single colour can be overridden in the settings file; the sidebar, the panels and the corner draw from the same set (a test lists the keys each reads).
@@ -35,8 +36,8 @@ Lynn works all day in tabrail and wants it to look and behave more like herdr (G
 ## Constraints
 
 - The state machine is untouched: `tmux-claude-state`, `status.rs`, `record.rs` and spec-claude-stale-state's rules stay as they are; the look reads their result. The five classes are a function over it, in one file.
-- The agents block is lines, not a second list: each line has a `Row` the clicks and menus resolve (rows are per screen line, `menu.rs write`), the lines are pinned like the dashboard's row (`draw/pin.rs`), and the scroll view counts them in its pinned height. No extra tmux call per redraw: everything it draws comes from the frame's one ask.
-- With every new feature off the sidebar's lines are byte for byte as before; idle cost unchanged (`tabrail-perf-test` at 75 tabs, ABBA, no regression, also with the block on).
+- The sidebar has one list, the groups. No second list of chats, no pinned block, no heading over the groups: the lines are those of release 2026-12-24 until story 7's mark. No extra tmux call per redraw: everything comes from the frame's one ask.
+- With every new feature off the sidebar's lines are byte for byte as before; idle cost unchanged (`tabrail-perf-test` at 75 tabs, ABBA, no regression).
 - A notification is made where the hub sees the change (one per session), never per sidebar; delivery `off` by default; `notify-send` is looked for on PATH and the settings row says `needs notify-send`.
 - Settings live in story 1 of spec-chat-gate's file and page; names listed in AGENTS.md. Public repo: synthetic names; files under 100 lines; README, AGENTS.md and CHANGELOG with `Check:` bullets; throwaway servers, one test at a time, her groups hash around each.
 
@@ -46,15 +47,15 @@ Lynn works all day in tabrail and wants it to look and behave more like herdr (G
 
 ## Success signal
 
-On f4l002 the sidebar's top shows which chats need her, a click goes there, the colours are the theme she picked, and a chat that finished while she was elsewhere said so once.
+On f4l002 the sidebar looks as it did on 2026-12-24, a chat that needs her cannot hide in a fold, the colours are the theme she picked, and a chat that finished while she was elsewhere said so once.
 
 ## Assumptions
 
-- All chats are listed, idle last, cut by the third-of-the-pane rule; one entry per tab.
+- Story 7's mark is the class mark of story 1 for needs you only: waiting, or a refused push or merge, never for the tab in view (as the notifications).
 - `done` means the state is done and the tab has not been shown since (the finished mark `@finished`: only the shell-command hook sets it today and nothing sets it when a chat stops, so story 1 reads it as it is and a finished chat reads Idle until story 4's hub writes it where it sees a chat go to done on a tab that is not shown).
 - The default theme is today's palette, so nothing changes until she picks one.
 
 ## Open Questions
 
-1. Idle chats in the block or only those with something to say.
+1. Whether the mark on a folded header and the scroll markers is wanted at all (story 7 can be dropped on her word).
 2. The glyphs and theme names are proposals: she can change them in the page.

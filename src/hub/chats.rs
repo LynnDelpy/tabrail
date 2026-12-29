@@ -1,30 +1,24 @@
 //! What the hub learns of the chats (hub.rs): one tmux subscription, `tabrail-chat`, which hands over a window's value whenever it changes (a second at the soonest, and
-//! every window of the session at the first look: that is the starting state, so a hub's start tells nothing). A value is `WINDOW|VIEW|CLAUDE|WAIT|QUIET|FINISHED|NAME`
-//! (`FORMAT`; the name is last, as it may hold a `|`; tmux writes a value raw, so `@claude` is let through only as lowercase letters and `@finished` as `1`: a newline in an option would end the line and a `%exit` after it the hub's reader), made of what the hook and the gate wrote on the window and its panes: never of the session record's corrections
-//! (status.rs), so a done with agents still running is done here. `Chats::apply` is the one place that compares a window's last value with its new one.
+//! every window of the session at the first look: that is the starting state, so a hub's start tells nothing). A chat's value is `WINDOW|VIEW|CLAUDE|WAIT|QUIET|FINISHED|NAME`,
+//! a window with no `@claude` is `WINDOW|0|||||` (`format.rs`: the name is last, as it may hold a `|`; CLAUDE is `waiting`, `done` or `x` for any other state, as no option's text but the name's
+//! is sent), made of what the hook and the gate wrote on the window and its panes: never of the session record's corrections (status.rs), so a done with agents still running is done here. A mark
+//! on a pane of a window with no `@claude` is no chat's: the sidebar draws none either. `Chats::apply` is the one place that compares a window's last value with its new one.
 use std::collections::HashMap;
 
 /// The subscription's name, as tmux sends it back.
 pub const SUB: &str = "tabrail-chat";
 
-/// In view: the window is its session's current one and a client that is no control client (the hub is one, and `session_attached` counts it) is attached to that session. In a `#{L:}` loop
-/// `client_session` is the client's and `session_name` still the window's (tmux passes the loop the outer session): a `session_id` there would be the window's on both sides of a comparison.
-pub const VIEW: &str = "#{&&:#{window_active},#{!=:#{L:#{?#{&&:#{!:#{client_control_mode}},#{==:#{client_session},#{session_name}}},c,}},}}";
-const FORMAT: &str = "#{window_id}|VIEW|#{?#{m/r:^[a-z]*$,#{@claude}},#{@claude},?}|#{P:#{?#{m/r:^([1-9][0-9]*|merge);[^[:cntrl:]]+$,#{@gate_wait}},w,}}|#{P:#{?#{==:#{@notify_done},off},q,}}|#{?#{==:#{@finished},1},1,}|#{window_name}";
-
-/// The command that starts the subscription of the hub's own session (a control client's subscription is for the session it is attached to).
-pub fn subscribe() -> String {
-    format!("refresh-client -B '{SUB}:@*:{}'", FORMAT.replace("VIEW", VIEW))
-}
+mod format;
+pub use format::{subscribe, VIEW};
 
 /// One window as the subscription says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Seen {
     pub window: String,   // @4
     pub view: bool,
-    pub claude: String,   // @claude, the hook's state: empty for a window with no chat
+    pub claude: String,   // waiting, done or x (the hook's other states); empty for a window with no chat
     pub wait: bool,       // a pane of it holds a refusal's mark (@gate_wait, as model/wait.rs reads it)
-    pub quiet: bool,      // a pane of it has `@notify_done off`: no note when it is done
+    pub quiet: bool,      // a pane of it has `@notify_done off` (asked only of a chat that is done): no note when it is done
     pub finished: bool,   // @finished
     pub name: String,     // window_name, raw
 }

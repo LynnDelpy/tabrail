@@ -50,8 +50,8 @@ fn the_delivery_is_asked_only_for_a_note_and_the_mark_goes_out_whatever_it_says(
     assert_eq!(asked.get(), 0, "no note, no read of the file");
     assert_eq!(p.cmds.len(), 2);
     let (mark, clear) = (&p.cmds[0], &p.cmds[1]);
-    assert!(mark.starts_with("if -F -t @3 '#{&&:#{!:#{&&:#{window_active},") && mark.contains("#{==:#{client_session},#{session_name}}") && mark.ends_with("}},#{==:#{@claude},done}}' \"set -w -t @3 @finished 1 ; set-buffer -b sidebar-refresh x\""), "{mark}");
-    assert!(clear.starts_with("if -F -t @3 '#{&&:#{&&:#{window_active},") && clear.ends_with("},#{@claude}}' \"set -wu -t @3 @finished ; set-buffer -b sidebar-refresh x\""), "{clear}");
+    assert!(mark.starts_with("if -F -t @3 '#{&&:#{!:#{?#{window_active},") && mark.contains("#{==:#{client_session},#{session_name}}") && mark.ends_with("}},#{==:#{@claude},done}}' \"set -w -t @3 @finished 1 ; set-buffer -b sidebar-refresh x\""), "{mark}");
+    assert!(clear.starts_with("if -F -t @3 '#{&&:#{?#{window_active},") && clear.ends_with("},#{@claude}}' \"set -wu -t @3 @finished ; set-buffer -b sidebar-refresh x\""), "{clear}");
     plan(&seen("p"), &note(Kind::Needs), || how(Delivery::Off));
     assert_eq!(asked.get(), 1);
 }

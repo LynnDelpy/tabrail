@@ -2,13 +2,14 @@
 use crate::progress::Progress;
 
 /// A content pane of a tab that runs claude, with what the chat gate keeps on it (`@gate_push`, `@gate_merge`: the chat's own values, empty where it has
-/// none; `@gate_wait`) and where it is (the repo whose project line is the chat's default): the tab's menu is about this pane, not the active one (menu/chat.rs).
+/// none; `@gate_wait`, `@notify_done`) and where it is (the repo whose project line is the chat's default): the tab's menu is about this pane, not the active one (menu/chat.rs).
 pub struct Seat {
     pub pane: String,
     pub path: String,
     pub push: String,
     pub merge: String,
     pub wait: String,   // @gate_wait, raw: what a refusal left (wait.rs)
+    pub done: String,   // @notify_done, raw: `off` is the chat's done switch off, anything else on (menu/chat/done.rs)
 }
 
 pub struct Tab {

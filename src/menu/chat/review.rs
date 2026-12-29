@@ -6,10 +6,11 @@ use std::time::Instant;
 
 pub const TALL_REVIEW: usize = super::TALL + 1; // the entry's line
 
-/// What a Claude tab's menu gets after its own items: the gate's eight entries, and the Review entry where the tab has a mark and the review is on (empty for none).
+/// What a Claude tab's menu gets after its own items: the gate's eight entries, the Review entry where the tab has a mark and the review is on (empty for none) and the done switch.
 pub struct Chat {
     pub gate: String,
     pub review: String,
+    pub done: String,
 }
 
 /// Whether a marked tab's menu gets the entry: some tab is marked, the file says neither `review off` nor `menu off` (which has no entry at all) and lazygit is on PATH. The ask for

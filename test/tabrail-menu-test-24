@@ -1,0 +1,23 @@
+display-menu -c 'c1' -t '%1' -T '#[align=centre] tmux ' -x R -y P -- \
+  "Claude waiting longest"  w       { run-shell "#{@tabrail_dir}/tabrail-jump '#{session_id}' '#{window_id}'" } \
+  "tab tree"                Tab     { choose-tree -Zw -O name -F "##{E:@tree_format}" } \
+  "new tab"                 c       { new-window -c "##{pane_current_path}" } \
+  "move tab to a group"     m       { run-shell -b "#{@tabrail_dir}/tabrail-move '#{window_id}' '#{client_name}'" } \
+  "close tab"               x       { confirm-before -p "kill-window ##W? (y/n)" { run-shell -b "#{@tabrail_dir}/tabrail-tmux close '#{window_id}'" } } \
+  "sidebar keys"            s       { switch-client -T sidenav ; display-message -d 4000 "sidebar keys: Up Down tabs, Left Right groups, Space fold, Esc leaves" } \
+  "Push: blocked (global)" 1 { run-shell -b "#{@tabrail_dir}/tabrail-gate set push blocked '%1'" } \
+  "Merge: blocked (global)" 2 { run-shell -b "#{@tabrail_dir}/tabrail-gate set merge blocked '%1'" } \
+  "-Review: nothing waits" 3 { display-message 'tabrail: Review: nothing waits' } \
+  "split beside"            v       { run-shell "#{@tabrail_dir}/tabrail-panes split-h '#{window_id}' '#{pane_id}' '#{client_name}'" } \
+  "split below"             b       { run-shell "#{@tabrail_dir}/tabrail-panes split-v '#{window_id}' '#{pane_id}' '#{client_name}'" } \
+  "close pane"              k       { confirm-before -p "close this pane? (y/n)" { run-shell "#{@tabrail_dir}/tabrail-panes close '#{window_id}' '#{pane_id}' '#{client_name}'" } } \
+  "pane keys"               p       { switch-client -T panes ; display-message -d 4000 "pane keys: arrows move, v or | split beside, - split below, x closes, Esc leaves" } \
+  "copy mode"               y       { copy-mode } \
+  "dashboard"               d       { if-shell -F "##{@dash}" { if-shell -F "##{W:##{?##{m:*-*,##{window_flags}},y,}}" { last-window } { previous-window } } { run-shell "#{@tabrail_dir}/tabrail-dash toggle '#{session_id}'" } } \
+  "dashboard: next panel"   n       { if-shell -F "##{@dash}" { run-shell "#{@tabrail_dir}/tabrail-dash focus '#{window_id}'" } } \
+  "dashboard: panel full"   z       { if-shell -F "##{@dash}" { run-shell "#{@tabrail_dir}/tabrail-dash grow '#{pane_id}'" } } \
+  "settings page"           i       { run-shell -b "#{@tabrail_dir}/tabrail-settings '#{client_name}'" } \
+  "keys page"               ?       { run-shell -b "#{@tabrail_dir}/tabrail-keys-page '#{client_name}'" } \
+  "restart the sidebars"    u       { run-shell -b "#{@tabrail_dir}/tabrail-tmux restart" } \
+  "reload config"           r       { source-file ~/.tmux.conf ; run-shell -b "#{@tabrail_dir}/tabrail-tmux restart" ; display "config reloaded" } \
+  "send Ctrl+Space"         C-Space { send-keys C-Space }

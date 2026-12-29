@@ -33,10 +33,15 @@ o send-keys -t o 3; settle 1.5
 checkp "Push allowed (key 3): the pane's @gate_push is allowed, the menu file ticks it and the hook's next call reads it, the other chat's value and merge untouched" \
   "option" '[[ $(opt "$A" push) == allowed && -z $(opt "$A" merge) && -z $(opt "$B2" push) ]]' "file" 'grep -q "✓ Push allowed. 3" "$(mf "$r")" && ! grep -q "✓ Push default" "$(mf "$r")"' \
   "hook" '[[ $(cd "$GR/repo-a" && TMUX="$(sock),0,0" TMUX_PANE=$A "$G" value push) == allowed ]] && ( TMUX="$(sock),0,0" TMUX_PANE=$A hook "git push" )'
+nd() { t show -pqv -t "$1" @notify_done; }; rc "$r"; s=$(screen); o send-keys -t o 0; settle 1.5; n1=$(nd "$A"); o1=$(nd "$B2")$(nd "$B1"); rc "$r"; s2=$(screen); f2=$(grep -c "Tell me when it is done: off. 0 { set-option -pu -t '$A' @notify_done" "$(mf "$r")"); o send-keys -t o 0; settle 1.5; n2=$(nd "$A")
+checkp "The done switch (key 0, after the eight and a separator): a right click on a Claude tab says on and 0 sets @notify_done off on that pane only, the menu file then holds the press that takes it away, the next right click says off and 0 unsets it" \
+  "first" '[[ $s == *"Tell me when it is done: on"* && $n1 == off && -z $o1 ]]' "second" '[[ $s2 == *"Tell me when it is done: off"* && $f2 == 1 && -z $n2 ]]'
 rs=$(rownum solo); rc "$rs"; s=$(screen); o send-keys -t o Escape; settle 0.5
 check "A shell tab's menu is as before: no gate entry on screen, none in its file" '[[ $s == *Duplicate* && $s != *Push* && $s != *Merge* ]] && ! grep -q tabrail-gate "$(mf "$rs")"'
 rd=$(rownum duo); rc "$rd"; o send-keys -t o 6; settle 1.5
 check "Two Claudes in a tab: Merge once (key 6) is set on the pane @claude_multi names, the other Claude is untouched" '[[ $(opt "$B2" merge) == once && -z $(opt "$B1" merge) && -z $(opt "$B1" push) && -z $(opt "$B2" push) ]]'
+rc "$rd"; s=$(screen); o send-keys -t o 0; settle 1.5; w1=$(nd "$B2")/$(nd "$B1"); t set -pu -t "$B2" @notify_done
+check "Two Claudes in a tab: the done switch (key 0) is set on the pane @claude_multi names, the other Claude is untouched ($w1)" '[[ $w1 == off/ && $s == *"Tell me when it is done: on"* ]]'
 t set -w -t main:=duo -u @claude_multi; refresh; rc "$rd"; o send-keys -t o 2; settle 1.5
 check "With no flag the first Claude pane is the chat (Push once on it, the second untouched)" '[[ $(opt "$B1" push) == once && -z $(opt "$B2" push) ]]'
 source "$D/tabrail-gate-test-menu-more"

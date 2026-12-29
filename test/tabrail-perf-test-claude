@@ -17,7 +17,7 @@ claudes() {   # after the tabs exist, before the test waits for them
   for ((k = 2; k <= ${CLAUDES:-0} + 1 && k <= N; k++)); do
     mkdir -p "$T/work/r$k"; git init -q "$T/work/r$k"; git -C "$T/work/r$k" remote add origin "https://example.test/o/r$k.git"
     p=$(t split-window -d -P -F '#{pane_id}' -t ":$k" -c "$T/work/r$k" "exec -a claude sleep 1d")
-    [[ -z ${CLAUDESTATE:-} ]] || t set -w -t ":$k" @claude "$CLAUDESTATE"
+    [[ -z ${CLAUDESTATE:-} ]] || { t set -w -t ":$k" @claude "$CLAUDESTATE"; [[ $(t show -wqv -t ":$k" @claude) == "$CLAUDESTATE" ]] || echo "CLAUDESTATE: @claude did not land on tab $k" >&2; }
     [[ -z ${GATEWAIT:-} ]] || { t set -p -t "$p" @gate_wait "2;$T/work/r$k"; [[ -n $(t show -pqv -t "$p" @gate_wait) ]] || echo "GATEWAIT: the mark did not land on $p" >&2; }
   done
 }

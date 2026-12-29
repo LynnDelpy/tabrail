@@ -1,4 +1,4 @@
-//! menu.rs: the chat gate's entries at the end of a Claude tab's menu (spec chat-gate, story 4): `Push` and `Merge`, each with blocked, once, allowed and
+//! menu.rs: the chat gate's entries at the end of a Claude tab's menu (spec chat-gate, story 4; look story 5 adds the done switch, done.rs, last): `Push` and `Merge`, each with blocked, once, allowed and
 //! `default` (the chat has no value of its own: the project's line, else the file's value decides, and the entry says which), the chat's current one
 //! marked with a tick; and for a chat with a mark (story 5's `@gate_wait`) a ninth, `Review (N)` (`Review` for a merge), which opens lazygit (story 6, tabrail-gate-review) where the
 //! `review` row is not off and lazygit is on PATH (lazygit.rs). An entry runs `tabrail-gate set KIND VALUE PANE` (`unset` for default) for the tab's chat, `Tab::chat`: the only Claude pane, else the
@@ -9,9 +9,11 @@ use super::clean;
 use crate::{draw::Row, model::{Seat, Tab}, settings::file::File};
 use std::{collections::HashMap, time::Instant};
 
+mod done;
 mod lazygit;
 mod origins;
 mod review;
+use done::{done_entry, TALL_DONE};
 pub use lazygit::Lazygit;
 pub use origins::Origins;
 use review::{review_entry, review_on, Chat, TALL_REVIEW};
@@ -38,7 +40,7 @@ fn items(tabs: &[Tab], file: &File, origin: &mut dyn FnMut(&str) -> Option<Optio
     }
     let seat = |t: &Tab| t.chat().filter(|_| !t.dash).map(|s| {
         let resolved = origin(&s.path).map(|url| ["push", "merge"].map(|kind| resolve(file, url.as_deref(), kind)));
-        (t.id.clone(), Chat { gate: entries(s, resolved), review: if review { review_entry(t.wait.as_ref(), &s.pane) } else { String::new() } })
+        (t.id.clone(), Chat { gate: entries(s, resolved), review: if review { review_entry(t.wait.as_ref(), &s.pane) } else { String::new() }, done: done_entry(s) })
     });
     tabs.iter().filter_map(seat).collect()
 }
@@ -69,13 +71,21 @@ fn entries(s: &Seat, resolved: Option<[&str; 2]>) -> String {
 
 /// A tab row's menu text with the chat's entries after its own, if the terminal is tall enough for them: tmux shows no menu taller than its client
 /// (the rows are the sidebar's, the window's: a Claude tab's menu is about 20 lines), and Rename and Close must not go for the eight, which Alt+r also has,
-/// nor for the Review entry that comes after them (two rows more: the entry is left out below TALL_REVIEW).
+/// nor for the Review entry that comes after them (one row more: left out below TALL_REVIEW) and the done switch behind a separator (two rows more, three where Review is
+/// there: left out below TALL_DONE and one row above it, whatever the tab has: the others keep their heights).
 pub fn extend(mut text: String, row: Option<&Row>, chats: &HashMap<String, Chat>, height: usize) -> String {
     if let Some(chat) = if let Some(Row::Tab(id) | Row::Agent(id)) = row { chats.get(id).filter(|_| height >= TALL) } else { None } {
         text.truncate(text.trim_end().len());
+        let review = height >= TALL_REVIEW && !chat.review.is_empty();
+        let done = height >= TALL_DONE + usize::from(review);
+        // the sidebar keeps this text for each of its rows (`Files::write`): room for what follows and no more, or a push that crosses a power of two doubles the row's memory
+        text.reserve_exact(chat.gate.len() + if review { chat.review.len() } else { 0 } + if done { chat.done.len() } else { 0 } + 1);
         text.push_str(&chat.gate);
-        if height >= TALL_REVIEW {
+        if review {
             text.push_str(&chat.review);
+        }
+        if done {
+            text.push_str(&chat.done);
         }
         text.push('\n');
     }

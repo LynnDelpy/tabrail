@@ -8,13 +8,13 @@ mod wait;
 pub use tab::{Seat, Tab};
 pub use wait::Wait;
 
-pub const FIELDS: [&str; 32] = [
+pub const FIELDS: [&str; 33] = [
     "window_id", "window_index", "window_name", "window_active", "@group", "@sidebar",
     "pane_active", "@claude", "@claude_since", "@claude_took", "@finished",
     "pane_command_running", "pane_command_start_time", "pane_command_end_time",
     "pane_command_status", "pane_id", "pane_title", "pane_current_command", "pane_current_path",
     "automatic-rename", "host_short", "@reader", "@reader_slot", "@corner", "@claude_at", "@claude_waits", "@dash", "@progress", "@claude_multi",
-    "@gate_push", "@gate_merge", "@gate_wait",
+    "@gate_push", "@gate_merge", "@gate_wait", "@notify_done",
 ];   // new names go at the end: the indexes above are read by number (status.rs, name.rs, look/class.rs)
 pub const MULTI: usize = 28;   // @claude_multi, the hook's flag (tab.rs)
 const _: () = assert!(matches!(FIELDS[MULTI].as_bytes(), b"@claude_multi"));
@@ -22,6 +22,8 @@ pub const GATE: usize = 29;   // @gate_push, then @gate_merge: a chat's own valu
 const _: () = assert!(matches!(FIELDS[GATE].as_bytes(), b"@gate_push") && matches!(FIELDS[GATE + 1].as_bytes(), b"@gate_merge"));
 pub const WAIT: usize = 31;   // @gate_wait: what a refusal left on a chat's pane (wait.rs), kept on the Seat with the values above
 const _: () = assert!(matches!(FIELDS[WAIT].as_bytes(), b"@gate_wait"));
+pub const DONE: usize = 32;   // @notify_done: a chat's done switch, `off` or none (the Seat's `done`; the hub reads it too, hub/chats/format.rs)
+const _: () = assert!(matches!(FIELDS[DONE].as_bytes(), b"@notify_done"));
 
 /// The command that lists the tabs' own panes of `session` with FIELDS, the sidebar's and the agents panel's: those
 /// panes only, as tmux reads /proc (current command and path) for these alone.
@@ -36,7 +38,8 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
     let mut by_window: BTreeMap<u32, Tab> = BTreeMap::new();
     let mut seen: BTreeMap<u32, (usize, Vec<Seat>)> = BTreeMap::new();   // per window: its content panes, those that run claude
     for line in lines {
-        let f: Vec<String> = line.split('\t').map(str::to_string).collect();
+        let mut f: Vec<String> = Vec::with_capacity(FIELDS.len());   // collect() would double it past 32 fields: 33 held 64 slots in every Tab, in every sidebar
+        f.extend(line.split('\t').map(str::to_string));
         if f.len() < FIELDS.len() || f[5] == "1" || f[21] == "1" || f[22] == "1" || f[23] == "1" {
             continue;
         }
@@ -44,7 +47,7 @@ pub fn tabs(lines: &[String]) -> Vec<Tab> {
         let (n, claude) = seen.entry(index).or_default();
         *n += 1;
         if f[17] == "claude" {
-            claude.push(Seat { pane: f[15].clone(), path: f[18].clone(), push: f[GATE].clone(), merge: f[GATE + 1].clone(), wait: f[WAIT].clone() });
+            claude.push(Seat { pane: f[15].clone(), path: f[18].clone(), push: f[GATE].clone(), merge: f[GATE + 1].clone(), wait: f[WAIT].clone(), done: if f.len() == FIELDS.len() { f[DONE].clone() } else { String::new() } });   // the last field: a TAB in its value is one more field, and the switch is then none (as the bash menu, which takes no such line)
         }
         if by_window.contains_key(&index) && f[6] != "1" {
             continue;

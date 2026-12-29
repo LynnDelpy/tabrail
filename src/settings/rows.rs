@@ -15,6 +15,7 @@ pub enum Need {
     Jq,
     Lazygit,
     Hook, // the gate's entry in Claude's settings.json
+    NotifySend, // `notify-send` on PATH, which only the value `desktop` of a Choice row wants (`lacks`)
 }
 
 pub struct Row {
@@ -27,7 +28,7 @@ pub struct Row {
 
 pub const VALUES: [&str; 3] = ["blocked", "once", "allowed"];
 
-pub const ROWS: [Row; 11] = [
+pub const ROWS: [Row; 12] = [
     Row { key: "gate", label: "Push gate", kind: Kind::Feature, needs: &[Need::Jq, Need::Hook], note: "" },
     Row { key: "push", label: "  push default", kind: Kind::Value, needs: &[], note: "" },
     Row { key: "merge", label: "  merge default", kind: Kind::Value, needs: &[], note: "" },
@@ -40,6 +41,8 @@ pub const ROWS: [Row; 11] = [
     Row { key: "light-theme", label: "Light theme", kind: Kind::Choice(&["catppuccin-latte", "catppuccin-mocha", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },
     Row { key: "dark-theme", label: "Dark theme", kind: Kind::Choice(&["catppuccin-mocha", "catppuccin-latte", "tokyo-night", "gruvbox", "terminal"]), needs: &[], note: "when Auto is on" },
     Row { key: "auto-theme", label: "Auto switch", kind: Kind::Choice(&["off", "on"]), needs: &[], note: "after a restart" },
+    // the hub's delivery of a chat's change (hub/notify.rs: a test compares NAMES with this list): read at each change, `desktop` needs notify-send
+    Row { key: "notify", label: "Notify", kind: Kind::Choice(&["off", "message", "bell", "desktop"]), needs: &[Need::NotifySend], note: "" },
 ];
 
 /// What the file says for a row, the default where it says nothing the row knows.
@@ -72,4 +75,10 @@ pub fn missing(row: &Row, env: &Env) -> Vec<(String, String)> {
         Need::Hook if !env.hook => Some(("needs hook in settings.json".into(), format!("run {}/tabrail-gate setup", env.dir))),
         _ => None,
     }).collect()
+}
+
+/// What a Choice row lacks for its value `now`: `desktop` wants `notify-send`. The row stays switchable (a key moves off the value), the hub runs nothing for it and falls back to nothing.
+pub fn lacks(row: &Row, env: &Env, now: &str) -> Vec<(String, String)> {
+    let wants = matches!(row.kind, Kind::Choice(_)) && now == "desktop" && row.needs.iter().any(|n| matches!(n, Need::NotifySend));
+    if wants && !env.notify_send { vec![("needs notify-send".into(), "install notify-send (libnotify)".into())] } else { Vec::new() }
 }

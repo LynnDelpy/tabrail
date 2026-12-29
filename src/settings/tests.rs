@@ -1,8 +1,9 @@
 //! settings/file.rs: the file's path and its lines (rows.rs and env.rs: tests/rows.rs, the page: tests/page.rs).
-use super::{env::Env, file::{from_vars, path, File}, rows::{value, ROWS}};
+use super::{env::Env, file::{from_vars, path, File}};
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 mod file;
+mod notify;
 mod page;
 mod rows;
 mod theme;
@@ -31,7 +32,7 @@ pub fn file_with(text: &str, name: &str) -> (File, PathBuf) {
 }
 
 pub fn env(jq: bool, lazygit: bool, hook: bool) -> Env {
-    Env { jq, lazygit, hook, dir: "/t".into(), options: vec![("@tabrail_ci", Some("ci-cmd".into())), ("@tabrail_git", None)] }
+    Env { jq, lazygit, notify_send: true, hook, dir: "/t".into(), options: vec![("@tabrail_ci", Some("ci-cmd".into())), ("@tabrail_git", None)] }
 }
 
 #[test]

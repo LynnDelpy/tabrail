@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Tests for the notifications (src/hub/chats.rs, notify.rs, desktop.rs; the settings file's `notify` line) on throwaway tmux servers (tabrail-test-lib): a fake chat is the window options the hook writes (`@claude`) and
+# the pane options of the gate and the done switch (`@gate_wait`, `@notify_done`), the three sidebars of one session share one hub, and a fake `notify-send` in a folder of its own at the front of PATH logs one line a call.
+# The message is read off the outer client's last line, the bell by the inner server's alert-bell hook, the desktop by the fake's log. Here: message, done and its mark, in view, desktop (one line for three sidebars), the
+# done switch, a refusal's mark, off, the bell, and `@finished` cleared by next-window; the rest (a hostile name, a slow tool, no client, a hub's restart, a second session): tabrail-notify-test-more.
+# One line per check, exits 1 if one failed.
+L=notify
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"; echo "set-hook -g alert-bell 'run -b \"echo b >> $T/bell.log\"'" >> "$T/conf"
+F=$TABRAIL_SETTINGS; mkdir -p "${F%/*}" "$T/notify-bin"
+export NSLOG=$T/ns.log NSSLEEP=$T/ns.sleep TABRAIL_NOTIFY_WAIT=1 PATH=$T/notify-bin:$PATH   # the fake and its log; a slow one is killed after a second
+printf '%s\n' '#!/usr/bin/env bash' 'printf "%q " "$@" >> "$NSLOG"; echo >> "$NSLOG"' '[[ -e $NSSLEEP ]] && { echo "$$" >> "$NSLOG.pid"; exec sleep 30; }' 'exit 0' > "$T/notify-bin/notify-send"
+chmod +x "$T/notify-bin/notify-send"; : > "$NSLOG"; : > "$T/bell.log"
+mode() { printf 'notify %s\n' "$1" > "$F"; }
+waitfor() { local i; for ((i = 0; i < ${2:-24}; i++)); do eval "$1" && return 0; sleep 0.25; done; return 1; }   # COND for up to 6 s
+ns() { wc -l < "$NSLOG"; }
+bells() { wc -l < "$T/bell.log"; }
+msg() { o capture-pane -p -t o | tail -1; }
+fin() { t show -wqv -t "$1" @finished; }
+note() { printf '%q ' -a tabrail -- tabrail "$1"; }   # the fake's line for a body
+serve; w1=$(win main:1) w2=$(win main:2) w3=$(win main:3); p2=$(own main:2); p3=$(own main:3)
+t rename-window -t "$w2" chat2; t rename-window -t "$w3" chat3; settle 2   # the hub reads the three windows as they are now
+hub() { pgrep -f -- "--hub .*/$spid-hub-" | wc -l; }   # the hub's processes of this server
+check "three sidebars, one hub ($(hub), $(side main:1 | wc -l) sidebar here)" '[[ $(hub) == 1 && $(t list-panes -a -f "#{@sidebar}" | wc -l) == 3 ]]'
+mode message; t set -w -t "$w2" @claude waiting
+check "message: a hidden tab's chat goes to waiting, the outer client's last line says so" 'waitfor "[[ \$(msg) == *\"chat2: needs you\"* ]]"'
+t set -w -t "$w2" @claude done
+checkp "done on a hidden tab: its message, and the Done mark @finished on the window" "message" 'waitfor "[[ \$(msg) == *\"chat2: done\"* ]]"' "mark" 'waitfor "[[ \$(fin $w2) == 1 ]]"'
+t rename-window -t "$w3" chat3z; settle 2.5
+check "after the messages the sidebars still get their own replies (the loop's commands are answered before the hub's marker): the sidebar shows a rename" '[[ $(t capture-pane -p -t "$(side main:1)") == *chat3z* ]]'
+t rename-window -t "$w3" chat3
+mode desktop; t set -w -t "$w3" @claude thinking; settle 1.5; t set -w -t "$w3" @claude waiting; waitfor '[[ $(ns) -ge 1 ]]'; settle 3
+checkp "desktop: one line for the fake notify-send, however many sidebars ($(ns): $(< "$NSLOG"))" "one call" '[[ $(ns) == 1 ]]' "its argv" '[[ $(< "$NSLOG") == "$(note "chat3: needs you")" ]]'
+t set -w -t "$w1" @claude thinking; settle 1.5; t set -w -t "$w1" @claude waiting; settle 2.5; t set -w -t "$w1" @claude done; settle 2.5
+checkp "the tab in view: waiting and done tell nothing and mark nothing" "no call" '[[ $(ns) == 1 ]]' "no mark" '[[ -z $(fin "$w1") ]]'
+t set -p -t "$p3" @notify_done off; t set -w -t "$w3" @claude done; settle 3
+checkp "the done switch off on its pane: no note for done, the mark stays" "no call" '[[ $(ns) == 1 ]]' "mark" '[[ $(fin "$w3") == 1 ]]'
+t set -w -t "$w3" @claude waiting; waitfor '[[ $(ns) == 2 ]]'
+check "needs you ignores the done switch ($(tail -1 "$NSLOG"))" '[[ $(tail -1 "$NSLOG") == "$(note "chat3: needs you")" ]]'
+t set -p -t "$p2" @gate_wait '2;/r/x'; waitfor '[[ $(ns) == 3 ]]'; t set -p -t "$p2" @gate_wait '3;/r/x'; t set -w -t "$w2" @claude waiting; settle 3
+checkp "a blocked push (@gate_wait) needs you: one call, and neither a new count nor waiting on top of it adds one" "one more" '[[ $(ns) == 3 ]]' "chat2" '[[ $(tail -1 "$NSLOG") == "$(note "chat2: needs you")" ]]'
+mode off; t set -wu -t "$w2" @finished; t set -w -t "$w2" @claude thinking; settle 1.5; t set -p -t "$p2" @gate_wait ''; t set -w -t "$w2" @claude done; settle 3
+checkp "Notify off: no call, no bell, no message, and the Done mark is written all the same" "no call" '[[ $(ns) == 3 ]]' "no bell" '[[ $(bells) == 0 ]]' "mark" '[[ $(fin "$w2") == 1 ]]'
+mode bell; t set -w -t "$w3" @claude thinking; settle 1.5; t set -w -t "$w3" @claude waiting; waitfor '[[ $(bells) -ge 1 ]]'; settle 2.5
+check "bell: the inner server's alert-bell fired once for the chat's window ($(bells)), no call of the fake" '[[ $(bells) == 1 && $(ns) == 3 ]]'
+t select-window -t "$w1"; settle 1.5; t next-window; waitfor '[[ -z $(fin "$w2") ]]'
+check "next-window on a chat window that had @finished: cleared (tmux 3.8 runs after-select-window for it, as for select-window and last-window)" '[[ -z $(fin "$w2") && $(t display -p "#{window_id}") == "$w2" ]]'
+t new-window -c "$T/work"; wn=$(t display -p '#{window_id}'); t set -w -t "$wn" @claude done; t set -w -t "$wn" @finished 1
+check "a chat window that is in view with @finished and no hook ran (new-window runs no after-select-window): the hub clears it" 'waitfor "[[ -z \$(fin $wn) ]]"'
+source "$D/tabrail-notify-test-more"
+exit $((fails > 0))

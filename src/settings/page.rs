@@ -6,10 +6,12 @@ pub fn lines(p: &Page, width: usize) -> Vec<String> {
     let fit = |s: String| s.chars().take(width).collect::<String>();
     let mut out = vec![fit(" tabrail settings".into()), String::new()];
     for (i, row) in ROWS.iter().enumerate() {
-        let need = rows::missing(row, &p.env);
+        let (need, now) = (rows::missing(row, &p.env), rows::value(&p.file, row));
+        let lack = rows::lacks(row, &p.env, now);
         let (state, mut note) = match row.kind {
             Kind::Feature if !need.is_empty() => ("off", need.iter().map(|n| n.0.as_str()).collect::<Vec<_>>().join(", ")),
-            _ => (rows::value(&p.file, row), row.note.to_string()),
+            _ if !lack.is_empty() => (now, lack[0].0.clone()),
+            _ => (now, row.note.to_string()),
         };
         if let (Some(why), true) = (&p.failed, i == p.at) {
             note = format!("write failed: {why}");
@@ -23,7 +25,8 @@ pub fn lines(p: &Page, width: usize) -> Vec<String> {
     }
     out.extend([String::new(), fit(" The gate is not a security boundary: git push --no-verify, gh api,".into()),
                 fit(" an MCP tool or changing this setting get past it.".into())]);
-    out.extend(rows::missing(&ROWS[p.at], &p.env).into_iter().map(|(_, fix)| fit(format!(" To fix: {fix}"))));
+    let at = &ROWS[p.at];
+    out.extend(rows::missing(at, &p.env).into_iter().chain(rows::lacks(at, &p.env, rows::value(&p.file, at))).map(|(_, fix)| fit(format!(" To fix: {fix}"))));
     out.push(fit(" j/k move   Enter or Space switch   q or Esc close".into()));
     out
 }

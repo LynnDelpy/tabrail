@@ -3,7 +3,7 @@
 # tmux servers (tabrail-test-lib) with prefix None, stand-in Claudes (exec -a claude sleep 1d) whose @claude and
 # @claude_waits are set by hand, no record, and every key a real one sent to the outer server. Here: the rows in
 # Alt+0's order (and Alt+0 walking the same tabs), each state text the sidebar's, a change and an exited claude
-# within a second, a session record correcting a row, a click on a row and a click below them; then tabrail-dash-agents-test-keys (j, k, the arrows,
+# within a second, a session record correcting a row, a click on a row and a click below them; then tabrail-dash-agents-test-marks (the mark of each class, dots then shapes) and tabrail-dash-agents-test-keys (j, k, the arrows,
 # Enter, the ❯ only with the keyboard, the selection kept, a hidden page, one control client, no sidebar mark).
 # One line per check, exits 1 if one failed.
 L=ag
@@ -41,7 +41,7 @@ check "the dashboard's own row in the sidebar has no program mark for the panel 
   '[[ -n $(t capture-pane -p -t "$(side "$(dw)")" | grep " dashboard") && $(t capture-pane -p -t "$(side "$(dw)")" | grep -c tabrail) == 0 ]]'
 check "the rows in Alt+0's order: waiting 5 min, 2 min, none, then done, then working ($(names))" '[[ $(names) == "wA wB wC dn wk" ]]'
 same() {   # tab $1's state text in the panel is the one at the right edge of its sidebar row; digits alike if $2
-  local a b; a=$(rows | grep " $1\$" | sed -E "s/^(❯ | )//; s/ Default $1\$//")
+  local a b; a=$(rows | grep " $1\$" | sed -E "s/^(❯ | )//; s/^[●◆▶✓○✗] //; s/ Default $1\$//")
   b=$(t capture-pane -p -t "$(side "$(dw)")" | sed -E 's/  +/ /g' | grep " $1 " | sed -E "s/^.* $1 (✳ )?//")
   [[ -n $2 ]] && { a=${a//[0-9]/N}; b=${b//[0-9]/N}; }
   [[ -n $a && $a == "$b" ]] || { echo "  $1: panel '$a', sidebar '$b'"; return 1; }
@@ -70,5 +70,6 @@ ms=$(until_names "wk wA wB dn wC"); settle 1.5; same wC norm && ok=1 || ok=''   
 check "a session record newer than the state corrects the row as in the sidebar (… Ns, busy): same text, in the working tier ($(names))" \
   '[[ -n $ok && $(names) == "wk wA wB dn wC" ]]'
 rm "$CLAUDE_CONFIG_DIR/sessions/1.json"; ms=$(until_names "wk wA wB wC dn")
+source "$D/tabrail-dash-agents-test-marks"
 source "$D/tabrail-dash-agents-test-keys"
 exit $((fails > 0))

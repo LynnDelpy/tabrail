@@ -15,6 +15,7 @@ source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
 check "bash -n parses the helper, the one thing a run of the speed test cannot do" \
   "bash -n '$D/tabrail-perf-test-mem'"
 check "bash -n parses tabrail-perf-test-claude, the other helper the speed test only sources" "bash -n '$D/tabrail-perf-test-claude'"
+check "and tabrail-perf-test-cpu (the hub's CPU, `hub=`)" "bash -n '$D/tabrail-perf-test-cpu'"
 source "$D/tabrail-perf-test-mem" || exit 1
 
 kids() { local p; while read -r p; do echo "$p"; pgrep -P "$p" | kids; done; }   # pids and their trees

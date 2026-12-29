@@ -3,6 +3,7 @@
 # they are what does not fit, then the separator in front of send Ctrl+Space: pinned at the row each changes, and a note where nothing fits), and tmux not reading the text (a Tools line that is no menu text: the menu is made again without Tools and
 # says why; the note is a line of the same text, so no call of its own: three calls at most, and a note that is a format has its `#` and `%` doubled and no quote; only a text of tabrail's own that tmux
 # rejects costs a fourth call, a message, never a status but 0, never a second try without Tools where there are none).
+# $D/tabrail-menu-test-24 is the 24-row text as the menu made it before the Chat section's done switch (no headings, separator or switch): a change of the sections' entries on purpose is a change of that file (`gen c1 %1 "24|"` with the lazygit stand-in below, then `cp "$MS_TEXT"` over it after reading the difference).
 X=$T/tools; gen c1 %1; r1=$(rows)
 gen c1 %1 "$((r1 + 2))|$X"; ha=$(heads); ra=$(rows); ga=$(grep -c "^display-message" "$MS_TEXT")
 gen c1 %1 "$((r1 + 1))|$X"; hb=$(heads); rb=$(rows); gb=$(grep -c "^display-message" "$MS_TEXT")
@@ -25,9 +26,14 @@ X=$T/tools; MS_FAIL=1 MS_ERR='-:3: bad' gen c1 %1 "$((rn + 2))|$X"; h5=$(heads);
 MS_FAIL=1 MS_ERR='-:3: bad' gen c1 %1 "24|$X"; h6=$(heads); n6=$(grep -c . "$MS_LOG"); f6=$(head -1 "$MS_TEXT"); r6=$(rows)
 checkp "The second try is made for the window's rows too: where the Tools lines were what kept the headings out (rows of the menu and borders, without Tools) they come back without Tools; where a client is short even then (24 rows) the menu stays without headings, and it fits (rows $r6): one note, three calls" \
   "back" '[[ $h5 == "Tabs Chat Panes Dashboard tabrail" && $n5 == 3 && $f5 == "$want3" ]]' "short" '[[ -z $h6 && $n6 == 3 && $f6 == "$want3" && $((r6 + 2)) -le 24 ]]'
-X=; gen c1 %1 "46|"; t2=$(( $(rows) - 5 )); sepn() { grep -c '^  "" \\$' "$MS_TEXT"; }   # t2: the rows without the five headings
-gen c1 %1 "$((t2 + 2))|"; ha3=$(heads); sa3=$(sepn); ga3=$(grep -c '^display-message' "$MS_TEXT")
-gen c1 %1 "$((t2 + 1))|"; hb3=$(heads); sb3=$(sepn); rb3=$(rows); gb3=$(grep -c '^display-message' "$MS_TEXT")
-gen c1 %1 "$t2|"; sc3=$(sepn); gc3=$(grep -c "^display-message -c 'c1' 'tabrail-menu: the client has $t2 rows, the menu needs $((t2 + 1))'$" "$MS_TEXT")
-checkp "The third cut: a client of the rows without the headings plus two borders ($((t2 + 2))) keeps the separator in front of send Ctrl+Space, one row less ($((t2 + 1))) drops it and the menu is shown ($rb3 rows, no note), and one less again says what it needs ($((t2 + 1)))" \
-  "tier2" '[[ -z $ha3 && $sa3 == 1 && $ga3 == 0 ]]' "tier3" '[[ -z $hb3 && $sb3 == 0 && $rb3 == $((t2 - 1)) && $gb3 == 0 ]]' "note" '[[ $sc3 == 0 && $gc3 == 1 ]]'
+X=; gen c1 %1 "46|"; t2=$(( $(rows) - 5 )); sepn() { grep -c '^  "" \\$' "$MS_TEXT"; }; donen() { items | grep -c '^4|Tell me when it is done'; }   # t2: the rows without the five headings
+gen c1 %1 "$((t2 + 2))|"; ha3=$(heads); sa3=$(sepn); da3=$(donen); ga3=$(grep -c '^display-message' "$MS_TEXT")
+gen c1 %1 "$((t2 + 1))|"; hb3=$(heads); sb3=$(sepn); db3=$(donen); rb3=$(rows); gb3=$(grep -c '^display-message' "$MS_TEXT")
+checkp "The third cut: a client of the rows without the headings plus two borders ($((t2 + 2))) keeps the separator in front of send Ctrl+Space, one row less ($((t2 + 1))) drops it and the menu is shown ($rb3 rows, no note), the done switch still there in both" \
+  "tier2" '[[ -z $ha3 && $sa3 == 1 && $da3 == 1 && $ga3 == 0 ]]' "tier3" '[[ -z $hb3 && $sb3 == 0 && $db3 == 1 && $rb3 == $((t2 - 1)) && $gb3 == 0 ]]'
+gen c1 %1 "$t2|"; hc3=$(heads); sc3=$(sepn); dc3=$(donen); rc3=$(rows); gc3=$(grep -c '^display-message' "$MS_TEXT"); kc3=$(items | tail -1 | cut -d'|' -f1)
+gen c1 %1 "$((t2 - 1))|"; dd3=$(donen); gd3=$(grep -c "^display-message -c 'c1' 'tabrail-menu: the client has $((t2 - 1)) rows, the menu needs $t2'$" "$MS_TEXT")
+checkp "The fourth cut: one row less again ($t2) leaves the Chat section its done switch no more ($rc3 rows, last entry $kc3, no note), which is the menu a 24-row window had before it; one less ($((t2 - 1))) says what it needs ($t2)" \
+  "tier4" '[[ -z $hc3 && $sc3 == 0 && $dc3 == 0 && $rc3 == $((t2 - 2)) && $kc3 == C-Space && $gc3 == 0 ]]' "note" '[[ $dd3 == 0 && $gd3 == 1 ]]'
+X=; printf '#!/bin/bash\nexit 0\n' > "$T/ms/lazygit"; chmod +x "$T/ms/lazygit"; gen c1 %1 "24|"; cmp -s "$MS_TEXT" "$D/tabrail-menu-test-24" 2> /dev/null; b24=$?
+checkp "A client of 24 rows (the window of an 80 by 24 terminal with no status line): the text sent to tmux is byte for byte the one this menu made before the done switch (made by 4a66f45's scripts on a stand-in with a lazygit: $D/tabrail-menu-test-24), without headings, separator and the entry" "text" '[[ $b24 == 0 ]]' "rows" '[[ $(rows) == 22 ]]'

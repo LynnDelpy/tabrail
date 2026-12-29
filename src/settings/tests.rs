@@ -1,10 +1,12 @@
 //! settings/file.rs: the file's path and its lines (rows.rs and env.rs: tests/rows.rs, the page: tests/page.rs).
-use super::{env::Env, file::{from_vars, path, File}, rows::{value, ROWS}};
+use super::{env::Env, file::{from_vars, path, File}};
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 mod file;
+mod notify;
 mod page;
 mod rows;
+mod theme;
 
 struct Made(std::cell::RefCell<Vec<PathBuf>>); // the test's folders, removed when its thread ends
 impl Drop for Made {
@@ -30,7 +32,7 @@ pub fn file_with(text: &str, name: &str) -> (File, PathBuf) {
 }
 
 pub fn env(jq: bool, lazygit: bool, hook: bool) -> Env {
-    Env { jq, lazygit, hook, dir: "/t".into(), options: vec![("@tabrail_ci", Some("ci-cmd".into())), ("@tabrail_git", None)] }
+    Env { jq, lazygit, notify_send: true, hook, dir: "/t".into(), options: vec![("@tabrail_ci", Some("ci-cmd".into())), ("@tabrail_git", None)] }
 }
 
 #[test]
@@ -57,9 +59,6 @@ fn a_missing_file_is_every_default_and_no_file_is_made_by_reading() {
     let f = File::load(Some(p.clone()));
     assert_eq!(f.get("gate"), None);
     assert!(!p.exists() && !p.parent().unwrap().exists());
-    for row in &ROWS {
-        assert!(["on", "blocked"].contains(&value(&f, row)), "{}", row.key);
-    }
 }
 
 #[test]

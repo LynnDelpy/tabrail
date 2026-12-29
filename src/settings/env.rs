@@ -1,4 +1,4 @@
-//! What the settings page reads of the machine, once when it opens: whether `jq` and `lazygit` are on PATH, whether Claude's settings.json
+//! What the settings page reads of the machine, once when it opens: whether `jq`, `lazygit` and `notify-send` are on PATH, whether Claude's settings.json
 //! has the gate's hook entry, and the `@tabrail_*` options of tmux.conf. A text match and a PATH search, no parse and no run: the page only
 //! looks, and never edits settings.json or a git config.
 use std::{env, fs, os::unix::fs::PermissionsExt, path::{Path, PathBuf}, process::Command};
@@ -12,6 +12,7 @@ pub const OPTIONS: [&str; 6] = ["@tabrail_ci", "@tabrail_git", "@tabrail_backup"
 pub struct Env {
     pub jq: bool,
     pub lazygit: bool,
+    pub notify_send: bool, // the desktop delivery of the hub (hub/notify.rs)
     pub hook: bool,
     pub dir: String, // tabrail's folder, where `tabrail-gate` lives
     pub options: Vec<(&'static str, Option<String>)>,
@@ -52,6 +53,6 @@ impl Env {
         let (path, config, home) = (env::var("PATH").unwrap_or_default(), env::var("CLAUDE_CONFIG_DIR").ok(), env::var("HOME").ok());
         let hook = claude_settings(config.as_deref(), home.as_deref()).and_then(|p| fs::read_to_string(p).ok()).is_some_and(|t| hooked(&t));
         let dir = env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.parent()?.display().to_string())).unwrap_or_default();
-        Env { jq: find_on("jq", &path), lazygit: find_on("lazygit", &path), hook, dir, options: OPTIONS.map(|n| (n, option(n))).to_vec() }
+        Env { jq: find_on("jq", &path), lazygit: find_on("lazygit", &path), notify_send: find_on("notify-send", &path), hook, dir, options: OPTIONS.map(|n| (n, option(n))).to_vec() }
     }
 }

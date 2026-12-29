@@ -12,6 +12,7 @@ fn run_on(stream: &[u8]) -> Vec<String> {
         Up::Tmux(Event::Gone) => "gone".to_string(),
         Up::Tmux(_) => "other".to_string(),
         Up::Cmd(c) => format!("c:{c}"),
+        Up::Chat(c) => format!("chat:{c}"),
     }).collect()
 }
 
@@ -64,4 +65,11 @@ fn output_inside_the_attach_block_is_no_output_and_a_reply_with_raw_bytes_is_one
 fn the_guards_pause_and_continue_reach_no_sidebar_and_one_inside_a_reply_stays_in_it() {
     let got = run_on(b"%pause %7\n%window-add @3\n%continue %7\n%begin 2 2 1\n%pause %7\n%end 2 2 1\n");
     assert_eq!(got, ["n:%window-add @3", "r:%pause %7", "gone"]);
+}
+
+#[test]
+fn a_chat_change_goes_to_the_hub_and_never_to_a_sidebar() {
+    let sub = "%subscription-changed tabrail-chat $0 @3 1 - : @3|0|waiting||||p";
+    let got = run_on(format!("%window-add @3\n{sub}\n%subscription-changed other $0 @3 1 - : x\n%output %7 plain\n{sub}\n").as_bytes());
+    assert_eq!(got, ["n:%window-add @3".to_string(), format!("chat:{sub}"), "n:%subscription-changed other $0 @3 1 - : x".to_string(), format!("chat:{sub}"), "gone".to_string()]);
 }

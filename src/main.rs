@@ -22,6 +22,7 @@ mod hub;
 mod input;
 mod keypage;
 mod link;
+mod look;
 mod menu;
 mod model;
 mod name;
@@ -34,24 +35,23 @@ mod settings;
 mod status;
 mod shown;
 mod ssh;
+mod theme;
 mod timer;
 mod turn;
 mod width;
 
-use {args::Mode, control::Tmux};
-use std::{env, io::Write, os::unix::process::CommandExt, path::Path, process::{Command, Stdio}, thread};
+use {args::Mode, control::Tmux, std::{env, io::Write, os::unix::process::CommandExt, path::Path, process::{Command, Stdio}, thread}};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     let mode = args::classify(&args); // first of all: an argument tabrail does not know is refused before anything touches tmux (args.rs)
     if let Some(code) = args::answer(&mode) { std::process::exit(code) } // --version and --help: 0; an argument it does not know: 2
+    theme::init(&mode); // the colours, once, before anything draws (theme.rs)
     match mode {
         Mode::Hub => return hub::run(&args[2], Path::new(&args[3])), // the session's one control connection (hub.rs)
         Mode::Agents => return agents::run(), // the dashboard's panels, each a mode of its own: agents.rs, ci.rs, conn.rs, git.rs, backup.rs
-        Mode::Ci => return ci::run(),
-        Mode::Conn => return conn::run(),
-        Mode::Git => return git::run(),
-        Mode::Backup => return backup::run(),
+        Mode::Ci => return ci::run(), Mode::Conn => return conn::run(), Mode::Git => return git::run(), Mode::Backup => return backup::run(),
+        Mode::Theme => return theme::print(), // the colours it resolved, `key value` a line: tabrail-pick reads them
         Mode::Settings => return settings::run(), // a popup's page (settings.rs), no tmux pane of its own
         Mode::Keys => return keypage::run(), // the keys page (keypage.rs), the same
         _ => {}

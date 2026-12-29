@@ -18,7 +18,7 @@ waitfor() { local i; for i in {1..40}; do [[ $(scr) == *"$1"* ]] && return 0; sl
 leaves() { local i; for i in {1..40}; do [[ $(scr) == *"tabrail settings"* ]] || return 0; sleep 0.2; done; return 1; }
 page() { o send-keys -t o M-i; waitfor "tabrail settings"; }
 key() { o send-keys -t o "$@"; sleep 0.4; }
-st() { scr | grep -m1 -- "$1" | sed -E "s/.*$1 +([a-z]+).*/\1/"; }   # LABEL: the state word on its row
+st() { scr | grep -m1 -- "$1" | sed -E "s/.*$1 +([a-z-]+).*/\1/"; }   # LABEL: the state word on its row
 get() { ( source "$R/tabrail-settings-read"; settings_get "$@"; echo "$REPLY" ); }   # KEY DEFAULT [VALUE...], through the bash reader
 rows() { echo "$(st 'Push gate') $(st 'push default') $(st 'merge default') $(st 'Chat menu') $(st 'Review')"; }
 restart() {   # both servers gone, then up again
@@ -28,8 +28,8 @@ restart() {   # both servers gone, then up again
 serve
 check "No settings file before a change" '[[ ! -e $XDG_CONFIG_HOME ]]'
 page; s=$(scr)
-checkp "Alt+i opens the page in a popup: the five rows with their defaults (gate on, both defaults blocked, the menu and the review on), the options read only (set one with its value, unset one as not set) and the notice" \
-  "title" '[[ $s == *"tabrail settings"* ]]' "rows" '[[ $(rows) == "on blocked blocked on on" ]]' "set" '[[ $s == *"@tabrail_ci"*"ci-cmd --x"* ]]' \
+checkp "Alt+i opens the page in a popup: the five rows with their defaults (gate on, both defaults blocked, the menu and the review on), Status marks (dots) and Agents list (on), the options read only (set one with its value, unset one as not set) and the notice" \
+  "title" '[[ $s == *"tabrail settings"* ]]' "rows" '[[ $(rows) == "on blocked blocked on on" && $(st "Status marks") == dots && $(st "Agents list") == on ]]' "themes" '[[ $(st "Theme") == catppuccin-mocha && $(st "Light theme") == catppuccin-latte && $(st "Dark theme") == catppuccin-mocha && $(st "Auto switch") == off && $(st "Notify") == off ]]' "set" '[[ $s == *"@tabrail_ci"*"ci-cmd --x"* ]]' \
   "unset" '[[ $(grep -m1 -- @tabrail_git <<<"$s") == *"not set"* ]]' "notice" '[[ $s == *"not a security boundary"* ]]' "nofile" '[[ ! -e $F ]]'
 key q; check "q closes it" 'leaves'
 page; key Escape; check "Esc closes it too" 'leaves'
@@ -41,12 +41,31 @@ key Enter; key k k; r=
 for i in 1 2 3 4; do key Enter; r+="$(get push blocked blocked once allowed) "; done
 check "Enter on the push default cycles: once, allowed, blocked, once (the file read by the bash reader)" '[[ $r == "once allowed blocked once " ]]'
 check "and the page shows the last: push once, merge and the others as they were" '[[ $(rows) == "on once blocked off on" ]]'
-key j j j j j j j j j j
+key j j j j j j j j j j j
 checkp "The cursor stops at the last row and never reaches the options: they change no more than the file did" \
-  "row" '[[ $(scr | grep -c -- "> ") == 1 && $(scr | grep -- "> ") == *Review* ]]' "file" '[[ $(cat "$F") == $'"'"'menu off\npush once'"'"' ]]' \
+  "row" '[[ $(scr | grep -c -- "> ") == 1 && $(scr | grep -- "> ") == *"Notify"* ]]' "file" '[[ $(cat "$F") == $'"'"'menu off\npush once'"'"' ]]' \
   "ci" '[[ $(t show -gqv @tabrail_ci) == "ci-cmd --x" ]]' "git" '[[ -z $(t show -gqv @tabrail_git) ]]'
 key q; leaves; restart; page
 check "After the tmux server was killed and started again every value is still there" '[[ $(rows) == "on once blocked off on" ]]'
+key j j j j j; key Enter
+checkp "Status marks, a row with a list of its own, reads dots with no line: Enter makes shapes (the page, the file's line, the bash reader and the sidebar's menus untouched), the next Enter dots" \
+  "page" '[[ $(st "Status marks") == shapes ]]' "file" '[[ $(tail -n1 "$F") == "marks shapes" ]]' "reader" '[[ $(get marks dots dots shapes) == shapes ]]'
+key Enter; check "and Enter again: dots, the line in place" '[[ $(st "Status marks") == dots && $(tail -n1 "$F") == "marks dots" && $(grep -c "^marks" "$F") == 1 ]]'
+key j; key Enter
+checkp "Agents list, a feature on with no line: Enter writes off (the page, the file's line, the bash reader), the next Enter on, in place" \
+  "page" '[[ $(st "Agents list") == off ]]' "file" '[[ $(tail -n1 "$F") == "agents off" ]]' "reader" '[[ $(get agents on on off) == off ]]'
+key Enter; check "and Enter again: on, the line in place" '[[ $(st "Agents list") == on && $(tail -n1 "$F") == "agents on" && $(grep -c "^agents" "$F") == 1 ]]'
+key j; key Enter
+checkp "Theme, a choice of five names: Enter makes catppuccin-latte (the page, the file's line, the bash reader), saying it applies after a restart" \
+  "page" '[[ $(st "Theme") == catppuccin-latte && $(scr | grep -c "after a restart") == 2 ]]' "file" '[[ $(tail -n1 "$F") == "theme catppuccin-latte" ]]' "reader" '[[ $(get theme catppuccin-mocha catppuccin-mocha catppuccin-latte) == catppuccin-latte ]]'
+key j j j; key Enter
+checkp "Auto switch, a choice off or on, off with no line: Enter writes on, the next off, in place" \
+  "page" '[[ $(st "Auto switch") == on ]]' "file" '[[ $(tail -n1 "$F") == "auto-theme on" ]]' "reader" '[[ $(get auto-theme off off on) == on ]]'
+key Enter; check "and Enter again: off, the line in place" '[[ $(st "Auto switch") == off && $(tail -n1 "$F") == "auto-theme off" && $(grep -c "^auto-theme" "$F") == 1 ]]'
+key j; key Enter
+checkp "Notify, a choice of four deliveries, off with no line (the last row): Enter writes message, the next bell, in place" \
+  "page" '[[ $(st "Notify") == message ]]' "file" '[[ $(tail -n1 "$F") == "notify message" ]]'
+key Enter; check "and the next Enter: bell, the line in place" '[[ $(st "Notify") == bell && $(tail -n1 "$F") == "notify bell" && $(grep -c "^notify" "$F") == 1 ]]'
 key q; leaves
 source "$D/tabrail-settings-test-more"
 check "Her own settings file is as it was (its state only is looked at, never its content)" '[[ $(herstate) == "$her" ]]'

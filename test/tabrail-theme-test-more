@@ -1,0 +1,32 @@
+# shellcheck shell=bash
+# Sourced by tabrail-theme-test (after its checks, in its servers and with its helpers): the other processes read the very same colours: the dashboard's agents panel (`tabrail --agents`)
+# and a todo corner (`tabrail --corner`) under the default and under tokyo-night, and tabrail-pick, which has fzf's colours from `tabrail --theme` (a stand-in fzf logs them): today's exact
+# strings with no line, tokyo-night's, the terminal's palette numbers, TABRAIL_PALETTE's, and Mocha's from themes/ where the binary is not built.
+mocha_all="cdd6f4 b4befe a6adc8 f9e2af 94e2d5 f38ba8 a6e3a1 6c7086 1e1e2e fab387"
+printf '%s\n' $'high\trenew the token\tinfra\t2026-12-01 09:00\tme\t\ta1' > "$T/todo"; t set -g @tabrail_todo "$T/todo"
+TMUX=$(sock),0,0 "$R/tabrail-dash" toggle "$(t display -p -t main '#{session_id}')"; settle 3
+panel() { t capture-pane -ep -t "$(t list-panes -a -f '#{==:#{@dash_panel},agents}' -F '#{pane_id}')"; }
+corner() { t capture-pane -ep -t "$(t list-panes -a -f '#{@corner}' -F '#{pane_id}' | head -1)"; }
+rm -f "$F"; apply; e=$(panel); used=$(colours); checkp "no line: the agents panel's note is dim Mocha, its colours only the old table's ($used)" "dim" 'has 6c7086' "old table" old
+e=$(corner); used=$(colours); check "and the corner draws only colours of the old table ($used)" old
+lines "theme tokyo-night"; apply; e=$(panel); p=$e; e=$(corner)
+checkp "theme tokyo-night: the panel's dim and the corner's colours are tokyo's, none of Mocha's" "panel" '[[ $p == *"$(rgb 565f89)"* && $p != *"$(rgb 6c7086)"* ]]' \
+  "corner" 'none 6c7086 b4befe f38ba8 && [[ $e == *"38;2;"* ]]'
+lines "theme terminal"; apply; p=$(panel)
+check "theme terminal: the panel's dim is palette entry 8, no hex colour" '[[ $p == *"38;5;8m"* && $p != *"38;2;"* ]]'
+fz() {   # the stand-in fzf's --color arguments, one picker call: tabrail-pick ARGS... with FZFLOG; PICK names the script (a copy where the binary is not)
+  printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$@" > "$FZFLOG"; cat > /dev/null' > "$T/stub/fzf"; chmod +x "$T/stub/fzf"
+  printf 'a\tA\n' | FZFLOG=$T/fzf.log "${PICK:-$R/tabrail-pick}" "$@" > /dev/null 2>&1; grep -- '^--color=' "$T/fzf.log" | tr '\n' ' '
+}
+old1='--color=bg:-1,bg+:-1,fg:#cdd6f4,fg+:#b4befe:bold,hl:#f9e2af,hl+:#f9e2af:bold,pointer:#b4befe'   # the picker's colours before themes, verbatim
+old2='--color=border:#6c7086,label:#cdd6f4:bold,footer:#6c7086,prompt:#b4befe,query:#cdd6f4,gutter:-1'
+rm -f "$F"; d=$(fz -n "Which?"); dq=$(fz -q text "Name?"); ds=$(fz "Search?")
+check "tabrail-pick with no line: fzf gets today's two --color arguments byte for byte, in the numbered, the field and the search form ($d)" '[[ $d == "$old1 $old2 " && $dq == "$d" && $ds == "$d" ]]'
+lines "theme tokyo-night"; k=$(fz -n "Which?")
+check "theme tokyo-night: the picker's colours are tokyo's ($k)" '[[ $k == "--color=bg:-1,bg+:-1,fg:#c0caf5,fg+:#7aa2f7:bold,hl:#e0af68,hl+:#e0af68:bold,pointer:#7aa2f7 --color=border:#565f89,label:#c0caf5:bold,footer:#565f89,prompt:#7aa2f7,query:#c0caf5,gutter:-1 " ]]'
+lines "theme terminal"; k=$(fz -n "Which?")
+check "theme terminal: fzf gets the palette numbers, no # ($k)" '[[ $k == "--color=bg:-1,bg+:-1,fg:15,fg+:12:bold,hl:3,hl+:3:bold,pointer:12 --color=border:8,label:15:bold,footer:8,prompt:12,query:15,gutter:-1 " ]]'
+lines "theme tokyo-night" "theme.text 010203"; k=$(TABRAIL_PALETTE="current=0a0b0c" fz -n "Which?")
+check "TABRAIL_PALETTE and a theme.KEY line reach the picker too ($k)" '[[ $k == *"fg:#010203,fg+:#0a0b0c:bold"* && $k == *"border:#565f89"* ]]'
+mkdir "$T/nobin"; cp "$R/tabrail-pick" "$T/nobin/"; cp -r "$R/themes" "$T/nobin/"; lines "theme tokyo-night"; k=$(PICK=$T/nobin/tabrail-pick fz -n "Which?")
+check "tabrail-pick where the binary is not built: Mocha's colours from themes/, as before ($k)" '[[ $k == "$old1 $old2 " ]]'

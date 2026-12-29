@@ -40,7 +40,7 @@ mod tests {
     use std::time::Duration;
 
     fn entry(window: &str, pane: &str, review: &str) -> Entry {
-        Entry { window: window.into(), pane: pane.into(), state: String::new(), kind: "dim", group: String::new(), topic: String::new(), note: String::new(), review: review.into() }
+        Entry { window: window.into(), pane: pane.into(), class: crate::look::class::Class::Idle, state: String::new(), kind: "dim", group: String::new(), topic: String::new(), note: String::new(), review: review.into() }
     }
 
     /// Two rows: `@1` marked (its chat `%7`, a one-pane tab: no jump pane) and `@2` with no mark and a jump pane `%9`.

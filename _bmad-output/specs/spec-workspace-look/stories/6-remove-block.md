@@ -2,7 +2,7 @@
 title: 'Remove the agents block'
 type: 'feature'
 created: '2026-12-29'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '631925b'
 route: ''
 review_loop_iteration: 0

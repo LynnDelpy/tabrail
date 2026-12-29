@@ -17,7 +17,7 @@ fn bare() -> Env {
 #[test]
 fn the_row_is_the_last_one_a_choice_of_the_hubs_deliveries_and_off_by_default() {
     let r = ROWS.last().unwrap();
-    assert!(r.key == "notify" && r.label == "Notify" && matches!(r.kind, Kind::Choice(all) if all == NAMES) && ROWS.len() == 12);
+    assert!(r.key == "notify" && r.label == "Notify" && matches!(r.kind, Kind::Choice(all) if all == NAMES) && ROWS.len() == 11);
     assert_eq!(row(&page("", env(true, true, true), 0)), "Notify off");
     assert_eq!(row(&page("notify loud\n", bare(), 0)), "Notify off", "a word the row does not know reads as its default");
     assert_eq!(NAMES.iter().map(|n| next(r, n)).collect::<Vec<_>>(), ["message", "bell", "desktop", "off"], "it cycles through every delivery");
@@ -29,11 +29,11 @@ fn only_the_value_desktop_needs_notify_send_and_the_row_stays_switchable() {
         assert_eq!(row(&page(text, bare(), 0)), want, "{text:?}");
     }
     assert_eq!(row(&page("notify desktop\n", env(true, true, true), 0)), "Notify desktop", "with the tool it is a plain value");
-    let mut p = page("notify desktop\n", bare(), 11);
+    let mut p = page("notify desktop\n", bare(), 10);
     assert!(lines(&p, 79).iter().any(|l| l == " To fix: install notify-send (libnotify)"), "the selected row says how");
     p.key(Key::Enter);
     assert_eq!(row(&p), "Notify off", "Enter leaves it: a missing tool does not hold the row");
-    assert!(lines(&page("notify bell\n", bare(), 11), 79).iter().all(|l| !l.contains("To fix")));
+    assert!(lines(&page("notify bell\n", bare(), 10), 79).iter().all(|l| !l.contains("To fix")));
 }
 
 #[test]

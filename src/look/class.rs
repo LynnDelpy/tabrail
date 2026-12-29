@@ -2,7 +2,7 @@
 //! the session record's correction in it, and the chat gate's mark `@gate_wait`): the state machine is only read, never changed.
 use crate::{model::{Tab, FIELDS}, status};
 
-pub(super) const CLAUDE: usize = 7;     // @claude, the state the hook wrote (model::FIELDS: read by number as status.rs does)
+const CLAUDE: usize = 7;     // @claude, the state the hook wrote (model::FIELDS: read by number as status.rs does)
 const FINISHED: usize = 10;  // @finished
 const _: () = assert!(matches!(FIELDS[CLAUDE].as_bytes(), b"@claude") && matches!(FIELDS[FINISHED].as_bytes(), b"@finished"));
 

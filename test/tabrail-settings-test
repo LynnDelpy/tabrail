@@ -28,8 +28,8 @@ restart() {   # both servers gone, then up again
 serve
 check "No settings file before a change" '[[ ! -e $XDG_CONFIG_HOME ]]'
 page; s=$(scr)
-checkp "Alt+i opens the page in a popup: the five rows with their defaults (gate on, both defaults blocked, the menu and the review on), Status marks (dots) and Agents list (on), the options read only (set one with its value, unset one as not set) and the notice" \
-  "title" '[[ $s == *"tabrail settings"* ]]' "rows" '[[ $(rows) == "on blocked blocked on on" && $(st "Status marks") == dots && $(st "Agents list") == on ]]' "themes" '[[ $(st "Theme") == catppuccin-mocha && $(st "Light theme") == catppuccin-latte && $(st "Dark theme") == catppuccin-mocha && $(st "Auto switch") == off && $(st "Notify") == off ]]' "set" '[[ $s == *"@tabrail_ci"*"ci-cmd --x"* ]]' \
+checkp "Alt+i opens the page in a popup: the five rows with their defaults (gate on, both defaults blocked, the menu and the review on), and Status marks (dots), the options read only (set one with its value, unset one as not set) and the notice" \
+  "title" '[[ $s == *"tabrail settings"* ]]' "rows" '[[ $(rows) == "on blocked blocked on on" && $(st "Status marks") == dots && $s != *"Agents list"* ]]' "themes" '[[ $(st "Theme") == catppuccin-mocha && $(st "Light theme") == catppuccin-latte && $(st "Dark theme") == catppuccin-mocha && $(st "Auto switch") == off && $(st "Notify") == off ]]' "set" '[[ $s == *"@tabrail_ci"*"ci-cmd --x"* ]]' \
   "unset" '[[ $(grep -m1 -- @tabrail_git <<<"$s") == *"not set"* ]]' "notice" '[[ $s == *"not a security boundary"* ]]' "nofile" '[[ ! -e $F ]]'
 key q; check "q closes it" 'leaves'
 page; key Escape; check "Esc closes it too" 'leaves'
@@ -51,10 +51,6 @@ key j j j j j; key Enter
 checkp "Status marks, a row with a list of its own, reads dots with no line: Enter makes shapes (the page, the file's line, the bash reader and the sidebar's menus untouched), the next Enter dots" \
   "page" '[[ $(st "Status marks") == shapes ]]' "file" '[[ $(tail -n1 "$F") == "marks shapes" ]]' "reader" '[[ $(get marks dots dots shapes) == shapes ]]'
 key Enter; check "and Enter again: dots, the line in place" '[[ $(st "Status marks") == dots && $(tail -n1 "$F") == "marks dots" && $(grep -c "^marks" "$F") == 1 ]]'
-key j; key Enter
-checkp "Agents list, a feature on with no line: Enter writes off (the page, the file's line, the bash reader), the next Enter on, in place" \
-  "page" '[[ $(st "Agents list") == off ]]' "file" '[[ $(tail -n1 "$F") == "agents off" ]]' "reader" '[[ $(get agents on on off) == off ]]'
-key Enter; check "and Enter again: on, the line in place" '[[ $(st "Agents list") == on && $(tail -n1 "$F") == "agents on" && $(grep -c "^agents" "$F") == 1 ]]'
 key j; key Enter
 checkp "Theme, a choice of five names: Enter makes catppuccin-latte (the page, the file's line, the bash reader), saying it applies after a restart" \
   "page" '[[ $(st "Theme") == catppuccin-latte && $(scr | grep -c "after a restart") == 2 ]]' "file" '[[ $(tail -n1 "$F") == "theme catppuccin-latte" ]]' "reader" '[[ $(get theme catppuccin-mocha catppuccin-mocha catppuccin-latte) == catppuccin-latte ]]'

@@ -1,4 +1,4 @@
-//! The sidebar as a window onto its list (draw.rs). The header line, the dashboard's row (pin.rs) and the agents block (block.rs: `cut_at`'s `top` counts them) stay on top, the clock at
+//! The sidebar as a window onto its list (draw.rs). The header line and the dashboard's row (pin.rs) stay on top, the clock at
 //! the bottom, and the groups and tabs between them scroll: `@sidebar_scroll`, one tmux option every tab's sidebar reads, is
 //! how many lines of the list lie above the window. A dim `▲ N more` stands on the window's first line and a `▼ N more` on its
 //! last where rows are out of view; N counts the tab and group rows there, the row a marker stands on too and never a blank
@@ -7,7 +7,7 @@
 //! cut as it always was, with no marker. A window of three lines or fewer has no marker, and still shows the offset.
 //! `Scroll::follow` moves the offset where the current tab is out of view, by the least that shows it (and its group's header
 //! where both fit): frame.rs writes it, for a sidebar just shown only; the other writer is the wheel (wheel.rs, turn/wheel.rs).
-use super::{fg, fit, Row};
+use super::{fg, fit, pin, Row};
 use crate::model::Tab;
 use std::ops::Range;
 
@@ -36,14 +36,9 @@ fn visible(s: usize, n: usize, w: usize) -> Range<usize> {
 
 /// The lines before the clock, the rows that go with them and the view they are: where it stands, how far it goes and where
 /// the follow moved it, if it did.
-#[cfg(test)]
-pub fn cut(lines: Vec<String>, rows: Vec<Row>, tabs: &[Tab], dims: (usize, usize), scroll: Scroll) -> (Vec<String>, Vec<Row>, View) {
-    cut_at(lines, rows, tabs, super::pin::lines(tabs), dims, scroll)
-}
-
-/// `cut` with `top` lines pinned: the header and the dashboard's row, and with an agents block (block.rs) its lines too, which the screen counts as drawn.
-pub fn cut_at(mut lines: Vec<String>, mut rows: Vec<Row>, tabs: &[Tab], top: usize, (room, width): (usize, usize), scroll: Scroll)
-              -> (Vec<String>, Vec<Row>, View) {
+pub fn cut(mut lines: Vec<String>, mut rows: Vec<Row>, tabs: &[Tab], (room, width): (usize, usize), scroll: Scroll)
+           -> (Vec<String>, Vec<Row>, View) {
+    let top = pin::lines(tabs);
     let w = room.saturating_sub(top);
     // rows[0] is none of the lines': row r is lines[r - 1]. The list ends at its last row
     let n = rows.iter().rposition(|r| !matches!(r, Row::Nothing)).unwrap_or(0).saturating_sub(top);

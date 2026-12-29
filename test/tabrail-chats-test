@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# The sidebar with Claude chats (look story 6 took the agents block out): 12 stand-in Claudes (exec -a claude sleep 1d) in 6 groups, in a sidebar of 40 rows, draw the groups alone, the lines of release 2026-12-24:
+# no AGENTS, no PROJECTS, the blank line first and the first group's row under it, each chat once, in its group. The old block's switches are set as they once turned it on (`agents on` in the settings file,
+# TABRAIL_AGENTS set empty in the environment: the value that switched it on, which off or unset could not show) and change nothing; a click on the first group's row folds it and a second unfolds it, and a chat
+# dragged to the top of the list lands first in the first group. One line per check, exits 1 if one failed.
+L=chats
+source "$(dirname "$(readlink -f "$0")")/tabrail-test-lib"
+sed -i '/@tabrail_reader/d' "$T/conf"; printf '%s\n' 'set -g prefix None' 'set -g default-shell /bin/bash' "set -g @tabrail_groups $T/groups.conf" >> "$T/conf"
+for g in g1 g2 g3 g4 g5 g6; do echo "$g #4f4821 ✚"; done > "$T/groups.conf"
+export TABRAIL_AGENTS=; mkdir -p "${TABRAIL_SETTINGS%/*}"; echo "agents on" > "$TABRAIL_SETTINGS"   # what turned the block on
+inner; t rename-window -t main:1 home
+o -f /dev/null new -d -s o -x 160 -y 40 "TMUX= tmux -L tabrail-$L attach -t main; sleep 600"; o set -g status off
+state=(done waiting)
+for n in {1..12}; do
+  t new-window -d -n "$(printf c%02d "$n")" -c "$T/work" 'exec -a claude sleep 1d'; w="main:=$(printf c%02d "$n")"
+  t set -w -t "$w" @group "g$(((n + 1) / 2))"; t set -w -t "$w" @claude "${state[n % 2]}"; t set -w -t "$w" @claude_at "$((EPOCHSECONDS - 120))"
+done
+for _ in {1..100}; do [[ $(t list-panes -a -F '#{@sidebar}' | grep -c 1) == 13 ]] && break; sleep 0.5; done
+t select-window -t main:=home; t set-buffer -b sidebar-refresh x; settle 3
+scr() { t capture-pane -p -t "$(side main:)" | head -n -1; }   # the shown sidebar's screen, no clock: row N is line N
+ln() { scr | sed -n "$1p"; }
+y() { scr | grep -n -m1 -E -- "$1" | cut -d: -f1; }   # the row matching ERE
+sgr() { o send-keys -t o:0 -l $'\e[<'"$1;$2;$3$4"; sleep 0.05; }   # BUTTON COL ROW M|m
+checkp "12 chats in 6 groups at 40 rows: no AGENTS, no PROJECTS, a blank first line, the first group's row and its two chats under it" \
+  "pane" '[[ $(t display -p -t "$(side main:)" "#{pane_height}") == 40 ]]' "heading" '[[ $(scr) != *AGENTS* && $(scr) != *PROJECTS* ]]' \
+  "blank" '[[ -z $(ln 1) && $(ln 2) == *g1* ]]' "chats" '[[ $(ln 3) == *c01* && $(ln 4) == *c02* ]]'
+check "each chat is one row, in the order of its group" '[[ $(scr | grep -c " c[01][0-9]") == 12 && $(scr | grep -o " c[01][0-9]" | xargs) == "c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12" ]]'
+click 5 2
+checkp "a click on the first group's row folds it: its chats are gone, the second group's are not, and the option names it" \
+  "gone" '[[ $(scr) != *c01* && $(scr) != *c02* && $(scr) == *c03* ]]' "option" '[[ $(t show -gqv @sidebar_fold) == g1 ]]'
+click 5 2
+check "and a second click unfolds it" '[[ $(ln 3) == *c01* && -z $(t show -gqv @sidebar_fold) ]]'
+sgr 0 5 "$(y ' c12( |$)')" M; sgr 32 5 "$(($(y g1) + 1))" M; sgr 0 5 "$(($(y g1) + 1))" m; settle 1.5
+checkp "a chat dragged to the top of the list lands first in the first group, ahead of c01, and nothing else moved" \
+  "group" '[[ $(t show -wv -t main:=c12 @group) == g1 ]]' "order" '[[ $(t list-windows -t main -F "#{window_name}" | xargs) == "home c12 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11" ]]' \
+  "row" '[[ $(ln 3) == *c12* && $(ln 4) == *c01* ]]'
+exit $((fails > 0))

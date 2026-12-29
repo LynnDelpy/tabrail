@@ -22,12 +22,15 @@ const KINDS: [(&str, &str); 2] = [("push", "Push"), ("merge", "Merge")];
 const VALUES: [&str; 3] = ["blocked", "once", "allowed"];
 const TALL: usize = 22; // rows: the tab's own 8 lines, the 2 separators and 8 entries, the title and the border, and a line of room
 
-/// The items for each Claude tab's menu by tab id; none where no tab runs claude (the frame then read no file).
-pub fn read(tabs: &[Tab], file: Option<&File>, origins: &mut Origins, lazygit: &mut Lazygit) -> HashMap<String, Chat> {
-    let Some(file) = file.filter(|_| tabs.iter().any(|t| t.claude_any && !t.dash)) else { return HashMap::new() }; // the frame's one read (draw/block.rs): none where no chat runs
+/// The items for each Claude tab's menu by tab id; none, and no file read, where no tab runs claude.
+pub fn read(tabs: &[Tab], origins: &mut Origins, lazygit: &mut Lazygit) -> HashMap<String, Chat> {
+    if !tabs.iter().any(|t| t.claude_any && !t.dash) {
+        return HashMap::new();
+    }
     origins.take(); // the answers that came in since the last frame
-    let review = review_on(tabs, file, lazygit, Instant::now());
-    let chats = items(tabs, file, &mut |path| origins.get(path), review);
+    let file = File::from_env();
+    let review = review_on(tabs, &file, lazygit, Instant::now());
+    let chats = items(tabs, &file, &mut |path| origins.get(path), review);
     origins.start(); // a lookup for each path with none or an old one, on a thread: this frame has drawn from what was kept
     chats
 }
@@ -74,7 +77,7 @@ fn entries(s: &Seat, resolved: Option<[&str; 2]>) -> String {
 /// nor for the Review entry that comes after them (one row more: left out below TALL_REVIEW) and the done switch behind a separator (two rows more, three where Review is
 /// there: left out below TALL_DONE and one row above it, whatever the tab has: the others keep their heights).
 pub fn extend(mut text: String, row: Option<&Row>, chats: &HashMap<String, Chat>, height: usize) -> String {
-    if let Some(chat) = if let Some(Row::Tab(id) | Row::Agent(id)) = row { chats.get(id).filter(|_| height >= TALL) } else { None } {
+    if let Some(chat) = if let Some(Row::Tab(id)) = row { chats.get(id).filter(|_| height >= TALL) } else { None } {
         text.truncate(text.trim_end().len());
         let review = height >= TALL_REVIEW && !chat.review.is_empty();
         let done = height >= TALL_DONE + usize::from(review);

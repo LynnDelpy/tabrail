@@ -5,7 +5,7 @@
 //! binding, so the sidebar keeps them as files ($XDG_RUNTIME_DIR/tabrail/SERVERPID-PANE-ROW.conf) and
 //! tmux.conf's right-button binding runs the one under the mouse. Item commands are tmux { } blocks;
 //! menus are rounded as set in tmux.conf.
-use crate::{draw::{pin, Row}, model::Tab, settings::file::File, timer::Timers};
+use crate::{draw::{pin, Row}, model::Tab, timer::Timers};
 use std::{collections::HashSet, env, fs, path::PathBuf};
 
 pub struct Place<'a> {
@@ -36,9 +36,9 @@ impl Files {
 
     /// Write the files whose menu changed, one per terminal row (`mouse_y`; `rows` counts from 1).
     pub fn write(&mut self, height: usize, rows: &[Row], tabs: &[Tab], folded: &HashSet<String>, timers: &Timers,
-                 p: &Place, file: Option<&File>) {
+                 p: &Place) {
         self.written.resize(height, String::new());
-        let chats = chat::read(tabs, file, &mut self.origins, &mut self.lazygit); // once a write: the chat gate's entries of the Claude tabs, from the file the frame read
+        let chats = chat::read(tabs, &mut self.origins, &mut self.lazygit); // once a write: the chat gate's entries of the Claude tabs
         for (y, file) in self.written.iter_mut().enumerate() {
             let text = chat::extend(for_row(rows.get(y + 1), tabs, folded, timers, p), rows.get(y + 1), &chats, height);
             if *file != text && fs::write(format!("{}-{y}.conf", self.prefix.display()), &text).is_ok() {
@@ -71,7 +71,7 @@ pub fn for_row(row: Option<&Row>, tabs: &[Tab], folded: &HashSet<String>, timers
             let name = clean(tabs.iter().find(|t| &t.id == id).map_or("", |t| t.name.as_str()));
             (name.clone(), vec![close(id, &name)])
         }
-        Some(Row::Tab(id) | Row::Agent(id)) => {
+        Some(Row::Tab(id)) => {
             let tab = tabs.iter().find(|t| &t.id == id);
             let name = clean(tab.map(|t| t.name.as_str()).unwrap_or(""));
             (name.clone(), vec![

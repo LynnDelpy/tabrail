@@ -4,6 +4,7 @@ use crate::{draw::Row, model::{tabs, Tab, FIELDS, GATE, MULTI}, settings::file::
 use std::{collections::HashMap, fs};
 
 mod agent;
+mod done;
 mod label;
 mod review;
 

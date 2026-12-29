@@ -43,7 +43,7 @@ fn the_entry_needs_one_row_more_than_the_eight_and_is_left_out_below_that() {
     assert!(at(22).contains("'  Push blocked' 1") && !at(22).contains("Review"), "22: the eight, no Review");
     for height in [23, 46] {
         let out = at(height);
-        assert!(out.contains("'  Push blocked' 1") && out.contains("{ run-shell -b '#{@tabrail_dir}/tabrail-gate set merge unset %5' } 'Review (2)' 9 {") && out.ends_with("\" }\n"), "{height}: {out}");
+        assert!(out.contains("'  Push blocked' 1") && out.contains("{ run-shell -b '#{@tabrail_dir}/tabrail-gate set merge unset %5' } 'Review (2)' 9 {"), "{height}: {out}");
     }
     let plain = chats(&marked(""), &file("", "h2"), true);
     assert_eq!(extend(base.to_string(), Some(&Row::Tab("@1".into())), &plain, 46).matches('\n').count(), 1, "an unmarked tab: one line, no entry");

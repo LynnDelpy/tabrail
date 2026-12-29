@@ -1,22 +1,23 @@
 # shellcheck shell=bash disable=SC2034
 # The Chat section of Ctrl+Space's menu (sourced by tabrail-menu, after $D is set; README's menu bullet): the current tab's Claude chat, `Push: VALUE (FROM)` and `Merge: VALUE (FROM)`, each cycling the chat's own
-# value (blocked, once, allowed, default: no pane option) through `tabrail-gate set KIND NEXT PANE`, and `Review (N)` where the chat has a mark. It reads what the gate reads (tabrail-gate-resolve: gate_from, tabrail-gate-review:
+# value (blocked, once, allowed, default: no pane option) through `tabrail-gate set KIND NEXT PANE`, `Review (N)` where the chat has a mark, and `Tell me when it is done: on|off` (key 4, look story 5: the chat's pane option
+# @notify_done, which the hub reads: a press sets it `off` or takes it away by one tmux `set-option -p` or `-pu` on the chat's pane `%N`, as the sidebar menu's key 0 does; it does not depend on the gate row). It reads what the gate reads (tabrail-gate-resolve: gate_from, tabrail-gate-review:
 # review_parse), and everything from the one tmux call that tabrail-menu makes (list-panes of the pane's window, CHAT_FMT, with the display of the client's rows): no `tabrail-gate value` or `review --label` process, each of which asks tmux
 # again. The chat is the tab's one Claude pane, else the pane @claude_multi names, else the first (Tab::chat in src/model/tab.rs, tabrail-jump and tabrail-gate-pick have the same rule: change the four together). A tab with no
-# Claude, the gate off or the chat menu off in the settings file grey the three entries (a name that starts with `-`, a key tmux does not show or act on), the last one saying why; Review is greyed where its row is off, lazygit is not on
+# Claude or the chat menu off in the settings file grey all four entries (a name that starts with `-`, a key tmux does not show or act on), the third saying why; the gate off greys the first three and leaves the fourth; Review is greyed where its row is off, lazygit is not on
 # PATH or no mark waits. The origin of the chat's repo (for `(project)`) is the only look at a repo, `git remote get-url origin` bounded to 0.4 s, and only for a chat with no value of its own while the file has a project line at all:
 # one that gives no answer in time leaves `default` with no parenthesis, never a guess. The commands hold ids and the install dir only (the folder is never in the text: tabrail-menu-test).
 source "$D/tabrail-settings-read" && source "$D/tabrail-gate-resolve" && source "$D/tabrail-gate-review" || return 1   # (a file that is not there: tabrail-menu says so and opens nothing)
-CHAT_FMT=$'#{pane_id}\t:#{window_panes}\t:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}\t:#{pane_current_command}\t:#{@claude_multi}\t:#{@gate_push}\t:#{@gate_merge}\t:#{@gate_wait}\t:#{pane_current_path}'
+CHAT_FMT=$'#{pane_id}\t:#{window_panes}\t:#{@sidebar}#{@reader}#{@reader_slot}#{@corner}\t:#{pane_current_command}\t:#{@claude_multi}\t:#{@gate_push}\t:#{@gate_merge}\t:#{@gate_wait}\t:#{@notify_done}\t:#{pane_current_path}'
 
-chat_find() {   # LINES (list-panes by CHAT_FMT): CHAT (the id, push, merge, wait and path fields of the chat, each but the id with its `:`), status 1 for none. A line that is not whole (a newline in a path or an option cut it, a tab in an option shifted the fields: the path then holds one), and any count of
-  local id wp fl cmd multi push merge wait path n=0 w= bad=0; local -a first=() flag=(); CHAT=()   # lines but the window's panes: none (a newline in an option must not make a pane of its own)
-  while IFS=$'\t' read -r id wp fl cmd multi push merge wait path; do
+chat_find() {   # LINES (list-panes by CHAT_FMT): CHAT (the id, push, merge, wait, done switch and path fields of the chat, each but the id with its `:`), status 1 for none. A line that is not whole (a newline in a path or an option cut it, a tab in an option shifted the fields: the path then holds one), and any count of
+  local id wp fl cmd multi push merge wait nd path n=0 w= bad=0; local -a first=() flag=(); CHAT=()   # lines but the window's panes: none (a newline in an option must not make a pane of its own)
+  while IFS=$'\t' read -r id wp fl cmd multi push merge wait nd path; do
     [[ $id =~ ^%[0-9]+$ && $wp =~ ^:[1-9][0-9]*$ && $path == :* && $path != *$'\t'* && ( -z $w || $wp == "$w" ) ]] || { bad=1; break; }
     w=$wp; n=$((n + 1))
     [[ $fl == : && $cmd == :claude ]] || continue   # a content pane that runs claude
-    (( ${#first[@]} )) || first=("$id" "$push" "$merge" "$wait" "$path")
-    [[ $id == "${multi#:}" ]] && flag=("$id" "$push" "$merge" "$wait" "$path")
+    (( ${#first[@]} )) || first=("$id" "$push" "$merge" "$wait" "$nd" "$path")
+    [[ $id == "${multi#:}" ]] && flag=("$id" "$push" "$merge" "$wait" "$nd" "$path")
   done <<< "$1"
   [[ $w == :* ]] && (( ! bad && n == ${w#:} && ${#first[@]} )) || return 1
   if (( ${#flag[@]} )); then CHAT=("${flag[@]}"); else CHAT=("${first[@]}"); fi
@@ -26,8 +27,16 @@ chat_line() {   # NAME KEY COMMAND: one item of the text; a name that starts wit
   printf '  "%s" %s { %s } \\\n' "$1" "$2" "$3"
 }
 
-chat_why() {   # WHY: the three entries greyed, the last says why (a greyed item holds a message: tmux never runs it)
-  local m="display-message 'tabrail: $1'"
+chat_done() {   # the fourth entry for the chat in CHAT: S_DONE, `Tell me when it is done: on` (a press sets @notify_done off) or `off` (a press takes it away); the id is the chat's `%N`, checked by chat_find
+  local set="set-option -p -t '${CHAT[0]}' @notify_done off" label=on
+  [[ ${CHAT[4]#:} == off ]] && { set="set-option -pu -t '${CHAT[0]}' @notify_done"; label=off; }
+  S_DONE=$(chat_line "Tell me when it is done: $label" 4 "$set ; set-buffer -b sidebar-refresh x")
+}
+
+chat_why() {   # WHY [LIVE]: S_CHAT, the first three entries greyed, the third says why (a greyed item holds a message: tmux never runs it); the fourth is the done switch of the chat in CHAT where LIVE is 1, else greyed
+  local m="display-message 'tabrail: $1'"; S_DONE=
+  [[ ${2:-} == 1 ]] && chat_done
+  [[ -n $S_DONE ]] || S_DONE=$(chat_line "-Tell me when it is done" 4 "$m")
   S_CHAT=$(chat_line "-Push" 1 "$m"; chat_line "-Merge" 2 "$m"; chat_line "-Review: $1" 3 "$m")
 }
 
@@ -37,15 +46,16 @@ chat_origin() {   # PATH: ORIGIN, the URL of the repo's origin as `git remote ge
   case $? in 124 | 125 | 126 | 127) ORIGIN=; return 1 ;; esac   # timeout's own (too slow, could not run it) and a missing git or timeout: no answer, which is not an answer of none
 }
 
-chat_section() {   # LINES: S_CHAT, the three entries (tabrail-menu puts them under the heading Chat)
-  local kind own next val from why= id looked=0 known=1 k=0
+chat_section() {   # LINES: S_CHAT, the first three entries and S_DONE, the fourth (tabrail-menu puts them under the heading Chat, and leaves S_DONE out of a client too short for it)
+  local kind own next val from why= id menu live looked=0 known=1 k=0
   chat_find "$1" || { chat_why "no Claude in this tab"; return 0; }
-  settings_get gate on on off; [[ $REPLY == off ]] && { chat_why "gate off"; return 0; }
-  settings_get menu on on off; [[ $REPLY == off ]] && { chat_why "chat menu off (Alt+i)"; return 0; }
+  settings_get menu on on off; menu=$REPLY; settings_get gate on on off
+  [[ $REPLY == off ]] && { live=1; [[ $menu == off ]] && live=0; chat_why "gate off" $live; return 0; }   # the done switch is no part of the gate: it stays live here
+  [[ $menu == off ]] && { chat_why "chat menu off (Alt+i)"; return 0; }
   id=${CHAT[0]} S_CHAT= ORIGIN=
   for kind in push merge; do
     k=$((k + 1)); own=${CHAT[k]#:}; [[ $own == blocked || $own == once || $own == allowed ]] || own=
-    if [[ -z $own ]] && (( ! looked )); then looked=1; ! settings_any_project || chat_origin "${CHAT[4]#:}" || known=0; fi
+    if [[ -z $own ]] && (( ! looked )); then looked=1; ! settings_any_project || chat_origin "${CHAT[5]#:}" || known=0; fi
     if [[ -z $own ]] && (( ! known )); then val=default from=
     else gate_from "$kind" "$ORIGIN" "$own"; val=$REPLY from=" ($GATE_FROM)"; fi
     case $own in blocked) next=once ;; once) next=allowed ;; allowed) next=unset ;; *) next=blocked ;; esac
@@ -55,4 +65,5 @@ chat_section() {   # LINES: S_CHAT, the three entries (tabrail-menu puts them un
   elif ! review_parse "${CHAT[3]#:}"; then why="nothing waits"; fi
   if [[ -n $why ]]; then S_CHAT+=$(chat_line "-Review: $why" 3 "display-message 'tabrail: Review: $why'")
   else review_label; S_CHAT+=$(chat_line "$REPLY" 3 "run-shell -b \"#{@tabrail_dir}/tabrail-gate review '$id' '#{client_name}'\""); fi
+  chat_done
 }

@@ -1,6 +1,7 @@
 //! model.rs: `tabs()` from synthetic `list-panes` lines: one Tab per window, its content panes counted, claude found in any.
 use super::{tabs, Tab, FIELDS};
 
+mod fields;
 mod winner;
 
 /// One pane's line: window `win` (index), pane `id`, active or not, running `command`, and `flags` (field index, value).

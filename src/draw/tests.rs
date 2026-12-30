@@ -60,3 +60,4 @@ fn an_ansi_value_is_the_terminals_own_palette_entry_and_a_hex_one_is_as_it_was()
 }
 
 mod chats;
+mod attention;

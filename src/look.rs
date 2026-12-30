@@ -11,3 +11,8 @@ pub const KEY: &str = "marks";
 pub fn shapes(file: &File) -> bool {
     file.get(KEY) == Some("shapes")
 }
+
+/// `shapes` of the settings file where the environment says it is: what the sidebar's draw asks, once a frame at most and only where a hidden chat needs the user (draw/attention.rs).
+pub fn shapes_here() -> bool {
+    shapes(&File::from_env())
+}

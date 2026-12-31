@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The groups of tabrail-menu-test (sourced by it, with its gen, full, shape, seps, items, pl, $F and the Tools files): the story's table row by row (a Claude tab, commits waiting, a shell tab, the dashboard, the gate off, the chat
 # menu off, no Tools file, a Tools entry on a letter of the menu), then every combination of Tools file, Claude, dashboard, gate, chat menu and waiting commits (64): the groups are the ones the table names, one separator between two
-# and none leading, double or trailing, no name that starts with - (a greyed entry: a terminal that shows no dim reads it as a live one), send Ctrl+Space last.
+# and none leading, double or trailing, a row for every entry and separator and no other (a heading), no name that starts with - (a greyed entry: a terminal that shows no dim reads it as a live one), send Ctrl+Space last.
 mkdir -p "${F%/*}"; rm -f "$F"
 G2="w Tab d s" G3="c m x v b k p" G5="y i ? r"
 nm() { items | awk -F'|' -v k="$1" '$1 == k { print $2; exit }'; }   # the name of the entry with key K
@@ -15,7 +15,7 @@ bad=; n=0
 for tl in 0 1; do for cl in 0 1; do for ds in 0 1; do for gt in on off; do for mn in on off; do for wt in "" "2;/tmp"; do
   { [[ $gt == off ]] && echo "gate off"; [[ $mn == off ]] && echo "menu off"; true; } > "$F"; X=; (( tl )) && X=$T/tools2; pn=$(pl %1 bash); (( cl )) && pn=$(pl %1 claude "" "" "$wt")
   DASH=$ds gen c1 %1 "46|$X" "$pn"; e=$(want $tl $cl $ds $gt $mn "$wt"); n=$((n + 1))
-  [[ $(shape) == "$e" && $(seps) == $(( $(tr -cd / <<< "$e" | wc -c) )) && $(sepbad) == 0 && $(grep -c '^ *"-' "$MS_TEXT") == 0 && $(tail -1 "$MS_TEXT") == *C-Space* ]] || bad+=" [$tl$cl$ds $gt $mn ${wt:+w}: $(shape)]"
+  [[ $(shape) == "$e" && $(seps) == $(( $(tr -cd / <<< "$e" | wc -c) )) && $(sepbad) == 0 && $(rows) == $(( $(items | wc -l) + $(seps) )) && $(grep -c '^ *"-' "$MS_TEXT") == 0 && $(tail -1 "$MS_TEXT") == *C-Space* ]] || bad+=" [$tl$cl$ds $gt $mn ${wt:+w}: $(shape)]"
 done; done; done; done; done; done; rm -f "$F"
 checkp "Every combination of Tools file, Claude, dashboard, gate, chat menu and commits waiting ($n menus): the groups of the table in order, a separator between two and none leading, double or trailing, no name that starts with -${bad:+ (not:$bad)}" "all" '[[ -z $bad ]]'
 X=; gen c1 %1; r1=$(shape); s1=$(seps); n1=$(items | grep -c '^[124]|'); nm1=$(items | awk -F'|' '$1 ~ /^[1-4]$/ { print $2 }' | xargs -d '\n')
@@ -25,8 +25,8 @@ gen c1 %1 "46|" "$(pl %1 claude "" "" "2;/tmp")"; r2=$(shape); a2=$(nm 3); gen c
 checkp "Commits wait (@gate_wait 2;REPO): the chat's group is 1 2 3 4 and key 3 reads review (2), review for a merge's mark: lower case, as the rest" "shape" '[[ $r2 == "$G2 / $G3 / 1 2 3 4 / $G5 / C-Space" && $a2 == "review (2)" && $a2m == review ]]'
 gen c1 %1 "46|" "$(pl %1 bash)"; r3=$(shape); s3=$(seps)
 checkp "A shell tab (no Claude): no chat group and one separator between group 3 and group 5, three in all ($s3)" "shape" '[[ $r3 == "$G2 / $G3 / $G5 / C-Space" && $s3 == 3 ]]'
-DASH=1 gen c1 %1; r4=$(shape); DASH=0 gen c1 %1; r4z=$(shape); DASH= gen c1 %1; r4e=$(shape)
-checkp "The dashboard tab (@dash 1): n and z follow d and s in the first group, on no other tab (@dash 0 or none: not)" "dash" '[[ $r4 == "w Tab d s n z / $G3 / 1 2 4 / $G5 / C-Space" ]]' "zero" '[[ $r4z == "$G2 / $G3 / 1 2 4 / $G5 / C-Space" && $r4e == "$r4z" ]]'
+DASH=1 gen c1 %1; r4=$(shape); DASH=0 gen c1 %1; r4z=$(shape); DASH= gen c1 %1; r4e=$(shape); DASH=0s gen c1 %1; r4s=$(shape)
+checkp "The dashboard tab (@dash 1): n and z follow d and s in the first group, on no other tab (@dash 0, 0s or none: not, as `if -F` reads it)" "dash" '[[ $r4 == "w Tab d s n z / $G3 / 1 2 4 / $G5 / C-Space" ]]' "zero" '[[ $r4z == "$G2 / $G3 / 1 2 4 / $G5 / C-Space" && $r4e == "$r4z" && $r4s == "$r4z" ]]'
 printf 'gate off\n' > "$F"; gen c1 %1; r5=$(shape); printf 'menu off\n' > "$F"; gen c1 %1; r6=$(shape); printf 'gate off\nmenu off\n' > "$F"; gen c1 %1; r6b=$(shape); rm -f "$F"
 checkp "The gate off (settings page): the chat's group is 4 alone; the chat menu off: no chat group, the done switch with it, also with the gate off" "gate" '[[ $r5 == "$G2 / $G3 / 4 / $G5 / C-Space" ]]' "menu" '[[ $r6 == "$G2 / $G3 / $G5 / C-Space" && $r6b == "$r6" ]]'
 X=; gen c1 %1; r7=$(shape); X=$T/nofile; gen c1 %1; r7b=$(shape)

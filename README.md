@@ -1011,21 +1011,21 @@ Every key of tabrail is one row of `tabrail-keys.list`: the bindings of the tmux
 |  | m | move this tab to a group |
 |  | x | close this tab, asks first |
 |  | s | the tab walk (table sidenav) |
-|  | 1 | the chat's push: cycles blocked, once, allowed, default (a tab with a Claude) |
-|  | 2 | the chat's merge, the same |
-|  | 3 | the chat's review (N): lazygit on what waits (only where something does) |
-|  | 4 | the chat's done switch: tell me when it is done, on or off (a tab with a Claude) |
+|  | 1 | the chat's push: cycles blocked, once, allowed, default (a tab with a Claude, the chat menu and the gate on) |
+|  | 2 | the chat's merge, the same (the same conditions) |
+|  | 3 | the chat's review (N): lazygit on what waits (only where something does, with lazygit, the Review row and the gate on) |
+|  | 4 | the chat's done switch: tell me when it is done, on or off (a tab with a Claude and the chat menu on) |
 |  | v | split beside |
 |  | b | split below |
 |  | k | close this pane, asks first |
 |  | p | the pane keys (table panes) |
 |  | y | copy mode |
 |  | d | open or leave the dashboard |
-|  | n | the dashboard: next panel |
-|  | z | the dashboard: this panel full |
+|  | n | the dashboard: next panel (in the dashboard tab only) |
+|  | z | the dashboard: this panel full (in the dashboard tab only) |
 |  | i | the settings page |
 |  | ? | this page |
-|  | r | reload tmux.conf |
+|  | r | reload tmux.conf and restart the sidebars |
 |  | C-Space | send Ctrl+Space on to the pane |
 | Sidebar (mouse) | click | a tab: go there; a group's name: fold it; the time of a group or tab: its timer |
 |  | drag | a tab or a group, onto another row |
@@ -1122,7 +1122,7 @@ repo root, one at a time: `./test/tabrail-reader-test`. A test reaches the scrip
 | `test/tabrail-panes-test`, `-keys` | The helper and the table on a throwaway tmux server with the real sidebars, the reader bar and slots, prefix None, root keys standing for the menu's entries and every key a real one sent to the outer server: the invariant (the sidebar's and the bar's or slot's place and size, `@sidebar_width`, every other tab's `window_layout`) around a split, a stacked split, the close of the first, middle and last pane of three and of two in both directions in the tab with the bar and in one with a slot, a terminal resize with the tab split; the table's keys, the moves and their edges, the keyboard in the sidebar, the dashboard, the last pane, wrong arguments, the calls one action makes, the verdicts of the awk on synthetic panes, no resize or layout command in the code |
 | `test/tabrail-panes-menu-test` | vmConfig's real `tmux-menu.conf` (`$TABRAIL_VMCONFIG`, else `~/Dev/vmConfig`; a copy without the pane entries skips) in a throwaway server: no letter twice, C-Space `v`, `b`, `k` (n and y), `p` and `h`, Escape, the sidebar and the bar never moving |
 | `test/tabrail-menu-test-chat` (+ `-git`, `-more`) | The chat's group of the menu: through the stand-in tmux (`test/tabrail-test-lib-menu`) in scratch repos what the pane, the project's line and the global value say, the cycle, review for a mark of 2 and a merge's, every case where an entry is not there (and that none is greyed), a hostile path or option, the `git` calls (none, one, bounded to 0.4 s); on a throwaway server fake Claude panes (the chat the pick finds on six tabs, the gate's own value and label on every combination), Ctrl+Space and the keys 1 2 3 4 (the cycle on screen and the hook's next call, the review through a fake lazygit, the done switch both ways and in a tab of two Claudes, a tab with no Claude with no entry and keys that do nothing, tmux's own limit with a chat); the done switch (key 4): its label and press for each value, live with the gate off, not there with no Claude or the chat menu off, never for an id that is no `%N` |
-| `test/tabrail-menu-test-24` | The text Ctrl+Space's menu sends tmux on a client of 24 rows for a Claude tab with no file of the user's (no separators: they do not fit; the done switch does): `tabrail-menu-test-size` compares byte for byte, so the menu of a short window stays what it was |
+| `test/tabrail-menu-test-24` | The text Ctrl+Space's menu sends tmux on a client of 24 rows for a Claude tab with no file of the user's (no separators: they do not fit; the done switch does): `tabrail-menu-test-size` compares byte for byte, so a change of any entry's name or command shows in its diff |
 | `test/tabrail-menu-test` (+ `-groups`, `-size`, `-more`, `-panes`) | Ctrl+Space's menu: through a stand-in tmux (logs its calls, keeps the text it was given) the groups (`-groups`: the story's table row by row and every combination of file, Claude, dashboard, gate, chat menu and commits waiting, with no leading, double or trailing separator and no name that starts with `-`), every letter of the old menu with its command, no letter twice (and that the check sees one), a Tools file with comments, blanks and a separator, no group for no option, a missing, unreadable, empty or comment-only file, a Tools entry on a letter the menu has (the file's wins), the calls (two), `-t` and `-x R -y P`, the cut-overs at the client's rows (the separators, then the done switch: the 24-row text byte for byte as `test/tabrail-menu-test-24` has it), a text tmux rejects (message, `#` doubled); on a throwaway server shown in an outer one the real Ctrl+Space (the user's entries first, lines, place, twice, the letters c y x s Tab i and a synthetic Tools entry, v b k p, a broken Tools line, a missing file, tmux's own limit at the client's rows), and the user's vmConfig lines read only |
 | `test/tabrail-menu-test-look` | The look of the menu on a real screen (233 by 92, a dark theme's `menu-*` styles): a Claude tab with commits waiting, a shell tab and the dashboard tab through the outer server's Ctrl+Space and `capture-pane -p -e`: no cell of the menu is dim (the SGR parameters are read as such: a 2 inside `38;2;r;g;b` is a colour), the groups and the lines between them are the table's; first a control that a greyed entry does show as dim on that screen; `LOOK_OUT=DIR` keeps the three plain screens |
 | `test/tabrail-keys-test` (+ `-more`) | The keys page and its list: every line of five fields with a TAB (a line of spaces, four fields, a bad WHERE, a pane with a REF named by line), no wide character; the drift both ways between the keyboard bindings that `tabrail.tmux` makes or changes (a server that sourced it against one that did not; mouse bindings left out by the key's name, each proved a mouse key, counted) and the `tmux` rows, and between the menu's letters and the `menu` rows; README's table against `tabrail-keys-page --md`; on a throwaway server shown in an outer one the real keys: Ctrl+Space `?`, `?` in `sidenav` and `panes`, `j G g q`, Esc, the wheel; in a pane of 10 rows by 40: nothing wider than 39, the end reachable, the screen and terminal modes put back after `q`, no call of tmux |

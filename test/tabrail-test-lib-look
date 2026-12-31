@@ -1,9 +1,4 @@
 # shellcheck shell=bash
-# Sourced by tabrail-test-lib: every test's sidebars run with TABRAIL_AGENTS=off (src/look.rs `FORCE`), which hides the agents block (src/draw/block.rs) whatever the settings file says. The block is on by
-# default, and with it a Claude tab in a sidebar of 20 rows or more is listed a second time, which every test that reads the sidebar's rows would trip on; a test that rewrites the settings file
-# cannot turn it on by accident, which a default written into the file could not promise. The block's own test (tabrail-agents-block-test) unsets it before it starts its servers, and a perf run
-# measures the block with `TABRAIL_AGENTS= CLAUDES=10 GATEWAIT=1 test/tabrail-perf-test 5 75` (set, but not `off`).
-export TABRAIL_AGENTS=${TABRAIL_AGENTS-off}
-# Nor does a test see the user's colours: TABRAIL_PALETTE and COLORFGBG (the terminal's background, which Auto switch falls back on) reach a throwaway server through the shell that runs the test, so both are unset
-# here (src/theme.rs); a test of the theme or of Auto sets the one it wants after sourcing the lib, and the sidebars read the settings file the lib's TABRAIL_SETTINGS names, never the user's.
+# Sourced by tabrail-test-lib. A test does not see the user's colours: TABRAIL_PALETTE and COLORFGBG (the terminal's background, which Auto switch falls back on) reach a throwaway server through the shell that
+# runs the test, so both are unset here (src/theme.rs); a test of the theme or of Auto sets the one it wants after sourcing the lib, and the sidebars read the settings file the lib's TABRAIL_SETTINGS names, never the user's.
 unset TABRAIL_PALETTE COLORFGBG

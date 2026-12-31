@@ -53,3 +53,22 @@
     list-panes each already makes, and the cut rules (TALL, the Ctrl+Space
     heights) and their pins must count it. Story 4 owns the option's name and
     meaning (@notify_done, off silences done only).
+- id: "6"
+  title: Remove the agents block
+  description: >-
+    The sidebar draws what it drew on 2026-12-24 again: no AGENTS block, no
+    PROJECTS heading, no Agents list row (SPEC.md CAP-2 retired).
+  invoke_dev_with: >-
+    Remove, do not hide: the code, Row::Agent in every arm (drag, ghost, pin,
+    menu), look::AGENTS and FORCE, the settings row and its popup height, the
+    three block shell tests, the docs. Story 1's marks, story 3 to 5 stay.
+    The pre-block pinned draw tests, unedited, are the proof.
+- id: "7"
+  title: The needs-you mark on folded groups and scroll markers
+  description: >-
+    A folded group's header and the N more markers carry the needs-you mark
+    when a hidden tab's chat needs Lynn (SPEC.md CAP-6).
+  invoke_dev_with: >-
+    Read draw/tree.rs, head.rs and view.rs after story 6. class::of is the one
+    function that says needs you; no new setting, no tmux call, never for the
+    shown tab. Lines are byte for byte as before where no hidden chat needs her.

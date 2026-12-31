@@ -4,8 +4,8 @@
 //! (none for Default), and without a timer a dim ▷ two left of it starts one; neither for a name
 //! clean() changes (it cannot travel through tmux's command strings: drag.rs folds there). The count
 //! goes first (shown whole or not at all), then the name is cut; never the guides, the time, the ▷ or
-//! the +.
-use crate::draw::tree::{colour, Lead};
+//! the +. A folded group that hides a chat needing the user ends its count in the needs-you mark (`marked`).
+use crate::draw::tree::Lead;
 use crate::draw::{fg, fit, rgb};
 use crate::groups::Group;
 use crate::menu::clean;
@@ -22,8 +22,16 @@ const PLUS: &str = "+";
 /// tint and bold go on past it. With it the first and last column of the time (1-based, one per char,
 /// its marker included, the lead's columns counted) for a click, without one the ▷'s column as both;
 /// then the +'s column.
-pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, time: Option<(String, &str)>,
+pub fn row(group: &Group, lead: &Lead, fold: bool, n: usize, time: Option<(String, &str)>,
            width: usize) -> (String, Option<(usize, usize)>, Option<usize>) {
+    marked(group, lead, fold, n, time, width, None)
+}
+
+/// `row` with the needs-you `mark` (glyph and palette key, look/class.rs) of a folded group whose hidden chat waits for the user (draw/attention.rs): a
+/// space and the glyph after the count, before the ▷ and the +. The name gives way to it first, and it is drawn only where the name keeps 8 characters
+/// (a shorter one whole), the rule `⇡2` has in row.rs; else the row is `row`'s, byte for byte. The count goes before the mark.
+pub fn marked(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, time: Option<(String, &str)>,
+              width: usize, mark: Option<(&str, &str)>) -> (String, Option<(usize, usize)>, Option<usize>) {
     let len = |s: &str| s.chars().count();
     let clean = clean(name) == *name;
     let start = if time.is_none() && clean { START } else { "" };
@@ -34,6 +42,9 @@ pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, 
     let gap = if time.is_empty() { "" } else { " " }; // in the name's colour: the time's starts at its marker
     let (right, ind) = (len(&time) + len(&end), lead.cols + lead.pad);
     let full = format!("{} {name}", if fold { "▸" } else { "▾" });
+    // the mark's two columns come off the name's room, and only where the name keeps its 8 (all of a shorter one) with them gone
+    let mark = mark.filter(|_| width.saturating_sub(ind + len(gap) + right + 2) >= len(&full).min(10));
+    let (mk, right) = (mark.map_or(0, |_| 2), right + mark.map_or(0, |_| 2));
     let room = width.saturating_sub(ind + len(gap) + right);
     // a cut ending in a space loses it: no double space before the time
     let head = if len(&full) > room { full.chars().take(room).collect::<String>().trim_end().into() } else { full };
@@ -42,30 +53,14 @@ pub fn row(Group { name, tint, .. }: &Group, lead: &Lead, fold: bool, n: usize, 
     let room = width.saturating_sub(ind + len(&head) + right);
     let count = fit(if len(&count) <= room { &count } else { "" }, room);
     let tint = band(tint);
-    let at = ind + len(&head) + len(&time) + len(&count); // the end's first column, less one
+    let at = ind + len(&head) + len(&time) + len(&count) + mk; // the end's first column, less one
     let span = (!time.is_empty()).then(|| (ind + len(&head) + 1, ind + len(&head) + len(&time)));
     let span = span.or((!start.is_empty()).then_some((at + 2, at + 2)));
     let plus = (!end.is_empty() && plus == "+").then_some(at + len(&end) - 1);
     let (text, dim) = (fg("text"), fg("dim"));
     let lead = format!("{}{}", lead.text, " ".repeat(lead.pad));
-    (format!("{lead}{tint}{text}\x1b[1m{head}{}{time}{text}{count}{dim}{end}\x1b[0m", fg(kind)), span, plus)
-}
-
-/// A header `row` drew for a group of `tint`, lit: a dragged tab would land in that group (ghost.rs).
-/// Its band in its guides' colour (tree.rs), brighter than the tint, dim for a group without one; all
-/// on it in `dark` (#1e1e2e in Mocha): the name, the time, the count, the ▷ and the +.
-pub fn lit(line: &str, tint: &str) -> String {
-    lit_in(line, tint, &fg("text"), &rgb(38, &crate::draw::hex("dark")))
-}
-
-/// `lit` with the escapes of the row's text colour and of `dark`: each further colour of the row, hex (`38;2;R;G;B`) or the terminal theme's (`38;5;N`), becomes `dark`.
-fn lit_in(line: &str, tint: &str, text: &str, dark: &str) -> String {
-    let start = format!("{}{text}\x1b[1m", band(tint)); // at the fold arrow, after the guides
-    let Some(at) = line.find(&start) else { return line.into() };
-    let mut parts = line[at + start.len()..].split("\x1b[38;"); // each further colour, up to its m
-    let rest = parts.next().unwrap_or_default().to_string();
-    let rest = parts.fold(rest, |r, p| r + dark + p.split_once('m').map_or("", |(_, after)| after));
-    format!("{}{}{dark}\x1b[1m{rest}", &line[..at], colour(tint, 48))
+    let mark = mark.map_or(String::new(), |(glyph, key)| format!("{} {glyph}", fg(key)));
+    (format!("{lead}{tint}{text}\x1b[1m{head}{}{time}{text}{count}{mark}{dim}{end}\x1b[0m", fg(kind)), span, plus)
 }
 
 /// A header `row` drew without its ▷ and +, as a dragged group's ghost shows it (ghost/group.rs): a
@@ -88,6 +83,11 @@ pub fn ghost(line: &str, name: &str, time: bool) -> String {
 fn band(tint: &str) -> String {
     tint.strip_prefix('#').map(|h| rgb(48, h)).unwrap_or_default()
 }
+
+mod lit;
+pub use lit::lit;
+#[cfg(test)]
+use lit::lit_in; // the tests' own path (tests/lit.rs)
 
 #[cfg(test)]
 mod tests;

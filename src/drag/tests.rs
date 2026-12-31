@@ -87,7 +87,6 @@ fn the_columns_count_as_at_the_press() {
     assert_eq!(send(&mut drag, (11, 4), &group("Infra", false, Some("▶ 12m")), true, &none), folds(false));
 }
 
-mod agent;
 mod moves;
 mod plus;
 mod tree;

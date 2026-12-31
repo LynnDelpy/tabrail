@@ -63,6 +63,7 @@ fn a_list_whose_rows_fit_has_no_marker_and_the_offset_changes_nothing() {
 
 
 mod follow;
+mod marker;
 mod sweep;
 mod wheel;
 mod world;

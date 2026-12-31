@@ -3,7 +3,7 @@ use super::{row, START};
 use crate::draw::tree::Lead;
 use crate::groups::Group;
 
-mod lit;
+mod lit; mod mark;
 
 const TOP: Lead = Lead { text: String::new(), cols: 0, pad: 0 }; // a top-level group's: none
 

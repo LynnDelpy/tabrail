@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ctrl+Space's menu (README, the menu's bullet): tabrail-menu CLIENT PANE, made when it opens (a root binding runs it with run-shell -b and '#{client_name}' '#{pane_id}'; vmConfig's PR,
-# never tabrail.tmux). tabrail-menu-items has the sections Tabs, Panes, Dashboard and tabrail, tabrail-menu-chat the Chat section after Tabs (this tab's Claude chat), each under a greyed heading (a name that
-# starts with `-`; the items come after `--`, or a first heading would be read as the option -T), then the entries of the file @tabrail_menu_extra names under Tools (hers, as she writes them: a `display-menu` item per
-# line, blank and # lines left out), then a separator and `send Ctrl+Space`. The whole menu goes to tmux as config text on stdin of `source-file -` (3.8 reads it; one that does
-# not parse runs nothing and exits 1): two tmux calls, one tmux process with a `display -p` (the file, the client's rows) and a `list-panes` (the chat, tabrail-menu-chat), one `source-file`; no bash reads her syntax. If tmux rejects it the menu is made
-# again without Tools, three calls, and the message that says why is a line of that same text (`display-message` before the menu: no call of its own); on a client with fewer rows than the
-# menu with its headings needs, plus the two borders (tmux cuts the menu then: its last rows go unseen; the rows are the window's, the client's less its status line: #{window_height}), the headings are left out, then the separator in front of `send Ctrl+Space`, then the Chat section's last entry, the done switch (so a 24-row window gets the menu it had before that entry). Only a text of tabrail's own that tmux rejects costs a fourth call, its message.
+# never tabrail.tmux). In groups with a separator between two (no heading, no greyed entry: a terminal that shows no dim reads either as a live one): the entries of the file @tabrail_menu_extra names (the user's,
+# as written: a `display-menu` item per line, blank and # lines left out); `w Tab d s`, with `n z` where the pane's window is the dashboard (`@dash`); `c m x v b k p`; the chat's, only those that work (tabrail-menu-chat); `y i ? r`;
+# and `send Ctrl+Space`. tabrail-menu-items has the entries of the groups. The whole menu goes to tmux as config text on stdin of `source-file -` (3.8 reads it; one that does
+# not parse runs nothing and exits 1): two tmux calls, one tmux process with a `display -p` (the client's rows, `@dash`, the file) and a `list-panes` (the chat, tabrail-menu-chat), one `source-file`; no bash reads the user's syntax. If tmux rejects it the menu is made
+# again without the file, three calls, and the message that says why is a line of that same text (`display-message` before the menu: no call of its own); on a client with fewer rows than the
+# menu needs, plus the two borders (tmux cuts the menu then: its last rows go unseen; the rows are the window's, the client's less its status line: #{window_height}), the separators are left out, then the chat's done switch (a Claude tab with no file of the user's is 23 rows with the separators and 19 without: a 24-row window gets the second). Only a text of tabrail's own that tmux rejects costs a fourth call, its message.
 # The menu sits where tmux puts -x R -y P of PANE, as the menu it replaces. Status 0 for all that can happen in use (run-shell would show an error in a pane); a call with no pane id or a client with a quote in it exits 1.
 D=$(dirname "$(readlink -f "$0")")
 client=${1:-} pane=${2:-}
@@ -26,35 +26,37 @@ tools() {   # TOOLS: the lines of the file named in $extra, each trimmed and end
   done 2> /dev/null < "$extra"   # (stderr first: a file that went between the test and here says nothing)
 }
 
-part() {   # NAME TEXT: the heading (where headings are on) and the lines of TEXT
-  local l; (( heads )) && TEXT+=("  \"-$1\" \"\" \"\" \\")
-  while IFS= read -r l; do [[ -z $l ]] || TEXT+=("$l"); done <<< "$2"
+part() {   # TEXT: the lines of a group, after a separator where a group is there before it (and SEP is 1); a group with no line is none
+  local l; local -a add=()
+  while IFS= read -r l; do [[ -z $l ]] || add+=("$l"); done <<< "$1"
+  (( ${#add[@]} )) || return 0
+  (( sep && ${#TEXT[@]} > 1 )) && TEXT+=('  "" \')
+  TEXT+=("${add[@]}")
 }
 
-build() {   # HEADS, SEP and DONE (1, 0), S_CHAT, S_DONE and TOOLS: TEXT, the config text, one line each; the Chat section has its done switch, S_DONE, only with DONE 1
-  local chat=$S_CHAT; (( $3 )) && chat+=$'\n'$S_DONE
-  heads=$1; TEXT=("display-menu ${client:+-c '$client' }-t '$pane' -T '#[align=centre] tmux ' -x R -y P -- \\")
-  part Tabs "$S_TABS"; part Chat "$chat"; part Panes "$S_PANES"; part Dashboard "$S_DASH"; part tabrail "$S_TABRAIL"
-  (( ${#TOOLS[@]} )) && { part Tools ''; TEXT+=("${TOOLS[@]}"); }
-  (( $2 )) && TEXT+=('  "" \'); TEXT+=("$S_END")
+build() {   # SEP and DONE (1, 0), DASH, S_CHAT, S_DONE and TOOLS: TEXT, the config text, one line each; the chat's group has its done switch, S_DONE, only with DONE 1
+  local sep=$1 nav=$S_NAV chat=$S_CHAT; (( dash )) && nav+=$'\n'$S_DASH; (( $2 )) && chat+=$'\n'$S_DONE
+  TEXT=("display-menu ${client:+-c '$client' }-t '$pane' -T '#[align=centre] tmux ' -x R -y P -- \\")
+  (( ${#TOOLS[@]} )) && part "$(printf '%s\n' "${TOOLS[@]}")"
+  part "$nav"; part "$S_TAB"$'\n'"$S_PANES"; part "$chat"; part "$S_TABRAIL"; part "$S_END"
 }
 
 open() {   # the menu, and NOTE on the client before it (a line of the same text); tmux's own complaint, status 1, where it could not read it
   { [[ -z $NOTE || -z $client ]] || { fmt "$NOTE"; echo "display-message -c '$client' 'tabrail-menu: $REPLY'"; }; printf '%s\n' "${TEXT[@]}"; } | tmux source-file - 2>&1
 }
 
-fit() {   # TEXT and NOTE for the client's rows: with headings, without where those are what does not fit, then without the separator, then without the done switch (the menu of a 24-row window is what it was before it), a note where not even that fits (the first line is the command, not a row: rows + 2 borders)
-  NOTE=; build 1 1 1
+fit() {   # TEXT and NOTE for the client's rows: with the separators, without where those are what does not fit, then without the done switch, a note where not even that fits (the first line is the command, not a row: rows + 2 borders)
+  NOTE=; build 1 1
   [[ $height =~ ^[0-9]+$ ]] && (( ${#TEXT[@]} + 1 > height )) || return 0
-  build 0 1 1; (( ${#TEXT[@]} + 1 > height )) || return 0
-  build 0 0 1; (( ${#TEXT[@]} + 1 > height )) || return 0
-  build 0 0 0; (( ${#TEXT[@]} + 1 > height )) && NOTE="the client has $height rows, the menu needs $((${#TEXT[@]} + 1))"
+  build 0 1; (( ${#TEXT[@]} + 1 > height )) || return 0
+  build 0 0; (( ${#TEXT[@]} + 1 > height )) && NOTE="the client has $height rows, the menu needs $((${#TEXT[@]} + 1))"
   return 0
 }
 
-got=$(tmux display -p ${client:+-c "$client"} -t "$pane" '#{window_height}|#{@tabrail_menu_extra}' \; list-panes -t "$pane" -F "$CHAT_FMT" 2> /dev/null) || exit 0
-first=${got%%$'\n'*} panes=${got:${#first}}; panes=${panes#$'\n'}   # (the first line is the display: rows|file; the rest are the window's panes)
-height=${first%%|*} extra=${first#*|}
+got=$(tmux display -p ${client:+-c "$client"} -t "$pane" '#{window_height}|#{@dash}|#{@tabrail_menu_extra}' \; list-panes -t "$pane" -F "$CHAT_FMT" 2> /dev/null) || exit 0
+first=${got%%$'\n'*} panes=${got:${#first}}; panes=${panes#$'\n'}   # (the first line is the display: rows|dash|file, the file's path being all after the second bar; the rest are the window's panes)
+height=${first%%|*} extra=${first#*|}; dash=${extra%%|*} extra=${extra#*|}
+[[ -n $dash && $dash != 0* ]] && dash=1 || dash=0   # (as `if -F` reads @dash, which the `d` entry asks the same way)
 tools; chat_section "$panes"; fit
 err=$(open) && exit 0
 if (( ${#TOOLS[@]} )) && [[ $err == -:[0-9]* ]]; then   # (a text tmux could not parse: any other complaint is not the file's)

@@ -34,3 +34,12 @@
     set and the sidebar-refresh buffer. The chat's pane is the one story 4 of
     the gate picks (Tab::jump_pane for a split tab). Fake Claude panes as the
     gate's tests have them.
+- id: "4"
+  title: The menu like before
+  description: >-
+    Lines between groups, no headings, nothing greyed, the user's tools first,
+    chat entries only where they work (SPEC.md CAP-1, CAP-2, CAP-4).
+  invoke_dev_with: >-
+    The story file has the frozen intent and the acceptance captures. No change
+    under src/. tmux draws a greyed item with dim only, which the user's
+    terminal does not show: nothing may rely on it.

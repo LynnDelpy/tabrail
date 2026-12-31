@@ -2,7 +2,7 @@
 # The real server of tabrail-menu-test-chat (sourced by it, with its chat, nm, three, ORIGIN_A, $GR and $F): fake Claude panes (exec -a claude sleep 1d) in tabs of their own, a FAKE lazygit first on the server's PATH (the test stops if the server finds
 # another), the binding of vmConfig's PR for Ctrl+Space. The chat the menu picks is the one tabrail-gate-pick picks, on the five tabs of the rule and a flag that names a shell (a proxy for tmux keeps the text of source-file, another the
 # popup's arguments: nothing opens); the value and the label are the gate's own (`tabrail-gate value` and `review --label` as the hook reads them); Ctrl+Space and 1 walk the cycle on screen and the next hook call sees each; 3 runs the review;
-# a greyed key does nothing. The calls of tabrail-gate here run with TMUX set to the throwaway server: never bare.
+# a key with no entry does nothing. The calls of tabrail-gate here run with TMUX set to the throwaway server: never bare.
 mkdir -p "$T/fake" "$T/px" "$T/pk"; RT=$(command -v tmux); printf '#!/bin/bash\necho "$*" > %s/lg-args\n' "$T" > "$T/fake/lazygit"; chmod +x "$T/fake/lazygit"; export PATH=$T/fake:$PATH
 printf '#!/bin/bash\n[[ $1 == source-file ]] && { cat > %s/px.text; exit 0; }\nexec %s "$@"\n' "$T" "$RT" > "$T/px/tmux"; printf '#!/bin/bash\n[[ $1 == display-popup ]] && { echo "$*" >> %s/pk.log; exit 0; }\nexec %s "$@"\n' "$T" "$RT" > "$T/pk/tmux"; chmod +x "$T/px/tmux" "$T/pk/tmux"
 printf '%s\n' 'set -g prefix None' 'set -g default-shell /bin/bash' "set -g default-command 'bash --norc --noprofile'" "set -g @tabrail_groups $T/groups.conf" \
@@ -22,7 +22,7 @@ bad=; for row in "shell|" "one|$P1" "two|${P2[1]}" "flag0|${P3[0]}" "flag1|${P4[
 done
 checkp "The chat is the one tabrail-gate-pick finds on the same tabs: a shell tab (none), one Claude, two with @claude_multi naming the second, a flag that names no pane (the first), two with no flag (the first), a flag that names a shell (the first Claude), a tab with a todo corner (a floating pane tmux lists and counts as the others)${bad:+ (not:$bad)}" "same" '[[ -z $bad ]]'
 A=$P1; WA=$(sh1 one); TOP=$(git -C "$GR/repo-a" rev-parse --show-toplevel); gv() { ( cd "$GR/repo-a" && as "$A" "$G" value "$1" ); }
-vals() { sed -n 's/^  "\(Push\|Merge\): \([a-z]*\) (.*/\2/p' "$T/px.text" | xargs; }; from() { sed -n 's/^  "Push: [a-z]* (\([a-z]*\))".*/\1/p' "$T/px.text"; }
+vals() { sed -n 's/^  "\(push\|merge\): \([a-z]*\) (.*/\2/p' "$T/px.text" | xargs; }; from() { sed -n 's/^  "push: [a-z]* (\([a-z]*\))".*/\1/p' "$T/px.text"; }
 bad=; for own in "" blocked once allowed junk; do for fl in "" $'push once\nmerge allowed\n' "project $ORIGIN_A allowed once"$'\n' "project $ORIGIN_A junk blocked"$'\n'; do
   if [[ -n $fl ]]; then printf '%s' "$fl" > "$F"; else rm -f "$F"; fi
   if [[ -n $own ]]; then t set -p -t "$A" @gate_push "$own"; t set -p -t "$A" @gate_merge "$own"; else t set -pu -t "$A" @gate_push; t set -pu -t "$A" @gate_merge; fi
@@ -33,24 +33,30 @@ checkp "The value the menu shows is what tabrail-gate value gives the hook (the 
 newc() { git -C "$GR/repo-a" commit -q --allow-empty -m "${1:-more}"; }; git -C "$GR/repo-a" push -q origin main; newc one; newc two
 bad=; for m in "2;$TOP" "merge;$TOP" "2;/x;" "0;/x" "2;/x"$'\001'"y" junk ""; do
   if [[ -n $m ]]; then t set -p -t "$A" @gate_wait "$m"; else t set -pu -t "$A" @gate_wait; fi
-  menu "$WA"; lab=$(gate review --label "$A"); nmn=$(sed -n 's/^  "\(-\?Review[^"]*\)" 3 .*/\1/p' "$T/px.text")
-  [[ $lab == "$nmn" || -z $lab && $nmn == -Review:\ nothing\ waits ]] || bad+=" [$m: label '$lab' menu '$nmn']"
+  menu "$WA"; lab=$(gate review --label "$A"); nmn=$(sed -n 's/^  "\(review[^"]*\)" 3 .*/\1/p' "$T/px.text")
+  [[ ${lab,} == "$nmn" ]] || bad+=" [$m: label '$lab' menu '$nmn']"
 done; t set -pu -t "$A" @gate_wait
-checkp "The Review entry is the gate's own label (tabrail-gate review --label: Review (2), Review for a merge's mark, none for a repo ending in ; a count of 0 or junk, which the menu greys)${bad:+ (not:$bad)}" "same" '[[ -z $bad ]]'
+checkp "The review entry is the gate's own label in lower case (tabrail-gate review --label: Review (2), Review for a merge's mark, none for a repo ending in ; a count of 0 or junk, where the menu has no entry)${bad:+ (not:$bad)}" "same" '[[ -z $bad ]]'
 t select-window -t main:=one; settle 1; rm -f "$F"; hk() { ( TMUX="$(sock),0,0" TMUX_PANE=$A hook "git push" ); echo $?; }
-sc=; sq=; hr=; for i in 1 2 3 4; do key C-Space; sc+=$(scr | grep -o 'Push: [a-z]* ([a-z]*)' | head -1)";"; key 1; sq+="$(opt "$A" push)/$(gv push) "; [[ $i == 2 ]] || hr+=$(hk); done
+sc=; sq=; hr=; for i in 1 2 3 4; do key C-Space; sc+=$(scr | grep -o 'push: [a-z]* ([a-z]*)' | head -1)";"; key 1; sq+="$(opt "$A" push)/$(gv push) "; [[ $i == 2 ]] || hr+=$(hk); done
 key C-Space; key 2; mo=$(opt "$A" merge); mp=$(opt "$A" push)
 checkp "Ctrl+Space and 1 on a Claude tab, four times: the menu says $sc and the pane's @gate_push and the gate's value are $sq; the hook refuses a push at blocked and let it through at allowed ($hr); 2 sets Merge blocked and leaves Push alone" \
-  "screens" '[[ $sc == "Push: blocked (global);Push: blocked (pane);Push: once (pane);Push: allowed (pane);" ]]' "values" '[[ $sq == "blocked/blocked once/once allowed/allowed /blocked " ]]' "hook" '[[ $hr == 202 ]]' "merge" '[[ $mo == blocked && -z $mp ]]'
+  "screens" '[[ $sc == "push: blocked (global);push: blocked (pane);push: once (pane);push: allowed (pane);" ]]' "values" '[[ $sq == "blocked/blocked once/once allowed/allowed /blocked " ]]' "hook" '[[ $hr == 202 ]]' "merge" '[[ $mo == blocked && -z $mp ]]'
 git -C "$GR/repo-a" push -q origin main; newc one; newc two; as "$A" hook "git push"; wm=$(t show -pqv -t "$A" @gate_wait); rm -f "$T/lg-args"; key C-Space; s=$(scr); key 3; sleep 0.5; la=$(cat "$T/lg-args" 2> /dev/null)
-checkp "A chat with two commits waiting (@gate_wait $wm): Ctrl+Space shows Review (2), key 3 runs the review (lazygit, a fake, got: $la)" "entry" '[[ $s == *"Review (2)"* ]]' "ran" '[[ $la == "-p $TOP" ]]'
+checkp "A chat with two commits waiting (@gate_wait $wm): Ctrl+Space shows review (2), key 3 runs the review (lazygit, a fake, got: $la)" "entry" '[[ $s == *"review (2)"* ]]' "ran" '[[ $la == "-p $TOP" ]]'
 nd() { t show -pqv -t "$1" @notify_done; }; t set -pu -t "$A" @gate_wait; t select-window -t main:=one; settle 1; key C-Space; s=$(scr); key 4; n1=$(nd "$A"); key C-Space; s2=$(scr); key 4; n2=$(nd "$A")
 t select-window -t main:=two; settle 1; key C-Space; key 4; w1=$(nd "${P2[1]}")/$(nd "${P2[0]}"); t set -pu -t "${P2[1]}" @notify_done
 checkp "Ctrl+Space and 4 on a Claude tab: the menu says on and 4 sets @notify_done off on the chat's pane, the next time it says off and 4 takes the option away (the sidebars are asked to draw), and in a tab of two Claudes it is the winner's pane that gets it ($w1)" \
-  "first" '[[ $s == *"Tell me when it is done: on"* && $n1 == off ]]' "second" '[[ $s2 == *"Tell me when it is done: off"* && -z $n2 ]]' "winner" '[[ $w1 == off/ ]]'
+  "first" '[[ $s == *"tell me when it is done: on"* && $n1 == off ]]' "second" '[[ $s2 == *"tell me when it is done: off"* && -z $n2 ]]' "winner" '[[ $w1 == off/ ]]'
 t select-window -t main:=one; t set -w -t main:=one @notify_done off; settle 1; key C-Space; si=$(scr); key 4; ni=$(t display -p -t "$A" '#{@notify_done}'); t set -wu -t main:=one @notify_done
 t set -p -t "${P2[0]}" @notify_done off; t select-window -t main:=two; settle 1; key C-Space; so=$(scr); key Escape; t set -pu -t "${P2[0]}" @notify_done
-checkp "The two limits the README names: an off the chat's pane has from its window (by hand) reads off in the menu and key 4 (a -pu on the pane) leaves it reading off ($ni); an off on another pane of the tab leaves the entry reading on" "inherited" '[[ $si == *"Tell me when it is done: off"* && $ni == off ]]' "other" '[[ $so == *"Tell me when it is done: on"* ]]'
-t set -pu -t "$A" @gate_merge; t set -pu -t "$A" @gate_push; t select-window -t main:=shell; settle 1; rm -f "$T/lg-args"; key C-Space; s=$(scr); key 1; key 2; key 3; key 4; sleep 0.3; any=$(t list-panes -a -F '#{@gate_push}#{@gate_merge}#{@notify_done}' | tr -d '\n'); mm=$(scr)
-checkp "A tab with no Claude: Ctrl+Space shows the four greyed with the reason, the keys 1 2 3 4 do nothing (no pane has an option, no review ran, the menu is still open)" "text" '[[ $s == *"Push"* && $s == *"Review: no Claude in this tab"* ]]' "none" '[[ -z $any && ! -e $T/lg-args ]]' "open" '[[ $mm == *"Review: no Claude in this tab"* ]]'
+checkp "The two limits the README names: an off the chat's pane has from its window (by hand) reads off in the menu and key 4 (a -pu on the pane) leaves it reading off ($ni); an off on another pane of the tab leaves the entry reading on" "inherited" '[[ $si == *"tell me when it is done: off"* && $ni == off ]]' "other" '[[ $so == *"tell me when it is done: on"* ]]'
+t set -pu -t "$A" @gate_merge; t set -pu -t "$A" @gate_push; t select-window -t main:=shell; settle 1; rm -f "$T/lg-args"; key C-Space; s=$(scr); key 1; key 2; key 3; key 4; key u; key n; key z; sleep 0.3; any=$(t list-panes -a -F '#{@gate_push}#{@gate_merge}#{@notify_done}' | tr -d '\n'); mm=$(scr)
+checkp "A tab with no Claude: Ctrl+Space shows no entry of the chat (no push, merge, review or done switch), the keys 1 2 3 4 do nothing (no pane has an option, no review ran)" "text" '[[ $s == *"tab tree"* && $s != *"push:"* && $s != *"merge:"* && $s != *"tell me when it is done"* ]]' "none" '[[ -z $any && ! -e $T/lg-args ]]' "open" '[[ $mm == *"(C-Space)"* ]]'
+lm() { o capture-pane -p -t o | tail -1 | sed 's/ *$//'; }   # the client's last line
+opn() { key C-Space; scr; }; shut() { local i; o send-keys -t o Escape; for i in {1..10}; do sleep 0.3; [[ $(scr) == *"(C-Space)"* ]] || return 0; done; return 1; }; shut   # the check above leaves its menu open (a key with no entry leaves a tmux menu open): close it before the next Ctrl+Space, which would go into it
+t select-window -t main:=one; settle 1; gen c1 %1 "46|"; r1=$(rows); s1=$(seps); t2=$((r1 - s1))   # the chat's menu in the tab one: the rows with and without the separators
+o resize-window -t o -x 160 -y $((t2 + 2)); settle 2; sa=$(opn); shut; o resize-window -t o -x 160 -y $((t2 + 1)); settle 2; sb=$(opn); mb=$(lm); shut; o resize-window -t o -x 160 -y "$t2"; settle 2; KS=0.35 key C-Space; sc=$(scr); mc=$(lm); shut; o resize-window -t o -x 160 -y 46; settle 2
+checkp "At tmux's own limit with a chat: a client of the rows without the lines plus two borders ($((t2 + 2))) shows every row with the done switch and no line, one row less ($((t2 + 1))) shows the menu without the switch (every other row to send Ctrl+Space, no note: $mb), one less again is cut and says what it needs ($mc)" \
+  "done" '[[ $sa == *"tell me when it is done"* && $sa != *"┤"* && $sa =~ send\ Ctrl ]]' "nodone" '[[ $sb != *"tell me when it is done"* && $sb == *"merge: blocked"* && $sb =~ send\ Ctrl && $mb != *"tabrail-menu"* ]]' "cut" '[[ ! $sc =~ send\ Ctrl && $mc == "tabrail-menu: the client has $t2 rows, the menu needs $((t2 + 1))" ]]'
 key Escape

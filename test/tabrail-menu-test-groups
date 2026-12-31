@@ -33,4 +33,5 @@ X=; gen c1 %1; r7=$(shape); X=$T/nofile; gen c1 %1; r7b=$(shape)
 checkp "No Tools file (the option unset, or the file gone): the menu starts with w Tab d s and has no separator above it" "unset" '[[ $r7 == "$G2 / "* && $(sed -n 2p "$MS_TEXT") == *"Claude waiting longest"* ]]' "gone" '[[ $r7b == "$r7" ]]'
 printf '%s\n' '"tool c" c { set -g @tool-ran c }' > "$T/tools-c"; X=$T/tools-c; gen c1 %1; c1n=$(items | awk -F'|' '$1 == "c" { print $2 }' | head -1); cn=$(items | grep -c '^c|')
 checkp "A Tools entry on a letter the menu has (c): the file comes first, so tmux takes its entry for the key ($c1n first of $cn); the check of one letter twice is for the menu's own entries" "first" '[[ $c1n == "tool c" && $cn == 2 ]]'
-X=
+mkdir -p "$T/a|b"; cp "$T/tools2" "$T/a|b/tools2"; X="$T/a|b/tools2"; DASH=1 gen c1 %1; r8=$(shape); DASH= gen c1 %1; r8b=$(shape); X=
+checkp "The file's path is all after the second bar of the display's reply, a bar in a folder name included (a dashboard tab and a plain one)" "dash" '[[ $r8 == "g o / w Tab d s n z / "* ]]' "plain" '[[ $r8b == "g o / $G2 / "* ]]'

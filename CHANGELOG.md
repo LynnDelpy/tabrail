@@ -3,7 +3,9 @@
 One line per change, in English, from the user's side. A release branch `lde/release-YYYY-MM-DD` collects what
 is done and reviewed (one PR per story into it); Lynn merges the release PR into main. README has the details.
 
-## 2026-12-30 (in progress)
+## 2026-12-31 (in progress)
+
+## 2026-12-30
 
 Tenth release: the agents block goes (spec-workspace-look, stories 6 and 7, part of GitHub issue #128). Merged: story 6 (the agents block is gone: no `AGENTS`, no `PROJECTS`, no `Agents list` row; the sidebar draws the lines of 2026-12-24 again), story 7 (the needs-you mark: a folded group's header, and the `N more` scroll markers over a hidden row, end in the mark of the chat's class when a chat they hide needs you (waiting, or a refused push or merge), never for the tab in view; no new setting).
 

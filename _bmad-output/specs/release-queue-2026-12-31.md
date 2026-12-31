@@ -5,7 +5,7 @@ body. Lynn merges the release PR into main.
 
 ## Order (ids are per spec, `spec-tabrail-menu`)
 
-1. Story 4 (the menu like before): `/bmad-build _bmad-output/specs/spec-tabrail-menu 4`. The fix for Lynn's complaint of 2026-12-31.
+1. Story 4 (the menu like before): `/bmad-build _bmad-output/specs/spec-tabrail-menu 4`. The fix for Lynn's complaint of 2026-12-31. Merged: #152 (head abb12e3).
 
 ## Rules
 

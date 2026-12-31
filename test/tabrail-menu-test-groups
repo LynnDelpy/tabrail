@@ -1,0 +1,36 @@
+# shellcheck shell=bash
+# The groups of tabrail-menu-test (sourced by it, with its gen, full, shape, seps, items, pl, $F and the Tools files): the story's table row by row (a Claude tab, commits waiting, a shell tab, the dashboard, the gate off, the chat
+# menu off, no Tools file, a Tools entry on a letter of the menu), then every combination of Tools file, Claude, dashboard, gate, chat menu and waiting commits (64): the groups are the ones the table names, one separator between two
+# and none leading, double or trailing, no name that starts with - (a greyed entry: a terminal that shows no dim reads it as a live one), send Ctrl+Space last.
+mkdir -p "${F%/*}"; rm -f "$F"
+G2="w Tab d s" G3="c m x v b k p" G5="y i ? r"
+nm() { items | awk -F'|' -v k="$1" '$1 == k { print $2; exit }'; }   # the name of the entry with key K
+sepbad() { awk 'NR == 1 { next } /^  "" \\$/ { if (prev == "" || prev == "sep") bad++; prev = "sep"; next } { prev = "x" } END { if (prev == "sep") bad++; print bad + 0 }' "$MS_TEXT"; }   # a separator first, twice running or last
+want() {   # TOOLS CLAUDE DASH GATE MENU WAIT: the shape of the menu the table gives
+  local g=() out x; [[ $1 == 1 ]] && g+=("g o"); g+=("$G2$([[ $3 == 1 ]] && echo ' n z')" "$G3")
+  if [[ $2 == 1 && $5 == on ]]; then if [[ $4 == off ]]; then g+=("4"); else g+=("1 2$([[ -n $6 ]] && echo ' 3') 4"); fi; fi
+  g+=("$G5" "C-Space"); out=${g[0]}; for x in "${g[@]:1}"; do out+=" / $x"; done; echo "$out"
+}
+bad=; n=0
+for tl in 0 1; do for cl in 0 1; do for ds in 0 1; do for gt in on off; do for mn in on off; do for wt in "" "2;/tmp"; do
+  { [[ $gt == off ]] && echo "gate off"; [[ $mn == off ]] && echo "menu off"; true; } > "$F"; X=; (( tl )) && X=$T/tools2; pn=$(pl %1 bash); (( cl )) && pn=$(pl %1 claude "" "" "$wt")
+  DASH=$ds gen c1 %1 "46|$X" "$pn"; e=$(want $tl $cl $ds $gt $mn "$wt"); n=$((n + 1))
+  [[ $(shape) == "$e" && $(seps) == $(( $(tr -cd / <<< "$e" | wc -c) )) && $(sepbad) == 0 && $(grep -c '^ *"-' "$MS_TEXT") == 0 && $(tail -1 "$MS_TEXT") == *C-Space* ]] || bad+=" [$tl$cl$ds $gt $mn ${wt:+w}: $(shape)]"
+done; done; done; done; done; done; rm -f "$F"
+checkp "Every combination of Tools file, Claude, dashboard, gate, chat menu and commits waiting ($n menus): the groups of the table in order, a separator between two and none leading, double or trailing, no name that starts with -${bad:+ (not:$bad)}" "all" '[[ -z $bad ]]'
+X=; gen c1 %1; r1=$(shape); s1=$(seps); n1=$(items | grep -c '^[124]|'); nm1=$(items | awk -F'|' '$1 ~ /^[1-4]$/ { print $2 }' | xargs -d '\n')
+checkp "A Claude tab, the gate on, nothing waits: the groups w Tab d s, c m x v b k p, the chat's 1 2 4, y i ? r and send Ctrl+Space, four separators ($s1)" \
+  "shape" '[[ $r1 == "$G2 / $G3 / 1 2 4 / $G5 / C-Space" ]]' "seps" '[[ $s1 == 4 && $n1 == 3 ]]' "names" '[[ $nm1 == "push: blocked (global) merge: blocked (global) tell me when it is done: on" ]]'
+gen c1 %1 "46|" "$(pl %1 claude "" "" "2;/tmp")"; r2=$(shape); a2=$(nm 3); gen c1 %1 "46|" "$(pl %1 claude "" "" "merge;/tmp")"; a2m=$(nm 3)
+checkp "Commits wait (@gate_wait 2;REPO): the chat's group is 1 2 3 4 and key 3 reads review (2), review for a merge's mark: lower case, as the rest" "shape" '[[ $r2 == "$G2 / $G3 / 1 2 3 4 / $G5 / C-Space" && $a2 == "review (2)" && $a2m == review ]]'
+gen c1 %1 "46|" "$(pl %1 bash)"; r3=$(shape); s3=$(seps)
+checkp "A shell tab (no Claude): no chat group and one separator between group 3 and group 5, three in all ($s3)" "shape" '[[ $r3 == "$G2 / $G3 / $G5 / C-Space" && $s3 == 3 ]]'
+DASH=1 gen c1 %1; r4=$(shape); DASH=0 gen c1 %1; r4z=$(shape); DASH= gen c1 %1; r4e=$(shape)
+checkp "The dashboard tab (@dash 1): n and z follow d and s in the first group, on no other tab (@dash 0 or none: not)" "dash" '[[ $r4 == "w Tab d s n z / $G3 / 1 2 4 / $G5 / C-Space" ]]' "zero" '[[ $r4z == "$G2 / $G3 / 1 2 4 / $G5 / C-Space" && $r4e == "$r4z" ]]'
+printf 'gate off\n' > "$F"; gen c1 %1; r5=$(shape); printf 'menu off\n' > "$F"; gen c1 %1; r6=$(shape); printf 'gate off\nmenu off\n' > "$F"; gen c1 %1; r6b=$(shape); rm -f "$F"
+checkp "The gate off (settings page): the chat's group is 4 alone; the chat menu off: no chat group, the done switch with it, also with the gate off" "gate" '[[ $r5 == "$G2 / $G3 / 4 / $G5 / C-Space" ]]' "menu" '[[ $r6 == "$G2 / $G3 / $G5 / C-Space" && $r6b == "$r6" ]]'
+X=; gen c1 %1; r7=$(shape); X=$T/nofile; gen c1 %1; r7b=$(shape)
+checkp "No Tools file (the option unset, or the file gone): the menu starts with w Tab d s and has no separator above it" "unset" '[[ $r7 == "$G2 / "* && $(sed -n 2p "$MS_TEXT") == *"Claude waiting longest"* ]]' "gone" '[[ $r7b == "$r7" ]]'
+printf '%s\n' '"tool c" c { set -g @tool-ran c }' > "$T/tools-c"; X=$T/tools-c; gen c1 %1; c1n=$(items | awk -F'|' '$1 == "c" { print $2 }' | head -1); cn=$(items | grep -c '^c|')
+checkp "A Tools entry on a letter the menu has (c): the file comes first, so tmux takes its entry for the key ($c1n first of $cn); the check of one letter twice is for the menu's own entries" "first" '[[ $c1n == "tool c" && $cn == 2 ]]'
+X=

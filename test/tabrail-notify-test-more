@@ -17,13 +17,13 @@ check "and the same done with the switch gone is one call (the silence was the s
 mkdir -p "$T/px"; printf '#!/bin/bash\n[[ $1 == source-file ]] && { cat > %s/px.text; exit 0; }\nexec %s "$@"\n' "$T" "$(command -v tmux)" > "$T/px/tmux"; chmod +x "$T/px/tmux"   # keeps the text tabrail-menu sends to source-file
 wc=$(t new-window -d -P -F '#{window_id}' -n chat5 -c "$T/work" "exec -a claude sleep 1d"); settle 2; pc=$(own "$wc" | head -1); CLI=$(t list-clients -f '#{!:#{client_control_mode}}' -F '#{client_name}' | head -1)
 donepress() {   # the done switch of that Claude in Ctrl+Space's menu (look story 5): LABEL in REPLY, its command run as tmux runs a menu item's
-  rm -f "$T/px.text"; TMUX="$(sock),0,0" PATH=$T/px:$PATH "$R/tabrail-menu" "$CLI" "$pc"; REPLY=$(sed -n 's/^  "\(Tell me when it is done: [a-z]*\)" 4 {.*/\1/p' "$T/px.text")
-  sed -n 's/^  "Tell me when it is done: [a-z]*" 4 { \(.*\) } \\$/\1/p' "$T/px.text" | t source-file -
+  rm -f "$T/px.text"; TMUX="$(sock),0,0" PATH=$T/px:$PATH "$R/tabrail-menu" "$CLI" "$pc"; REPLY=$(sed -n 's/^  "\(tell me when it is done: [a-z]*\)" 4 {.*/\1/p' "$T/px.text")
+  sed -n 's/^  "tell me when it is done: [a-z]*" 4 { \(.*\) } \\$/\1/p' "$T/px.text" | t source-file -
 }
 mode desktop; flip "$wc" thinking; settle 1; donepress; l1=$REPLY; o1=$(t show -pqv -t "$pc" @notify_done); n7=$(ns); flip "$wc" done; settle 3
-checkp "the menu's own press (Ctrl+Space, key 4) is what the hub reads: it says on and sets off, then a done on that hidden tab makes no call and the mark is written all the same ($l1)" "label" '[[ $l1 == "Tell me when it is done: on" && $o1 == off ]]' "no call" '[[ $(ns) == $n7 ]]' "mark" '[[ $(fin "$wc") == 1 ]]'
+checkp "the menu's own press (Ctrl+Space, key 4) is what the hub reads: it says on and sets off, then a done on that hidden tab makes no call and the mark is written all the same ($l1)" "label" '[[ $l1 == "tell me when it is done: on" && $o1 == off ]]' "no call" '[[ $(ns) == $n7 ]]' "mark" '[[ $(fin "$wc") == 1 ]]'
 donepress; l2=$REPLY; o2=$(t show -pqv -t "$pc" @notify_done); flip "$wc" done; waitfor "[[ \$(ns) == $((n7 + 1)) ]]"; l3=$(tail -1 "$NSLOG"); donepress; flip "$wc" waiting; waitfor "[[ \$(ns) == $((n7 + 2)) ]]"
-checkp "and the second press (it says off) takes the option away: the next done is one call; with it off again a chat that needs you still notifies ($(ns) calls)" "label" '[[ $l2 == "Tell me when it is done: off" && -z $o2 ]]' "done" '[[ $l3 == "$(note "chat5: done")" ]]' "needs you" '[[ $(ns) == $((n7 + 2)) && $(tail -1 "$NSLOG") == "$(note "chat5: needs you")" ]]'
+checkp "and the second press (it says off) takes the option away: the next done is one call; with it off again a chat that needs you still notifies ($(ns) calls)" "label" '[[ $l2 == "tell me when it is done: off" && -z $o2 ]]' "done" '[[ $l3 == "$(note "chat5: done")" ]]' "needs you" '[[ $(ns) == $((n7 + 2)) && $(tail -1 "$NSLOG") == "$(note "chat5: needs you")" ]]'
 t kill-window -t "$wc"; t kill-pane -t "$pq"; t set -wu -t "$w3" @finished; settle 1.5; n0=$(ns); b0=$(bells); mode message
 t rename-window -t "$w3" "$(printf '%s' '<b>&"'"'"'\%Y;##(touch '"$T"'/p)##{x}')"; bad=$(t display -p -t "$w3" '#{window_name}'); settle 1.5
 flip "$w3" waiting

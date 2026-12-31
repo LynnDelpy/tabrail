@@ -51,10 +51,10 @@ menu	Ctrl+Space menu	c	c	a new tab
 menu	Ctrl+Space menu	m	m	move this tab to a group
 menu	Ctrl+Space menu	x	x	close this tab, asks first
 menu	Ctrl+Space menu	s	s	the tab walk (table sidenav)
-menu	Ctrl+Space menu	1	1	the chat's Push: cycles blocked, once, allowed, default (greyed with no Claude)
-menu	Ctrl+Space menu	2	2	the chat's Merge, the same
-menu	Ctrl+Space menu	3	3	the chat's Review (N): lazygit on what waits (greyed where nothing does)
-menu	Ctrl+Space menu	4	4	the chat's done switch: Tell me when it is done, on or off (greyed with no Claude)
+menu	Ctrl+Space menu	1	1	the chat's push: cycles blocked, once, allowed, default (a tab with a Claude)
+menu	Ctrl+Space menu	2	2	the chat's merge, the same
+menu	Ctrl+Space menu	3	3	the chat's review (N): lazygit on what waits (only where something does)
+menu	Ctrl+Space menu	4	4	the chat's done switch: tell me when it is done, on or off (a tab with a Claude)
 menu	Ctrl+Space menu	v	v	split beside
 menu	Ctrl+Space menu	b	b	split below
 menu	Ctrl+Space menu	k	k	close this pane, asks first
@@ -65,7 +65,6 @@ menu	Ctrl+Space menu	n	n	the dashboard: next panel
 menu	Ctrl+Space menu	z	z	the dashboard: this panel full
 menu	Ctrl+Space menu	i	i	the settings page
 menu	Ctrl+Space menu	?	?	this page
-menu	Ctrl+Space menu	u	u	restart the sidebars
 menu	Ctrl+Space menu	r	r	reload tmux.conf
 menu	Ctrl+Space menu	C-Space	C-Space	send Ctrl+Space on to the pane
 pane	Sidebar (mouse)	click	-	a tab: go there; a group's name: fold it; the time of a group or tab: its timer
